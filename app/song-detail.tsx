@@ -37,6 +37,8 @@ import {
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080';
 const ACCENT = '#D4A017';
+/** Reviews shown on the song page before "See More". */
+const REVIEWS_PREVIEW = 3;
 
 function formatListenDate(raw: string): string {
   const d = new Date(raw);
@@ -79,6 +81,7 @@ export default function SongDetailScreen() {
   const [addingToPlaylist, setAddingToPlaylist] = useState(false);
   const [sending, setSending] = useState(false);
   const [openEntry, setOpenEntry] = useState<SongReviewEntry | null>(null);
+  const [reviewsExpanded, setReviewsExpanded] = useState(false);
   const [refreshTick, setRefreshTick] = useState(0);
   const [me, setMe] = useState<{ username?: string; displayName?: string; avatarUrl?: string | null } | null>(null);
 
@@ -332,7 +335,8 @@ export default function SongDetailScreen() {
           ) : reviews!.length === 0 ? (
             <Text style={[s.emptyText, { color: muted }]}>No reviews yet.</Text>
           ) : (
-            reviews!.map((r, i) => {
+            <>
+            {(reviewsExpanded ? reviews! : reviews!.slice(0, REVIEWS_PREVIEW)).map((r, i) => {
               const handle = handleOrName(r.username, r.displayName, r.userId);
               return (
                 <Pressable
@@ -358,7 +362,15 @@ export default function SongDetailScreen() {
                   <Text style={[s.reviewDate, { color: muted }]}>{formatDate(r.listenedAt)}</Text>
                 </Pressable>
               );
-            })
+            })}
+            {reviews!.length > REVIEWS_PREVIEW && (
+              <Pressable onPress={() => setReviewsExpanded(v => !v)} style={s.reviewsToggle} hitSlop={8}>
+                <Text style={s.reviewsToggleText}>
+                  {reviewsExpanded ? 'See Less' : `See More (${reviews!.length - REVIEWS_PREVIEW} more)`}
+                </Text>
+              </Pressable>
+            )}
+            </>
           )}
         </View>
 
@@ -494,4 +506,6 @@ const s = StyleSheet.create({
   reviewHandle: { color: ACCENT, fontSize: 14, fontWeight: '600', flexShrink: 1 },
   reviewText: { fontSize: 14, lineHeight: 20, fontStyle: 'italic' },
   reviewDate: { fontSize: 12 },
+  reviewsToggle: { marginTop: 6, alignSelf: 'flex-start' },
+  reviewsToggleText: { color: ACCENT, fontSize: 13, fontWeight: '500' },
 });
