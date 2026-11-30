@@ -5,6 +5,8 @@ import {
   Pressable,
   ScrollView,
   ActivityIndicator,
+  FlatList,
+  Modal,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { useRouter, useLocalSearchParams, Stack } from 'expo-router';
@@ -37,8 +39,58 @@ import {
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080';
 const ACCENT = '#D4A017';
-/** Reviews shown on the song page before "See More". */
+/** Review cards shown on the song page; more than this adds a "See More" card. */
 const REVIEWS_PREVIEW = 3;
+
+type ReviewTab  = 'all' | 'friends';
+type ReviewSort = 'newest' | 'rating';
+
+function ReviewListGap() {
+  return <View style={{ height: 12 }} />;
+}
+
+/** One review card — the album page's review card, minus likes/comments
+ *  (song reviews don't have those yet). Narrow in the row, full width in the list. */
+function SongReviewTile({ review, onPress, fullWidth = false, isDark, textColor, dateColor, borderColor }: {
+  review: CommunitySongReview;
+  onPress: () => void;
+  fullWidth?: boolean;
+  isDark: boolean;
+  textColor: string;
+  dateColor: string;
+  borderColor: string;
+}) {
+  const handle = handleOrName(review.username, review.displayName, review.userId);
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [
+        s.tile,
+        { backgroundColor: isDark ? '#2e2018' : '#fff', borderColor },
+        fullWidth && { width: '100%' },
+        pressed && { opacity: 0.75 },
+      ]}>
+      <View style={s.tileHead}>
+        {review.avatarUrl ? (
+          <ExpoImage source={{ uri: review.avatarUrl }} style={s.avatar} contentFit="cover" cachePolicy="disk" />
+        ) : (
+          <View style={[s.avatar, { backgroundColor: avatarColor(review.username || review.userId), alignItems: 'center', justifyContent: 'center' }]}>
+            <Text style={s.avatarLetter}>{handle.replace(/^@/, '').charAt(0).toUpperCase() || '?'}</Text>
+          </View>
+        )}
+        <View style={{ gap: 3, flexShrink: 1 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Text style={s.reviewHandle} numberOfLines={1}>{handle}</Text>
+            {review.isFavorite && <Ionicons name="trophy" size={11} color={ACCENT} />}
+          </View>
+          {review.rating > 0 && <CompactRating value={review.rating} />}
+        </View>
+      </View>
+      <Text style={[s.tileText, { color: textColor }]} numberOfLines={fullWidth ? 0 : 3}>"{review.review}"</Text>
+      <Text style={[s.reviewDate, { color: dateColor }]}>{formatDate(review.listenedAt)}</Text>
+    </Pressable>
+  );
+}
 
 function formatListenDate(raw: string): string {
   const d = new Date(raw);
@@ -81,7 +133,9 @@ export default function SongDetailScreen() {
   const [addingToPlaylist, setAddingToPlaylist] = useState(false);
   const [sending, setSending] = useState(false);
   const [openEntry, setOpenEntry] = useState<SongReviewEntry | null>(null);
-  const [reviewsExpanded, setReviewsExpanded] = useState(false);
+  const [showAllReviews, setShowAllReviews] = useState(false);
+  const [reviewTab, setReviewTab] = useState<ReviewTab>('all');
+  const [reviewSort, setReviewSort] = useState<ReviewSort>('newest');
   const [refreshTick, setRefreshTick] = useState(0);
   const [me, setMe] = useState<{ username?: string; displayName?: string; avatarUrl?: string | null } | null>(null);
 
@@ -168,6 +222,14 @@ export default function SongDetailScreen() {
 
   const community = withOwnRating(stats, mine?.rating);
   const friends   = others.filter(r => friendIds.has(r.userId));
+  // The See More list — reviews arrive newest first.
+  const listReviews = useMemo(() => {
+    const base = (reviews ?? []).filter(r => reviewTab === 'all' || friendIds.has(r.userId));
+    return reviewSort === 'rating'
+      ? [...base].sort((a, b) => b.rating - a.rating || +new Date(b.listenedAt) - +new Date(a.listenedAt))
+      : base;
+  }, [reviews, reviewTab, reviewSort, friendIds]);
+  const closeAllReviews = () => { setShowAllReviews(false); setReviewTab('all'); setReviewSort('newest'); };
   const inactive  = isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT;
   const sectionBg = isDark ? '#1c1410' : '#f5f5f5';
   const border    = isDark ? '#2a1e14' : '#e8e8e8';
@@ -179,6 +241,20 @@ export default function SongDetailScreen() {
     userId: user.id, username: me?.username, displayName: me?.displayName, avatarUrl: me?.avatarUrl,
     rating: mine.rating, review: mine.review, isFavorite: mine.isFavorite, listenedAt: mine.listenedAt,
   } : null, [mine, user?.id, me]);
+
+  // One review, opened from the page or from the See More list. Leaving for a
+  // profile closes the list first (router pushes don't land from inside a Modal).
+  const detailModal = (
+    <SongReviewDetailModal
+      song={song}
+      entry={openEntry}
+      isDark={isDark}
+      colors={colors}
+      onClose={() => setOpenEntry(null)}
+      onUserPress={(userId) => { setOpenEntry(null); closeAllReviews(); router.push({ pathname: '/user-profile', params: { userId } }); }}
+      onEdit={() => { setOpenEntry(null); closeAllReviews(); setEditing(true); }}
+    />
+  );
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -335,42 +411,27 @@ export default function SongDetailScreen() {
           ) : reviews!.length === 0 ? (
             <Text style={[s.emptyText, { color: muted }]}>No reviews yet.</Text>
           ) : (
-            <>
-            {(reviewsExpanded ? reviews! : reviews!.slice(0, REVIEWS_PREVIEW)).map((r, i) => {
-              const handle = handleOrName(r.username, r.displayName, r.userId);
-              return (
-                <Pressable
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.tileRow} contentContainerStyle={s.tileRowContent}>
+              {reviews!.slice(0, REVIEWS_PREVIEW).map(r => (
+                <SongReviewTile
                   key={r.userId}
+                  review={r}
                   onPress={() => setOpenEntry(r)}
-                  style={({ pressed }) => [s.reviewCard, i > 0 && { borderTopColor: border, borderTopWidth: StyleSheet.hairlineWidth }, { opacity: pressed ? 0.7 : 1 }]}>
-                  <View style={s.reviewHead}>
-                    {r.avatarUrl ? (
-                      <ExpoImage source={{ uri: r.avatarUrl }} style={s.avatar} contentFit="cover" cachePolicy="disk" />
-                    ) : (
-                      <View style={[s.avatar, { backgroundColor: avatarColor(r.username || r.userId), alignItems: 'center', justifyContent: 'center' }]}>
-                        <Text style={s.avatarLetter}>{handle.replace(/^@/, '').charAt(0).toUpperCase() || '?'}</Text>
-                      </View>
-                    )}
-                    <Text style={s.reviewHandle} numberOfLines={1}>{handle}</Text>
-                    {r.isFavorite && <Ionicons name="trophy" size={12} color={ACCENT} />}
-                    <View style={{ flex: 1 }} />
-                    {r.rating > 0 && (
-                      <CompactRating value={r.rating} />
-                    )}
-                  </View>
-                  <Text style={[s.reviewText, { color: colors.text }]} numberOfLines={4}>"{r.review}"</Text>
-                  <Text style={[s.reviewDate, { color: muted }]}>{formatDate(r.listenedAt)}</Text>
+                  isDark={isDark}
+                  textColor={isDark ? '#a07850' : '#4a3020'}
+                  dateColor={colors.subtext}
+                  borderColor={border}
+                />
+              ))}
+              {reviews!.length > REVIEWS_PREVIEW && (
+                <Pressable
+                  onPress={() => setShowAllReviews(true)}
+                  style={({ pressed }) => [s.tile, s.seeMoreTile, { backgroundColor: isDark ? '#2e2018' : '#fff', borderColor: border, opacity: pressed ? 0.7 : 1 }]}>
+                  <FontAwesome name="comments" size={22} color={muted} />
+                  <Text style={[s.seeMoreText, { color: colors.subtext }]}>See{'\n'}More</Text>
                 </Pressable>
-              );
-            })}
-            {reviews!.length > REVIEWS_PREVIEW && (
-              <Pressable onPress={() => setReviewsExpanded(v => !v)} style={s.reviewsToggle} hitSlop={8}>
-                <Text style={s.reviewsToggleText}>
-                  {reviewsExpanded ? 'See Less' : `See More (${reviews!.length - REVIEWS_PREVIEW} more)`}
-                </Text>
-              </Pressable>
-            )}
-            </>
+              )}
+            </ScrollView>
           )}
         </View>
 
@@ -443,15 +504,75 @@ export default function SongDetailScreen() {
         isDark={isDark}
         colors={{ text: colors.text, subtext: colors.subtext, border: colors.border, tint: colors.tint }}
       />
-      <SongReviewDetailModal
-        song={song}
-        entry={openEntry}
-        isDark={isDark}
-        colors={colors}
-        onClose={() => setOpenEntry(null)}
-        onUserPress={(userId) => { setOpenEntry(null); router.push({ pathname: '/user-profile', params: { userId } }); }}
-        onEdit={() => { setOpenEntry(null); setEditing(true); }}
-      />
+      {!showAllReviews && detailModal}
+
+      {/* ── All reviews (See More) — same layout as the album page's ──── */}
+      <Modal visible={showAllReviews} animationType="slide" onRequestClose={closeAllReviews}>
+        <View style={{ flex: 1, backgroundColor: colors.background }}>
+          <View style={[s.allHeader, { borderBottomColor: border }]}>
+            <Text style={[s.allTitle, { color: colors.text }]}>Reviews</Text>
+            <Pressable onPress={closeAllReviews} hitSlop={12} style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}>
+              <FontAwesome name="times" size={20} color={colors.subtext} />
+            </Pressable>
+          </View>
+
+          <View style={[s.tabRow, { borderBottomColor: border }]}>
+            {(['all', 'friends'] as ReviewTab[]).map(tab => {
+              const active = reviewTab === tab;
+              return (
+                <Pressable key={tab} onPress={() => setReviewTab(tab)} style={s.tabBtn}>
+                  <Text style={[s.tabText, { color: active ? ACCENT : colors.subtext }]}>{tab === 'all' ? 'All' : 'Friends'}</Text>
+                  {active && <View style={s.tabUnderline} />}
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <View style={[s.sortRow, { borderBottomColor: border }]}>
+            {(['newest', 'rating'] as ReviewSort[]).map(sort => {
+              const active = reviewSort === sort;
+              return (
+                <Pressable
+                  key={sort}
+                  onPress={() => setReviewSort(sort)}
+                  style={[s.sortChip, active ? { backgroundColor: ACCENT } : { borderColor: isDark ? '#3a2818' : '#ddd', borderWidth: 1 }]}>
+                  <Text style={[s.sortText, { color: active ? '#fff' : colors.subtext }]}>{sort === 'newest' ? 'Newest' : 'Top Rated'}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {/* Virtualised so a song with hundreds of reviews opens instantly. */}
+          <FlatList
+            data={listReviews}
+            keyExtractor={r => r.userId}
+            initialNumToRender={6}
+            maxToRenderPerBatch={8}
+            windowSize={9}
+            contentContainerStyle={s.allList}
+            ItemSeparatorComponent={ReviewListGap}
+            showsVerticalScrollIndicator={false}
+            ListEmptyComponent={
+              <Text style={[s.emptyText, { color: muted, textAlign: 'center', paddingVertical: 32 }]}>
+                {reviewTab === 'friends' ? 'None of your friends have reviewed this song.' : 'No reviews yet.'}
+              </Text>
+            }
+            renderItem={({ item }) => (
+              <SongReviewTile
+                review={item}
+                onPress={() => setOpenEntry(item)}
+                fullWidth
+                isDark={isDark}
+                textColor={isDark ? '#a07850' : '#4a3020'}
+                dateColor={colors.subtext}
+                borderColor={border}
+              />
+            )}
+          />
+        </View>
+        {/* Rendered inside the list so it opens on top of it. */}
+        {showAllReviews && detailModal}
+      </Modal>
     </View>
   );
 }
@@ -499,13 +620,27 @@ const s = StyleSheet.create({
   friendPenBadge:     { position: 'absolute', bottom: -2, left: 16, width: 16, height: 16, borderRadius: 8, backgroundColor: ACCENT, alignItems: 'center', justifyContent: 'center' },
   emptyText: { fontSize: 14 },
 
-  reviewCard: { paddingVertical: 12, gap: 6 },
-  reviewHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   avatar: { width: 28, height: 28, borderRadius: 14 },
   avatarLetter: { color: '#fff', fontSize: 12, fontWeight: '700' },
   reviewHandle: { color: ACCENT, fontSize: 14, fontWeight: '600', flexShrink: 1 },
-  reviewText: { fontSize: 14, lineHeight: 20, fontStyle: 'italic' },
   reviewDate: { fontSize: 12 },
-  reviewsToggle: { marginTop: 6, alignSelf: 'flex-start' },
-  reviewsToggleText: { color: ACCENT, fontSize: 13, fontWeight: '500' },
+
+  tileRow: { marginHorizontal: -4 },
+  tileRowContent: { paddingHorizontal: 4, gap: 10, alignItems: 'stretch' },
+  tile: { width: 210, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, padding: 12, gap: 8 },
+  tileHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  tileText: { fontSize: 13, lineHeight: 19 },
+  seeMoreTile: { width: 90, justifyContent: 'center', alignItems: 'center', gap: 8 },
+  seeMoreText: { fontSize: 12, fontWeight: '600', textAlign: 'center', lineHeight: 17 },
+
+  allHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 60, paddingBottom: 16, borderBottomWidth: StyleSheet.hairlineWidth },
+  allTitle: { fontSize: 18, fontWeight: '700' },
+  allList: { paddingTop: 12, paddingBottom: 40, paddingHorizontal: 16 },
+  tabRow: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth },
+  tabBtn: { flex: 1, alignItems: 'center', paddingVertical: 12, position: 'relative' },
+  tabText: { fontSize: 13, fontWeight: '600' },
+  tabUnderline: { position: 'absolute', bottom: 0, left: '15%', right: '15%', height: 2, backgroundColor: ACCENT, borderRadius: 1 },
+  sortRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
+  sortChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20 },
+  sortText: { fontSize: 12, fontWeight: '600' },
 });
