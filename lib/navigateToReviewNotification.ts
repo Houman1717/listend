@@ -1,6 +1,7 @@
 import { Router } from 'expo-router';
 import { supabase } from '@/lib/supabase';
-import { parseReviewTargetId } from '@/lib/reviewTargets';
+import { parseReviewTargetId, parseSongReviewTargetId } from '@/lib/reviewTargets';
+import { openSongPage } from '@/lib/openSong';
 
 /**
  * Notifications only store target_id (`{userId}_{spotifyId}`), so a bare
@@ -16,6 +17,9 @@ export async function navigateToReviewNotification(
   openComments: boolean,
   highlightCommentId?: string,
 ) {
+  const song = parseSongReviewTargetId(targetId);
+  if (song) return navigateToSongReview(router, song.userId, song.songKey, openComments, highlightCommentId);
+
   // Re-listen reviews are keyed `relisten_{userId}_{spotifyId}_{listenedAt}`,
   // so a plain split hands back userId "relisten" and the wrong album id.
   const parsed    = parseReviewTargetId(targetId);
@@ -69,4 +73,55 @@ export async function navigateToReviewNotification(
       highlightCommentId,
     },
   } as any);
+}
+
+/**
+ * Song reviews are keyed by song key (title + artist), which covers every
+ * version of the song — look up the reviewer's own log for an id and album to
+ * open the Song page on, then let it open their review.
+ */
+async function navigateToSongReview(
+  router: Router,
+  userId: string,
+  songKey: string,
+  openComments: boolean,
+  highlightCommentId?: string,
+) {
+  const cols = 'song_id, title, artist, album_id, album_title, artwork_url, duration_ms';
+  let { data } = await supabase
+    .from('song_reviews')
+    .select(cols)
+    .eq('user_id', userId)
+    .eq('song_key', songKey)
+    .order('listened_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  // Their first log may be gone while a re-listen remains.
+  if (!data) {
+    ({ data } = await supabase
+      .from('song_re_listens')
+      .select('song_id, title, artist, album_id, album_title, artwork_url')
+      .eq('user_id', userId)
+      .eq('song_key', songKey)
+      .order('listened_at', { ascending: false })
+      .limit(1)
+      .maybeSingle() as any);
+  }
+  if (!data?.song_id) {
+    console.warn('[navigateToReviewNotification] song review not found', songKey);
+    return;
+  }
+  openSongPage(router, {
+    id:         data.song_id,
+    title:      data.title,
+    artist:     data.artist,
+    albumId:    data.album_id ?? undefined,
+    albumTitle: data.album_title ?? undefined,
+    artworkUrl: data.artwork_url ?? undefined,
+    durationMs: (data as any).duration_ms ?? undefined,
+  }, {
+    reviewUser:         userId,
+    openComments,
+    highlightCommentId,
+  });
 }

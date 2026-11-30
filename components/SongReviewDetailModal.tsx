@@ -1,16 +1,20 @@
-import { Modal, View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Modal, View, Text, Pressable, ScrollView, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image as ExpoImage } from 'expo-image';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Colors, { VOLUME_EMPTY_DARK, VOLUME_EMPTY_LIGHT } from '@/constants/Colors';
 import VolumeBars from '@/components/VolumeBars';
-import { avatarColor } from '@/components/ReviewComments';
+import { avatarColor, CommentsSection } from '@/components/ReviewComments';
 import { RATING_LABELS } from '@/components/VolumeRatingPicker';
 import { useAuth } from '@/context/AuthContext';
 import { handleOrName } from '@/lib/userHandle';
 import { reportContent } from '@/lib/reports';
-import type { SongMeta } from '@/lib/songReviews';
+import { songKey, type SongMeta } from '@/lib/songReviews';
+import { songReviewTargetId } from '@/lib/reviewTargets';
+import { useReviewEngagement, type ReviewEngagement } from '@/hooks/useReviewEngagement';
+import { useAndroidKeyboardHeight } from '@/hooks/useAndroidKeyboardHeight';
 
 export type SongReviewAuthor = {
   userId:       string;
@@ -30,21 +34,38 @@ export type SongReviewEntry = SongReviewAuthor & {
  * One person's review of one song — the song equivalent of AlbumReviewModal.
  * Lives in a Modal, so navigation goes through callbacks.
  */
-export function SongReviewDetailModal({ song, entry, onClose, onUserPress, onSongPress, onEdit, isDark, colors: colorsProp }: {
+export function SongReviewDetailModal({
+  song, entry, onClose, onUserPress, onUsernamePress, onSongPress, onEdit, isDark, colors: colorsProp,
+  engagement: sharedEngagement, openComments = false, highlightCommentId,
+}: {
   song:         SongMeta;
   entry:        SongReviewEntry | null;
   onClose:      () => void;
   onUserPress?: (userId: string) => void;
+  /** An @mention / commenter tapped in the comments. */
+  onUsernamePress?: (username: string) => void;
   /** Tapping the song row — e.g. to open its Song page (average + everyone's reviews). */
   onSongPress?: () => void;
   /** Shown on your own review. */
   onEdit?:      () => void;
   isDark:       boolean;
   colors?:      any;
+  /** The Song page's likes/comments, so counts stay in step with its cards. Loaded here when absent. */
+  engagement?:  ReviewEngagement;
+  /** Open with the comments expanded (a comment notification). */
+  openComments?: boolean;
+  highlightCommentId?: string;
 }) {
   const colors = colorsProp ?? Colors[isDark ? 'dark' : 'light'];
   const insets = useSafeAreaInsets();
+  const keyboardHeight = useAndroidKeyboardHeight();
   const { user } = useAuth();
+  const targetId = entry ? songReviewTargetId(entry.userId, songKey(song.title, song.artist)) : '';
+  const ownEngagement = useReviewEngagement(sharedEngagement || !targetId ? [] : [targetId]);
+  const engagement = sharedEngagement ?? ownEngagement;
+  const [commentsOpen, setCommentsOpen] = useState(openComments);
+  useEffect(() => { setCommentsOpen(openComments); }, [targetId, openComments]);
+  useEffect(() => { if (targetId && commentsOpen) engagement.loadComments(targetId); }, [targetId, commentsOpen]);
   if (!entry) return null;
 
   const isOwn    = entry.userId === user?.id;
@@ -58,12 +79,20 @@ export function SongReviewDetailModal({ song, entry, onClose, onUserPress, onSon
   const handle   = entry.username || entry.displayName
     ? handleOrName(entry.username, entry.displayName, entry.userId)
     : '…';
+  const likes    = engagement.likeState(targetId);
+  const comments = engagement.comments(targetId);
+  const commentCount = engagement.commentCount(targetId);
+  const likeColor = likes.liked ? accent : muted;
   const date     = new Date(entry.listenedAt);
   const dateStr  = isNaN(date.getTime()) ? '' : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
   return (
     <Modal visible animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top, paddingBottom: insets.bottom }}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={{ flex: 1, backgroundColor: colors.background, paddingBottom: keyboardHeight }}>
+      {/* Insets on an inner view: on iOS the KeyboardAvoidingView owns its paddingBottom. */}
+      <View style={{ flex: 1, paddingTop: insets.top, paddingBottom: insets.bottom }}>
         <View style={[s.header, { borderBottomColor: border }]}>
           <Pressable onPress={onClose} hitSlop={12}>
             <FontAwesome name="chevron-down" size={16} color={muted} />
@@ -89,7 +118,7 @@ export function SongReviewDetailModal({ song, entry, onClose, onUserPress, onSon
           )}
         </View>
 
-        <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           {/* Song */}
           <Pressable
             style={({ pressed }) => [s.songRow, { opacity: pressed && onSongPress ? 0.7 : 1 }]}
@@ -152,8 +181,48 @@ export function SongReviewDetailModal({ song, entry, onClose, onUserPress, onSon
           ) : (
             <Text style={[s.review, { color: muted, fontStyle: 'italic' }]}>No written review.</Text>
           )}
+
+          {/* Like + comments — same row as the album review modal */}
+          <View style={[s.likeCommentRow, { borderColor: border }]}>
+            {isOwn ? (
+              <View style={s.likeBtn}>
+                <FontAwesome name={likes.count > 0 ? 'heart' : 'heart-o'} size={15} color={muted} />
+                <Text style={[s.likeCount, { color: muted }]}>{likes.count}</Text>
+              </View>
+            ) : (
+              <Pressable
+                onPress={() => engagement.toggleLike(targetId)}
+                hitSlop={8}
+                accessibilityLabel={likes.liked ? 'Unlike review' : 'Like review'}
+                style={s.likeBtn}>
+                <FontAwesome name={likes.liked ? 'heart' : 'heart-o'} size={15} color={likeColor} />
+                <Text style={[s.likeCount, { color: likeColor }]}>{likes.count}</Text>
+              </Pressable>
+            )}
+            <Pressable
+              onPress={() => setCommentsOpen(o => !o)}
+              hitSlop={8}
+              style={[s.commentsToggle, { borderColor: border }]}>
+              <FontAwesome name="comment-o" size={13} color={commentsOpen ? accent : muted} />
+              <Text style={[s.commentsToggleText, { color: commentsOpen ? accent : muted }]}>
+                {commentCount === 0 ? 'No comments yet' : `${commentCount} comment${commentCount !== 1 ? 's' : ''}`}
+              </Text>
+              <FontAwesome name={commentsOpen ? 'chevron-up' : 'chevron-down'} size={10} color={muted} style={{ marginLeft: 'auto' }} />
+            </Pressable>
+          </View>
+          {commentsOpen && (
+            <CommentsSection
+              comments={comments}
+              isDark={isDark}
+              colors={colors}
+              onAddComment={(body, parentId, u, rtu, av, h) => engagement.addComment(targetId, body, parentId, u, rtu, av, h)}
+              onUsernamePress={onUsernamePress}
+              highlightCommentId={highlightCommentId}
+            />
+          )}
         </ScrollView>
       </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -178,4 +247,9 @@ const s = StyleSheet.create({
   favRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 },
   favText: { fontSize: 13 },
   review: { fontSize: 16, lineHeight: 24, marginTop: 10 },
+  likeCommentRow: { flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12, marginTop: 20 },
+  likeBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, paddingRight: 4 },
+  likeCount: { fontSize: 14, fontWeight: '600' },
+  commentsToggle: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 8, borderWidth: StyleSheet.hairlineWidth },
+  commentsToggleText: { fontSize: 13, fontWeight: '500' },
 });

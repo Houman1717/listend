@@ -1,4 +1,6 @@
 import {
+  KeyboardAvoidingView,
+  Platform,
   StyleSheet,
   View,
   Text,
@@ -12,13 +14,13 @@ import { Image as ExpoImage } from 'expo-image';
 import { useRouter, useLocalSearchParams, Stack } from 'expo-router';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors, { VOLUME_EMPTY_DARK, VOLUME_EMPTY_LIGHT } from '@/constants/Colors';
 import VolumeBars from '@/components/VolumeBars';
 import { CompactRating } from '@/components/CompactRating';
 import { AverageVolume } from '@/components/AverageVolume';
-import { avatarColor } from '@/components/ReviewComments';
+import { avatarColor, CommentsSection } from '@/components/ReviewComments';
 import { SongReviewModal } from '@/components/SongReviewModal';
 import { SongListenHistoryModal } from '@/components/SongListenHistoryModal';
 import { SongReviewDetailModal, type SongReviewEntry } from '@/components/SongReviewDetailModal';
@@ -27,10 +29,15 @@ import { SendAlbumSheet } from '@/components/SendAlbumSheet';
 import { useAuth } from '@/context/AuthContext';
 import { useSongReviews } from '@/context/SongReviewsContext';
 import { handleOrName } from '@/lib/userHandle';
+import { navigateToProfile } from '@/lib/navigateToProfile';
+import { songReviewTargetId } from '@/lib/reviewTargets';
+import { useReviewEngagement, type ReviewEngagement } from '@/hooks/useReviewEngagement';
+import { useAndroidKeyboardHeight } from '@/hooks/useAndroidKeyboardHeight';
 import { supabase } from '@/lib/supabase';
 import {
   fetchCommunitySongReviews,
   fetchSongCommunityRatings,
+  songKey,
   withOwnRating,
   type CommunitySongReview,
   type SongMeta,
@@ -43,15 +50,24 @@ const ACCENT = '#D4A017';
 const REVIEWS_PREVIEW = 3;
 
 type ReviewTab  = 'all' | 'friends';
-type ReviewSort = 'newest' | 'rating';
+type ReviewSort = 'popular' | 'newest' | 'rating';
+const SORT_LABELS: Record<ReviewSort, string> = { popular: 'Most Popular', newest: 'Newest', rating: 'Top Rated' };
+
+/** Likes/comments key for one person's review of this song (lib/reviewTargets). */
+function reviewTarget(r: { userId: string; title: string; artist: string }): string {
+  return songReviewTargetId(r.userId, songKey(r.title, r.artist));
+}
 
 function ReviewListGap() {
   return <View style={{ height: 12 }} />;
 }
 
-/** One review card — the album page's review card, minus likes/comments
- *  (song reviews don't have those yet). Narrow in the row, full width in the list. */
-function SongReviewTile({ review, onPress, fullWidth = false, isDark, textColor, dateColor, borderColor }: {
+/** One review card — the album page's review card. Narrow in the row, full
+ *  width in the See More list, where the comment count opens the thread inline. */
+function SongReviewTile({
+  review, onPress, fullWidth = false, isDark, textColor, dateColor, borderColor,
+  engagement, canLike, onCommentPress, commentsExpanded = false, onUsernamePress, colors,
+}: {
   review: CommunitySongReview;
   onPress: () => void;
   fullWidth?: boolean;
@@ -59,17 +75,23 @@ function SongReviewTile({ review, onPress, fullWidth = false, isDark, textColor,
   textColor: string;
   dateColor: string;
   borderColor: string;
+  engagement: ReviewEngagement;
+  /** False for signed-out viewers (and your own review). */
+  canLike: boolean;
+  onCommentPress: () => void;
+  commentsExpanded?: boolean;
+  onUsernamePress?: (username: string) => void;
+  colors: { text: string; subtext: string; background: string };
 }) {
   const handle = handleOrName(review.username, review.displayName, review.userId);
+  const target = reviewTarget(review);
+  const likes  = engagement.likeState(target);
+  const commentCount = engagement.commentCount(target);
+  const iconColor = isDark ? '#7a5535' : '#a07850';
   return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [
-        s.tile,
-        { backgroundColor: isDark ? '#2e2018' : '#fff', borderColor },
-        fullWidth && { width: '100%' },
-        pressed && { opacity: 0.75 },
-      ]}>
+    <View style={[s.tile, { backgroundColor: isDark ? '#2e2018' : '#fff', borderColor }, fullWidth && { width: '100%' }]}>
+    {/* Only the review itself opens it — not the footer buttons or the comment thread. */}
+    <Pressable onPress={onPress} style={({ pressed }) => [s.tileBody, pressed && { opacity: 0.75 }]}>
       <View style={s.tileHead}>
         {review.avatarUrl ? (
           <ExpoImage source={{ uri: review.avatarUrl }} style={s.avatar} contentFit="cover" cachePolicy="disk" />
@@ -87,8 +109,46 @@ function SongReviewTile({ review, onPress, fullWidth = false, isDark, textColor,
         </View>
       </View>
       <Text style={[s.tileText, { color: textColor }]} numberOfLines={fullWidth ? 0 : 3}>"{review.review}"</Text>
-      <Text style={[s.reviewDate, { color: dateColor }]}>{formatDate(review.listenedAt)}</Text>
     </Pressable>
+
+      {/* Footer: date | comments | like — as on the album page's cards */}
+      <View style={s.tileFooter}>
+        <Text style={[s.reviewDate, { color: dateColor }]}>{formatDate(review.listenedAt)}</Text>
+        <View style={s.tileFooterRight}>
+          {commentCount > 0 || fullWidth ? (
+            <Pressable onPress={onCommentPress} hitSlop={8} style={s.tileCountBtn} accessibilityLabel="Comments">
+              <FontAwesome name="comment-o" size={11} color={commentsExpanded ? ACCENT : iconColor} />
+              <Text style={[s.tileCountText, { color: commentsExpanded ? ACCENT : iconColor }]}>{commentCount}</Text>
+            </Pressable>
+          ) : null}
+          {canLike ? (
+            <Pressable
+              onPress={() => engagement.toggleLike(target)}
+              hitSlop={8}
+              style={s.tileCountBtn}
+              accessibilityLabel={likes.liked ? 'Unlike review' : 'Like review'}>
+              <FontAwesome name={likes.liked ? 'heart' : 'heart-o'} size={12} color={likes.liked ? ACCENT : iconColor} />
+              <Text style={[s.tileCountText, { color: likes.liked ? ACCENT : iconColor }]}>{likes.count}</Text>
+            </Pressable>
+          ) : likes.count > 0 ? (
+            <View style={s.tileCountBtn}>
+              <FontAwesome name="heart" size={12} color={iconColor} />
+              <Text style={[s.tileCountText, { color: iconColor }]}>{likes.count}</Text>
+            </View>
+          ) : null}
+        </View>
+      </View>
+
+      {commentsExpanded && fullWidth && (
+        <CommentsSection
+          comments={engagement.comments(target)}
+          isDark={isDark}
+          colors={colors}
+          onAddComment={(body, parentId, u, rtu, av, h) => engagement.addComment(target, body, parentId, u, rtu, av, h)}
+          onUsernamePress={onUsernamePress}
+        />
+      )}
+    </View>
   );
 }
 
@@ -116,6 +176,11 @@ export default function SongDetailScreen() {
     albumId?: string; albumTitle?: string; releaseDate?: string; durationMs?: string;
     /** '1' opens your rating editor straight away (Edit on a review card). */
     edit?: string;
+    /** A like/comment notification: open this person's review… */
+    reviewUser?: string;
+    /** …with its comments showing ('1'), scrolled to this comment. */
+    openComments?: string;
+    highlightCommentId?: string;
   }>();
   const { user } = useAuth();
   const { getSongReview } = useSongReviews();
@@ -133,9 +198,12 @@ export default function SongDetailScreen() {
   const [addingToPlaylist, setAddingToPlaylist] = useState(false);
   const [sending, setSending] = useState(false);
   const [openEntry, setOpenEntry] = useState<SongReviewEntry | null>(null);
+  // Set when a notification opened the review — comments open, comment highlighted.
+  const [entryComments, setEntryComments] = useState<{ open: boolean; highlight?: string }>({ open: false });
+  const [expandedCommentsId, setExpandedCommentsId] = useState<string | null>(null);
   const [showAllReviews, setShowAllReviews] = useState(false);
   const [reviewTab, setReviewTab] = useState<ReviewTab>('all');
-  const [reviewSort, setReviewSort] = useState<ReviewSort>('newest');
+  const [reviewSort, setReviewSort] = useState<ReviewSort>('popular');
   const [refreshTick, setRefreshTick] = useState(0);
   const [me, setMe] = useState<{ username?: string; displayName?: string; avatarUrl?: string | null } | null>(null);
 
@@ -220,27 +288,98 @@ export default function SongDetailScreen() {
     });
   }, [user?.id]);
 
+  const ownEntry: SongReviewEntry | null = useMemo(() => mine && user ? {
+    userId: user.id, username: me?.username, displayName: me?.displayName, avatarUrl: me?.avatarUrl,
+    rating: mine.rating, review: mine.review, isFavorite: mine.isFavorite, listenedAt: mine.listenedAt,
+  } : null, [mine, user?.id, me]);
+
+  // Likes + comment counts for every review card, and your own review.
+  const ownTarget = mine && user ? songReviewTargetId(user.id, songKey(mine.title, mine.artist)) : null;
+  const engagementIds = useMemo(() => {
+    const ids = (reviews ?? []).map(reviewTarget);
+    if (ownTarget && mine?.review) ids.push(ownTarget);
+    return ids;
+  }, [reviews, ownTarget, mine?.review]);
+  const engagement = useReviewEngagement(engagementIds);
+  const keyboardHeight = useAndroidKeyboardHeight();
+
+  // A notification for one review: open it once the reviews have loaded.
+  const deepLinkDone = useRef(false);
+  // A link into this screen while it's showing reuses it with new params —
+  // drop the review that was open for the previous song / notification.
+  useEffect(() => {
+    deepLinkDone.current = false;
+    setOpenEntry(null);
+    setEntryComments({ open: false });
+    setExpandedCommentsId(null);
+  }, [params.id, params.reviewUser, params.highlightCommentId]);
+  // …and the previous song's reviews, so a notification can't match one of them.
+  const shownSongId = useRef(params.id);
+  useEffect(() => {
+    if (shownSongId.current === params.id) return;
+    shownSongId.current = params.id;
+    setReviews(null);
+    setOthers([]);
+  }, [params.id]);
+  useEffect(() => {
+    if (deepLinkDone.current || !params.reviewUser) return;
+    const fromNotif = { open: params.openComments === '1', highlight: params.highlightCommentId || undefined };
+    if (params.reviewUser === user?.id) {
+      if (!ownEntry) return;
+      deepLinkDone.current = true;
+      setEntryComments(fromNotif);
+      setOpenEntry(ownEntry);
+      return;
+    }
+    if (reviews === null) return;
+    deepLinkDone.current = true;
+    const hit = others.find(r => r.userId === params.reviewUser);
+    if (hit) { setEntryComments(fromNotif); setOpenEntry(hit); }
+  }, [params.reviewUser, reviews, others, user?.id, ownEntry]);
+
   const community = withOwnRating(stats, mine?.rating);
   const friends   = others.filter(r => friendIds.has(r.userId));
-  // The See More list — reviews arrive newest first.
+  // The See More list — reviews arrive newest first. Most Popular is sorted
+  // once, when the list opens or the sort changes, so liking a card doesn't
+  // make it jump under your finger.
   const listReviews = useMemo(() => {
     const base = (reviews ?? []).filter(r => reviewTab === 'all' || friendIds.has(r.userId));
-    return reviewSort === 'rating'
-      ? [...base].sort((a, b) => b.rating - a.rating || +new Date(b.listenedAt) - +new Date(a.listenedAt))
-      : base;
-  }, [reviews, reviewTab, reviewSort, friendIds]);
-  const closeAllReviews = () => { setShowAllReviews(false); setReviewTab('all'); setReviewSort('newest'); };
+    if (reviewSort === 'rating') {
+      return [...base].sort((a, b) => b.rating - a.rating || +new Date(b.listenedAt) - +new Date(a.listenedAt));
+    }
+    if (reviewSort === 'popular') {
+      const score = (r: CommunitySongReview) => {
+        const t = reviewTarget(r);
+        return engagement.likeState(t).count + engagement.commentCount(t);
+      };
+      return [...base].sort((a, b) => score(b) - score(a));  // stable: ties stay newest first
+    }
+    return base;
+  }, [reviews, reviewTab, reviewSort, friendIds, showAllReviews]);
+  const closeAllReviews = () => { setShowAllReviews(false); setReviewTab('all'); setReviewSort('popular'); setExpandedCommentsId(null); };
+  const toggleListComments = (target: string) => {
+    setExpandedCommentsId(prev => {
+      if (prev === target) return null;
+      engagement.loadComments(target);
+      return target;
+    });
+  };
+  const openReview = (entry: SongReviewEntry, comments = false) => {
+    setEntryComments({ open: comments });
+    setOpenEntry(entry);
+  };
+  // Leaving for a profile closes the modals first (router pushes don't land from inside a Modal).
+  const goToUsername = (username: string) => {
+    setOpenEntry(null);
+    closeAllReviews();
+    navigateToProfile(username, router);
+  };
   const inactive  = isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT;
   const sectionBg = isDark ? '#1c1410' : '#f5f5f5';
   const border    = isDark ? '#2a1e14' : '#e8e8e8';
   const muted     = isDark ? '#7a5535' : '#a07850';
 
   const year = releaseDate.slice(0, 4);
-
-  const ownEntry: SongReviewEntry | null = useMemo(() => mine && user ? {
-    userId: user.id, username: me?.username, displayName: me?.displayName, avatarUrl: me?.avatarUrl,
-    rating: mine.rating, review: mine.review, isFavorite: mine.isFavorite, listenedAt: mine.listenedAt,
-  } : null, [mine, user?.id, me]);
 
   // One review, opened from the page or from the See More list. Leaving for a
   // profile closes the list first (router pushes don't land from inside a Modal).
@@ -250,8 +389,12 @@ export default function SongDetailScreen() {
       entry={openEntry}
       isDark={isDark}
       colors={colors}
-      onClose={() => setOpenEntry(null)}
+      onClose={() => { setOpenEntry(null); setEntryComments({ open: false }); }}
       onUserPress={(userId) => { setOpenEntry(null); closeAllReviews(); router.push({ pathname: '/user-profile', params: { userId } }); }}
+      onUsernamePress={goToUsername}
+      engagement={engagement}
+      openComments={entryComments.open}
+      highlightCommentId={entryComments.highlight}
       onEdit={() => { setOpenEntry(null); closeAllReviews(); setEditing(true); }}
     />
   );
@@ -350,8 +493,19 @@ export default function SongDetailScreen() {
                 </Pressable>
               </View>
               {mine.review ? (
-                <Pressable onPress={() => ownEntry && setOpenEntry(ownEntry)} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+                <Pressable onPress={() => ownEntry && openReview(ownEntry)} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
                   <Text style={[s.yourReviewText, { color: colors.text }]} numberOfLines={3}>"{mine.review}"</Text>
+                </Pressable>
+              ) : null}
+              {mine.review && ownTarget && (engagement.likeState(ownTarget).count > 0 || engagement.commentCount(ownTarget) > 0) ? (
+                <Pressable
+                  onPress={() => ownEntry && openReview(ownEntry, true)}
+                  hitSlop={6}
+                  style={({ pressed }) => [s.yourEngagement, { opacity: pressed ? 0.6 : 1 }]}>
+                  <FontAwesome name="heart" size={12} color={muted} />
+                  <Text style={[s.tileCountText, { color: muted }]}>{engagement.likeState(ownTarget).count}</Text>
+                  <FontAwesome name="comment-o" size={12} color={muted} style={{ marginLeft: 8 }} />
+                  <Text style={[s.tileCountText, { color: muted }]}>{engagement.commentCount(ownTarget)}</Text>
                 </Pressable>
               ) : null}
               {!!mine.reListenCount && (
@@ -416,7 +570,11 @@ export default function SongDetailScreen() {
                 <SongReviewTile
                   key={r.userId}
                   review={r}
-                  onPress={() => setOpenEntry(r)}
+                  onPress={() => openReview(r)}
+                  onCommentPress={() => openReview(r, true)}
+                  engagement={engagement}
+                  canLike={!!user}
+                  colors={colors}
                   isDark={isDark}
                   textColor={isDark ? '#a07850' : '#4a3020'}
                   dateColor={colors.subtext}
@@ -446,7 +604,7 @@ export default function SongDetailScreen() {
                   return (
                     <Pressable
                       key={f.userId}
-                      onPress={() => setOpenEntry(f)}
+                      onPress={() => openReview(f)}
                       style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1, alignItems: 'center', gap: 6 })}>
                       <View style={{ position: 'relative' }}>
                         <View style={[s.friendAvatar, { backgroundColor: avatarColor(f.username || f.userId) }]}>
@@ -508,7 +666,9 @@ export default function SongDetailScreen() {
 
       {/* ── All reviews (See More) — same layout as the album page's ──── */}
       <Modal visible={showAllReviews} animationType="slide" onRequestClose={closeAllReviews}>
-        <View style={{ flex: 1, backgroundColor: colors.background }}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={{ flex: 1, backgroundColor: colors.background, paddingBottom: keyboardHeight }}>
           <View style={[s.allHeader, { borderBottomColor: border }]}>
             <Text style={[s.allTitle, { color: colors.text }]}>Reviews</Text>
             <Pressable onPress={closeAllReviews} hitSlop={12} style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}>
@@ -529,14 +689,14 @@ export default function SongDetailScreen() {
           </View>
 
           <View style={[s.sortRow, { borderBottomColor: border }]}>
-            {(['newest', 'rating'] as ReviewSort[]).map(sort => {
+            {(['popular', 'newest', 'rating'] as ReviewSort[]).map(sort => {
               const active = reviewSort === sort;
               return (
                 <Pressable
                   key={sort}
                   onPress={() => setReviewSort(sort)}
                   style={[s.sortChip, active ? { backgroundColor: ACCENT } : { borderColor: isDark ? '#3a2818' : '#ddd', borderWidth: 1 }]}>
-                  <Text style={[s.sortText, { color: active ? '#fff' : colors.subtext }]}>{sort === 'newest' ? 'Newest' : 'Top Rated'}</Text>
+                  <Text style={[s.sortText, { color: active ? '#fff' : colors.subtext }]}>{SORT_LABELS[sort]}</Text>
                 </Pressable>
               );
             })}
@@ -545,7 +705,9 @@ export default function SongDetailScreen() {
           {/* Virtualised so a song with hundreds of reviews opens instantly. */}
           <FlatList
             data={listReviews}
+            extraData={[engagement, expandedCommentsId]}
             keyExtractor={r => r.userId}
+            keyboardShouldPersistTaps="handled"
             initialNumToRender={6}
             maxToRenderPerBatch={8}
             windowSize={9}
@@ -560,7 +722,13 @@ export default function SongDetailScreen() {
             renderItem={({ item }) => (
               <SongReviewTile
                 review={item}
-                onPress={() => setOpenEntry(item)}
+                onPress={() => openReview(item)}
+                onCommentPress={() => toggleListComments(reviewTarget(item))}
+                commentsExpanded={expandedCommentsId === reviewTarget(item)}
+                onUsernamePress={goToUsername}
+                engagement={engagement}
+                canLike={!!user}
+                colors={colors}
                 fullWidth
                 isDark={isDark}
                 textColor={isDark ? '#a07850' : '#4a3020'}
@@ -569,7 +737,7 @@ export default function SongDetailScreen() {
               />
             )}
           />
-        </View>
+        </KeyboardAvoidingView>
         {/* Rendered inside the list so it opens on top of it. */}
         {showAllReviews && detailModal}
       </Modal>
@@ -630,6 +798,12 @@ const s = StyleSheet.create({
   tile: { width: 210, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, padding: 12, gap: 8 },
   tileHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   tileText: { fontSize: 13, lineHeight: 19 },
+  tileBody: { gap: 8, flexGrow: 1 },
+  tileFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  tileFooterRight: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  tileCountBtn: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  tileCountText: { fontSize: 12, fontWeight: '600' },
+  yourEngagement: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' },
   seeMoreTile: { width: 90, justifyContent: 'center', alignItems: 'center', gap: 8 },
   seeMoreText: { fontSize: 12, fontWeight: '600', textAlign: 'center', lineHeight: 17 },
 

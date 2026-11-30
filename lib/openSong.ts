@@ -12,7 +12,17 @@ export type OpenSongParams = {
   durationMs?:  number;
 };
 
-export function openSongPage(router: { push: (href: any) => void }, song: OpenSongParams, opts?: { edit?: boolean }) {
+export function openSongPage(
+  router: { push: (href: any) => void },
+  song: OpenSongParams,
+  opts?: {
+    edit?: boolean;
+    /** Open this person's review once the page loads (a like/comment notification). */
+    reviewUser?: string;
+    openComments?: boolean;
+    highlightCommentId?: string;
+  },
+) {
   if (!song.id) return;
   router.push({
     pathname: '/song-detail',
@@ -26,6 +36,9 @@ export function openSongPage(router: { push: (href: any) => void }, song: OpenSo
       releaseDate: song.releaseDate ?? '',
       durationMs:  song.durationMs ? String(song.durationMs) : '',
       ...(opts?.edit ? { edit: '1' } : {}),
+      ...(opts?.reviewUser ? { reviewUser: opts.reviewUser } : {}),
+      ...(opts?.openComments ? { openComments: '1' } : {}),
+      ...(opts?.highlightCommentId ? { highlightCommentId: opts.highlightCommentId } : {}),
     },
   });
 }
