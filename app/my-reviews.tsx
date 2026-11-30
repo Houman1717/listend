@@ -25,13 +25,13 @@ import { useAlbums, LoggedAlbum } from '@/context/AlbumsContext';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { handleOrName } from '@/lib/userHandle';
-import { parseReviewTargetId } from '@/lib/reviewTargets';
+import { parseReviewTargetId, parseSongReviewTargetId } from '@/lib/reviewTargets';
 import { SortBar, SortSheet, applySort, SortKey, COMMUNITY_SORTS, DURATION_SORTS } from '@/components/SortSheet';
 import { primaryGenre } from '@/lib/genres';
 import { useLibraryFilters } from '@/hooks/useLibraryFilters';
 import { fetchCommunityStats, communityStatsKey, CommunityStats } from '@/lib/communityStats';
 import { fetchAlbumDurations } from '@/lib/albumDurations';
-import { fetchAllRows } from '@/lib/supabaseQuery';
+import { fetchAllRows, fetchAllRowsIn } from '@/lib/supabaseQuery';
 import { ReviewComment, CommentsSection, avatarColor } from '@/components/ReviewComments';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAndroidKeyboardHeight } from '@/hooks/useAndroidKeyboardHeight';
@@ -42,7 +42,14 @@ import { ProBadge } from '@/components/ProBadge';
 import { ReviewTrackRatings } from '@/components/ReviewTrackRatings';
 import { SongReviewsTab } from '@/components/SongReviewsTab';
 import { SongReviewCard } from '@/components/SongReviewCard';
-import type { SongReview } from '@/lib/songReviews';
+import {
+  SONG_REVIEW_COLUMNS,
+  SONG_RE_LISTEN_COLUMNS,
+  applySongReListens,
+  rowToSongReListen,
+  rowToSongReview,
+  type SongReview,
+} from '@/lib/songReviews';
 import { ShareCardSheet } from '@/components/share/ShareCardSheet';
 import { ReviewCard as ReviewShareCard, reviewCardImages, useOwnCardColors } from '@/components/share/ShareCards';
 import { ShareIcon } from '@/components/share/ShareIcon';
@@ -66,7 +73,57 @@ function VolumeBadge({ rating, isDark, tint = '#D4A017' }: { rating: number; isD
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 type LikeState    = { liked: boolean; count: number };
-type LikedReview  = LoggedAlbum & { ownerId: string; username: string; handle: string; isPro?: boolean; avatarUrl?: string | null; likedAt: string; targetId: string };
+type LikedReview  = LoggedAlbum & {
+  ownerId: string; username: string; handle: string; isPro?: boolean; avatarUrl?: string | null; likedAt: string; targetId: string;
+  /** Set for a liked song review — the row then shows the song, and opens its song review card. */
+  song?: SongReview;
+};
+
+// ─── Liked song reviews ───────────────────────────────────────────────────────
+
+type LikedSongTarget = { ownerId: string; songKey: string; likedAt: string; targetId: string };
+
+/**
+ * The reviews behind liked song-review targets: each owner's latest log of
+ * that song (any version) with their re-listens folded in, the same take the
+ * Song page shows. Targets whose review is gone or now has no text are left out.
+ */
+async function fetchLikedSongReviews(likes: LikedSongTarget[]): Promise<{ like: LikedSongTarget; review: SongReview }[]> {
+  if (likes.length === 0) return [];
+  const byOwner = new Map<string, LikedSongTarget[]>();
+  for (const l of likes) byOwner.set(l.ownerId, [...(byOwner.get(l.ownerId) ?? []), l]);
+  const out: { like: LikedSongTarget; review: SongReview }[] = [];
+  await Promise.all([...byOwner.entries()].map(async ([ownerId, targets]) => {
+    const keys = [...new Set(targets.map(t => t.songKey))];
+    const [rows, rlRows] = await Promise.all([
+      fetchAllRowsIn<any>(keys, (chunk, from, to) => supabase
+        .from('song_reviews')
+        .select(`song_key, ${SONG_REVIEW_COLUMNS}`)
+        .eq('user_id', ownerId)
+        .in('song_key', chunk)
+        .order('listened_at', { ascending: false })
+        .range(from, to), 5),
+      fetchAllRowsIn<any>(keys, (chunk, from, to) => supabase
+        .from('song_re_listens')
+        .select(SONG_RE_LISTEN_COLUMNS)
+        .eq('user_id', ownerId)
+        .in('song_key', chunk)
+        .range(from, to), 5),
+    ]);
+    if (!rows) return;
+    const reListens = (rlRows ?? []).map(rowToSongReListen);
+    // Newest first, so the first row per key is their latest version.
+    const latest = new Map<string, any>();
+    for (const r of rows) if (!latest.has(r.song_key)) latest.set(r.song_key, r);
+    for (const t of targets) {
+      const row = latest.get(t.songKey);
+      if (!row) continue;
+      const [review] = applySongReListens([rowToSongReview(row)], reListens.filter(r => r.songKey === t.songKey));
+      if (review.review) out.push({ like: t, review });
+    }
+  }));
+  return out;
+}
 
 // ─── Review row ───────────────────────────────────────────────────────────────
 
@@ -81,6 +138,7 @@ const ReviewRow = memo(function ReviewRow({
   byUsername,
   byHandle,
   byUserIsPro,
+  isSong = false,
 }: {
   album: LoggedAlbum;
   colors: ColorsShape;
@@ -92,6 +150,8 @@ const ReviewRow = memo(function ReviewRow({
   byUsername?: string;
   byHandle?: string;
   byUserIsPro?: boolean;
+  /** A song review (Liked tab): "Song" in place of the album year. */
+  isSong?: boolean;
 }) {
   return (
     <Pressable
@@ -112,7 +172,8 @@ const ReviewRow = memo(function ReviewRow({
           {album.title}
         </Text>
         <Text style={[s.artist, { color: colors.subtext }]} numberOfLines={1}>
-          {album.artist} · {album.year}
+          {isSong ? <FontAwesome name="music" size={10} color={colors.subtext} /> : null}
+          {isSong ? ` ${album.artist} · Song` : `${album.artist} · ${album.year}`}
         </Text>
         {byUsername ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -636,7 +697,14 @@ export default function MyReviewsScreen() {
           return t ? { ownerId: t.userId, albumId: t.spotifyId, likedAt: r.created_at as string, targetId: t.targetId } : null;
         })
         .filter((p): p is { ownerId: string; albumId: string; likedAt: string; targetId: string } => p !== null);
-      if (parsed.length === 0) {
+      // Song reviews: `song_{owner_uuid}_{encoded song key}` (lib/reviewTargets).
+      const songParsed = (likedRows as any[])
+        .map(r => {
+          const t = parseSongReviewTargetId(r.target_id as string);
+          return t ? { ownerId: t.userId, songKey: t.songKey, likedAt: r.created_at as string, targetId: t.targetId } : null;
+        })
+        .filter((p): p is { ownerId: string; songKey: string; likedAt: string; targetId: string } => p !== null);
+      if (parsed.length === 0 && songParsed.length === 0) {
         setLikedReviews([]);
         setLikedLikesMap(new Map());
         setLikedLoading(false);
@@ -649,7 +717,7 @@ export default function MyReviewsScreen() {
         byOwner.set(ownerId, [...(byOwner.get(ownerId) ?? []), albumId]);
       }
 
-      const ownerIds = [...byOwner.keys()];
+      const ownerIds = [...new Set([...byOwner.keys(), ...songParsed.map(p => p.ownerId)])];
       const { data: profiles } = await supabase
         .from('profiles')
         .select('id, username, display_name, is_pro, avatar_url')
@@ -719,6 +787,35 @@ export default function MyReviewsScreen() {
             targetId:   likedEntry?.targetId ?? `${ownerId}_${a.spotify_id}`,
           });
         }
+      }
+      // Liked song reviews. Separate from the albums above so a failure here
+      // only drops the songs, never the whole tab.
+      try {
+        const songs = await fetchLikedSongReviews(songParsed);
+        for (const { like, review } of songs) {
+          allReviews.push({
+            id:           like.targetId,
+            title:        review.title,
+            artist:       review.artist,
+            year:         0,
+            rating:       review.rating,
+            review:       review.review,
+            dateLogged:   review.lastListenedAt ?? review.listenedAt,
+            artworkUrl:   review.artworkUrl,
+            coverColor:   COVER_COLORS[allReviews.length % COVER_COLORS.length],
+            isRelistened: !!review.reListenCount,
+            ownerId:      like.ownerId,
+            username:     usernameById.get(like.ownerId) ?? '',
+            handle:       handleById.get(like.ownerId) ?? 'User',
+            isPro:        isProById.get(like.ownerId) ?? false,
+            avatarUrl:    avatarById.get(like.ownerId) ?? null,
+            likedAt:      like.likedAt,
+            targetId:     like.targetId,
+            song:         review,
+          } as LikedReview);
+        }
+      } catch (e) {
+        console.warn('[my-reviews] liked song reviews failed:', e);
       }
       allReviews.sort((a, b) => b.likedAt.localeCompare(a.likedAt));
 
@@ -949,6 +1046,27 @@ export default function MyReviewsScreen() {
     );
   }, [likesMap, ownerId, colors, isDark, viewingOther, handleToggleLike]);
 
+  // Song reviews open their own card (likes + comments live there); albums
+  // keep the album review modal.
+  const [likedSongCard, setLikedSongCard] = useState<LikedReview | null>(null);
+  const openLikedReview = useCallback((item: LikedReview) => {
+    if (item.song) setLikedSongCard(item); else setSelectedLiked(item);
+  }, []);
+  // The card likes/unlikes on its own — re-read that one review's likes after,
+  // without reloading the list (and losing the scroll position).
+  const closeLikedSongCard = useCallback(() => {
+    const item = likedSongCard;
+    setLikedSongCard(null);
+    if (!item || !user) return;
+    supabase.from('likes').select('user_id').eq('target_type', 'review').eq('target_id', item.targetId)
+      .then(({ data, error }) => {
+        if (error || !data) return;
+        const liked = data.some((l: any) => l.user_id === user.id);
+        setLikedLikesMap(prev => new Map(prev).set(item.targetId, { liked, count: data.length }));
+        if (!liked && !viewingOther) setLikedReviews(prev => prev.filter(r => r.targetId !== item.targetId));
+      });
+  }, [likedSongCard, user, viewingOther]);
+
   const displayLikedReviews = useMemo(() => {
     const q = queryLiked.trim().toLowerCase();
     if (!q) return likedReviews;
@@ -958,7 +1076,8 @@ export default function MyReviewsScreen() {
   }, [likedReviews, queryLiked]);
 
   const renderLikedRow = useCallback(({ item }: { item: LikedReview }) => {
-    const likeState = likedLikesMap.get(`${item.ownerId}_${item.id}`) ?? { liked: false, count: 0 };
+    // By the real liked id — a re-listen's or a song's isn't `{owner}_{album}`.
+    const likeState = likedLikesMap.get(item.targetId) ?? { liked: false, count: 0 };
     return (
       <ReviewRow
         album={item}
@@ -967,13 +1086,14 @@ export default function MyReviewsScreen() {
         byUsername={item.username}
         byHandle={item.handle}
         byUserIsPro={item.isPro}
-        onPress={setSelectedLiked}
+        isSong={!!item.song}
+        onPress={openLikedReview}
         likeCount={likeState.count}
         isLiked={likeState.liked}
         onLike={!viewingOther ? handleUnlikeLikedReview : handleToggleLikedReviewLike}
       />
     );
-  }, [likedLikesMap, colors, isDark, viewingOther, handleUnlikeLikedReview, handleToggleLikedReviewLike]);
+  }, [likedLikesMap, colors, isDark, viewingOther, handleUnlikeLikedReview, handleToggleLikedReviewLike, openLikedReview]);
 
   const isDarkBorder = isDark ? '#2e2018' : '#e8e8e8';
 
@@ -1106,6 +1226,14 @@ export default function MyReviewsScreen() {
         colors={colors}
       />
 
+      <SongReviewCard
+        userId={likedSongCard?.ownerId}
+        review={likedSongCard?.song ?? null}
+        onClose={closeLikedSongCard}
+        isDark={isDark}
+        colors={colors}
+      />
+
       {/* ── Liked Reviews tab ────────────────────────────────────────────── */}
       {activeTab === 'liked' && searchOpenLiked && (
         <View style={[s.searchBar, { borderBottomColor: isDarkBorder }]}>
@@ -1192,7 +1320,7 @@ export default function MyReviewsScreen() {
 
       {selectedLiked && (() => {
         const targetId  = `${selectedLiked.ownerId}_${selectedLiked.id}`;
-        const likeState = likedLikesMap.get(targetId) ?? { liked: false, count: 0 };
+        const likeState = likedLikesMap.get(selectedLiked.targetId) ?? { liked: false, count: 0 };
         return (
           <ReviewDetailModal
             album={selectedLiked}
