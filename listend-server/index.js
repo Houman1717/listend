@@ -5636,6 +5636,7 @@ const TRACK_DURATION_FIXES = {
 const FORCED_RELEASE_TAB = {
   '269238587': 'albums',          // Ground Zero — Consume Red (1996): one 57-minute piece
   '6794932634': 'epsAndMixtapes', // HEAD ON COLLISION — Head On Collision: their only release, 3 tracks
+  '891864339': 'epsAndMixtapes',  // Mutiilation — Hail Satanas We Are the Black Legions (1994 demo, 3 tracks)
 };
 
 const fixTracklist = (id, tracks) => {
@@ -6500,6 +6501,26 @@ const ARTIST_ALBUM_OVERRIDES = {
       artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/81/a7/39/81a739ad-d568-85c6-a801-56421bab5758/4582239497661_cover.jpg/500x500bb.jpg',
       year: 1962, isSingle: false, isCompilation: false, trackCount: 17,
       url: 'https://music.apple.com/jp/album/baby-its-you/1763620272', type: 'album',
+    },
+  ],
+  '527745898': [ // Mutiilation — newer records Apple files under a second Mutiilation (1448488016)
+    {
+      id: '1448489583', title: 'The Lost Tapes',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/6d/6e/0c/6d6e0c76-d059-dff4-bd4d-ed305de25a58/cover.jpg/500x500bb.jpg',
+      year: 2018, isSingle: false, isCompilation: false, trackCount: 6,
+      url: 'https://music.apple.com/us/album/the-lost-tapes/1448489583', type: 'album',
+    },
+    {
+      id: '1731898355', title: 'Black Metal Cult',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/ff/fa/37/fffa37ef-ec0d-1d3b-7783-083907431d35/cover.jpg/500x500bb.jpg',
+      year: 2024, isSingle: false, isCompilation: false, trackCount: 6,
+      url: 'https://music.apple.com/us/album/black-metal-cult/1731898355', type: 'album',
+    },
+    {
+      id: '1842129883', title: 'Pandemonium of Egregores',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/d9/95/b0/d995b0d2-d98b-2011-9ab0-2af1ce14b74a/cover.jpg/500x500bb.jpg',
+      year: 2025, isSingle: false, isCompilation: false, trackCount: 5,
+      url: 'https://music.apple.com/us/album/pandemonium-of-egregores/1842129883', type: 'album',
     },
   ],
   '469647548': [ // Cro — not licensed for `us`
