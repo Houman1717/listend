@@ -386,7 +386,9 @@ export default function SongDetailScreen() {
   const detailModal = (
     <SongReviewDetailModal
       song={song}
-      entry={openEntry}
+      // Your own review reads live: a notification can open it before your
+      // profile has loaded, and a stored copy would keep "…" and a "?" avatar.
+      entry={openEntry && openEntry.userId === user?.id && ownEntry ? ownEntry : openEntry}
       isDark={isDark}
       colors={colors}
       onClose={() => { setOpenEntry(null); setEntryComments({ open: false }); }}
