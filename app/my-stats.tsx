@@ -28,6 +28,8 @@ import { MAIN_GENRES } from '@/lib/genres';
 import { loadChartLists } from '@/lib/chartLists';
 import { StatsMilestones } from '@/components/StatsMilestones';
 import { SongStatsCard } from '@/components/SongStatsCard';
+import { ArtistDepthCard } from '@/components/ArtistDepthCard';
+import { WriterStatsCard } from '@/components/WriterStatsCard';
 import { ReleaseYearChart } from '@/components/ReleaseYearChart';
 import { ReviewHero } from '@/components/ReviewHero';
 import { StatTile } from '@/components/StatTile';
@@ -645,7 +647,7 @@ export default function MyStatsScreen() {
     fetchAllRows<any>(
       (from, to) => supabase
         .from('user_albums')
-        .select('spotify_id, title, artist, artwork_url, rating, year, listened_at, duration_ms, genre_tags, re_listen_count, is_relistened')
+        .select('spotify_id, title, artist, artwork_url, rating, year, listened_at, duration_ms, genre_tags, re_listen_count, is_relistened, review')
         .eq('user_id', viewedUserId)
         .not('listened_at', 'is', null)
         .order('listened_at', { ascending: false })
@@ -667,6 +669,7 @@ export default function MyStatsScreen() {
           reListenCount: row.re_listen_count ?? 0,
           isRelistened:  row.is_relistened   ?? false,
           genreTags:     row.genre_tags   ?? [],
+          review:        row.review       ?? undefined,
         }));
         setOtherAlbums(albums);
         setOtherLoaded(true);
@@ -745,7 +748,7 @@ export default function MyStatsScreen() {
   const [myLikedArtists,     setMyLikedArtists]     = useState<{ artistId: string; name: string }[]>([]);
   const [friendReviewCount,  setFriendReviewCount]  = useState(0);
   const [artistImages,   setArtistImages]     = useState<Record<string, string>>({});
-  const [allReLists,     setAllReLists]       = useState<Map<string, { rating: number; listenedAt: string }[]>>(new Map());
+  const [allReLists,     setAllReLists]       = useState<Map<string, { rating: number; listenedAt: string; review?: string }[]>>(new Map());
 
   // A re-listen replaces the user's score; user_albums.rating stays frozen at
   // the first listen (the rating-evolution charts need that original). Attach
@@ -756,8 +759,19 @@ export default function MyStatsScreen() {
   const loggedAlbums = useMemo(() => loggedAlbumsRaw.map(a => {
     const lists = allReLists.get(a.id);
     if (!lists || lists.length === 0) return a;
-    const latestRated = [...lists].reverse().find(r => r.rating > 0);
-    return latestRated ? { ...a, lastRating: latestRated.rating } : a;
+    const reversed = [...lists].reverse();
+    const latestRated = reversed.find(r => r.rating > 0);
+    // Same for the review text: the Writing card counts the review the user
+    // actually shows today, which the Reviews screen reads as
+    // `lastReview ?? review`. Only overwrite when a re-listen really wrote
+    // one — own albums already arrive with lastReview from AlbumsContext.
+    const latestWritten = reversed.find(r => (r.review ?? '').trim().length > 0);
+    if (!latestRated && !latestWritten) return a;
+    return {
+      ...a,
+      ...(latestRated   ? { lastRating: latestRated.rating }   : null),
+      ...(latestWritten ? { lastReview: latestWritten.review } : null),
+    };
   }), [loggedAlbumsRaw, allReLists]);
   const [communityAvgs,  setCommunityAvgs]    = useState<Record<string, { avg: number; count: number }>>({});
   // Until the first answer, the "vs community" cards say so rather than
@@ -933,7 +947,7 @@ export default function MyStatsScreen() {
       const data = await fetchAllRows<any>(
         (from, to) => supabase
           .from('re_listens')
-          .select('spotify_id, rating, listened_at')
+          .select('spotify_id, rating, listened_at, review')
           .eq('user_id', uid)
           .order('listened_at', { ascending: true })
           .order('spotify_id')
@@ -941,10 +955,10 @@ export default function MyStatsScreen() {
         20,
       );
       if (data === null) return;
-      const map = new Map<string, { rating: number; listenedAt: string }[]>();
+      const map = new Map<string, { rating: number; listenedAt: string; review?: string }[]>();
       for (const r of data ?? []) {
         if (!map.has(r.spotify_id)) map.set(r.spotify_id, []);
-        map.get(r.spotify_id)!.push({ rating: r.rating ?? 0, listenedAt: r.listened_at ?? '' });
+        map.get(r.spotify_id)!.push({ rating: r.rating ?? 0, listenedAt: r.listened_at ?? '', review: r.review ?? undefined });
       }
       setAllReLists(map);
     };
@@ -1688,6 +1702,8 @@ export default function MyStatsScreen() {
       { icon: 'line-chart', label: 'Growers & Faders',     sub: 'Albums your re-listens changed your mind about' },
       { icon: 'star',       label: 'Most Listend Artists', sub: 'Your most-played artists of all time' },
       { icon: 'flag',       label: 'Milestones',           sub: 'Your 1st, 50th, 100th album and when you logged it' },
+      { icon: 'trophy',     label: 'Artist Depth',         sub: 'How much of a favourite’s discography you’ve actually logged' },
+      { icon: 'pencil',     label: 'Writing',              sub: 'Reviews, words written and the ones other people liked most' },
       { icon: 'random',     label: 'Flip a Record',        sub: 'How often you log your flips, and the new artists they found you' },
     ];
 
@@ -2313,6 +2329,18 @@ export default function MyStatsScreen() {
           </View>
         )}
 
+        {/* ── Artist Depth: how much of a favourite's catalogue is logged ── */}
+        <ArtistDepthCard
+          userId={viewedUserId}
+          albums={loggedAlbums}
+          colors={colors}
+          artistImages={artistImages}
+          onArtistPress={(artist, imageUrl) => router.push({
+            pathname: '/artist-detail',
+            params: { name: artist, artworkUrl: imageUrl ?? artistImages[artist] ?? '' },
+          } as any)}
+        />
+
         {/* ── Genres: a donut for the mix, volume meters for ratings ───────── */}
         <GenresCard
           albums={loggedAlbums}
@@ -2408,6 +2436,14 @@ export default function MyStatsScreen() {
             )}
           </View>
         )}
+
+        {/* ── Writing: the reviews, not the listening ─────────────────────── */}
+        <WriterStatsCard
+          userId={viewedUserId}
+          albums={loggedAlbums}
+          colors={colors}
+          onAlbumPress={handleAlbumPress}
+        />
 
         {/* ── Flip a Record: follow-through, streaks, where it took you ──── */}
         <FlipStatsCard
