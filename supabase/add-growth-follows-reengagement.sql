@@ -15,8 +15,11 @@ CREATE INDEX IF NOT EXISTS user_albums_user_created_idx ON user_albums (user_id,
 
 -- ── suggested_follows ────────────────────────────────────────────────────────
 -- Public, recently active accounts the caller doesn't already follow, ranked
--- by albums in common first and popularity second, so a brand-new account
--- with nothing logged still gets the most-followed active reviewers.
+-- by albums in common, then followers and how many albums they've logged, so a
+-- brand-new account with nothing logged still gets the most-followed, most
+-- prolific active reviewers. Accounts without a profile picture are left out
+-- (a row of grey placeholders doesn't make anyone want to follow).
+-- Updated 2026-12-02: avatar required, log volume added to the score.
 
 CREATE OR REPLACE FUNCTION public.suggested_follows(p_limit int DEFAULT 20)
 RETURNS TABLE (
@@ -52,12 +55,13 @@ BEGIN
   ),
   scored AS (
     SELECT p.id, p.username, p.display_name, p.avatar_url, COALESCE(p.is_pro, false) AS is_pro,
-           COALESCE(s.n, 0) AS shared_count, COALESCE(f.n, 0) AS followers, a.last_log,
+           COALESCE(s.n, 0) AS shared_count, COALESCE(f.n, 0) AS followers, a.last_log, a.logs,
            -- overlap relative to both library sizes, so 1,000-album accounts
            -- don't win just by having logged everything
            ( 40.0 * COALESCE(s.n, 0) / sqrt(GREATEST(my.n, 1)::numeric * a.logs)
            + ln(1 + COALESCE(f.n, 0)) * 1.5
-           + CASE WHEN p.avatar_url IS NOT NULL AND p.avatar_url <> '' THEN 1 ELSE 0 END
+           -- big libraries rank higher: 5 logs ≈ 2.2, 100 ≈ 5.5, 1,000 ≈ 8.3
+           + ln(1 + a.logs) * 1.2
            + CASE WHEN a.last_log > now() - interval '7 days' THEN 1 ELSE 0 END
            + random() * 0.5                -- small shuffle so refreshes vary
            ) AS score,
@@ -73,6 +77,7 @@ BEGIN
     WHERE p.id <> me
       AND NOT COALESCE(p.is_private, false)
       AND p.username IS NOT NULL
+      AND COALESCE(p.avatar_url, '') <> ''
       AND p.username NOT LIKE ('%\_' || right(replace(p.id::text, '-', ''), 12))
       AND NOT EXISTS (SELECT 1 FROM follows x WHERE x.follower_id = me AND x.following_id = p.id)
       AND NOT EXISTS (SELECT 1 FROM follow_requests r WHERE r.requester_id = me AND r.target_id = p.id)
@@ -93,6 +98,7 @@ BEGIN
   )
   SELECT r.id, r.username, r.display_name, r.avatar_url, r.is_pro, r.shared_count, r.followers,
          CASE WHEN r.shared_count >= 3 THEN r.shared_count || ' albums in common'
+              WHEN r.logs >= 100       THEN r.logs || ' albums logged'
               WHEN r.followers >= 10   THEN 'Popular on Listend'
               -- only claim "this week" when it's true; the pool goes back 30 days
               WHEN r.last_log > now() - interval '7 days' THEN 'Active this week'
