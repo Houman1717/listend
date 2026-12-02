@@ -24,6 +24,8 @@ import { ReviewHero } from '@/components/ReviewHero';
 import { StatTile } from '@/components/StatTile';
 import { ActivityChart, bestCover, peakIndexes, type ActivityBucket } from '@/components/ActivityChart';
 import { SongStatsCard } from '@/components/SongStatsCard';
+import { WriterStatsCard } from '@/components/WriterStatsCard';
+import { hasReview } from '@/lib/albumReview';
 import { GenresCard } from '@/components/GenresCard';
 import { RatingChart } from '@/components/RatingChart';
 import { openSongPage } from '@/lib/openSong';
@@ -69,7 +71,9 @@ function computeYearStats(albums: LoggedAlbum[]) {
     : '—';
   const totalMs = albums.reduce((s, a) => s + (a.durationMs ?? 0), 0);
   const hours = totalMs > 0 ? Math.round(totalMs / 3_600_000) : 0;
-  const reviewCount = albums.filter(a => a.review && a.review.trim().length > 0).length;
+  // `lastReview ?? review` — the Reviews screen and the Writing card both read
+  // it this way, so an album whose only review came from a re-listen counts.
+  const reviewCount = albums.filter(a => hasReview(a)).length;
 
   // Monthly counts
   const monthlyCounts: number[] = Array(12).fill(0);
@@ -694,7 +698,7 @@ export default function YearInReviewScreen() {
                   <StatTile icon="users" value={new Set(yearAlbums.map(a => a.artist)).size || '—'} label="Artists"
                     tint={tint} textColor={txt} subtextColor={sub} bg={cardBg} border={cardBorder} />
                   <StatTile icon="pencil" value={stats.reviewCount || '—'} label="Reviews"
-                    onPress={stats.reviewCount > 0 ? () => setModal({ title: `${selectedYear} Reviews`, albums: yearAlbums.filter(a => a.review && a.review.trim().length > 0) }) : undefined}
+                    onPress={stats.reviewCount > 0 ? () => setModal({ title: `${selectedYear} Reviews`, albums: yearAlbums.filter(hasReview) }) : undefined}
                     tint={tint} textColor={txt} subtextColor={sub} bg={cardBg} border={cardBorder} />
                 </View>
 
@@ -718,7 +722,7 @@ export default function YearInReviewScreen() {
                   colors={{ background: colors.background, text: txt, subtext: sub }}
                   albums={yearAlbums}
                   title="Your full year is inside"
-                  sub="Monthly activity, highest rated, decades, milestones, top artists, top genres and songs.">
+                  sub="Monthly activity, highest rated, decades, milestones, top artists, top genres, your writing and songs.">
 
                 {/* ── Monthly Activity ── */}
                 <View style={[st.card, { backgroundColor: cardBg, borderColor: cardBorder }]}>
@@ -1105,6 +1109,17 @@ export default function YearInReviewScreen() {
                     colors={{ tint, text: txt, subtext: sub, muted, cardBg, cardBorder, toggleBg: cardBorder }}
                   />
                 )}
+
+                {/* ── Writing: what the year's reviews actually say ── */}
+                <WriterStatsCard
+                  userId={viewedUserId}
+                  albums={loggedAlbums}
+                  colors={colors}
+                  within={d => d.getFullYear() === selectedYear}
+                  period={`in ${selectedYear}`}
+                  minReviews={3}
+                  onAlbumPress={goToAlbum}
+                />
 
                 {/* ── Songs logged in this period ── */}
                 <SongStatsCard

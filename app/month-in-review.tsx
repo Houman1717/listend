@@ -23,6 +23,8 @@ import { ReviewHero } from '@/components/ReviewHero';
 import { StatTile } from '@/components/StatTile';
 import { ActivityChart, peakIndexes, type ActivityBucket } from '@/components/ActivityChart';
 import { SongStatsCard } from '@/components/SongStatsCard';
+import { WriterStatsCard } from '@/components/WriterStatsCard';
+import { hasReview } from '@/lib/albumReview';
 import { GenresCard } from '@/components/GenresCard';
 import { RatingChart } from '@/components/RatingChart';
 import { openSongPage } from '@/lib/openSong';
@@ -114,7 +116,8 @@ function computeMonthStats(albums: LoggedAlbum[], selectedYear: number) {
   const highestRatedThisYear = buildTop(albums.filter(a => a.year === selectedYear));
   const highestRatedPrevious = buildTop(albums.filter(a => a.year < selectedYear));
 
-  const reviewCount = albums.filter(a => a.review && a.review.trim().length > 0).length;
+  // See lib/albumReview — a re-listen's review counts, same as everywhere else.
+  const reviewCount = albums.filter(hasReview).length;
 
   return {
     avgRating, hours, artistCount: artistSet.size, reviewCount,
@@ -577,8 +580,8 @@ export default function MonthInReviewScreen() {
                   locked={recapLocked}
                   colors={{ background: colors.background, text: txt, subtext: sub }}
                   albums={monthAlbums}
-                  title="7 more sections inside"
-                  sub="Your most active day, highest rated, decades, top artists, top genres, songs and how you rated everything.">
+                  title="8 more sections inside"
+                  sub="Your most active day, highest rated, decades, top artists, top genres, your writing, songs and how you rated everything.">
 
                 {/* ── Day of Week ── */}
                 <View style={[st.card, { backgroundColor: cardBg, borderColor: cardBorder }]}>
@@ -785,6 +788,18 @@ export default function MonthInReviewScreen() {
                     colors={{ tint, text: txt, subtext: sub, muted, cardBg, cardBorder, toggleBg: cardBorder }}
                   />
                 )}
+
+                {/* ── Writing: trimmed — a month is a handful of reviews ── */}
+                <WriterStatsCard
+                  userId={viewedUserId}
+                  albums={loggedAlbums}
+                  colors={colors}
+                  within={d => d.getFullYear() === selectedYear && d.getMonth() === selectedMonth}
+                  period={`in ${MONTH_NAMES[selectedMonth]}`}
+                  compact
+                  minReviews={2}
+                  onAlbumPress={goToAlbum}
+                />
 
                 {/* ── Songs logged in this period ── */}
                 <SongStatsCard
