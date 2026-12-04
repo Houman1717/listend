@@ -3,6 +3,10 @@
 // Used by /api/admin/populate-new-releases to seed the new_release_albums table via AM search.
 
 const NEW_RELEASE_ALBUMS = [
+  { artist: 'Don Toliver',            title: 'NITROUS' },
+  { artist: 'Slayyyter',              title: 'WOR$T GIRL IN AMERICA / wor$t man in america' },
+  { artist: '2 Chainz',               title: 'Playaz Only Live Once' },
+  { artist: 'SOAK',                   title: 'decembers' },
   { artist: '6LACK',                  title: 'Vault 6 - EP' },
   { artist: 'Peter Gabriel',          title: 'o\\i' },
   { artist: 'Molly Santana',          title: 'Black Punk' },

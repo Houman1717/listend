@@ -1698,6 +1698,26 @@ const CANONICAL_ALBUM_OVERRIDES = {
     id: '6823370459', title: 'Unusua', artist: 'Toro y Moi', year: 2026,
     artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/42/0d/42/420d42e6-04cc-3588-be3e-aa58f9c1e03b/193436491488_TyMUnusuax.jpg/500x500bb.jpg',
   },
+  // New Releases for 2026-12-04. All pinned on release day: Slayyyter's
+  // wor$t man in america is out as an expanded WOR$T GIRL IN AMERICA (23
+  // tracks), so search could pick March's 14-track original; the other three
+  // are pinned so search can't pick a single or a duplicate upload.
+  'dontoliver::nitrous': {
+    id: '6842594048', title: 'NITROUS', artist: 'Don Toliver', year: 2026,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/a3/87/aa/a387aaf2-367f-5445-1196-5ae316b7eba4/075679547279.jpg/500x500bb.jpg',
+  },
+  'slayyyter::wortgirlinamericawortmaninamerica': {
+    id: '6818244685', title: 'WOR$T GIRL IN AMERICA / wor$t man in america', artist: 'Slayyyter', year: 2026,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/36/31/c0/3631c09b-428c-59d9-f2a0-7b93ff0d24a2/196874787007.jpg/500x500bb.jpg',
+  },
+  '2chainz::playazonlyliveonce': {
+    id: '6829967567', title: 'Playaz Only Live Once', artist: '2 Chainz', year: 2026,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/d0/66/c0/d066c0a3-6d8e-b13c-55d6-8ca7bd7a5a54/199316846348_cover.jpg/500x500bb.jpg',
+  },
+  'soak::decembers': {
+    id: '6810744638', title: 'decembers', artist: 'SOAK', year: 2026,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/26/d4/97/26d497f4-6c61-c629-e089-0fc231cf0f85/191402060676.png/500x500bb.jpg',
+  },
   // New Releases for 2026-11-27. 6LACK and Molly Santana weren't in Apple's
   // search index yet; o\i and Ed Maverick's Vol. II were, but are pinned so
   // search can't pick a single or Vol. I instead.
