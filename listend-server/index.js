@@ -787,6 +787,29 @@ pinStorefront('jp', [
   '1763620692', '1763620911', '1763620912', '1763620916', '1763620919', '1763620929',
   '1763620931', '1763620934', '1763621179', '1763621180', '1763621185',
 ]);
+// De Jeugd van Tegenwoordig — Watskeburt - EP (2005)
+pinStorefront('nl', [
+  '1444274415',
+  '1444274417', '1444274418', '1444274420', '1444274421',
+]);
+// De Jeugd van Tegenwoordig — Buma in me zak - EP (2008)
+pinStorefront('nl', [
+  '1444400541',
+  '1444400542', '1444400544', '1444400546',
+]);
+// De Jeugd van Tegenwoordig — Manon (2015)
+pinStorefront('nl', [
+  '1442642360',
+  '1442642376', '1442642802', '1442642811', '1442642820', '1442642828', '1442643044',
+  '1442643046', '1442643051', '1442643054', '1442643061', '1442643064', '1442643521',
+]);
+// De Jeugd van Tegenwoordig — Luek (2018)
+pinStorefront('nl', [
+  '1440897609',
+  '1440897852', '1440897858', '1440897863', '1440897865', '1440897867', '1440897870',
+  '1440897872', '1440897873', '1440897875', '1440897878', '1440897879', '1440897880',
+  '1440898062',
+]);
 
 const storefrontFor = id => NON_US_STOREFRONT_IDS.get(id) ?? 'us';
 
@@ -1445,6 +1468,22 @@ const CANONICAL_ALBUM_OVERRIDES = {
   'theshirelles::babyitsyou': {
     id: '1763620272', title: 'Baby It\'s You', artist: 'The Shirelles', year: 1962,
     artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/81/a7/39/81a739ad-d568-85c6-a801-56421bab5758/4582239497661_cover.jpg/500x500bb.jpg',
+  },
+  'dejeugdvantegenwoordig::watskeburtep': {
+    id: '1444274415', title: 'Watskeburt - EP', artist: 'De Jeugd van Tegenwoordig', year: 2005,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music128/v4/a6/78/8a/a6788a0b-63d4-8954-64d9-768338f397be/00602527396149.rgb.jpg/500x500bb.jpg',
+  },
+  'dejeugdvantegenwoordig::bumainmezakep': {
+    id: '1444400541', title: 'Buma in me zak - EP', artist: 'De Jeugd van Tegenwoordig', year: 2008,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/63/11/bf/6311bfdd-8c2a-6cef-7c16-109127684397/00602517900547.rgb.jpg/500x500bb.jpg',
+  },
+  'dejeugdvantegenwoordig::manon': {
+    id: '1442642360', title: 'Manon', artist: 'De Jeugd van Tegenwoordig', year: 2015,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/c0/97/30/c0973064-090c-7b88-2c37-dae6b8a48f74/00602547593542.rgb.jpg/500x500bb.jpg',
+  },
+  'dejeugdvantegenwoordig::luek': {
+    id: '1440897609', title: 'Luek', artist: 'De Jeugd van Tegenwoordig', year: 2018,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/27/89/55/27895588-7136-38cc-af5a-702287f23649/00602567425366.rgb.jpg/500x500bb.jpg',
   },
   'cro::trip': {
     id: '1579322186', title: 'trip', artist: 'Cro', year: 2021,
@@ -6541,6 +6580,32 @@ const ARTIST_ALBUM_OVERRIDES = {
       artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/d9/95/b0/d995b0d2-d98b-2011-9ab0-2af1ce14b74a/cover.jpg/500x500bb.jpg',
       year: 2025, isSingle: false, isCompilation: false, trackCount: 5,
       url: 'https://music.apple.com/us/album/pandemonium-of-egregores/1842129883', type: 'album',
+    },
+  ],
+  '63367127': [ // De Jeugd van Tegenwoordig — not licensed for `us`
+    {
+      id: '1444274415', title: 'Watskeburt - EP',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music128/v4/a6/78/8a/a6788a0b-63d4-8954-64d9-768338f397be/00602527396149.rgb.jpg/500x500bb.jpg',
+      year: 2005, isSingle: false, isCompilation: false, trackCount: 4,
+      url: 'https://music.apple.com/nl/album/watskeburt-ep/1444274415', type: 'album',
+    },
+    {
+      id: '1444400541', title: 'Buma in me zak - EP',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/63/11/bf/6311bfdd-8c2a-6cef-7c16-109127684397/00602517900547.rgb.jpg/500x500bb.jpg',
+      year: 2008, isSingle: false, isCompilation: false, trackCount: 3,
+      url: 'https://music.apple.com/nl/album/buma-in-me-zak-ep/1444400541', type: 'album',
+    },
+    {
+      id: '1442642360', title: 'Manon',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/c0/97/30/c0973064-090c-7b88-2c37-dae6b8a48f74/00602547593542.rgb.jpg/500x500bb.jpg',
+      year: 2015, isSingle: false, isCompilation: false, trackCount: 12,
+      url: 'https://music.apple.com/nl/album/manon/1442642360', type: 'album',
+    },
+    {
+      id: '1440897609', title: 'Luek',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/27/89/55/27895588-7136-38cc-af5a-702287f23649/00602567425366.rgb.jpg/500x500bb.jpg',
+      year: 2018, isSingle: false, isCompilation: false, trackCount: 13,
+      url: 'https://music.apple.com/nl/album/luek/1440897609', type: 'album',
     },
   ],
   '469647548': [ // Cro — not licensed for `us`
