@@ -810,6 +810,12 @@ pinStorefront('nl', [
   '1440897872', '1440897873', '1440897875', '1440897878', '1440897879', '1440897880',
   '1440898062',
 ]);
+// Black Sabbath — Black Sabbath (1970), the UK edition in its original order
+pinStorefront('gb', [
+  '1433910689',
+  '1433910694', '1433910699', '1433910881', '1433910883', '1433910886', '1433910888',
+  '1433910895', '1433910898',
+]);
 
 const storefrontFor = id => NON_US_STOREFRONT_IDS.get(id) ?? 'us';
 
@@ -1484,6 +1490,11 @@ const CANONICAL_ALBUM_OVERRIDES = {
   'dejeugdvantegenwoordig::luek': {
     id: '1440897609', title: 'Luek', artist: 'De Jeugd van Tegenwoordig', year: 2018,
     artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/27/89/55/27895588-7136-38cc-af5a-702287f23649/00602567425366.rgb.jpg/500x500bb.jpg',
+  },
+  // The UK running order rather than the US edition \`us\` carries.
+  'blacksabbath::blacksabbath': {
+    id: '1433910689', title: 'Black Sabbath', artist: 'Black Sabbath', year: 1970,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/a6/fe/ba/a6feba14-8ba0-045f-0996-d11d4e9ba1d0/5414939680571.jpg/500x500bb.jpg',
   },
   'cro::trip': {
     id: '1579322186', title: 'trip', artist: 'Cro', year: 2021,
@@ -5653,6 +5664,9 @@ async function cacheAlbumTracks(key, tracks) {
 // tracklist cached before the cap existed is trimmed too.
 const TRACKLIST_CAPS = {
   '6818209777': 15,
+  // Black Sabbath's debut, UK edition: the seven tracks of the LP, without
+  // the appended bonus Wicked World (the US edition's swap for Evil Woman).
+  '1433910689': 7,
 };
 
 // Tracks Apple lists the album as having but won't serve. Genesis's Duke
@@ -6606,6 +6620,19 @@ const ARTIST_ALBUM_OVERRIDES = {
       artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/27/89/55/27895588-7136-38cc-af5a-702287f23649/00602567425366.rgb.jpg/500x500bb.jpg',
       year: 2018, isSingle: false, isCompilation: false, trackCount: 13,
       url: 'https://music.apple.com/nl/album/luek/1440897609', type: 'album',
+    },
+  ],
+  '165907': [ // Black Sabbath — the debut as released in the UK
+    {
+      // \`us\` carries only the US edition (787645011): five tracks, two of
+      // them medleys, with Wicked World in place of Evil Woman. gb has the UK
+      // running order. Titled "Black Sabbath" here, not Apple's "(Remastered)",
+      // so logs and community reviews keep matching the album's title.
+      id: '1433910689', title: 'Black Sabbath',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/a6/fe/ba/a6feba14-8ba0-045f-0996-d11d4e9ba1d0/5414939680571.jpg/500x500bb.jpg',
+      year: 1970, isSingle: false, isCompilation: false, trackCount: 7,
+      url: 'https://music.apple.com/gb/album/black-sabbath-remastered/1433910689', type: 'album',
+      replaces: ['787645011'],
     },
   ],
   '469647548': [ // Cro — not licensed for `us`
