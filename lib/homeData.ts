@@ -211,6 +211,9 @@ export async function fetchTopArtistsThisWeek(): Promise<CatalogArtist[]> {
 const POPULAR_REVIEW_MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000;
 // Reviews rated this or lower (out of 10) are left out of Popular Reviews.
 const POPULAR_REVIEW_LOW_RATING_MAX = 3;
+// One distinct commenter is worth half a like; the author's own likes/replies
+// never count — keep in sync with POPULAR_REVIEW_COMMENTER_WEIGHT in listend-server.
+const POPULAR_REVIEW_COMMENTER_WEIGHT = 0.5;
 
 export async function fetchPopularReviewsThisWeek(currentUserId?: string): Promise<PopularReview[]> {
   const since = weekAgo();
@@ -218,19 +221,23 @@ export async function fetchPopularReviewsThisWeek(currentUserId?: string): Promi
 
   const [{ data: likeRows }, { data: commentRows }] = await Promise.all([
     supabase.from('likes').select('target_id, user_id').eq('target_type', 'review').gte('created_at', since),
-    supabase.from('review_comments').select('review_id').gte('created_at', since),
+    supabase.from('review_comments').select('review_id, user_id').gte('created_at', since),
   ]);
 
-  const weeklyLikeCounts = new Map<string, number>();
+  const weeklyLikers = new Map<string, Set<string>>();
   for (const l of (likeRows ?? []) as any[]) {
-    weeklyLikeCounts.set(l.target_id, (weeklyLikeCounts.get(l.target_id) ?? 0) + 1);
+    if (!weeklyLikers.has(l.target_id)) weeklyLikers.set(l.target_id, new Set());
+    weeklyLikers.get(l.target_id)!.add(l.user_id);
   }
-  const commentCounts = new Map<string, number>();
+  const weeklyCommenters = new Map<string, Set<string>>();
   for (const c of (commentRows ?? []) as any[]) {
-    commentCounts.set(c.review_id, (commentCounts.get(c.review_id) ?? 0) + 1);
+    if (!weeklyCommenters.has(c.review_id)) weeklyCommenters.set(c.review_id, new Set());
+    weeklyCommenters.get(c.review_id)!.add(c.user_id);
   }
+  const othersIn = (set: Set<string> | undefined, authorId: string) =>
+    set ? [...set].filter(u => u !== authorId).length : 0;
 
-  const candidateIds = new Set([...weeklyLikeCounts.keys(), ...commentCounts.keys()]);
+  const candidateIds = new Set([...weeklyLikers.keys(), ...weeklyCommenters.keys()]);
   if (candidateIds.size === 0) return [];
 
   // Weekly comments decide ranking, but the card shows the all-time total —
@@ -308,6 +315,9 @@ export async function fetchPopularReviewsThisWeek(currentUserId?: string): Promi
 
   const reviews: (PopularReview & { weeklyScore: number; writtenAt: string })[] = [];
   for (const { targetId, userId, spotifyId, listenedAt } of pairs) {
+    const weeklyScore = othersIn(weeklyLikers.get(targetId), userId)
+      + POPULAR_REVIEW_COMMENTER_WEIGHT * othersIn(weeklyCommenters.get(targetId), userId);
+    if (weeklyScore <= 0) continue;
     const baseKey = `${userId}_${spotifyId}`;
     const base    = rowMap.get(baseKey);
     const rl      = listenedAt ? reListenMap.get(targetId) : undefined;
@@ -330,8 +340,6 @@ export async function fetchPopularReviewsThisWeek(currentUserId?: string): Promi
     if (rating >= 1 && rating <= POPULAR_REVIEW_LOW_RATING_MAX) continue;
     const r = base ?? rl;
     const prof = profileMap.get(userId);
-    const weeklyLikes = weeklyLikeCounts.get(targetId) ?? 0;
-    const weeklyComments = commentCounts.get(targetId) ?? 0;
     reviews.push({
       id: targetId,
       userId,
@@ -347,7 +355,7 @@ export async function fetchPopularReviewsThisWeek(currentUserId?: string): Promi
       review,
       likeCount: (likeCounts.get(targetId) ?? 0) - (currentUserLikedIds.has(targetId) ? 1 : 0),
       commentCount: totalCommentCounts.get(targetId) ?? 0,
-      weeklyScore: weeklyLikes + weeklyComments,
+      weeklyScore,
       writtenAt,
     });
   }

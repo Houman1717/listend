@@ -4330,8 +4330,13 @@ function parseReviewTargetId(targetId) {
 const POPULAR_REVIEW_MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000;
 // Reviews rated this or lower (out of 10) are left out of Popular Reviews.
 const POPULAR_REVIEW_LOW_RATING_MAX = 3;
+// What one person commenting is worth next to one like. Comments are counted
+// per *person*, not per message, and the author's own replies don't count, so a
+// long back-and-forth between the reviewer and a friend adds 0.5, not 10+.
+const POPULAR_REVIEW_COMMENTER_WEIGHT = 0.5;
 
-// Popular = likes/comments *received* this week, among reviews written in the
+// Popular = likes + distinct commenters *received* this week (see weight above;
+// the author's own likes/comments never count), among reviews written in the
 // last two weeks. Returned likeCount is the review's all-time total MINUS the
 // caller's own like (subtracted per-request in the route, not here).
 
@@ -4339,15 +4344,23 @@ async function computePopularReviewsThisWeek(since) {
   const reviewCutoff = Date.now() - POPULAR_REVIEW_MAX_AGE_MS;
   const [likeRows, commentRows] = await Promise.all([
     fetchAllRows((from, to) => supabase.from('likes').select('target_id, user_id').eq('target_type', 'review').gte('created_at', since).range(from, to)),
-    fetchAllRows((from, to) => supabase.from('review_comments').select('review_id').gte('created_at', since).range(from, to)),
+    fetchAllRows((from, to) => supabase.from('review_comments').select('review_id, user_id').gte('created_at', since).range(from, to)),
   ]);
 
-  const weeklyLikeCounts = new Map();
-  for (const l of (likeRows ?? [])) weeklyLikeCounts.set(l.target_id, (weeklyLikeCounts.get(l.target_id) ?? 0) + 1);
-  const commentCounts = new Map();
-  for (const c of (commentRows ?? [])) commentCounts.set(c.review_id, (commentCounts.get(c.review_id) ?? 0) + 1);
+  // Who engaged, per review — the author is filtered out once we know who they are.
+  const weeklyLikers = new Map();
+  for (const l of (likeRows ?? [])) {
+    if (!weeklyLikers.has(l.target_id)) weeklyLikers.set(l.target_id, new Set());
+    weeklyLikers.get(l.target_id).add(l.user_id);
+  }
+  const weeklyCommenters = new Map();
+  for (const c of (commentRows ?? [])) {
+    if (!weeklyCommenters.has(c.review_id)) weeklyCommenters.set(c.review_id, new Set());
+    weeklyCommenters.get(c.review_id).add(c.user_id);
+  }
+  const othersIn = (set, authorId) => set ? [...set].filter(u => u !== authorId).length : 0;
 
-  const candidateIds = new Set([...weeklyLikeCounts.keys(), ...commentCounts.keys()]);
+  const candidateIds = new Set([...weeklyLikers.keys(), ...weeklyCommenters.keys()]);
   if (candidateIds.size === 0) return [];
 
   const totalLikeRows = await fetchAllRowsIn([...candidateIds], (ids, from, to) => supabase
@@ -4434,6 +4447,10 @@ async function computePopularReviewsThisWeek(since) {
   const reviews = [];
   for (const { targetId, userId, spotifyId, listenedAt } of pairs) {
     if (privateUserIds.has(userId)) continue;
+    const weeklyScore = othersIn(weeklyLikers.get(targetId), userId)
+      + POPULAR_REVIEW_COMMENTER_WEIGHT * othersIn(weeklyCommenters.get(targetId), userId);
+    // Only the author engaged (e.g. replying in their own thread) — not popular.
+    if (weeklyScore <= 0) continue;
     const baseKey = `${userId}_${spotifyId}`;
     const base    = rowMap.get(baseKey);
     const rl      = listenedAt ? reListenMap.get(targetId) : undefined;
@@ -4456,8 +4473,6 @@ async function computePopularReviewsThisWeek(since) {
     if (rating >= 1 && rating <= POPULAR_REVIEW_LOW_RATING_MAX) continue;
     const r = base ?? rl;
     const prof = profileMap.get(userId);
-    const weeklyLikes = weeklyLikeCounts.get(targetId) ?? 0;
-    const weeklyComments = commentCounts.get(targetId) ?? 0;
     reviews.push({
       id: targetId,
       userId,
@@ -4473,7 +4488,7 @@ async function computePopularReviewsThisWeek(since) {
       review,
       likeCount: likeCounts.get(targetId) ?? 0,
       commentCount: totalCommentCounts.get(targetId) ?? 0,
-      weeklyScore: weeklyLikes + weeklyComments,
+      weeklyScore,
       writtenAt,
     });
   }
