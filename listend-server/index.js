@@ -5725,6 +5725,7 @@ const FORCED_RELEASE_TAB = {
   '269238587': 'albums',          // Ground Zero — Consume Red (1996): one 57-minute piece
   '6794932634': 'epsAndMixtapes', // HEAD ON COLLISION — Head On Collision: their only release, 3 tracks
   '891864339': 'epsAndMixtapes',  // Mutiilation — Hail Satanas We Are the Black Legions (1994 demo, 3 tracks)
+  '1555697650': 'live',           // Amy Winehouse — At The BBC (2021): BBC sessions and live sets; Apple flags it a compilation
 };
 
 const fixTracklist = (id, tracks) => {
