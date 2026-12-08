@@ -2048,6 +2048,41 @@ const MANUAL_ALBUMS = [
       { number: 22, id: 'lst-communist-slow-jams-t22', title: 'The Last of Us', durationMs: 135840 },
     ],
   },
+  {
+    id: 'lst-crack-clouds-over-arts-kitchen',
+    title: 'Crack Cloud$ Over Arts Kitchen',
+    artist: 'Black Kray',
+    artistId: '614548513',
+    year: 2013,
+    isMixtape: true,
+    aliases: ['Crack Clouds Over Arts Kitchen'],
+    // Sickboyrari's 2013 tape as Black Kray, self-released online; a 2023
+    // digital reissue was withdrawn, and Apple has it under no Black Kray
+    // entry. The 2013 release's sixteen tracks and timings from MusicBrainz,
+    // matching a full YouTube upload in order (whose copies run a few seconds
+    // long); cover confirmed against it.
+    artworkUrl: 'https://coverartarchive.org/release/7224c9b0-abac-4a32-b8c9-9088156c2d5a/front-500',
+    musicbrainzReleaseId: '7224c9b0-abac-4a32-b8c9-9088156c2d5a',
+    trackCount: 16,
+    tracks: [
+      { number: 1, id: 'lst-crack-clouds-t1', title: 'Crack Cloud$ Over Arts Kitchen (Intro)', durationMs: 67000 },
+      { number: 2, id: 'lst-crack-clouds-t2', title: 'Daydre4m', durationMs: 222000 },
+      { number: 3, id: 'lst-crack-clouds-t3', title: 'Broke De$igna', durationMs: 88000 },
+      { number: 4, id: 'lst-crack-clouds-t4', title: '30 Dollah', durationMs: 247000 },
+      { number: 5, id: 'lst-crack-clouds-t5', title: 'Ice Cream & Swishas', durationMs: 185000 },
+      { number: 6, id: 'lst-crack-clouds-t6', title: 'Cunt Hoe$', durationMs: 152000 },
+      { number: 7, id: 'lst-crack-clouds-t7', title: 'Drop', durationMs: 185000 },
+      { number: 8, id: 'lst-crack-clouds-t8', title: 'Drip', durationMs: 175000 },
+      { number: 9, id: 'lst-crack-clouds-t9', title: '92 Brown Boi', durationMs: 115000 },
+      { number: 10, id: 'lst-crack-clouds-t10', title: 'Alicia Key$ / 80 Dime Bag$ Remix', durationMs: 313000 },
+      { number: 11, id: 'lst-crack-clouds-t11', title: 'Hydr6c0don$', durationMs: 207000 },
+      { number: 12, id: 'lst-crack-clouds-t12', title: 'Dankopaint', durationMs: 188000 },
+      { number: 13, id: 'lst-crack-clouds-t13', title: 'Paint On Me Blunt Freestyle', durationMs: 308000 },
+      { number: 14, id: 'lst-crack-clouds-t14', title: 'Drown', durationMs: 232000 },
+      { number: 15, id: 'lst-crack-clouds-t15', title: 'Drip (Remix)', durationMs: 269000 },
+      { number: 16, id: 'lst-crack-clouds-t16', title: 'Ice Cream Stoned Strippahs (Outro)', durationMs: 210000 },
+    ],
+  },
 ];
 
 // ── Manually curated artists ──────────────────────────────────────────────────
