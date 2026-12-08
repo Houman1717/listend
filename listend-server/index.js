@@ -6969,7 +6969,9 @@ async function buildArtistDiscography(id, bust = false) {
 
   // "dal vivo" / "en vivo" / "ao vivo": Italian, Spanish and Portuguese for
   // live — Subsonica's Una nave in una foresta dal vivo sat under Albums.
-  const LIVE_RE       = /\b(live|concert|tour|session|performance)\b|\b(dal|en|ao)\s+vivo\b|apple(?:\s+music)?\s+presents|chopnotslop|chopped\s+not\s+slopped/i;
+  // iTunes Festival releases are all concert recordings, but the title never
+  // says "live" — Amy Winehouse's iTunes Festival: London 2007 sat under Albums.
+  const LIVE_RE       = /\b(live|concert|tour|session|performance)\b|\b(dal|en|ao)\s+vivo\b|apple(?:\s+music)?\s+presents|itunes\s+festival|chopnotslop|chopped\s+not\s+slopped/i;
   const COLLECTION_RE = /\b(greatest\s+hits?|highlights?|collection|deluxe)\b|best\s+of\b/i;
   // The dotted spelling needs its own alternative: \bep\b does not match "E.P.".
   // It used to land in EPs anyway via the track-count rule, so the gap only
