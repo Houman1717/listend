@@ -2083,6 +2083,37 @@ const MANUAL_ALBUMS = [
       { number: 16, id: 'lst-crack-clouds-t16', title: 'Ice Cream Stoned Strippahs (Outro)', durationMs: 210000 },
     ],
   },
+  {
+    id: 'lst-bastard',
+    title: 'Bastard',
+    artist: 'Tyler, The Creator',
+    artistId: '420368335',
+    year: 2009,
+    isMixtape: true,
+    // Tyler's debut mixtape, a free download on Odd Future's site on Christmas
+    // Day 2009 and never put on streaming, so Apple has nothing. Tracklist and
+    // timings from the official MusicBrainz release; the red school-photo cover.
+    artworkUrl: 'https://coverartarchive.org/release/f92d68fa-db21-4938-b72d-bfe05256e13f/front-500',
+    musicbrainzReleaseId: 'f92d68fa-db21-4938-b72d-bfe05256e13f',
+    trackCount: 15,
+    tracks: [
+      { number: 1, id: 'lst-bastard-t1', title: 'Bastard', durationMs: 369000 },
+      { number: 2, id: 'lst-bastard-t2', title: 'Seven', durationMs: 209000 },
+      { number: 3, id: 'lst-bastard-t3', title: 'Odd Toddlers', durationMs: 216000 },
+      { number: 4, id: 'lst-bastard-t4', title: 'French!', durationMs: 243000 },
+      { number: 5, id: 'lst-bastard-t5', title: 'Blow', durationMs: 175000 },
+      { number: 6, id: 'lst-bastard-t6', title: 'Pigs Fly', durationMs: 215000 },
+      { number: 7, id: 'lst-bastard-t7', title: 'Parade', durationMs: 142000 },
+      { number: 8, id: 'lst-bastard-t8', title: 'Slow It Down', durationMs: 188000 },
+      { number: 9, id: 'lst-bastard-t9', title: 'AssMilk', durationMs: 220000 },
+      { number: 10, id: 'lst-bastard-t10', title: 'VCR/Wheels', durationMs: 208000 },
+      { number: 11, id: 'lst-bastard-t11', title: 'Session', durationMs: 209000 },
+      { number: 12, id: 'lst-bastard-t12', title: 'Sarah', durationMs: 286000 },
+      { number: 13, id: 'lst-bastard-t13', title: 'Jack and the Beanstalk', durationMs: 230000 },
+      { number: 14, id: 'lst-bastard-t14', title: 'Tina', durationMs: 187000 },
+      { number: 15, id: 'lst-bastard-t15', title: 'Inglorious', durationMs: 244000 },
+    ],
+  },
 ];
 
 // ── Manually curated artists ──────────────────────────────────────────────────
