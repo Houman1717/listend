@@ -817,6 +817,19 @@ pinStorefront('gb', [
   '1433910895', '1433910898',
 ]);
 
+// Sniff 'n' the Tears — Fickle Heart (Plus Two Bonus Cuts) (1978)
+pinStorefront('it', [
+  '1621365197',
+  '1621365200', '1621365208', '1621365210', '1621365214', '1621365548', '1621365552',
+  '1621365556', '1621365559', '1621365562', '1621365565', '1621365567', '1621365570',
+  '1621365945',
+]);
+// Sniff 'n' the Tears — The Game's Up (1980)
+pinStorefront('it', [
+  '1621398780',
+  '1621399338', '1621399347', '1621399582', '1621399753', '1621399763', '1621400016',
+  '1621400039', '1621400235', '1621400242',
+]);
 const storefrontFor = id => NON_US_STOREFRONT_IDS.get(id) ?? 'us';
 
 // Absolute base for images this server hosts itself, under public/.
@@ -1495,6 +1508,18 @@ const CANONICAL_ALBUM_OVERRIDES = {
   'blacksabbath::blacksabbath': {
     id: '1433910689', title: 'Black Sabbath', artist: 'Black Sabbath', year: 1970,
     artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/a6/fe/ba/a6feba14-8ba0-045f-0996-d11d4e9ba1d0/5414939680571.jpg/500x500bb.jpg',
+  },
+  'sniffnthetears::fickleheartplustwobonuscuts': {
+    id: '1621365197', title: 'Fickle Heart (Plus Two Bonus Cuts)', artist: 'Sniff \'n\' the Tears', year: 1978,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/0c/b4/21/0cb42133-331c-1076-6be8-4513912530d7/29667831482.jpg/500x500bb.jpg',
+  },
+  'sniffnthetears::thegamesup': {
+    id: '1621398780', title: 'The Game\'s Up', artist: 'Sniff \'n\' the Tears', year: 1980,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/db/ed/00/dbed007d-7139-a8ba-e1c5-3d24922242c0/29667831581.jpg/500x500bb.jpg',
+  },
+  'sniffnthetears::fickleheart': {
+    id: '1621365197', title: 'Fickle Heart (Plus Two Bonus Cuts)', artist: 'Sniff \'n\' the Tears', year: 1978,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/0c/b4/21/0cb42133-331c-1076-6be8-4513912530d7/29667831482.jpg/500x500bb.jpg',
   },
   'cro::trip': {
     id: '1579322186', title: 'trip', artist: 'Cro', year: 2021,
@@ -6649,6 +6674,20 @@ const ARTIST_ALBUM_OVERRIDES = {
       year: 1970, isSingle: false, isCompilation: false, trackCount: 7,
       url: 'https://music.apple.com/gb/album/black-sabbath-remastered/1433910689', type: 'album',
       replaces: ['787645011'],
+    },
+  ],
+  '285749359': [ // Sniff 'n' the Tears — not licensed for `us`
+    {
+      id: '1621365197', title: 'Fickle Heart (Plus Two Bonus Cuts)',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/0c/b4/21/0cb42133-331c-1076-6be8-4513912530d7/29667831482.jpg/500x500bb.jpg',
+      year: 1978, isSingle: false, isCompilation: false, trackCount: 13,
+      url: 'https://music.apple.com/it/album/fickle-heart-plus-two-bonus-cuts/1621365197', type: 'album',
+    },
+    {
+      id: '1621398780', title: 'The Game\'s Up',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/db/ed/00/dbed007d-7139-a8ba-e1c5-3d24922242c0/29667831581.jpg/500x500bb.jpg',
+      year: 1980, isSingle: false, isCompilation: false, trackCount: 9,
+      url: 'https://music.apple.com/it/album/the-games-up/1621398780', type: 'album',
     },
   ],
   '469647548': [ // Cro — not licensed for `us`
