@@ -3,6 +3,10 @@
 // Used by /api/admin/populate-new-releases to seed the new_release_albums table via AM search.
 
 const NEW_RELEASE_ALBUMS = [
+  { artist: 'Justice',                title: 'Grand Theft Auto VI: Original Score' },
+  { artist: 'Kid Cudi & RAGER',       title: 'VISIONS IN THE NIGHT' },
+  { artist: 'Alan Silvestri',         title: 'Avengers: Doomsday (Original Motion Picture Soundtrack)' },
+  { artist: 'Wale',                   title: 'everything is a lot (still). [Deluxe]' },
   { artist: 'Don Toliver',            title: 'NITROUS' },
   { artist: 'Slayyyter',              title: 'WOR$T GIRL IN AMERICA / wor$t man in america' },
   { artist: '2 Chainz',               title: 'Playaz Only Live Once' },

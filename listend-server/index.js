@@ -1773,6 +1773,26 @@ const CANONICAL_ALBUM_OVERRIDES = {
     id: '6823370459', title: 'Unusua', artist: 'Toro y Moi', year: 2026,
     artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/42/0d/42/420d42e6-04cc-3588-be3e-aa58f9c1e03b/193436491488_TyMUnusuax.jpg/500x500bb.jpg',
   },
+  // New Releases for 2026-12-11. All pinned on release day. Justice's score
+  // has two uploads: this is the 51-track one (the other lacks "My Only
+  // Vice"). Wale's is the explicit deluxe, everything is a lot (still), not
+  // 2025's everything is a lot. or the clean upload (6845219086).
+  'justice::grandtheftautovioriginalscore': {
+    id: '6844984231', title: 'Grand Theft Auto VI: Original Score', artist: 'Justice', year: 2026,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/26/d4/e7/26d4e790-b43a-8ad9-9e1f-4b392e7a2ae5/5056556193326_cover.jpg/500x500bb.jpg',
+  },
+  'kidcudirager::visionsinthenight': {
+    id: '6843135946', title: 'VISIONS IN THE NIGHT', artist: 'Kid Cudi & RAGER', year: 2026,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/9b/bb/b7/9bbbb77a-2a75-c05f-15ef-5481ae465c8b/1200220597154.jpg/500x500bb.jpg',
+  },
+  'alansilvestri::avengersdoomsdayoriginalmotionpicturesoundtrack': {
+    id: '6844787605', title: 'Avengers: Doomsday (Original Motion Picture Soundtrack)', artist: 'Alan Silvestri', year: 2026,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/a7/3f/69/a73f69fc-f9d7-ca87-5a27-98390dc561f5/26UM1IM56958.rgb.jpg/500x500bb.jpg',
+  },
+  'wale::everythingisalotstilldeluxe': {
+    id: '6845209959', title: 'everything is a lot (still). [Deluxe]', artist: 'Wale', year: 2026,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/c9/31/f2/c931f26c-764d-700f-6852-54c0e1c9b182/26UM1IM55245.rgb.jpg/500x500bb.jpg',
+  },
   // New Releases for 2026-12-04. All pinned on release day: Slayyyter's
   // wor$t man in america is out as an expanded WOR$T GIRL IN AMERICA (23
   // tracks), so search could pick March's 14-track original; the other three
