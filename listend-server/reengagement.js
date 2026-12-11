@@ -80,9 +80,25 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 // Expo accepts about 600 notifications a second per project. Sending 100-message
 // batches back to back went over that on 2026-11-06 (Release Friday): only 603
 // of ~4,400 went out, the rest were refused. So: pace the batches, and retry a
-// refused or failed batch with a growing wait.
+// refused batch with a growing wait.
+//
+// Retry ONLY when Expo certainly didn't take the batch: a 429, or a connection
+// that never opened. A 5xx, a dropped connection or an unreadable reply may
+// come after Expo already queued the pushes, and resending then gives everyone
+// in the batch the same push twice (Release Friday 2026-12-11). A missed push
+// is better than a doubled one, so those are logged and not retried.
 const BATCH_GAP_MS = 400;              // 100 per 0.4s = 250/s, well under the limit
 const RETRY_WAITS  = [2000, 5000, 15000, 30000];
+
+// Errors raised before the request reached Expo: nothing was sent.
+const NOT_SENT_CODES = new Set([
+  'ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'ENETUNREACH', 'EHOSTUNREACH',
+  'UND_ERR_CONNECT_TIMEOUT',
+]);
+function neverSent(err) {
+  const code = err?.cause?.code ?? err?.code;
+  return NOT_SENT_CODES.has(code);
+}
 
 async function postToExpo(payloads) {
   const res = await fetch(EXPO_PUSH_URL, {
@@ -99,15 +115,20 @@ async function sendBatch(messages) {
   const dead = [];
   let res, json;
   for (let attempt = 0; ; attempt++) {
+    let retryable = false, why = '';
     try {
       ({ res, json } = await postToExpo(messages.map(m => m.payload)));
+      retryable = res.status === 429;
+      why = `HTTP ${res.status}`;
     } catch (err) {
       res = null; json = null;
-      console.error('[push] Expo request failed:', err.message ?? err);
+      const code = err?.cause?.code ?? err?.code ?? '';
+      retryable = neverSent(err);
+      why = `${err.message ?? err}${code ? ` (${code})` : ''}`;
+      if (!retryable) console.error(`[push] Expo request failed, not retrying (may have been sent): ${why}`);
     }
-    const retryable = !res || res.status === 429 || res.status >= 500;
     if (!retryable || attempt >= RETRY_WAITS.length) break;
-    console.warn(`[push] Expo ${res?.status ?? 'network error'}, retrying in ${RETRY_WAITS[attempt]}ms`);
+    console.warn(`[push] Expo ${why}, retrying in ${RETRY_WAITS[attempt]}ms`);
     await sleep(RETRY_WAITS[attempt]);
   }
 
@@ -133,7 +154,7 @@ async function sendBatch(messages) {
     if (t?.status === 'ok') delivered.add(m.userId);
     else if (t?.details?.error === 'DeviceNotRegistered') dead.push(m.token);
   });
-  if (!res?.ok) console.error('[push] Expo HTTP', res?.status, JSON.stringify(json)?.slice(0, 300));
+  if (res && !res.ok) console.error('[push] Expo HTTP', res.status, JSON.stringify(json)?.slice(0, 300));
   return { delivered, dead };
 }
 
