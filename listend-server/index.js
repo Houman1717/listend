@@ -857,6 +857,74 @@ pinStorefront('be', [
   '1439921857', '1439921858', '1439921866', '1439921867', '1439921868', '1439921869',
   '1439921872',
 ]);
+// Engenheiros do Hawaii — !Tchau Radar! (Audio) (1999)
+pinStorefront('br', [
+  '1442319767',
+  '1442320070', '1442320372', '1442320387', '1442320549', '1442320556', '1442320561',
+  '1442320782', '1442320787', '1442320792', '1442320796', '1442320800', '1442320809',
+]);
+// Engenheiros do Hawaii — 10.001 Destinos (Ao Vivo) (2000)
+pinStorefront('br', [
+  '1443382150',
+  '1443382537', '1443382730', '1443382737', '1443382995', '1443383004', '1443383012',
+  '1443383019', '1443383178', '1443383188', '1443383197', '1443383387', '1443383397',
+  '1443383502', '1443383514', '1443383526', '1443383657', '1443383666', '1443383676',
+  '1443383809', '1443383821', '1443383827', '1443383958', '1443383969', '1443384134',
+  '1443384148', '1443384228',
+]);
+// Engenheiros do Hawaii — Engenheiros Do Hawaii Sem Limite (2001)
+pinStorefront('br', [
+  '1442768088',
+  '1442768094', '1442768104', '1442768108', '1442768233', '1442768239', '1442768243',
+  '1442768247', '1442768252', '1442768257', '1442768381', '1442768386', '1442768390',
+  '1442768395', '1442768399', '1442768405', '1442768408', '1442768502', '1442768509',
+  '1442768511', '1442768516', '1442768518', '1442768524', '1442768528', '1442768682',
+  '1442768690', '1442768693', '1442768696', '1442768700', '1442768703', '1442768710',
+]);
+// Engenheiros do Hawaii — Surfando Karmas & DNA (2002)
+pinStorefront('br', [
+  '1442637469',
+  '1442637588', '1442637592', '1442637595', '1442637597', '1442637599', '1442637600',
+  '1442637602', '1442637603', '1442637606', '1442637882', '1442637886',
+]);
+// Engenheiros do Hawaii — Dançando no Campo Minado (2003)
+pinStorefront('br', [
+  '1442489452',
+  '1442489454', '1442489457', '1442489458', '1442489459', '1442489460', '1442489462',
+  '1442489463', '1442489464', '1442489465', '1442489468', '1442489469',
+]);
+// Engenheiros do Hawaii — Acústico - Novos Horizontes (Ao Vivo) (2007)
+pinStorefront('br', [
+  '1442355107',
+  '1442355121', '1442355124', '1442355125', '1442355129', '1442355282', '1442355285',
+  '1442355289', '1442355292', '1442355296', '1442355300', '1442355306', '1442355309',
+  '1442355373', '1442355376', '1442355379', '1442355382', '1442355386', '1442355388',
+]);
+// The Rah Band — Rah (1980)
+pinStorefront('gb', [
+  '443501884',
+  '443501887', '443501892', '443501894', '443501915', '443501917', '443501918',
+  '443501919',
+]);
+// The Rah Band — Mystery (1985)
+pinStorefront('gb', [
+  '445190946',
+  '445190947', '445190948', '445190949', '445190955', '445190957', '445190958',
+  '445190959', '445190962',
+]);
+// The Rah Band — Past, Present & Future (1985)
+pinStorefront('gb', [
+  '445191845',
+  '445191846', '445191847', '445191848', '445191849', '445191850', '445191851',
+  '445191852', '445191853', '445191858', '445191859',
+]);
+// The Rah Band — The Definitive Collection (2009)
+pinStorefront('gb', [
+  '445191019',
+  '445191020', '445191026', '445191029', '445191031', '445191032', '445191033',
+  '445191034', '445191035', '445191037', '445191038', '445191040', '445191046',
+  '445191047', '445191048',
+]);
 const storefrontFor = id => NON_US_STOREFRONT_IDS.get(id) ?? 'us';
 
 // Absolute base for images this server hosts itself, under public/.
@@ -1563,6 +1631,62 @@ const CANONICAL_ALBUM_OVERRIDES = {
   'hetzesdemetaal::hetbestemetaal': {
     id: '1439921692', title: 'Het Beste Metaal', artist: 'Het Zesde Metaal', year: 2018,
     artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/c3/0b/25/c30b254b-6554-033f-c0e9-c5d44c4b8902/5414165105824.png/500x500bb.jpg',
+  },
+  'engenheirosdohawaii::tchauradaraudio': {
+    id: '1442319767', title: '!Tchau Radar! (Audio)', artist: 'Engenheiros do Hawaii', year: 1999,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music128/v4/d0/b9/53/d0b953da-f04e-60a6-53ec-45b1dd9c5f37/00602557353860.rgb.jpg/500x500bb.jpg',
+  },
+  'engenheirosdohawaii::10001destinosaovivo': {
+    id: '1443382150', title: '10.001 Destinos (Ao Vivo)', artist: 'Engenheiros do Hawaii', year: 2000,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/ad/77/f7/ad77f7ac-c5fc-ed90-b4bd-b4d4d146a3b2/16UMGIM79279.rgb.jpg/500x500bb.jpg',
+  },
+  'engenheirosdohawaii::engenheirosdohawaiisemlimite': {
+    id: '1442768088', title: 'Engenheiros Do Hawaii Sem Limite', artist: 'Engenheiros do Hawaii', year: 2001,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/38/ec/b5/38ecb5b2-2cf5-0e75-60ac-7999c7653b06/17UM1IM23321.rgb.jpg/500x500bb.jpg',
+  },
+  'engenheirosdohawaii::surfandokarmasdna': {
+    id: '1442637469', title: 'Surfando Karmas & DNA', artist: 'Engenheiros do Hawaii', year: 2002,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/ee/77/d4/ee77d4d8-367a-b856-54e6-5136d4cfd426/00602547172570.rgb.jpg/500x500bb.jpg',
+  },
+  'engenheirosdohawaii::danandonocampominado': {
+    id: '1442489452', title: 'Dançando no Campo Minado', artist: 'Engenheiros do Hawaii', year: 2003,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/92/3e/c5/923ec503-6772-c654-48ff-5329dc24db3e/00602498011737.rgb.jpg/500x500bb.jpg',
+  },
+  'engenheirosdohawaii::acsticonovoshorizontesaovivo': {
+    id: '1442355107', title: 'Acústico - Novos Horizontes (Ao Vivo)', artist: 'Engenheiros do Hawaii', year: 2007,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/af/e5/73/afe57360-b9f5-6bf1-25e4-420956055c91/16UMGIM79896.rgb.jpg/500x500bb.jpg',
+  },
+  'engenheirosdohawaii::tchauradar': {
+    id: '1442319767', title: '!Tchau Radar! (Audio)', artist: 'Engenheiros do Hawaii', year: 1999,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music128/v4/d0/b9/53/d0b953da-f04e-60a6-53ec-45b1dd9c5f37/00602557353860.rgb.jpg/500x500bb.jpg',
+  },
+  'engenheirosdohawaii::dancandonocampominado': {
+    id: '1442489452', title: 'Dançando no Campo Minado', artist: 'Engenheiros do Hawaii', year: 2003,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/92/3e/c5/923ec503-6772-c654-48ff-5329dc24db3e/00602498011737.rgb.jpg/500x500bb.jpg',
+  },
+  'engenheirosdohawaii::acusticonovoshorizontesaovivo': {
+    id: '1442355107', title: 'Acústico - Novos Horizontes (Ao Vivo)', artist: 'Engenheiros do Hawaii', year: 2007,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/af/e5/73/afe57360-b9f5-6bf1-25e4-420956055c91/16UMGIM79896.rgb.jpg/500x500bb.jpg',
+  },
+  'engenheirosdohawaii::semlimite': {
+    id: '1442768088', title: 'Engenheiros Do Hawaii Sem Limite', artist: 'Engenheiros do Hawaii', year: 2001,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/38/ec/b5/38ecb5b2-2cf5-0e75-60ac-7999c7653b06/17UM1IM23321.rgb.jpg/500x500bb.jpg',
+  },
+  'therahband::rah': {
+    id: '443501884', title: 'Rah', artist: 'The Rah Band', year: 1980,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music/9c/fd/b9/mzi.fmhojvks.jpg/500x500bb.jpg',
+  },
+  'therahband::mystery': {
+    id: '445190946', title: 'Mystery', artist: 'The Rah Band', year: 1985,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music/21/63/cc/mzi.sjdjvbez.jpg/500x500bb.jpg',
+  },
+  'therahband::pastpresentfuture': {
+    id: '445191845', title: 'Past, Present & Future', artist: 'The Rah Band', year: 1985,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music/5e/23/c9/mzi.kqsjvxjn.jpg/500x500bb.jpg',
+  },
+  'therahband::thedefinitivecollection': {
+    id: '445191019', title: 'The Definitive Collection', artist: 'The Rah Band', year: 2009,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/21/39/02/213902dd-81b7-806a-a9bb-5f53148c018b/mzi.dleulzvs.jpg/500x500bb.jpg',
   },
   'cro::trip': {
     id: '1579322186', title: 'trip', artist: 'Cro', year: 2021,
@@ -2632,6 +2756,8 @@ function withTrackSearchOverrides(q, results) {
 // exact searched name.
 const ARTIST_SEARCH_PINS = {
   thesound: '201473744',   // The Sound (post-punk, Adrian Borland)
+  rahband: '443428972',     // The Rah Band (Richard Anthony Hewson); a remix-only "Rah Band" entry ranks first
+  therahband: '443428972',
   elea: '1656811522',       // Ele A, the Italian rapper (Pixel, 26); Apple ranks a Puerto Rican act first on `us`
 };
 
@@ -6777,6 +6903,70 @@ const ARTIST_ALBUM_OVERRIDES = {
       artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/c3/0b/25/c30b254b-6554-033f-c0e9-c5d44c4b8902/5414165105824.png/500x500bb.jpg',
       year: 2018, isSingle: false, isCompilation: true, trackCount: 31, // best-of
       url: 'https://music.apple.com/be/album/het-beste-metaal/1439921692', type: 'album',
+    },
+  ],
+  '205145852': [ // Engenheiros do Hawaii — not licensed for `us`
+    {
+      id: '1442319767', title: '!Tchau Radar! (Audio)',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music128/v4/d0/b9/53/d0b953da-f04e-60a6-53ec-45b1dd9c5f37/00602557353860.rgb.jpg/500x500bb.jpg',
+      year: 1999, isSingle: false, isCompilation: false, trackCount: 12,
+      url: 'https://music.apple.com/br/album/tchau-radar-audio/1442319767', type: 'album',
+    },
+    {
+      id: '1443382150', title: '10.001 Destinos (Ao Vivo)',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/ad/77/f7/ad77f7ac-c5fc-ed90-b4bd-b4d4d146a3b2/16UMGIM79279.rgb.jpg/500x500bb.jpg',
+      year: 2000, isSingle: false, isCompilation: false, trackCount: 26,
+      url: 'https://music.apple.com/br/album/10-001-destinos-ao-vivo/1443382150', type: 'album',
+    },
+    {
+      id: '1442768088', title: 'Engenheiros Do Hawaii Sem Limite',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/38/ec/b5/38ecb5b2-2cf5-0e75-60ac-7999c7653b06/17UM1IM23321.rgb.jpg/500x500bb.jpg',
+      year: 2001, isSingle: false, isCompilation: true, trackCount: 30, // compilation series
+      url: 'https://music.apple.com/br/album/engenheiros-do-hawaii-sem-limite/1442768088', type: 'album',
+    },
+    {
+      id: '1442637469', title: 'Surfando Karmas & DNA',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/ee/77/d4/ee77d4d8-367a-b856-54e6-5136d4cfd426/00602547172570.rgb.jpg/500x500bb.jpg',
+      year: 2002, isSingle: false, isCompilation: false, trackCount: 11,
+      url: 'https://music.apple.com/br/album/surfando-karmas-dna/1442637469', type: 'album',
+    },
+    {
+      id: '1442489452', title: 'Dançando no Campo Minado',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/92/3e/c5/923ec503-6772-c654-48ff-5329dc24db3e/00602498011737.rgb.jpg/500x500bb.jpg',
+      year: 2003, isSingle: false, isCompilation: false, trackCount: 11,
+      url: 'https://music.apple.com/br/album/dan%C3%A7ando-no-campo-minado/1442489452', type: 'album',
+    },
+    {
+      id: '1442355107', title: 'Acústico - Novos Horizontes (Ao Vivo)',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/af/e5/73/afe57360-b9f5-6bf1-25e4-420956055c91/16UMGIM79896.rgb.jpg/500x500bb.jpg',
+      year: 2007, isSingle: false, isCompilation: false, trackCount: 18,
+      url: 'https://music.apple.com/br/album/ac%C3%BAstico-novos-horizontes-ao-vivo/1442355107', type: 'album',
+    },
+  ],
+  '443428972': [ // The Rah Band — not licensed for `us`
+    {
+      id: '443501884', title: 'Rah',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music/9c/fd/b9/mzi.fmhojvks.jpg/500x500bb.jpg',
+      year: 1980, isSingle: false, isCompilation: false, trackCount: 7,
+      url: 'https://music.apple.com/gb/album/rah/443501884', type: 'album',
+    },
+    {
+      id: '445190946', title: 'Mystery',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music/21/63/cc/mzi.sjdjvbez.jpg/500x500bb.jpg',
+      year: 1985, isSingle: false, isCompilation: false, trackCount: 8,
+      url: 'https://music.apple.com/gb/album/mystery/445190946', type: 'album',
+    },
+    {
+      id: '445191845', title: 'Past, Present & Future',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music/5e/23/c9/mzi.kqsjvxjn.jpg/500x500bb.jpg',
+      year: 1985, isSingle: false, isCompilation: false, trackCount: 10,
+      url: 'https://music.apple.com/gb/album/past-present-future/445191845', type: 'album',
+    },
+    {
+      id: '445191019', title: 'The Definitive Collection',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/21/39/02/213902dd-81b7-806a-a9bb-5f53148c018b/mzi.dleulzvs.jpg/500x500bb.jpg',
+      year: 2009, isSingle: false, isCompilation: true, trackCount: 14,
+      url: 'https://music.apple.com/gb/album/the-definitive-collection/445191019', type: 'album',
     },
   ],
   '469647548': [ // Cro — not licensed for `us`
