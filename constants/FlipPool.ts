@@ -1104,4 +1104,18 @@ export const FLIP_POOL: FlipAlbum[] = [
   { id: 'flip-1088', title: 'Chris', artist: 'Christine and the Queens', year: 2018, coverColor: '#7a1a4a', genre: 'Pop' },
   { id: 'flip-1089', title: 'Untitled (Black Is)', artist: 'SAULT', year: 2020, coverColor: '#1a4a2a', genre: 'Soul' },
   { id: 'flip-1090', title: 'Heaux Tales', artist: 'Jazmine Sullivan', year: 2021, coverColor: '#4a4a1a', genre: 'Hip-Hop' },
+  // 2026 edition of the book: 13 albums from 2022–2026
+  { id: 'flip-1091', title: 'Blue Rev', artist: 'Alvvays', year: 2022, coverColor: '#1a3018', genre: 'Rock' },
+  { id: 'flip-1092', title: 'Supernova', artist: 'Nova Twins', year: 2022, coverColor: '#8b1a1a', genre: 'Rock' },
+  { id: 'flip-1093', title: 'Hackney Diamonds', artist: 'The Rolling Stones', year: 2023, coverColor: '#2d5a27', genre: 'Rock' },
+  { id: 'flip-1094', title: 'For That Beautiful Feeling', artist: 'The Chemical Brothers', year: 2023, coverColor: '#7a3a1a', genre: 'Electronic' },
+  { id: 'flip-1095', title: 'All Born Screaming', artist: 'St. Vincent', year: 2024, coverColor: '#7a4a2e', genre: 'Rock' },
+  { id: 'flip-1096', title: 'Songs Of A Lost World', artist: 'The Cure', year: 2024, coverColor: '#1a5a5a', genre: 'Rock' },
+  { id: 'flip-1097', title: 'Brat', artist: 'Charli xcx', year: 2024, coverColor: '#4a2818', genre: 'Pop' },
+  { id: 'flip-1098', title: 'Hit Me Hard And Soft', artist: 'Billie Eilish', year: 2024, coverColor: '#5a2a2a', genre: 'Pop' },
+  { id: 'flip-1099', title: 'You Are The Morning', artist: 'jasmine.4.t', year: 2025, coverColor: '#d4a017', genre: 'Folk' },
+  { id: 'flip-1100', title: 'Día', artist: 'Ela Minus', year: 2025, coverColor: '#1a3a5a', genre: 'Electronic' },
+  { id: 'flip-1101', title: 'Bloodline', artist: 'Mon Rovîa', year: 2026, coverColor: '#3a1a5a', genre: 'Folk' },
+  { id: 'flip-1102', title: 'Empty Hands', artist: 'Poppy', year: 2026, coverColor: '#1a5a3a', genre: 'Metal' },
+  { id: 'flip-1103', title: 'Wuthering Heights', artist: 'Charli xcx', year: 2026, coverColor: '#3a3a1a', genre: 'Pop' },
 ];
