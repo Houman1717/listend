@@ -830,6 +830,33 @@ pinStorefront('it', [
   '1621399338', '1621399347', '1621399582', '1621399753', '1621399763', '1621400016',
   '1621400039', '1621400235', '1621400242',
 ]);
+// Het Zesde Metaal — Akattemets (2008)
+pinStorefront('be', [
+  '1364344364',
+  '1364344382', '1364344524', '1364344601', '1364344610', '1364344620', '1364344629',
+  '1364344639', '1364344656', '1364344659', '1364344660', '1364344661', '1364344662',
+]);
+// Het Zesde Metaal — Spelen In Berlin - EP (2015)
+pinStorefront('be', [
+  '1038894177',
+  '1038894180', '1038894181', '1038894182', '1038894183', '1038894184',
+]);
+// Het Zesde Metaal — Calais (2016)
+pinStorefront('be', [
+  '1156166585',
+  '1156166807', '1156166808', '1156166809', '1156166810', '1156166811', '1156166812',
+  '1156166813', '1156166814', '1156166816',
+]);
+// Het Zesde Metaal — Het Beste Metaal (2018)
+pinStorefront('be', [
+  '1439921692',
+  '1439921693', '1439921696', '1439921699', '1439921700', '1439921701', '1439921702',
+  '1439921703', '1439921704', '1439921705', '1439921706', '1439921707', '1439921708',
+  '1439921709', '1439921710', '1439921831', '1439921832', '1439921833', '1439921840',
+  '1439921841', '1439921842', '1439921846', '1439921847', '1439921850', '1439921856',
+  '1439921857', '1439921858', '1439921866', '1439921867', '1439921868', '1439921869',
+  '1439921872',
+]);
 const storefrontFor = id => NON_US_STOREFRONT_IDS.get(id) ?? 'us';
 
 // Absolute base for images this server hosts itself, under public/.
@@ -1520,6 +1547,22 @@ const CANONICAL_ALBUM_OVERRIDES = {
   'sniffnthetears::fickleheart': {
     id: '1621365197', title: 'Fickle Heart (Plus Two Bonus Cuts)', artist: 'Sniff \'n\' the Tears', year: 1978,
     artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/0c/b4/21/0cb42133-331c-1076-6be8-4513912530d7/29667831482.jpg/500x500bb.jpg',
+  },
+  'hetzesdemetaal::akattemets': {
+    id: '1364344364', title: 'Akattemets', artist: 'Het Zesde Metaal', year: 2008,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/3f/cf/a3/3fcfa3b3-e856-9a7d-2a71-856b2484e599/5414165101901.png/500x500bb.jpg',
+  },
+  'hetzesdemetaal::speleninberlinep': {
+    id: '1038894177', title: 'Spelen In Berlin - EP', artist: 'Het Zesde Metaal', year: 2015,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music60/v4/89/98/3b/89983b55-f26b-8672-3e15-ef4685f7d46e/mzm.cpemqhbn.png/500x500bb.jpg',
+  },
+  'hetzesdemetaal::calais': {
+    id: '1156166585', title: 'Calais', artist: 'Het Zesde Metaal', year: 2016,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music62/v4/1e/81/fa/1e81faac-615e-cadf-651d-aa6bd3d3cbeb/5414165080619.png/500x500bb.jpg',
+  },
+  'hetzesdemetaal::hetbestemetaal': {
+    id: '1439921692', title: 'Het Beste Metaal', artist: 'Het Zesde Metaal', year: 2018,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/c3/0b/25/c30b254b-6554-033f-c0e9-c5d44c4b8902/5414165105824.png/500x500bb.jpg',
   },
   'cro::trip': {
     id: '1579322186', title: 'trip', artist: 'Cro', year: 2021,
@@ -6708,6 +6751,32 @@ const ARTIST_ALBUM_OVERRIDES = {
       artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/db/ed/00/dbed007d-7139-a8ba-e1c5-3d24922242c0/29667831581.jpg/500x500bb.jpg',
       year: 1980, isSingle: false, isCompilation: false, trackCount: 9,
       url: 'https://music.apple.com/it/album/the-games-up/1621398780', type: 'album',
+    },
+  ],
+  '276747677': [ // Het Zesde Metaal — not licensed for `us`
+    {
+      id: '1364344364', title: 'Akattemets',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/3f/cf/a3/3fcfa3b3-e856-9a7d-2a71-856b2484e599/5414165101901.png/500x500bb.jpg',
+      year: 2008, isSingle: false, isCompilation: false, trackCount: 12,
+      url: 'https://music.apple.com/be/album/akattemets/1364344364', type: 'album',
+    },
+    {
+      id: '1038894177', title: 'Spelen In Berlin - EP',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music60/v4/89/98/3b/89983b55-f26b-8672-3e15-ef4685f7d46e/mzm.cpemqhbn.png/500x500bb.jpg',
+      year: 2015, isSingle: false, isCompilation: false, trackCount: 5,
+      url: 'https://music.apple.com/be/album/spelen-in-berlin-ep/1038894177', type: 'album',
+    },
+    {
+      id: '1156166585', title: 'Calais',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music62/v4/1e/81/fa/1e81faac-615e-cadf-651d-aa6bd3d3cbeb/5414165080619.png/500x500bb.jpg',
+      year: 2016, isSingle: false, isCompilation: false, trackCount: 9,
+      url: 'https://music.apple.com/be/album/calais/1156166585', type: 'album',
+    },
+    {
+      id: '1439921692', title: 'Het Beste Metaal',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/c3/0b/25/c30b254b-6554-033f-c0e9-c5d44c4b8902/5414165105824.png/500x500bb.jpg',
+      year: 2018, isSingle: false, isCompilation: true, trackCount: 31, // best-of
+      url: 'https://music.apple.com/be/album/het-beste-metaal/1439921692', type: 'album',
     },
   ],
   '469647548': [ // Cro — not licensed for `us`
