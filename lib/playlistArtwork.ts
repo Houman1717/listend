@@ -15,6 +15,9 @@ export async function fetchPlaylistAlbums(playlistIds: string[]): Promise<Playli
       .in('playlist_id', playlistIds)
       .order('playlist_id')
       .order('position', { ascending: true })
+      // Positions can tie, so finish the key or pages may skip/repeat rows.
+      .order('added_at', { ascending: true })
+      .order('spotify_id')
       .range(from, to),
     20,
   );

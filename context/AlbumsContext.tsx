@@ -497,18 +497,34 @@ export function AlbumsProvider({ children }: { children: ReactNode }) {
           console.error('[AlbumsContext] playlists sync error:', plErr.message);
         } else if (remotePlaylists && remotePlaylists.length > 0) {
           const playlistIds = remotePlaylists.map((p: any) => p.id);
-          const { data: remoteAlbums } = await supabase
-            .from('playlist_albums')
-            .select('playlist_id, spotify_id, position')
-            .in('playlist_id', playlistIds)
-            .order('position', { ascending: true });
+          // Paged: one select stops at PostgREST's 1000-row cap, and these rows
+          // are summed over ALL the user's playlists. Ordered by position alone,
+          // the cut dropped every playlist's tail — a user with 1161 rows saw
+          // their 500-album playlist stop at ~387, and anything they added past
+          // that vanished on the next launch (it was saved, just never loaded).
+          // The full order key keeps pages stable when positions tie.
+          const remoteAlbums = await fetchAllRows<any>(
+            (from, to) => supabase
+              .from('playlist_albums')
+              .select('playlist_id, spotify_id, position')
+              .in('playlist_id', playlistIds)
+              .order('playlist_id')
+              .order('position', { ascending: true })
+              .order('added_at', { ascending: true })
+              .order('spotify_id')
+              .range(from, to),
+            20,
+          );
 
-          if (!cancelled) {
+          if (remoteAlbums === null) {
+            // Never write a failed read over the cache — keep the cached playlists.
+            console.error('[AlbumsContext] playlist_albums sync failed — keeping cached playlists');
+          } else if (!cancelled) {
             const synced: Playlist[] = remotePlaylists.map((p: any) => ({
               id:          p.id,
               name:        p.name,
               description: p.description ?? undefined,
-              albumIds:    (remoteAlbums ?? [])
+              albumIds:    remoteAlbums
                 .filter((a: any) => a.playlist_id === p.id)
                 .map((a: any) => a.spotify_id),
               createdAt:   p.created_at,
