@@ -1909,6 +1909,20 @@ function validate(req, res, next) {
 app.get('/health', (req, res) => res.json({ ok: true }));
 
 
+// ── GET /app-version ──────────────────────────────────────────────────────────
+// The newest store build per platform. The app shows an "update available"
+// card on Home when its native version is older. Bump a platform only once
+// that build is actually live in its store — otherwise users tap through to a
+// listing that still offers the version they already have.
+
+const LATEST_APP_VERSION = { ios: '1.0.5', android: '1.0.5' };
+
+app.get('/app-version', (req, res) => {
+  res.set('Cache-Control', 'public, max-age=300');
+  res.json(LATEST_APP_VERSION);
+});
+
+
 // ── GET /home ─────────────────────────────────────────────────────────────────
 
 app.get('/home', async (req, res) => {

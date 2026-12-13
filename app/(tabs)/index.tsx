@@ -42,6 +42,7 @@ import {
 import { fetchReviewComments, insertReviewComment } from '@/lib/reviewComments';
 import { ProBadge } from '@/components/ProBadge';
 import { ProHomeCard } from '@/components/ProHomeCard';
+import { UpdateHomeCard } from '@/components/UpdateHomeCard';
 import { PeopleToFollowSection } from '@/components/PeopleToFollowSection';
 import { usePro } from '@/context/ProContext';
 import { ListendMark } from '@/components/AlbumGridCard';
@@ -1160,6 +1161,7 @@ export default function HomeScreen() {
 
   const { user } = useAuth();
   const { showPaywall } = usePro();
+  const [updateCardShown, setUpdateCardShown] = useState(false);
   const { loggedAlbums } = useAlbums();
   const loggedIds = new Set(loggedAlbums.map((a) => a.id));
 
@@ -1460,8 +1462,12 @@ export default function HomeScreen() {
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.tint} colors={[colors.tint]} />
       }>
 
-      {/* Pro promo — hides itself for Pro users and for 30 days after dismissal */}
-      <ProHomeCard colors={colors} onPress={showPaywall} />
+      {/* App-store update prompt — only when this binary is older than the latest release */}
+      <UpdateHomeCard colors={colors} onVisibleChange={setUpdateCardShown} />
+
+      {/* Pro promo — hides itself for Pro users and for 14 days after dismissal.
+          Held back while the update card is up so Home never opens on two promos. */}
+      {!updateCardShown && <ProHomeCard colors={colors} onPress={showPaywall} />}
 
       {/* 1 — Most Listend Albums This Week */}
       <Section title="Most Listend Albums This Week" loading={loading}>
