@@ -2114,6 +2114,50 @@ const MANUAL_ALBUMS = [
       { number: 15, id: 'lst-bastard-t15', title: 'Inglorious', durationMs: 244000 },
     ],
   },
+  {
+    id: 'lst-trout-mask-replica',
+    title: 'Trout Mask Replica',
+    artist: 'Captain Beefheart & His Magic Band',
+    artistId: '196223996',
+    year: 1969,
+    // Zappa's Straight Records double LP (Nov 1969). The rights sit with the
+    // Zappa Trust, and Apple has it in no storefront under either Beefheart
+    // entry. The 28 tracks as on the 1969 LP; timings and the square cover from
+    // the official 2021 digital release on MusicBrainz.
+    artworkUrl: 'https://coverartarchive.org/release/f08f1a2c-e8d9-4fdd-b8bb-35e210608c23/front-500',
+    musicbrainzReleaseId: 'f08f1a2c-e8d9-4fdd-b8bb-35e210608c23',
+    trackCount: 28,
+    tracks: [
+      { number: 1, id: 'lst-trout-mask-replica-t1', title: 'Frownland', durationMs: 100319 },
+      { number: 2, id: 'lst-trout-mask-replica-t2', title: 'The Dust Blows Forward \'n the Dust Blows Back', durationMs: 112937 },
+      { number: 3, id: 'lst-trout-mask-replica-t3', title: 'Dachau Blues', durationMs: 141619 },
+      { number: 4, id: 'lst-trout-mask-replica-t4', title: 'Ella Guru', durationMs: 146371 },
+      { number: 5, id: 'lst-trout-mask-replica-t5', title: 'Hair Pie: Bake 1', durationMs: 297970 },
+      { number: 6, id: 'lst-trout-mask-replica-t6', title: 'Moonlight on Vermont', durationMs: 236524 },
+      { number: 7, id: 'lst-trout-mask-replica-t7', title: 'Pachuco Cadaver', durationMs: 279343 },
+      { number: 8, id: 'lst-trout-mask-replica-t8', title: 'Bill\'s Corpse', durationMs: 108742 },
+      { number: 9, id: 'lst-trout-mask-replica-t9', title: 'Sweet Sweet Bulbs', durationMs: 140695 },
+      { number: 10, id: 'lst-trout-mask-replica-t10', title: 'Neon Meate Dream of a Octafish', durationMs: 145754 },
+      { number: 11, id: 'lst-trout-mask-replica-t11', title: 'China Pig', durationMs: 242179 },
+      { number: 12, id: 'lst-trout-mask-replica-t12', title: 'My Human Gets Me Blues', durationMs: 166119 },
+      { number: 13, id: 'lst-trout-mask-replica-t13', title: 'Dali\'s Car', durationMs: 86499 },
+      { number: 14, id: 'lst-trout-mask-replica-t14', title: 'Hair Pie: Bake 2', durationMs: 143410 },
+      { number: 15, id: 'lst-trout-mask-replica-t15', title: 'Pena', durationMs: 153602 },
+      { number: 16, id: 'lst-trout-mask-replica-t16', title: 'Well', durationMs: 127422 },
+      { number: 17, id: 'lst-trout-mask-replica-t17', title: 'When Big Joan Sets Up', durationMs: 317675 },
+      { number: 18, id: 'lst-trout-mask-replica-t18', title: 'Fallin\' Ditch', durationMs: 128011 },
+      { number: 19, id: 'lst-trout-mask-replica-t19', title: 'Sugar \'n Spikes', durationMs: 149619 },
+      { number: 20, id: 'lst-trout-mask-replica-t20', title: 'Ant Man Bee', durationMs: 234925 },
+      { number: 21, id: 'lst-trout-mask-replica-t21', title: 'Orange Claw Hammer', durationMs: 213979 },
+      { number: 22, id: 'lst-trout-mask-replica-t22', title: 'Wild Life', durationMs: 188821 },
+      { number: 23, id: 'lst-trout-mask-replica-t23', title: 'She\'s Too Much for My Mirror', durationMs: 100220 },
+      { number: 24, id: 'lst-trout-mask-replica-t24', title: 'Hobo Chang Ba', durationMs: 121767 },
+      { number: 25, id: 'lst-trout-mask-replica-t25', title: 'The Blimp (Mousetrapreplica)', durationMs: 124277 },
+      { number: 26, id: 'lst-trout-mask-replica-t26', title: 'Steal Softly Thru Snow', durationMs: 138261 },
+      { number: 27, id: 'lst-trout-mask-replica-t27', title: 'Old Fart at Play', durationMs: 110786 },
+      { number: 28, id: 'lst-trout-mask-replica-t28', title: 'Veteran\'s Day Poppy', durationMs: 270092 },
+    ],
+  },
 ];
 
 // ── Manually curated artists ──────────────────────────────────────────────────
