@@ -618,10 +618,13 @@ export default function YearInReviewScreen() {
         visible={shareOpen}
         onClose={() => setShareOpen(false)}
         kind="year"
-        slides={shareOpen ? yearSlides(yearAlbums, selectedYear, cardColors, artistImages) : []}
+        slides={shareOpen ? yearSlides(yearAlbums, selectedYear, cardColors, artistImages, {
+          isPro: proLoaded && isPro,
+          onUnlock: () => { setShareOpen(false); setTimeout(showPaywall, 400); },
+        }) : []}
         note={!proLoaded || isPro ? undefined : {
-          text: `There’s more: your ${selectedYear} month by month, decades, milestones and songs are in Pro.`,
-          action: 'See Pro',
+          text: 'Unlock all-time stats, month by month and compare with friends.',
+          action: 'Get Pro',
           onPress: () => { setShareOpen(false); setTimeout(showPaywall, 400); },
         }}
       />

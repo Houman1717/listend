@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Modal, View, Text, Pressable, ActivityIndicator, useWindowDimensions, Alert, ScrollView, Platform, PixelRatio } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
+import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import { useAuth } from '@/context/AuthContext';
@@ -36,7 +37,11 @@ function useOwnHandle(): string {
 }
 
 /** One page of a swipeable set (Year in Review's story slides). */
-export type ShareSlide = { key: string; label: string; images: string[]; render: (handle: string) => React.ReactNode };
+export type ShareSlide = {
+  key: string; label: string; images: string[]; render: (handle: string) => React.ReactNode;
+  /** A Pro slide seen by a free user: shown faded under a lock, and the button unlocks instead of sharing. */
+  locked?: { title: string; onUnlock: () => void };
+};
 
 function ScaledCard({ scale, cardRef, children }: { scale: number; cardRef: (v: View | null) => void; children: React.ReactNode }) {
   return (
@@ -97,8 +102,9 @@ export function ShareCardSheet({ visible, onClose, kind, images, renderCard, sli
 
   const hasPicker = !!options && options.length > 1;
   const multi = !!slides && slides.length > 1;
-  const scale = Math.min((width - 48) / CARD_W, (height - (hasPicker ? 370 : multi ? 350 : 310)) / CARD_H, 1);
+  const scale = Math.min((width - 48) / CARD_W, (height - (hasPicker ? 370 : multi ? 350 : 310) - (note ? 30 : 0)) / CARD_H, 1);
   const shownKind = slides ? `${kind}_${slides[page]?.key ?? ''}` : kind;
+  const locked = slides?.[page]?.locked;
 
   async function share() {
     const target = cardRefs.current[slides ? page : 0];
@@ -156,7 +162,24 @@ export function ShareCardSheet({ visible, onClose, kind, images, renderCard, sli
               onMomentumScrollEnd={e => setPage(Math.round(e.nativeEvent.contentOffset.x / width))}>
               {slides.map((sl, i) => (
                 <View key={sl.key} style={{ width, alignItems: 'center' }}>
-                  <ScaledCard scale={scale} cardRef={v => { cardRefs.current[i] = v; }}>{sl.render(handle)}</ScaledCard>
+                  <View>
+                    <ScaledCard scale={scale} cardRef={v => { cardRefs.current[i] = v; }}>{sl.render(handle)}</ScaledCard>
+                    {sl.locked && (
+                      <Pressable onPress={sl.locked.onUnlock} style={{
+                        position: 'absolute', left: 0, right: 0, bottom: 0, top: CARD_H * scale * 0.27,
+                        borderBottomLeftRadius: 16, borderBottomRightRadius: 16,
+                        backgroundColor: 'rgba(15,10,7,0.9)', alignItems: 'center', justifyContent: 'center', gap: 10, padding: 20,
+                      }}>
+                        <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: GOLD, alignItems: 'center', justifyContent: 'center' }}>
+                          <FontAwesome name="lock" size={22} color="#0F0A07" />
+                        </View>
+                        <Text style={{ color: '#FFFFFF', fontSize: 18, fontWeight: '800', textAlign: 'center' }}>{sl.locked.title}</Text>
+                        <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 13, textAlign: 'center', lineHeight: 18 }}>
+                          A bonus slide for Pro members
+                        </Text>
+                      </Pressable>
+                    )}
+                  </View>
                 </View>
               ))}
             </ScrollView>
@@ -181,28 +204,49 @@ export function ShareCardSheet({ visible, onClose, kind, images, renderCard, sli
         )}
 
         <View style={{ width: CARD_W * scale, marginTop: multi ? 14 : 20, gap: 10 }}>
-          <Pressable
-            onPress={share}
-            disabled={!ready || busy}
-            style={({ pressed }) => ({
-              backgroundColor: GOLD, borderRadius: 14, paddingVertical: 15, alignItems: 'center',
-              flexDirection: 'row', justifyContent: 'center', gap: 8,
-              opacity: !ready || busy ? 0.6 : pressed ? 0.85 : 1,
-            })}>
-            {(!ready || busy) && <ActivityIndicator size="small" color="#0F0A07" />}
-            <Text style={{ color: '#0F0A07', fontSize: 16, fontWeight: '800' }}>
-              {!ready ? 'Getting it ready…' : 'Share'}
-            </Text>
-          </Pressable>
-          <Pressable onPress={onClose} hitSlop={6} style={({ pressed }) => ({ alignItems: 'center', paddingVertical: 8, opacity: pressed ? 0.6 : 1 })}>
+          {locked ? (
+            <Pressable
+              onPress={locked.onUnlock}
+              style={({ pressed }) => ({
+                backgroundColor: GOLD, borderRadius: 14, paddingVertical: 15, alignItems: 'center',
+                flexDirection: 'row', justifyContent: 'center', gap: 8, opacity: pressed ? 0.85 : 1,
+              })}>
+              <FontAwesome name="lock" size={15} color="#0F0A07" />
+              <Text style={{ color: '#0F0A07', fontSize: 16, fontWeight: '800' }}>Unlock with Pro</Text>
+            </Pressable>
+          ) : (
+            <Pressable
+              onPress={share}
+              disabled={!ready || busy}
+              style={({ pressed }) => ({
+                backgroundColor: GOLD, borderRadius: 14, paddingVertical: 15, alignItems: 'center',
+                flexDirection: 'row', justifyContent: 'center', gap: 8,
+                opacity: !ready || busy ? 0.6 : pressed ? 0.85 : 1,
+              })}>
+              {(!ready || busy) && <ActivityIndicator size="small" color="#0F0A07" />}
+              <Text style={{ color: '#0F0A07', fontSize: 16, fontWeight: '800' }}>
+                {!ready ? 'Getting it ready…' : 'Share'}
+              </Text>
+            </Pressable>
+          )}
+          {/* The whole line is one tap target, not just the gold words. */}
+          {note && (
+            <Pressable onPress={note.onPress}
+              style={({ pressed }) => ({
+                flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 12,
+                paddingVertical: 11, paddingHorizontal: 14,
+                backgroundColor: pressed ? '#3A2D22' : '#271D16',
+              })}>
+              <Text style={{ flex: 1, color: 'rgba(255,255,255,0.75)', fontSize: 13, lineHeight: 18 }}>
+                {note.text ? `${note.text} ` : ''}
+                <Text style={{ color: GOLD, fontWeight: '700' }}>{note.action}</Text>
+              </Text>
+              <FontAwesome name="chevron-right" size={12} color={GOLD} />
+            </Pressable>
+          )}
+          <Pressable onPress={onClose} hitSlop={6} style={({ pressed }) => ({ alignItems: 'center', paddingVertical: 6, opacity: pressed ? 0.6 : 1 })}>
             <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 15, fontWeight: '600' }}>Close</Text>
           </Pressable>
-          {note && (
-            <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 13, textAlign: 'center', lineHeight: 19 }}>
-              {note.text}{' '}
-              <Text onPress={note.onPress} style={{ color: GOLD, fontWeight: '700' }}>{note.action}</Text>
-            </Text>
-          )}
         </View>
       </View>
     </Modal>

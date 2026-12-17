@@ -15,7 +15,9 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { usePro } from '@/context/ProContext';
 import { useRevenueCat } from '@/context/RevenueCatContext';
-import { useColorScheme } from '@/context/ThemeContext';
+import { Image as ExpoImage } from 'expo-image';
+import { useAlbums } from '@/context/AlbumsContext';
+import { effectiveRating } from '@/lib/effectiveRating';
 import { PRO_THEMES } from '@/lib/proThemes';
 import { useState } from 'react';
 import type { PurchasesPackage } from 'react-native-purchases';
@@ -39,36 +41,31 @@ const DARK = {
   bulletText:    '#C0A070',
 };
 
-const LIGHT = {
-  bg:            '#F2EBE0',
-  surface:       '#E8DDD0',
-  surface2:      '#DDD0C0',
-  surfaceActive: '#E2D4C0',
-  border:        '#C8B090',
-  accent:        '#D4A017',
-  accentLight:   '#E8B830',
-  accentDark:    '#B8880F',
-  text:          '#1A0E00',
-  textMuted:     '#6B4C2A',
-  textDim:       '#9B7040',
-  textDimmer:    '#B89060',
-  onAccent:      '#1A0E00',
-  bulletText:    '#5C3D1E',
-};
-
 // ─── Static data ──────────────────────────────────────────────────────────────
 
 const PREVIEW_THEME_KEYS = ['ocean', 'rose', 'violet', 'midnight'];
 const PREVIEW_THEMES = PRO_THEMES.filter(t => PREVIEW_THEME_KEYS.includes(t.key));
 
-const STAT_CARDS = [
-  { value: '247', label: 'Albums Logged' },
-  { value: '8.2', label: 'Avg Rating' },
-  { value: '94',  label: 'Artists' },
+// The four reasons to pay, as big tiles. Only things no free screen or
+// share slide already gives away.
+const HERO_FEATURES = [
+  { icon: 'bar-chart', title: 'All-time stats',       sub: 'Genres, decades, streaks and how you rate vs everyone' },
+  { icon: 'calendar',  title: 'Month by month',       sub: 'Every month, and your full Year in Review' },
+  { icon: 'users',     title: 'Compare with friends', sub: 'Your taste match, albums in common, who rates higher' },
+  { icon: 'magic',     title: 'Pro story slides',     sub: 'Your milestones slide, in your own theme colours' },
+];
+
+const EXTRA_FEATURES: { icon: string; label: string; isIonicon?: boolean }[] = [
+  { icon: 'list',             label: 'Unlimited playlists' },
+  { icon: 'random',           label: 'Flip a Record every hour' },
+  { icon: 'paint-brush',      label: 'Profile themes' },
+  { icon: 'checkmark-circle', label: 'Gold verified tick', isIonicon: true },
 ];
 
 export const PRO_FEATURES = [
-  { icon: 'calendar',         label: 'Your Full Year in Review', sub: 'Month by month, decades, milestones, top genres and your songs, plus Monthly Stats' },
+  { icon: 'bar-chart',        label: 'All-Time Stats',        sub: 'Genres, decades, streaks and how your ratings compare with everyone else' },
+  { icon: 'calendar',         label: 'Month by Month',        sub: 'Monthly Stats and your full Year in Review' },
+  { icon: 'users',            label: 'Compare with Friends',  sub: 'Your taste match, albums in common and who rates higher' },
   { icon: 'list',             label: 'Unlimited Playlists',   sub: 'Create as many playlists as you like — free accounts are limited to 3' },
   { icon: 'random',           label: 'Flip Every Hour',       sub: 'Flip a Record every hour — free accounts are limited to once every 12 hours' },
   { icon: 'paint-brush',      label: 'Custom Profile Themes', sub: 'Give your profile a unique look that visitors can see' },
@@ -93,8 +90,9 @@ function periodSuffix(pkg: PurchasesPackage): string {
 export function ProPaywallModal() {
   const { paywallVisible, hidePaywall, markProActive } = usePro();
   const { offerings, purchasePackage, restorePurchases, isLoading, offeringsError } = useRevenueCat();
-  const scheme = useColorScheme();
-  const c = scheme === 'light' ? LIGHT : DARK;
+  // Always the dark look, in light mode too: it's a moment, like the Year in Review banner.
+  const c = DARK;
+  const { loggedAlbums } = useAlbums();
 
   const [purchasing, setPurchasing] = useState(false);
   const [selectedPkg, setSelectedPkg] = useState<PurchasesPackage | null>(null);
@@ -105,6 +103,20 @@ export function ProPaywallModal() {
     ?? packages[0]
     ?? null;
   const savingPct  = annualSavingPercent(packages);
+
+  // The user's own top covers and numbers, so the pitch is about their music.
+  const seen = new Set<string>();
+  const fanCovers = [...loggedAlbums]
+    .sort((a, b) => effectiveRating(b) - effectiveRating(a))
+    .filter(a => a.artworkUrl && !seen.has(a.id) && seen.add(a.id))
+    .slice(0, 3)
+    .map(a => a.artworkUrl!.replace(/\/\d+x\d+bb\.(jpg|png|webp)$/i, '/300x300bb.$1'));
+  const rated = loggedAlbums.filter(a => effectiveRating(a) > 0);
+  const mine = {
+    count: new Set(loggedAlbums.map(a => a.id)).size,
+    artists: new Set(loggedAlbums.map(a => a.artist)).size,
+    avg: rated.length ? (rated.reduce((t, a) => t + effectiveRating(a), 0) / rated.length).toFixed(1) : '',
+  };
 
   async function handlePurchase() {
     if (!activePkg) return;
@@ -137,110 +149,95 @@ export function ProPaywallModal() {
 
       <SafeAreaView style={[s.screen, { backgroundColor: c.bg }]}>
           <ScrollView style={{ flex: 1 }} contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
-
-            {/* ── Close button ── */}
-            <View style={s.closeRow}>
-              <Pressable
-                onPress={hidePaywall}
-                style={[s.closeBtn, { backgroundColor: c.surface }]}
-                hitSlop={8}>
+            {/* ── Hero: the user's own covers, fanned like the Year in Review banner ── */}
+            <View style={s.hero2}>
+              <View style={s.glow} />
+              <Pressable onPress={hidePaywall} style={s.closeAbs} hitSlop={10}>
                 <Ionicons name="close" size={18} color={c.textMuted} />
               </Pressable>
-            </View>
 
-            {/* ── Hero ── */}
-            <View style={s.hero}>
-              <View style={[s.iconCircle, { backgroundColor: c.surface2, borderColor: c.accent }]}>
-                <FontAwesome name="star" size={28} color={c.accent} />
-              </View>
-              <Text style={[s.heroTitle, { color: c.text }]}>Listend Pro</Text>
+              {fanCovers.length >= 3 ? (
+                <View style={s.fan}>
+                  {[
+                    { i: 1, rotate: '-14deg', left: 0,   top: 18 },
+                    { i: 2, rotate: '14deg',  left: 104, top: 18 },
+                    { i: 0, rotate: '0deg',   left: 52,  top: 0 },
+                  ].map(f => (
+                    <View key={f.i} style={[s.fanCover, { left: f.left, top: f.top, transform: [{ rotate: f.rotate }] }]}>
+                      <ExpoImage source={{ uri: fanCovers[f.i] }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
+                    </View>
+                  ))}
+                  <View style={s.fanBadge}>
+                    <FontAwesome name="star" size={13} color={c.onAccent} />
+                  </View>
+                </View>
+              ) : (
+                <View style={[s.iconCircle, { backgroundColor: c.surface2, borderColor: c.accent }]}>
+                  <FontAwesome name="star" size={28} color={c.accent} />
+                </View>
+              )}
+
+              <Text style={[s.eyebrow, { color: c.accent }]}>LISTEND PRO</Text>
+              <Text style={[s.bigTitle, { color: c.text }]}>Know your taste{'\n'}inside out</Text>
               <Text style={[s.heroSub, { color: c.textMuted }]}>
-                See your taste in numbers, and make your profile yours.
+                Every stat, on every album you’ve ever logged.
               </Text>
             </View>
 
-            {/* ── My Stats card ── */}
-            <View style={[s.statsFeatureCard, { backgroundColor: c.surface, borderColor: c.border }]}>
-              <View style={s.statsFeatureHeader}>
-                <View style={[s.statsFeatureBadge, { backgroundColor: c.accent }]}>
-                  <FontAwesome name="star" size={9} color={c.onAccent} />
-                  <Text style={[s.statsFeatureBadgeText, { color: c.onAccent }]}>PRO FEATURE</Text>
+            {/* ── Their real numbers (it used to show a made-up 247 albums) ── */}
+            {mine.count >= 3 && (
+              <View style={[s.yourCard, { borderColor: c.border }]}>
+                <Text style={[s.cardEyebrow, { color: c.textMuted }]}>YOUR LISTEND SO FAR</Text>
+                <View style={s.yourRow}>
+                  <View style={s.yourStat}>
+                    <Text style={[s.yourValue, { color: c.accent }]}>{mine.count}</Text>
+                    <Text style={[s.yourLabel, { color: c.textMuted }]}>albums</Text>
+                  </View>
+                  <View style={s.yourStat}>
+                    <Text style={[s.yourValue, { color: c.accent }]}>{mine.artists}</Text>
+                    <Text style={[s.yourLabel, { color: c.textMuted }]}>artists</Text>
+                  </View>
+                  <View style={s.yourStat}>
+                    <Text style={[s.yourValue, { color: c.accent }]}>{mine.avg || '—'}</Text>
+                    <Text style={[s.yourLabel, { color: c.textMuted }]}>avg rating</Text>
+                  </View>
                 </View>
-                <Text style={[s.statsFeatureTitle, { color: c.text }]}>My Stats</Text>
-                <Text style={[s.statsFeatureSub, { color: c.textMuted }]}>
-                  Your listening history, broken down.
-                </Text>
+                <Text style={[s.yourHint, { color: c.text }]}>Pro turns these into the full picture.</Text>
               </View>
+            )}
 
-              <Text style={[s.exampleLabel, { color: c.textDim }]}>EXAMPLE</Text>
-
-              {/* Mini stats strip */}
-              <View style={[s.miniStatsRow, { borderColor: c.border }]}>
-                {STAT_CARDS.map(card => (
-                  <View key={card.label} style={s.miniStatCard}>
-                    <Text style={[s.miniStatValue, { color: c.accent }]}>{card.value}</Text>
-                    <Text style={[s.miniStatLabel, { color: c.textDim }]}>{card.label}</Text>
+            {/* ── What you get: four big tiles ── */}
+            <View style={s.grid}>
+              {HERO_FEATURES.map(f => (
+                <View key={f.title} style={[s.tile, { borderColor: c.border }]}>
+                  <View style={[s.tileIcon, { backgroundColor: c.accent }]}>
+                    <FontAwesome name={f.icon as any} size={16} color={c.onAccent} />
                   </View>
-                ))}
-              </View>
-
-              {/* Bullet list */}
-              <View style={s.statsBullets}>
-                {[
-                  'Genre breakdown — see your top genres at a glance',
-                  'Decade distribution — are you a 70s or 90s listener?',
-                  'Community comparison — how you rate vs. everyone else',
-                  'Re-listen streaks — your most revisited albums',
-                  'Top artists, formats, and yearly listening pace',
-                ].map(bullet => (
-                  <View key={bullet} style={s.bulletRow}>
-                    <Ionicons name="checkmark-circle" size={14} color={c.accent} style={{ marginTop: 1 }} />
-                    <Text style={[s.bulletText, { color: c.bulletText }]}>{bullet}</Text>
-                  </View>
-                ))}
-              </View>
-            </View>
-
-            {/* ── Also Included ── */}
-            <Text style={[s.sectionLabel, { color: c.textDim }]}>ALSO INCLUDED</Text>
-            <View style={s.featureList}>
-              {PRO_FEATURES.map(f => (
-                <View key={f.icon} style={s.featureRow}>
-                  <View style={[s.featureIcon, { backgroundColor: c.surface2, borderColor: c.border }]}>
-                    {f.isIonicon
-                      ? <Ionicons name={f.icon as any} size={18} color={c.accent} />
-                      : <FontAwesome name={f.icon as any} size={18} color={c.accent} />
-                    }
-                  </View>
-                  <View style={s.featureText}>
-                    <Text style={[s.featureLabel, { color: c.text }]}>{f.label}</Text>
-                    <Text style={[s.featureSub, { color: c.textMuted }]}>{f.sub}</Text>
-                  </View>
+                  <Text style={[s.tileTitle, { color: c.text }]}>{f.title}</Text>
+                  <Text style={[s.tileSub, { color: c.textMuted }]}>{f.sub}</Text>
                 </View>
               ))}
             </View>
 
-            {/* ── Theme swatches ── */}
-            <Text style={[s.swatchLabel, { color: c.textDim }]}>PROFILE THEMES</Text>
-            <View style={s.swatchRow}>
-              {PREVIEW_THEMES.map(theme => (
-                <View key={theme.key} style={s.swatchWrap}>
-                  <View style={[s.swatchOuter, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-                    <View style={[s.swatchInner, { backgroundColor: theme.accent }]} />
-                  </View>
-                  <Text style={[s.swatchName, { color: c.textDim }]}>
-                    {theme.name.split(' ').slice(-1)[0]}
-                  </Text>
+            {/* ── And the rest ── */}
+            <Text style={[s.sectionLabel, { color: c.textDim }]}>ALSO IN PRO</Text>
+            <View style={s.extraList}>
+              {EXTRA_FEATURES.map(f => (
+                <View key={f.label} style={s.extraRow}>
+                  {f.isIonicon
+                    ? <Ionicons name={f.icon as any} size={17} color={c.accent} />
+                    : <FontAwesome name={f.icon as any} size={16} color={c.accent} />}
+                  <Text style={[s.extraLabel, { color: c.text }]}>{f.label}</Text>
+                  {f.label === 'Profile themes' && (
+                    <View style={s.miniSwatches}>
+                      {PREVIEW_THEMES.map(t => (
+                        <View key={t.key} style={[s.miniSwatch, { backgroundColor: t.surface, borderColor: t.accent }]} />
+                      ))}
+                    </View>
+                  )}
                 </View>
               ))}
-              <View style={s.swatchWrap}>
-                <View style={[s.swatchOuter, { backgroundColor: c.surface, borderColor: c.border }]}>
-                  <Text style={[s.swatchMore, { color: c.accent }]}>+5</Text>
-                </View>
-                <Text style={[s.swatchName, { color: c.textDim }]}>More</Text>
-              </View>
             </View>
-
           </ScrollView>
 
           {/* ── Pinned footer: plans + CTA are always visible without scrolling ── */}
@@ -358,6 +355,42 @@ const s = StyleSheet.create({
   screen: {
     flex: 1,
   },
+
+  hero2:    { alignItems: 'center', paddingTop: 34, paddingBottom: 22, paddingHorizontal: 24, overflow: 'hidden' },
+  glow:     { position: 'absolute', top: -120, width: 380, height: 380, borderRadius: 190, backgroundColor: '#D4A017', opacity: 0.13 },
+  closeAbs: { position: 'absolute', top: 12, right: 18, width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center', zIndex: 5 },
+  fan:      { width: 196, height: 124, marginBottom: 18 },
+  fanCover: {
+    position: 'absolute', width: 92, height: 92, borderRadius: 8, overflow: 'hidden', backgroundColor: '#2E2018',
+    borderWidth: 1.5, borderColor: '#0F0A07',
+    shadowColor: '#000', shadowOpacity: 0.55, shadowRadius: 10, shadowOffset: { width: 0, height: 6 }, elevation: 8,
+  },
+  fanBadge: {
+    position: 'absolute', left: 82, top: 82, width: 32, height: 32, borderRadius: 16, backgroundColor: '#D4A017',
+    alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: '#0F0A07', zIndex: 3,
+  },
+  eyebrow:  { fontSize: 12, fontWeight: '800', letterSpacing: 2 },
+  bigTitle: { fontSize: 34, fontWeight: '900', letterSpacing: -1.2, lineHeight: 38, textAlign: 'center', marginTop: 6, marginBottom: 8 },
+
+  yourCard:    { marginHorizontal: 20, borderRadius: 18, borderWidth: 1, padding: 16, backgroundColor: '#1C140E' },
+  cardEyebrow: { fontSize: 11, fontWeight: '800', letterSpacing: 1.5 },
+  yourRow:     { flexDirection: 'row', marginTop: 10 },
+  yourStat:    { flex: 1 },
+  yourValue:   { fontSize: 26, fontWeight: '900', letterSpacing: -0.6 },
+  yourLabel:   { fontSize: 12, marginTop: 1 },
+  yourHint:    { fontSize: 13.5, fontWeight: '700', marginTop: 12 },
+
+  grid:      { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 20, marginTop: 14 },
+  tile:      { width: '48%', flexGrow: 1, flexBasis: '45%', borderRadius: 18, borderWidth: 1, padding: 14, backgroundColor: '#1C140E' },
+  tileIcon:  { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
+  tileTitle: { fontSize: 15.5, fontWeight: '800', letterSpacing: -0.2 },
+  tileSub:   { fontSize: 12.5, lineHeight: 17, marginTop: 3 },
+
+  extraList:    { paddingHorizontal: 20, gap: 12 },
+  extraRow:     { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  extraLabel:   { fontSize: 14.5, fontWeight: '600', flex: 1 },
+  miniSwatches: { flexDirection: 'row', gap: 4 },
+  miniSwatch:   { width: 16, height: 16, borderRadius: 8, borderWidth: 2 },
   scroll: { paddingBottom: 24 },
 
   footer: {
@@ -365,26 +398,6 @@ const s = StyleSheet.create({
     paddingTop: 14,
   },
 
-  closeRow: {
-    alignItems: 'flex-end',
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 4,
-  },
-  closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  hero: {
-    alignItems: 'center',
-    paddingTop: 20,
-    paddingBottom: 24,
-    paddingHorizontal: 24,
-  },
   iconCircle: {
     width: 60,
     height: 60,
@@ -394,99 +407,10 @@ const s = StyleSheet.create({
     marginBottom: 12,
     borderWidth: 1.5,
   },
-  heroTitle: {
-    fontSize: 26,
-    fontWeight: '800',
-    letterSpacing: 0.3,
-    marginBottom: 6,
-  },
   heroSub: {
     fontSize: 14,
     textAlign: 'center',
     lineHeight: 20,
-  },
-
-  statsFeatureCard: {
-    marginHorizontal: 20,
-    marginTop: 20,
-    borderRadius: 18,
-    borderWidth: 1,
-    overflow: 'hidden',
-  },
-  statsFeatureHeader: {
-    padding: 20,
-    paddingBottom: 16,
-  },
-  statsFeatureBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    alignSelf: 'flex-start',
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    marginBottom: 10,
-  },
-  statsFeatureBadgeText: {
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 1,
-  },
-  statsFeatureTitle: {
-    fontSize: 22,
-    fontWeight: '800',
-    marginBottom: 8,
-    letterSpacing: -0.3,
-  },
-  statsFeatureSub: {
-    fontSize: 13,
-    lineHeight: 19,
-  },
-  exampleLabel: {
-    fontSize: 9,
-    fontWeight: '700',
-    letterSpacing: 1,
-    textAlign: 'center',
-    marginBottom: 6,
-  },
-
-  miniStatsRow: {
-    flexDirection: 'row',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  miniStatCard: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 14,
-    gap: 3,
-  },
-  miniStatValue: {
-    fontSize: 22,
-    fontWeight: '800',
-    letterSpacing: -0.5,
-  },
-  miniStatLabel: {
-    fontSize: 10,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-
-  statsBullets: {
-    padding: 16,
-    paddingTop: 14,
-    gap: 9,
-  },
-  bulletRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-  },
-  bulletText: {
-    flex: 1,
-    fontSize: 13,
-    lineHeight: 18,
   },
 
   sectionLabel: {
@@ -497,59 +421,6 @@ const s = StyleSheet.create({
     marginBottom: 12,
     paddingHorizontal: 24,
   },
-  featureList: {
-    paddingHorizontal: 20,
-    gap: 14,
-  },
-  featureRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 14,
-  },
-  featureIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-  },
-  featureText: { flex: 1 },
-  featureLabel: { fontSize: 15, fontWeight: '700', marginBottom: 2 },
-  featureSub:   { fontSize: 13, lineHeight: 18 },
-
-  swatchLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1,
-    marginTop: 24,
-    marginBottom: 10,
-    paddingHorizontal: 24,
-  },
-  swatchRow: {
-    flexDirection: 'row',
-    paddingHorizontal: 24,
-    gap: 12,
-  },
-  swatchWrap: { alignItems: 'center', gap: 5 },
-  swatchOuter: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  swatchInner: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-  },
-  swatchMore: {
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  swatchName: { fontSize: 9, fontWeight: '600' },
 
   packageList: {
     flexDirection: 'row',

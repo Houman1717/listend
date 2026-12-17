@@ -76,14 +76,17 @@ export function YearStorySheet({ year, onClose, onSeePro, onOpenFull }: {
       visible={!!year}
       onClose={onClose}
       kind="year_home"
-      slides={year ? yearSlides(albums, year, colors, photos) : []}
+      slides={year ? yearSlides(albums, year, colors, photos, {
+        isPro: proLoaded && isPro,
+        onUnlock: () => { onClose(); setTimeout(onSeePro, 400); },
+      }) : []}
       note={!year || !proLoaded ? undefined : isPro ? {
-        text: 'Want every detail?',
-        action: `Open your full ${year}`,
+        text: '',
+        action: `See all your ${year} stats`,
         onPress: () => { onClose(); setTimeout(() => onOpenFull(year), 300); },
       } : {
-        text: `There’s more: your ${year} month by month, decades, milestones and songs are in Pro.`,
-        action: 'See Pro',
+        text: 'Unlock all-time stats, month by month and compare with friends.',
+        action: 'Get Pro',
         onPress: () => { onClose(); setTimeout(onSeePro, 400); },
       }}
     />

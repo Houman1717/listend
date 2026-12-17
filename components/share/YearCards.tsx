@@ -22,10 +22,11 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June',
 const INNER_W = CARD_W - 52;
 
 export type YearSlide = {
-  key: 'year' | 'albums' | 'artists' | 'sound' | 'ratings';
+  key: 'year' | 'albums' | 'artists' | 'sound' | 'ratings' | 'milestones';
   label: string;
   images: string[];
   render: (handle: string) => React.ReactNode;
+  locked?: { title: string; onUnlock: () => void };
 };
 
 type ArtistRow = { name: string; count: number; photo?: string; cover?: string };
@@ -106,13 +107,32 @@ export function yearSlideData(albums: LoggedAlbum[], year: number, artistPhotos:
   const avg = rated.length ? rated.reduce((s, a) => s + effectiveRating(a), 0) / rated.length : 0;
   const tens = dist[9];
 
+  // Milestones: the first of the year, the biggest round numbers reached, and the latest.
+  const byDate = [...albums].sort((a, b) => new Date(a.dateLogged).getTime() - new Date(b.dateLogged).getTime());
+  const reached = [500, 250, 100, 50, 25, 10].filter(n => byDate.length >= n);
+  const milestones: { label: string; album: LoggedAlbum }[] = [];
+  if (byDate.length) milestones.push({ label: `First of ${year}`, album: byDate[0] });
+  for (const n of reached.slice(0, 2).reverse()) milestones.push({ label: `${ordinal(n)} album`, album: byDate[n - 1] });
+  if (byDate.length > 1 && !milestones.some(m => m.album === byDate[byDate.length - 1])) {
+    milestones.push({ label: 'Latest', album: byDate[byDate.length - 1] });
+  }
+
   return {
+    milestones,
     albums, year, rated, topAlbums, artists, genres, decade, peakN, peakMonths,
     newReleases, relistens, dist, goTo, avg, tens,
   };
 }
 
 type Data = ReturnType<typeof yearSlideData>;
+
+function ordinal(n: number) {
+  const s = n % 100 >= 11 && n % 100 <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th';
+  return `${n}${s}`;
+}
+
+const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const shortDate = (iso: string) => { const d = new Date(iso); return `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`; };
 
 function Heading({ eyebrow, children, colors }: { eyebrow: string; children: string; colors: CardColors }) {
   return (
@@ -364,13 +384,43 @@ function RatingsCard({ d, colors, handle }: { d: Data; colors: CardColors; handl
   );
 }
 
+// ─── Milestones (Pro) ─────────────────────────────────────────────────────────
+
+const MILE_COVER = 130;
+
+function MilestonesCard({ d, colors, handle }: { d: Data; colors: CardColors; handle: string }) {
+  return (
+    <Frame colors={colors} handle={handle}>
+      <Heading eyebrow={`MY ${d.year}`} colors={colors}>{'Milestones\nof my year'}</Heading>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 16, marginTop: 20 }}>
+        {d.milestones.map(m => (
+          <View key={m.label} style={{ width: (INNER_W - 14) / 2 }}>
+            <Cover url={m.album.artworkUrl} size={MILE_COVER} colors={colors} radius={7} />
+            <Text style={{ color: colors.tint, fontSize: 11, fontWeight: '800', letterSpacing: 1.2, marginTop: 8 }} numberOfLines={1}>
+              {m.label.toUpperCase()}
+            </Text>
+            <Text style={{ color: colors.text, fontSize: 14, fontWeight: '800', marginTop: 2 }} numberOfLines={1}>{cardTitle(m.album.title)}</Text>
+            <Text style={{ color: colors.subtext, fontSize: 12 }} numberOfLines={1}>{m.album.artist} · {shortDate(m.album.dateLogged)}</Text>
+          </View>
+        ))}
+      </View>
+    </Frame>
+  );
+}
+
 // ─── The set ──────────────────────────────────────────────────────────────────
 
 const urls = (xs: (string | undefined)[], pt: number) =>
   xs.map(u => coverAt(u, pt)).filter((u): u is string => !!u);
 
-/** The slides this year has enough data for, in story order. */
-export function yearSlides(albums: LoggedAlbum[], year: number, colors: CardColors, artistPhotos: Record<string, string>): YearSlide[] {
+/**
+ * The slides this year has enough data for, in story order. The last one,
+ * Milestones, is Pro's: free users see it locked, with an unlock button.
+ */
+export function yearSlides(
+  albums: LoggedAlbum[], year: number, colors: CardColors, artistPhotos: Record<string, string>,
+  pro: { isPro: boolean; onUnlock: () => void },
+): YearSlide[] {
   const d = yearSlideData(albums, year, artistPhotos);
   const slides: YearSlide[] = [{
     key: 'year', label: 'Your year',
@@ -397,6 +447,12 @@ export function yearSlides(albums: LoggedAlbum[], year: number, colors: CardColo
     key: 'ratings', label: 'Your ratings',
     images: [],
     render: handle => <RatingsCard d={d} colors={colors} handle={handle} />,
+  });
+  if (d.milestones.length >= 3) slides.push({
+    key: 'milestones', label: pro.isPro ? 'Milestones · Pro' : 'Milestones · Pro bonus',
+    images: urls(d.milestones.map(m => m.album.artworkUrl), MILE_COVER),
+    render: handle => <MilestonesCard d={d} colors={colors} handle={handle} />,
+    locked: pro.isPro ? undefined : { title: 'Your milestones', onUnlock: pro.onUnlock },
   });
   return slides;
 }
