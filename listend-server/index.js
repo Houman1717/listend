@@ -8982,6 +8982,20 @@ cron.schedule('0 18 * * *', () => {
   }
 }, { timezone: 'Europe/London' });
 
+// One-off: Friday 18 Dec 2026, 6 pm UK. "Your 2026 in music is ready" to
+// everyone it qualifies for (yearInReviewPush.js). The 18:10 and 18:20 ticks
+// are only a retry in case a deploy restarts the server at 18:00; each person
+// gets it once, so a retry only reaches anyone left. Kill switch: set
+// YEAR_IN_REVIEW_PUSH=off in Railway.
+let yirPush = 'idle';
+cron.schedule('0,10,20 18 18 12 *', () => {
+  if (new Date().getFullYear() !== 2026 || process.env.YEAR_IN_REVIEW_PUSH === 'off' || yirPush !== 'idle') return;
+  yirPush = 'running';
+  runYearInReviewPush({ year: 2026, dryRun: false })
+    .then(r => { yirPush = 'done'; console.log('[cron:year-in-review]', JSON.stringify(r)); })
+    .catch(err => { yirPush = 'idle'; console.error('[cron:year-in-review]', err.message ?? err); });
+}, { timezone: 'Europe/London' });
+
 // POST /api/admin/reengagement  { channel?: 'push'|'email', dryRun?: bool, limit?: int, userId?: uuid, ignoreCaps?: bool }
 // dryRun:true (the default) returns counts per message kind and a sample
 // without sending. userId + ignoreCaps:true sends to just that account.
