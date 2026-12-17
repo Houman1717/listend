@@ -22,6 +22,14 @@ export function reviewSeasonYear(now = new Date()): number | null {
   return null;
 }
 
+// Tapping the "your year is ready" push brings the banner back even if it was
+// closed (listend-server/yearInReviewPush.js → app/_layout.tsx).
+const restoreListeners = new Set<() => void>();
+export function restoreYearCard(year: number) {
+  AsyncStorage.removeItem(DISMISS_PREFIX + year).catch(() => {});
+  restoreListeners.forEach(fn => fn());
+}
+
 /** mzstatic URLs at the cover's size (74pt at 3x). */
 const sized = (u: string) => u.replace(/\/\d+x\d+bb\.(jpg|png|webp)$/i, '/300x300bb.$1');
 
@@ -53,6 +61,12 @@ export function YearInReviewHomeCard({
       .catch(() => { if (!cancelled) setDismissed(false); });
     return () => { cancelled = true; };
   }, [year]);
+
+  useEffect(() => {
+    const show = () => setDismissed(false);
+    restoreListeners.add(show);
+    return () => { restoreListeners.delete(show); };
+  }, []);
 
   const yearAlbums = year
     ? loggedAlbums.filter(a => new Date(a.dateLogged).getFullYear() === year)

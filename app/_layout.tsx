@@ -30,6 +30,7 @@ import { FavoritesSyncer } from '@/components/FavoritesSyncer';
 import { MonthlyRecapScheduler } from '@/components/MonthlyRecapScheduler';
 import { ProProvider } from '@/context/ProContext';
 import { RevenueCatProvider } from '@/context/RevenueCatContext';
+import { restoreYearCard } from '@/components/YearInReviewHomeCard';
 import { ProPaywallModal } from '@/components/ProPaywallModal';
 import { HeaderBackButton, needsJsBackButton } from '@/components/HeaderBackButton';
 import { configureGoogleSignIn } from '@/lib/auth/googleAuth';
@@ -251,6 +252,11 @@ function AuthGate() {
         } else if (data.route === 'new-releases') {
           // Release Friday (listend-server/releaseFriday.js)
           router.push('/discover-new-releases' as any);
+        } else if (data.route === 'year-in-review') {
+          // "Your year in music is ready" (listend-server/yearInReviewPush.js):
+          // Home, with the banner back in view even if they'd closed it.
+          restoreYearCard(Number(data.year) || new Date().getFullYear());
+          router.navigate('/(tabs)' as any);
         }
         return;
       }

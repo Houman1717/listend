@@ -10,6 +10,7 @@ const supabase = require('./db');
 const { sendPush } = require('./sendPush');
 const { runReengagement } = require('./reengagement');
 const { runReleaseFriday } = require('./releaseFriday');
+const { runYearInReviewPush } = require('./yearInReviewPush');
 const { runRefresh, refreshHomeArtists } = require('./refresh');
 const { getCached, setCache, deleteCache, deleteCachePrefix, pruneExpiredCache, TTL_24H, TTL_7D } = require('./cache');
 const path = require('path');
@@ -9031,6 +9032,29 @@ app.post('/api/admin/release-friday', requireAdmin, [
     res.json(await runReleaseFriday({ dryRun, userId, resend, skip: resend ? skip : 0 }));
   } catch (err) {
     console.error('[admin/release-friday]', err.message ?? err);
+    res.status(500).json({ error: err.message ?? 'Failed' });
+  }
+});
+
+// POST /api/admin/year-in-review-push  { year?: int, dryRun?: bool, userId?: uuid, all?: bool }
+// The one-off "your year in music is ready" push (yearInReviewPush.js).
+// dryRun:true (the default) returns how many people it would reach and a
+// sample. userId + dryRun:false sends to just that account. Sending to
+// everyone needs all:true as well, so it can't go out by accident. Each
+// person gets it once per year, so a re-run only reaches the ones left.
+app.post('/api/admin/year-in-review-push', requireAdmin, [
+  body('year').optional().isInt({ min: 2025, max: 2100 }).toInt(),
+  body('dryRun').optional().isBoolean(),
+  body('userId').optional().isUUID(),
+  body('all').optional().isBoolean(),
+  validate,
+], async (req, res) => {
+  try {
+    const { year = new Date().getFullYear(), dryRun = true, userId = null, all = false } = req.body ?? {};
+    if (!dryRun && !userId && all !== true) return res.status(400).json({ error: 'Sending to everyone needs all:true (or a userId for a test).' });
+    res.json(await runYearInReviewPush({ year, dryRun, userId }));
+  } catch (err) {
+    console.error('[admin/year-in-review-push]', err.message ?? err);
     res.status(500).json({ error: err.message ?? 'Failed' });
   }
 });
