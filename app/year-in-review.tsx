@@ -30,7 +30,8 @@ import { GenresCard } from '@/components/GenresCard';
 import { RatingChart } from '@/components/RatingChart';
 import { openSongPage } from '@/lib/openSong';
 import { ShareCardSheet } from '@/components/share/ShareCardSheet';
-import { PeriodCard, periodCardImages, useOwnCardColors } from '@/components/share/ShareCards';
+import { useOwnCardColors } from '@/components/share/ShareCards';
+import { yearSlides } from '@/components/share/YearCards';
 import { ShareIcon } from '@/components/share/ShareIcon';
 
 // ─── Style constants (match my-stats.tsx) ─────────────────────────────────────
@@ -368,7 +369,7 @@ export default function YearInReviewScreen() {
   const { isPro, proLoaded, proTheme: ownProTheme, showPaywall } = usePro();
   const cardColors = useOwnCardColors();
   const [shareOpen, setShareOpen] = useState(false);
-  const params = useLocalSearchParams<{ userId?: string; displayName?: string; proTheme?: string }>();
+  const params = useLocalSearchParams<{ userId?: string; displayName?: string; proTheme?: string; year?: string; share?: string }>();
   const viewedUserId = params.userId ?? null;
   const recapLocked = !viewedUserId && proLoaded && !isPro;
   const activeThemeKey = viewedUserId
@@ -488,7 +489,9 @@ export default function YearInReviewScreen() {
     .filter(y => y > 2000)
     .sort((a, b) => b - a);
 
-  const [selectedYear, setSelectedYear] = useState<number>(availYears[0] ?? new Date().getFullYear());
+  // ?year= from the Home card: in early January it opens last year, not the new one.
+  const [selectedYear, setSelectedYear] = useState<number>(
+    Number(params.year) > 2000 ? Number(params.year) : (availYears[0] ?? new Date().getFullYear()));
   const [artistView, setArtistView] = useState<'listend' | 'rated'>('listend');
   // Top Artists starts at two rows; each "See more" adds three. Resets on a new year.
   const [artistsShown, setArtistsShown] = useState(ARTISTS_SHOWN);
@@ -506,6 +509,16 @@ export default function YearInReviewScreen() {
 
   const yearAlbums = loggedAlbums.filter(a => new Date(a.dateLogged).getFullYear() === selectedYear);
   const stats = computeYearStats(yearAlbums);
+
+  // ?share=1 (the Home card): open straight onto the story slides. Closing
+  // them leaves you on the screen, hero first.
+  const autoShared = useRef(false);
+  useEffect(() => {
+    if (params.share !== '1' || viewedUserId || autoShared.current || !libraryLoaded || yearAlbums.length === 0) return;
+    autoShared.current = true;
+    const t = setTimeout(() => setShareOpen(true), 350);   // after the push animation
+    return () => clearTimeout(t);
+  }, [params.share, viewedUserId, libraryLoaded, yearAlbums.length]);
 
   // Fetch artist images — same /search?type=artist call as all-time stats
   useEffect(() => {
@@ -599,17 +612,15 @@ export default function YearInReviewScreen() {
         ) : undefined,
       }} />
 
-      {/* Free: the teaser card (covers, count, top artist). Pro: the full card. */}
+      {/* Story slides — free for everyone: every post is an advert for Listend.
+          Pro only changes their colours (your profile theme). */}
       <ShareCardSheet
         visible={shareOpen}
         onClose={() => setShareOpen(false)}
         kind="year"
-        images={periodCardImages(yearAlbums, isPro)}
-        renderCard={handle => (
-          <PeriodCard title={`My ${selectedYear}\nin music`} albums={yearAlbums} full={isPro} colors={cardColors} handle={handle} />
-        )}
-        note={isPro ? undefined : {
-          text: 'Pro adds your hours, average rating and top album to the card.',
+        slides={shareOpen ? yearSlides(yearAlbums, selectedYear, cardColors, artistImages) : []}
+        note={!proLoaded || isPro ? undefined : {
+          text: `There’s more: your ${selectedYear} month by month, decades, milestones and songs are in Pro.`,
           action: 'See Pro',
           onPress: () => { setShareOpen(false); setTimeout(showPaywall, 400); },
         }}
@@ -707,11 +718,11 @@ export default function YearInReviewScreen() {
                     onPress={() => setShareOpen(true)}
                     style={({ pressed }) => ({
                       flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-                      borderWidth: 1.5, borderColor: tint, borderRadius: 14, paddingVertical: 13,
-                      opacity: pressed ? 0.7 : 1,
+                      backgroundColor: tint, borderRadius: 14, paddingVertical: 14,
+                      opacity: pressed ? 0.8 : 1,
                     })}>
-                    <ShareIcon size={18} color={tint} />
-                    <Text style={{ color: tint, fontSize: 15.5, fontWeight: '800' }}>Share your {selectedYear}</Text>
+                    <ShareIcon size={18} color="#fff" />
+                    <Text style={{ color: '#fff', fontSize: 15.5, fontWeight: '800' }}>Share your {selectedYear}</Text>
                   </Pressable>
                 )}
 

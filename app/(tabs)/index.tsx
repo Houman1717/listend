@@ -26,6 +26,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAndroidKeyboardHeight } from '@/hooks/useAndroidKeyboardHeight';
 import { openSongPage } from '@/lib/openSong';
 import { useAlbums } from '@/context/AlbumsContext';
+import { YearInReviewHomeCard } from '@/components/YearInReviewHomeCard';
+import { YearStorySheet } from '@/components/share/YearStorySheet';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { fetchPlaylistCovers } from '@/lib/playlistArtwork';
@@ -1179,6 +1181,8 @@ export default function HomeScreen() {
   const { user } = useAuth();
   const { showPaywall } = usePro();
   const [updateCardShown, setUpdateCardShown] = useState(false);
+  const [yearCardShown, setYearCardShown] = useState(false);
+  const [storyYear, setStoryYear] = useState<number | null>(null);
   const { loggedAlbums } = useAlbums();
   const loggedIds = new Set(loggedAlbums.map((a) => a.id));
 
@@ -1482,9 +1486,24 @@ export default function HomeScreen() {
       {/* App-store update prompt — only when this binary is older than the latest release */}
       <UpdateHomeCard colors={colors} onVisibleChange={setUpdateCardShown} />
 
-      {/* Pro promo — hides itself for Pro users and for 14 days after dismissal.
-          Held back while the update card is up so Home never opens on two promos. */}
-      {!updateCardShown && <ProHomeCard colors={colors} onPress={showPaywall} />}
+      {/* Year in Review (15 Dec – 15 Jan), then the Pro promo, which hides itself for
+          Pro users and for 14 days after dismissal. One card at a time, so Home
+          never opens on two promos. */}
+      {!updateCardShown && (
+        <YearInReviewHomeCard
+          colors={colors}
+          onVisibleChange={setYearCardShown}
+          onPress={setStoryYear}
+        />
+      )}
+      {/* The banner opens the story slides right here, no screen behind them. */}
+      <YearStorySheet
+        year={storyYear}
+        onClose={() => setStoryYear(null)}
+        onSeePro={showPaywall}
+        onOpenFull={year => router.push({ pathname: '/year-in-review', params: { year: String(year) } } as any)}
+      />
+      {!updateCardShown && !yearCardShown && <ProHomeCard colors={colors} onPress={showPaywall} />}
 
       {/* 1 — Most Listend Albums This Week */}
       <Section title="Most Listend Albums This Week" loading={loading}>

@@ -71,7 +71,7 @@ export function cardTitle(title: string): string {
 
 // ─── Shared pieces ────────────────────────────────────────────────────────────
 
-function Frame({ colors, handle, children, footer }: {
+export function Frame({ colors, handle, children, footer }: {
   colors: CardColors; handle: string; children: React.ReactNode; footer?: string;
 }) {
   return (
@@ -92,7 +92,7 @@ function Frame({ colors, handle, children, footer }: {
 }
 
 /** fetchSize: the size whose URL the sheet preloaded, when drawn smaller than that. */
-function Cover({ url, size, colors, radius = 6, fetchSize }: { url?: string; size: number; colors: CardColors; radius?: number; fetchSize?: number }) {
+export function Cover({ url, size, colors, radius = 6, fetchSize }: { url?: string; size: number; colors: CardColors; radius?: number; fetchSize?: number }) {
   const src = coverAt(url, fetchSize ?? size);
   return (
     <View style={{ width: size, height: size, borderRadius: radius, overflow: 'hidden', backgroundColor: colors.surface }}>
@@ -101,7 +101,7 @@ function Cover({ url, size, colors, radius = 6, fetchSize }: { url?: string; siz
   );
 }
 
-function Stat({ value, label, colors, small, inRow = true }: {
+export function Stat({ value, label, colors, small, inRow = true }: {
   value: string | number; label: string; colors: CardColors; small?: boolean;
   /** flex:1 shares a row; in a column it would collapse the stat to nothing. */
   inRow?: boolean;
@@ -354,7 +354,7 @@ function RankRow({ n, url, round, title, sub, colors }: {
   );
 }
 
-function SectionLabel({ children, colors }: { children: string; colors: CardColors }) {
+export function SectionLabel({ children, colors }: { children: string; colors: CardColors }) {
   return <Text style={{ color: colors.subtext, fontSize: 11, fontWeight: '800', letterSpacing: 1.6, marginBottom: 8 }}>{children}</Text>;
 }
 

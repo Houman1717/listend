@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Modal, View, Text, Pressable, ActivityIndicator, useWindowDimensions, Alert } from 'react-native';
+import { Modal, View, Text, Pressable, ActivityIndicator, useWindowDimensions, Alert, ScrollView, Platform, PixelRatio } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
@@ -21,7 +21,7 @@ let cachedHandle: { userId: string; handle: string } | null = null;
 
 function useOwnHandle(): string {
   const { user } = useAuth();
-  const [handle, setHandle] = useState(cachedHandle?.userId === user?.id ? cachedHandle!.handle : '');
+  const [handle, setHandle] = useState(cachedHandle && cachedHandle.userId === user?.id ? cachedHandle.handle : '');
   useEffect(() => {
     if (!user?.id || (cachedHandle?.userId === user.id && cachedHandle.handle)) return;
     let cancelled = false;
@@ -35,14 +35,34 @@ function useOwnHandle(): string {
   return handle;
 }
 
-export function ShareCardSheet({ visible, onClose, kind, images, renderCard, note, options, selected, onSelect }: {
+/** One page of a swipeable set (Year in Review's story slides). */
+export type ShareSlide = { key: string; label: string; images: string[]; render: (handle: string) => React.ReactNode };
+
+function ScaledCard({ scale, cardRef, children }: { scale: number; cardRef: (v: View | null) => void; children: React.ReactNode }) {
+  return (
+    <View style={{ width: CARD_W * scale, height: CARD_H * scale, borderRadius: 16, overflow: 'hidden' }}>
+      <View style={{
+        width: CARD_W, height: CARD_H,
+        transform: [{ translateX: -(CARD_W * (1 - scale)) / 2 }, { translateY: -(CARD_H * (1 - scale)) / 2 }, { scale }],
+      }}>
+        <View ref={cardRef} collapsable={false} style={{ width: CARD_W, height: CARD_H }}>
+          {children}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+export function ShareCardSheet({ visible, onClose, kind, images, renderCard, slides, note, options, selected, onSelect }: {
   visible: boolean;
   onClose: () => void;
   /** Analytics name: 'year' | 'month' | 'review' | 'top5' | 'streak'. */
   kind: string;
   /** Image URLs on the card; Share waits until they're loaded. */
-  images: string[];
-  renderCard: (handle: string) => React.ReactNode;
+  images?: string[];
+  renderCard?: (handle: string) => React.ReactNode;
+  /** Instead of one card: a set the user swipes through, sharing the one on screen. */
+  slides?: ShareSlide[];
   /** Optional line under the buttons, e.g. the Pro upsell on a free recap. */
   note?: { text: string; action: string; onPress: () => void };
   /** Optional picker above the card (Top 5: albums / artists / songs / all). */
@@ -52,19 +72,22 @@ export function ShareCardSheet({ visible, onClose, kind, images, renderCard, not
 }) {
   const handle = useOwnHandle();
   const { width, height } = useWindowDimensions();
-  const cardRef = useRef<View>(null);
+  const cardRefs = useRef<(View | null)[]>([]);
+  const [page, setPage] = useState(0);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
 
   // Load the covers before allowing a capture, or they come out blank.
-  const imagesKey = images.join('|');
+  const allImages = slides ? slides.flatMap(sl => sl.images) : (images ?? []);
+  const imagesKey = allImages.join('|');
+  useEffect(() => { if (visible) setPage(0); }, [visible]);
   useEffect(() => {
     if (!visible) return;
     setReady(false);
     let done = false;
     const finish = () => { if (!done) { done = true; setReady(true); } };
     const giveUp = setTimeout(finish, 4000);
-    (images.length ? ExpoImage.prefetch(images, 'memory-disk') : Promise.resolve(true))
+    (allImages.length ? ExpoImage.prefetch(allImages, 'memory-disk') : Promise.resolve(true))
       .catch(() => false)
       .then(() => setTimeout(finish, 250));   // a beat for the views to paint
     capture('share_card_opened', { kind });
@@ -73,22 +96,29 @@ export function ShareCardSheet({ visible, onClose, kind, images, renderCard, not
   }, [visible, imagesKey]);
 
   const hasPicker = !!options && options.length > 1;
-  const scale = Math.min((width - 48) / CARD_W, (height - (hasPicker ? 370 : 310)) / CARD_H, 1);
+  const multi = !!slides && slides.length > 1;
+  const scale = Math.min((width - 48) / CARD_W, (height - (hasPicker ? 370 : multi ? 350 : 310)) / CARD_H, 1);
+  const shownKind = slides ? `${kind}_${slides[page]?.key ?? ''}` : kind;
 
   async function share() {
-    if (!cardRef.current || busy) return;
+    const target = cardRefs.current[slides ? page : 0];
+    if (!target || busy) return;
     setBusy(true);
     try {
       // JPEG: a 1080x1920 PNG of album covers came out at 12 MB.
-      const uri = await captureRef(cardRef, {
-        format: 'jpg', quality: 0.92, width: 1080, height: 1920, result: 'tmpfile',
+      const uri = await captureRef(target, {
+        // iOS view-shot sizes in points and renders at screen scale, so 1080
+        // there came out 3240x5760 on a 3x phone; Android sizes in pixels.
+        format: 'jpg', quality: 0.92, result: 'tmpfile',
+        width: Platform.OS === 'ios' ? 1080 / PixelRatio.get() : 1080,
+        height: Platform.OS === 'ios' ? 1920 / PixelRatio.get() : 1920,
       });
       if (!(await Sharing.isAvailableAsync())) {
         Alert.alert('Sharing isn’t available on this device');
         return;
       }
       await Sharing.shareAsync(uri, { mimeType: 'image/jpeg', UTI: 'public.jpeg', dialogTitle: 'Share' });
-      capture('share_card_shared', { kind });
+      capture('share_card_shared', { kind: shownKind });
     } catch (e: any) {
       console.warn('[share-card]', e?.message ?? e);
       Alert.alert('Couldn’t create the image', 'Please try again.');
@@ -116,18 +146,41 @@ export function ShareCardSheet({ visible, onClose, kind, images, renderCard, not
             })}
           </View>
         )}
-        <View style={{ width: CARD_W * scale, height: CARD_H * scale, borderRadius: 16, overflow: 'hidden' }}>
-          <View style={{
-            width: CARD_W, height: CARD_H,
-            transform: [{ translateX: -(CARD_W * (1 - scale)) / 2 }, { translateY: -(CARD_H * (1 - scale)) / 2 }, { scale }],
-          }}>
-            <View ref={cardRef} collapsable={false} style={{ width: CARD_W, height: CARD_H }}>
-              {renderCard(handle)}
-            </View>
-          </View>
-        </View>
+        {slides ? (
+          <>
+            <ScrollView
+              horizontal
+              pagingEnabled
+              showsHorizontalScrollIndicator={false}
+              style={{ flexGrow: 0, width }}
+              onMomentumScrollEnd={e => setPage(Math.round(e.nativeEvent.contentOffset.x / width))}>
+              {slides.map((sl, i) => (
+                <View key={sl.key} style={{ width, alignItems: 'center' }}>
+                  <ScaledCard scale={scale} cardRef={v => { cardRefs.current[i] = v; }}>{sl.render(handle)}</ScaledCard>
+                </View>
+              ))}
+            </ScrollView>
+            {multi && (
+              <View style={{ alignItems: 'center', marginTop: 12, gap: 6 }}>
+                <View style={{ flexDirection: 'row', gap: 6 }}>
+                  {slides.map((sl, i) => (
+                    <View key={sl.key} style={{
+                      width: i === page ? 18 : 6, height: 6, borderRadius: 3,
+                      backgroundColor: i === page ? GOLD : 'rgba(255,255,255,0.35)',
+                    }} />
+                  ))}
+                </View>
+                <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 12.5, fontWeight: '600' }}>
+                  {slides[page]?.label} · {page + 1} of {slides.length}{page === 0 ? ' · swipe for more' : ''}
+                </Text>
+              </View>
+            )}
+          </>
+        ) : (
+          <ScaledCard scale={scale} cardRef={v => { cardRefs.current[0] = v; }}>{renderCard?.(handle)}</ScaledCard>
+        )}
 
-        <View style={{ width: CARD_W * scale, marginTop: 20, gap: 10 }}>
+        <View style={{ width: CARD_W * scale, marginTop: multi ? 14 : 20, gap: 10 }}>
           <Pressable
             onPress={share}
             disabled={!ready || busy}

@@ -68,6 +68,7 @@ const STAT_CARDS = [
 ];
 
 export const PRO_FEATURES = [
+  { icon: 'calendar',         label: 'Your Full Year in Review', sub: 'Month by month, decades, milestones, top genres and your songs, plus Monthly Stats' },
   { icon: 'list',             label: 'Unlimited Playlists',   sub: 'Create as many playlists as you like — free accounts are limited to 3' },
   { icon: 'random',           label: 'Flip Every Hour',       sub: 'Flip a Record every hour — free accounts are limited to once every 12 hours' },
   { icon: 'paint-brush',      label: 'Custom Profile Themes', sub: 'Give your profile a unique look that visitors can see' },
