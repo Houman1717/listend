@@ -3,6 +3,11 @@
 // Used by /api/admin/populate-new-releases to seed the new_release_albums table via AM search.
 
 const NEW_RELEASE_ALBUMS = [
+  { artist: 'Phoebe Bridgers',        title: 'lost demos' },
+  { artist: 'Jeezy & Metro Boomin',   title: 'Abominable' },
+  { artist: 'Stray Kids',             title: 'SKZ-REPLAY 2026 Pt.2' },
+  { artist: 'Vybz Kartel',            title: 'The Sun' },
+  { artist: 'South Arcade',           title: 'Welcome 2 The Real World - EP' },
   { artist: 'Justice',                title: 'Grand Theft Auto VI: Original Score' },
   { artist: 'Kid Cudi & RAGER',       title: 'VISIONS IN THE NIGHT' },
   { artist: 'Alan Silvestri',         title: 'Avengers: Doomsday (Original Motion Picture Soundtrack)' },

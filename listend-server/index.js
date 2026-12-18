@@ -1941,6 +1941,29 @@ const CANONICAL_ALBUM_OVERRIDES = {
     id: '6823370459', title: 'Unusua', artist: 'Toro y Moi', year: 2026,
     artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/42/0d/42/420d42e6-04cc-3588-be3e-aa58f9c1e03b/193436491488_TyMUnusuax.jpg/500x500bb.jpg',
   },
+  // New Releases for 2026-12-18. All pinned on release day. Stray Kids' Pt.2
+  // shares a search with Pt.1 (6790903804) and 2022's SKZ-REPLAY; South
+  // Arcade's is an EP on Apple Music.
+  'phoebebridgers::lostdemos': {
+    id: '6847209001', title: 'lost demos', artist: 'Phoebe Bridgers', year: 2026,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/dd/20/12/dd201210-c300-040b-3612-ebd1d42250b1/70953.jpg/500x500bb.jpg',
+  },
+  'jeezymetroboomin::abominable': {
+    id: '6848496869', title: 'Abominable', artist: 'Jeezy & Metro Boomin', year: 2026,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/e6/3c/b2/e63cb2e1-60d4-79fa-942f-6981810fdbd1/cover_4062851391825.jpg/500x500bb.jpg',
+  },
+  'straykids::skzreplay2026pt2': {
+    id: '6844828720', title: 'SKZ-REPLAY 2026 Pt.2', artist: 'Stray Kids', year: 2026,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/8b/28/3a/8b283a10-46ec-fb86-b8d1-1ffc4d67f386/8809928959849_Cover.jpg/500x500bb.jpg',
+  },
+  'vybzkartel::thesun': {
+    id: '6818356517', title: 'The Sun', artist: 'Vybz Kartel', year: 2026,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/c3/ae/21/c3ae21c0-c20f-9ede-11ea-6848c6bbbfb4/199890246176_cover.jpg/500x500bb.jpg',
+  },
+  'southarcade::welcome2therealworldep': {
+    id: '6845291710', title: 'Welcome 2 The Real World - EP', artist: 'South Arcade', year: 2026,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/95/e1/e3/95e1e352-49a1-7e09-b662-26eeff976a14/075679542670.jpg/500x500bb.jpg',
+  },
   // New Releases for 2026-12-11. All pinned on release day. Justice's score
   // has two uploads: this is the 51-track one (the other lacks "My Only
   // Vice"). Wale's is the explicit deluxe, everything is a lot (still), not
