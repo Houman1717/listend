@@ -2158,6 +2158,26 @@ const MANUAL_ALBUMS = [
       { number: 28, id: 'lst-trout-mask-replica-t28', title: 'Veteran\'s Day Poppy', durationMs: 270092 },
     ],
   },
+  {
+    id: 'lst-all-light-is-golden',
+    title: 'All Light Is Golden in the Eyes of Oxen (For Clayton Counts)',
+    artist: 'Hakita',
+    artistId: '1691384133',
+    year: 2026,
+    aliases: ['All Light Is Golden in the Eyes of Oxen'],
+    // Hakita's 24-hour post-rock piece, released 22 Nov 2026 on the Heaven
+    // Pierce Her Bandcamp (and as one 24-hour YouTube upload); not on Apple.
+    // Bandcamp splits it into four six-hour tracks, kept as-is. The art is a
+    // 16:9 triptych, so the cover is its square centre panel, self-hosted.
+    artworkUrl: `${PUBLIC_BASE_URL}/static/albums/all-light-is-golden.jpg`,
+    trackCount: 4,
+    tracks: [
+      { number: 1, id: 'lst-all-light-is-golden-t1', title: 'All Light Is Golden in the Eyes of Oxen (For Clayton Counts): Hours 1-6', durationMs: 21600000 },
+      { number: 2, id: 'lst-all-light-is-golden-t2', title: 'All Light Is Golden in the Eyes of Oxen (For Clayton Counts): Hours 7-12', durationMs: 21600000 },
+      { number: 3, id: 'lst-all-light-is-golden-t3', title: 'All Light Is Golden in the Eyes of Oxen (For Clayton Counts): Hours 13-18', durationMs: 21600000 },
+      { number: 4, id: 'lst-all-light-is-golden-t4', title: 'All Light Is Golden in the Eyes of Oxen (For Clayton Counts): Hours 19-24', durationMs: 21600000 },
+    ],
+  },
 ];
 
 // ── Manually curated artists ──────────────────────────────────────────────────
