@@ -48,7 +48,7 @@ Lines marked *(to confirm)* are drafts that still need the founder's sign-off. A
 - Algorithmic recommendations feel samey. People want a human pick, or a classic they've never got round to.
 
 ## Competitive Landscape
-*(to confirm which ones users actually mention)*
+*(App Store reviews name Letterboxd and RateYourMusic; in App Store search Musicboard is the biggest rival, 4.7★ from 1,328 ratings, ahead of small new apps such as Echo, Grooves and Ratings. See `.agents/aso-audit-2026-12-21.md`.)*
 - **Direct:** Musicboard, Album of the Year (AOTY), RateYourMusic. They rate and review albums too, but they're desktop-first or built for critics, and the UI is dense.
 - **Secondary:** stats.fm, Last.fm, Spotify Wrapped. They show listening data automatically but don't capture opinions.
 - **Indirect:** a notes-app list, a spreadsheet, or Letterboxd itself (films only).
@@ -66,7 +66,7 @@ Lines marked *(to confirm)* are drafts that still need the founder's sign-off. A
 | "Why not just use Spotify Wrapped?" | Wrapped counts plays once a year. Listend keeps your ratings and reviews all year and shows your stats any time. |
 | "An album I want isn't there." | Some records are missing because of licensing. Users can suggest an album at listend.uk and we add it by hand. |
 | "Another social app?" | Accounts can be private, and you can use it purely as a diary. |
-| "Logging every listen is tedious. Why doesn't it sync with Spotify?" | You log albums, not every stream, so it's a few taps for the records worth remembering. *(confirm whether streaming sync is planned)* |
+| "Logging every listen is tedious. Why doesn't it sync with Spotify?" | You log albums, not every stream, so it's a few taps for the records worth remembering, and the first-album grid makes it one tap. Streaming sync is not planned. |
 | "I don't use Apple Music." | You don't need it. Log what you heard on any service, vinyl or CD. |
 
 **Not a fit:** playlist and shuffle listeners who never play a full album, and people who want automatic scrobbling with no input.
@@ -75,7 +75,7 @@ Lines marked *(to confirm)* are drafts that still need the founder's sign-off. A
 - **Push:** notes-app lists are a mess, and five-star apps feel crude.
 - **Pull:** a profile that shows off your taste, the 1–10 scale, Flip a Record streaks, and friends to argue with.
 - **Habit:** logging needs a moment of effort after each album. Re-engagement pushes and streaks are there to build the habit.
-- **Anxiety:** "Will I keep this up?" and "Will my old ratings carry over?" *(confirm whether import is asked for)*
+- **Anxiety:** "Will I keep this up?" and "Will my old ratings carry over?" Importing ratings from other apps is not planned.
 
 ## Customer Language
 Verbatim from App Store reviews (8 written reviews as of 2026-12-21, mostly UK). Google Play doesn't show reviews publicly yet. Add Play Console reviews, TikTok comments and DMs here as they come in. Never invent or tidy up a quote.
@@ -110,21 +110,17 @@ Verbatim from App Store reviews (8 written reviews as of 2026-12-21, mostly UK).
 | Most Listend | Only for charts ranked by log counts |
 
 ## Brand Values
-*(candidates to confirm; each needs its cost written by the founder)*
+*(confirmed by the founder, 2026-12-21)*
 
 **1. Your opinion, not the algorithm's.** You pick what to log and what to rate. We don't recommend from your listening history.
-*Costs us:* (to confirm)
+*Costs us:* no "For You" page built from someone's logs and ratings, which most apps lean on to keep people scrolling. Discovery has to come from Flip a Record, hand-picked lists and community charts on Discover instead.
 
 **2. Nobody is the joke.** Content invites debate about albums, never about how other people listen.
 *Costs us:* paused the red-flags and unspoken-rules carousels on TikTok, including the biggest post Listend has had (288K views).
 
-**3. Scores should mean something.** We use 1–10 with words, not 5 stars.
-*Costs us:* (to confirm)
-
 **Where each one is enforced:**
-1. (to confirm)
+1. Discover has no personalised feed: Flip a Record, curated lists, genre and decade lists, and community charts (`context/discoverSections.ts`, `constants/FlipPool.ts`).
 2. Carousel rules, Dec 2026 overhaul.
-3. `RATING_LABELS` in `components/VolumeRatingPicker.tsx`.
 
 ## Brand Voice
 | Attribute | Means | Doesn't mean | Example line |
@@ -174,4 +170,5 @@ Use the user numbers carefully in public. Don't print exact counts on social sli
 
 ## Changelog
 *Newest first. One line per revision: what changed and why.*
+- v1.1 (2026-12-21): Brand value 1 confirmed: no "For You" page, ever. Streaming sync and rating import confirmed not planned. Dropped "Scores should mean something" as a brand value: the founder says 1–10 is easy to get used to, so it costs nothing and stays a differentiator instead.
 - v1 (2026-12-21): First version, built from project memory, listend.uk copy, database counts and the 8 App Store reviews. Brand values and competitors still need confirming.
