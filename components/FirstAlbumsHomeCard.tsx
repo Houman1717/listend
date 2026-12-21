@@ -1,16 +1,15 @@
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useRouter } from 'expo-router';
 import { FIRST_ALBUMS } from '@/constants/FirstAlbums';
 
 const ACCENT = '#D4A017';
-const DARK   = '#140D08';
-const CREAM  = '#F5E6C8';
-const COVER  = 70;
+const INK    = '#1A0F0A';
+const GAP    = 8;
 
-// In Rainbows, The Dark Side of the Moon, IGOR: known, and bright on dark.
-const COVERS = ['1109714933', '1065973699', '1463409338']
+// In Rainbows, IGOR, The Dark Side of the Moon, Blonde, AM: known and bright.
+const SHELF = ['1109714933', '1463409338', '1065973699', '1146195596', '663097964']
   .map(id => FIRST_ALBUMS.find(a => a.id === id)!)
   .filter(Boolean);
 
@@ -18,101 +17,99 @@ const COVERS = ['1109714933', '1065973699', '1463409338']
  * Top-of-Home card for accounts that haven't logged an album yet. Opens the
  * same grid as the onboarding step. Home only renders it while the library is
  * empty, so it goes away by itself after the first log (no ✕ on purpose).
- * Same dark Listend look as the Year in Review card so it stands out on Home.
+ *
+ * A shelf of albums waiting to be logged: the first one already ticked, the
+ * rest with a "+", so the card shows what the grid does before you open it.
  */
-export function FirstAlbumsHomeCard() {
+export function FirstAlbumsHomeCard({ colors }: {
+  colors: { card: string; text: string; subtext: string };
+}) {
   const router = useRouter();
-
-  // A hand of records: middle one on top with a record sliding out of the
-  // sleeve and the gold "logged" tick, the outer two tilted out.
-  const fan = [
-    { i: 0, rotate: '-13deg', left: 0,  top: 26, z: 1 },
-    { i: 2, rotate: '13deg',  left: 66, top: 26, z: 1 },
-    { i: 1, rotate: '0deg',   left: 33, top: 10, z: 3 },
-  ];
+  const { width } = useWindowDimensions();
+  // card has 16 margin + 16 padding each side
+  const size = Math.floor((width - 64 - GAP * (SHELF.length - 1)) / SHELF.length);
 
   return (
     <Pressable
       onPress={() => router.push('/first-albums?source=home_card')}
       accessibilityRole="button"
-      accessibilityLabel="Start your diary. Log your first album."
-      style={({ pressed }) => [s.card, { opacity: pressed ? 0.92 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] }]}>
-      <View style={s.glow} />
-
-      <View style={{ flex: 1, zIndex: 4 }}>
-        <Text style={s.eyebrow}>START YOUR DIARY</Text>
-        <Text style={s.title}>Log your{'\n'}first album</Text>
-        <Text style={s.sub}>Tap the ones you've heard. Rate them out of 10 if you like.</Text>
-        <View style={s.cta}>
-          <Text style={s.ctaText}>Pick albums</Text>
-          <FontAwesome name="arrow-right" size={11} color={DARK} />
+      accessibilityLabel="Your diary is empty. Log your first album."
+      style={({ pressed }) => [s.card, { backgroundColor: colors.card, opacity: pressed ? 0.9 : 1 }]}>
+      <View style={s.topRow}>
+        <View style={s.badge}>
+          <FontAwesome name="book" size={13} color={ACCENT} />
         </View>
+        <Text style={[s.eyebrow, { color: colors.subtext }]}>YOUR DIARY IS EMPTY</Text>
       </View>
 
-      <View style={s.fan}>
-        {/* The record peeking out of the front sleeve */}
-        <View style={s.vinyl}>
-          <View style={[s.groove, { width: 58, height: 58, borderRadius: 29 }]} />
-          <View style={[s.groove, { width: 44, height: 44, borderRadius: 22 }]} />
-          <View style={s.label}><View style={s.hole} /></View>
-        </View>
+      <Text style={[s.title, { color: colors.text }]}>What have you been listening to?</Text>
+      <Text style={[s.sub, { color: colors.subtext }]}>
+        Tap the albums you've heard to log them. It takes a minute.
+      </Text>
 
-        {fan.map(f => COVERS[f.i] ? (
-          <View key={f.i} style={[s.cover, { left: f.left, top: f.top, zIndex: f.z, transform: [{ rotate: f.rotate }] }]}>
-            <ExpoImage source={{ uri: COVERS[f.i].artworkUrl }} style={s.img} contentFit="cover" />
+      <View style={s.shelf}>
+        {SHELF.map((a, i) => (
+          <View key={a.id} style={{ width: size, height: size }}>
+            <ExpoImage
+              source={{ uri: a.artworkUrl }}
+              style={[s.cover, { width: size, height: size, borderColor: i === 0 ? ACCENT : 'transparent' }]}
+              contentFit="cover"
+            />
+            {i === 0 ? (
+              <View style={s.tick}>
+                <FontAwesome name="check" size={10} color={INK} />
+              </View>
+            ) : (
+              <View style={s.plusWrap}>
+                <View style={s.plus}>
+                  <FontAwesome name="plus" size={10} color="#fff" />
+                </View>
+              </View>
+            )}
           </View>
-        ) : null)}
+        ))}
+      </View>
 
-        <View style={s.tick}>
-          <FontAwesome name="check" size={12} color={DARK} />
-        </View>
+      <View style={s.cta}>
+        <Text style={s.ctaText}>Log your first album</Text>
+        <FontAwesome name="arrow-right" size={12} color={INK} />
       </View>
     </Pressable>
   );
 }
 
 const s = StyleSheet.create({
-  // Always dark, in light mode too: it should jump off Home.
   card: {
-    flexDirection: 'row', alignItems: 'center',
     marginHorizontal: 16, marginTop: 14, marginBottom: 2,
-    paddingVertical: 20, paddingLeft: 20, paddingRight: 10,
-    borderRadius: 20, backgroundColor: DARK, overflow: 'hidden',
-    borderWidth: 1, borderColor: 'rgba(212,160,23,0.45)',
+    padding: 16, borderRadius: 18,
+    borderWidth: 1, borderColor: 'rgba(212,160,23,0.55)',
   },
-  // Soft gold disc behind the records, like a spotlight.
-  glow: {
-    position: 'absolute', right: -50, top: -40, width: 210, height: 210, borderRadius: 105,
-    backgroundColor: ACCENT, opacity: 0.14,
-  },
-  eyebrow: { color: ACCENT, fontSize: 11, fontWeight: '800', letterSpacing: 1.6 },
-  title:   { color: CREAM, fontSize: 27, fontWeight: '900', letterSpacing: -0.8, lineHeight: 30, marginTop: 6 },
-  sub:     { color: 'rgba(245,230,200,0.72)', fontSize: 12.5, lineHeight: 17, marginTop: 6, paddingRight: 8 },
-  cta: {
-    flexDirection: 'row', alignItems: 'center', gap: 7, alignSelf: 'flex-start',
-    backgroundColor: ACCENT, borderRadius: 18, paddingHorizontal: 15, paddingVertical: 8, marginTop: 14,
-  },
-  ctaText: { color: DARK, fontSize: 13.5, fontWeight: '800' },
-
-  fan:   { width: 140, height: 122 },
-  cover: {
-    position: 'absolute', width: COVER, height: COVER, borderRadius: 6, overflow: 'hidden',
-    backgroundColor: '#2E2018', borderWidth: 1.5, borderColor: DARK,
-    shadowColor: '#000', shadowOpacity: 0.55, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 6,
-  },
-  img: { width: '100%', height: '100%' },
-  vinyl: {
-    position: 'absolute', left: 62, top: -6, zIndex: 2,
-    width: 70, height: 70, borderRadius: 35, backgroundColor: '#22170F',
-    borderWidth: 1.5, borderColor: 'rgba(245,230,200,0.28)',
+  topRow:  { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  badge: {
+    width: 26, height: 26, borderRadius: 13, backgroundColor: 'rgba(212,160,23,0.15)',
     alignItems: 'center', justifyContent: 'center',
   },
-  groove: { position: 'absolute', borderWidth: 1, borderColor: 'rgba(245,230,200,0.2)' },
-  label:  { width: 24, height: 24, borderRadius: 12, backgroundColor: ACCENT, alignItems: 'center', justifyContent: 'center' },
-  hole:   { width: 4, height: 4, borderRadius: 2, backgroundColor: DARK },
+  eyebrow: { fontSize: 11, fontWeight: '800', letterSpacing: 1.3 },
+  title:   { fontSize: 20, fontWeight: '800', letterSpacing: -0.4, lineHeight: 25, marginTop: 10 },
+  sub:     { fontSize: 13, lineHeight: 18, marginTop: 4 },
+  shelf:   { flexDirection: 'row', gap: GAP, marginTop: 14 },
+  cover:   { borderRadius: 6, borderWidth: 2 },
   tick: {
-    position: 'absolute', left: 33 + COVER - 16, top: 10 + COVER - 16, zIndex: 5,
-    width: 26, height: 26, borderRadius: 13, backgroundColor: ACCENT,
-    alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: DARK,
+    position: 'absolute', top: -5, right: -5, width: 20, height: 20, borderRadius: 10,
+    backgroundColor: ACCENT, alignItems: 'center', justifyContent: 'center',
+    borderWidth: 2, borderColor: '#fff',
   },
+  plusWrap: {
+    ...StyleSheet.absoluteFillObject, borderRadius: 6,
+    backgroundColor: 'rgba(20,13,8,0.45)', alignItems: 'center', justifyContent: 'center',
+  },
+  plus: {
+    width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.9)',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  cta: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    height: 44, borderRadius: 22, backgroundColor: ACCENT, marginTop: 16,
+  },
+  ctaText: { color: INK, fontSize: 15, fontWeight: '800' },
 });
