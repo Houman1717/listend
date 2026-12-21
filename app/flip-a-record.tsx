@@ -1227,7 +1227,7 @@ export default function FlipARecordScreen() {
               )}
               {cooldownActive && proLoaded && !isPro && (
                 <Pressable
-                  onPress={showPaywall}
+                  onPress={() => showPaywall('flip_cooldown')}
                   style={({ pressed }) => [sf.cooldownUpsell, { opacity: pressed ? 0.7 : 1, borderColor: '#D4A017' }]}>
                   <Ionicons name="flash" size={13} color="#D4A017" />
                   <Text style={sf.cooldownUpsellText}>Pro flips every hour</Text>

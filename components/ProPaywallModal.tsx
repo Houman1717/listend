@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   Alert,
   Linking,
+  Platform,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
@@ -19,8 +20,9 @@ import { Image as ExpoImage } from 'expo-image';
 import { useAlbums } from '@/context/AlbumsContext';
 import { effectiveRating } from '@/lib/effectiveRating';
 import { PRO_THEMES } from '@/lib/proThemes';
-import { useState } from 'react';
-import type { PurchasesPackage } from 'react-native-purchases';
+import { useEffect, useState } from 'react';
+import Purchases, { type PurchasesPackage } from 'react-native-purchases';
+import { capture } from '@/lib/analytics';
 
 // ─── Colour palettes ──────────────────────────────────────────────────────────
 
@@ -85,10 +87,24 @@ function periodSuffix(pkg: PurchasesPackage): string {
   return pkg.packageType === 'ANNUAL' ? '/year' : pkg.packageType === 'MONTHLY' ? '/month' : '';
 }
 
+function planName(pkg: PurchasesPackage): string {
+  return pkg.packageType === 'ANNUAL' ? 'yearly' : pkg.packageType === 'MONTHLY' ? 'monthly' : pkg.identifier;
+}
+
+// "7 days", "1 week", "1 month" from a free intro offer, or null when the
+// product has no free trial. Paid intro prices are not treated as a trial.
+function freeTrialLength(pkg: PurchasesPackage): string | null {
+  const intro = pkg.product.introPrice;
+  if (!intro || intro.price !== 0 || intro.periodNumberOfUnits <= 0) return null;
+  const n = intro.periodNumberOfUnits;
+  const unit = intro.periodUnit.toLowerCase();
+  return `${n} ${unit}${n === 1 ? '' : 's'}`;
+}
+
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export function ProPaywallModal() {
-  const { paywallVisible, hidePaywall, markProActive } = usePro();
+  const { paywallVisible, paywallSource, hidePaywall, markProActive } = usePro();
   const { offerings, purchasePackage, restorePurchases, isLoading, offeringsError } = useRevenueCat();
   // Always the dark look, in light mode too: it's a moment, like the Year in Review banner.
   const c = DARK;
@@ -103,6 +119,42 @@ export function ProPaywallModal() {
     ?? packages[0]
     ?? null;
   const savingPct  = annualSavingPercent(packages);
+
+  // Product ids whose free trial this user can actually get. Apple only gives
+  // a trial once per subscription group, so on iOS we ask RevenueCat; when it
+  // can't tell (UNKNOWN), we show normal pricing rather than promise a trial.
+  // Google Play leaves the offer out for people who aren't eligible, so on
+  // Android a free intro price on the product is the answer.
+  const [trialEligible, setTrialEligible] = useState<Record<string, boolean>>({});
+  const productIds = packages.map(p => p.product.identifier).join(',');
+  useEffect(() => {
+    if (!paywallVisible || !productIds) return;
+    const withTrial = packages.filter(p => freeTrialLength(p)).map(p => p.product.identifier);
+    if (!withTrial.length) { setTrialEligible({}); return; }
+    if (Platform.OS !== 'ios') {
+      setTrialEligible(Object.fromEntries(withTrial.map(id => [id, true])));
+      return;
+    }
+    let live = true;
+    Purchases.checkTrialOrIntroductoryPriceEligibility(withTrial)
+      .then(res => {
+        if (!live) return;
+        const ELIGIBLE = Purchases.INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_ELIGIBLE;
+        setTrialEligible(Object.fromEntries(withTrial.map(id => [id, res[id]?.status === ELIGIBLE])));
+      })
+      .catch(() => { if (live) setTrialEligible({}); });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paywallVisible, productIds]);
+
+  const trialFor = (pkg: PurchasesPackage | null) =>
+    pkg && trialEligible[pkg.product.identifier] ? freeTrialLength(pkg) : null;
+  const activeTrial = trialFor(activePkg);
+
+  function close() {
+    capture('paywall_closed', { source: paywallSource });
+    hidePaywall();
+  }
 
   // The user's own top covers and numbers, so the pitch is about their music.
   const seen = new Set<string>();
@@ -120,12 +172,36 @@ export function ProPaywallModal() {
 
   async function handlePurchase() {
     if (!activePkg) return;
+    const props = {
+      source: paywallSource,
+      plan: planName(activePkg),
+      product_id: activePkg.product.identifier,
+      price: activePkg.product.price,
+      currency: activePkg.product.currencyCode,
+      free_trial: !!activeTrial,
+    };
+    capture('purchase_started', props);
     setPurchasing(true);
-    const success = await purchasePackage(activePkg);
+    const result = await purchasePackage(activePkg);
     setPurchasing(false);
-    if (success) {
+    if (result.status === 'purchased') {
+      capture('purchase_completed', props);
       markProActive();
       hidePaywall();
+    } else if (result.status === 'cancelled') {
+      capture('purchase_cancelled', props);
+    } else if (result.status === 'no_entitlement') {
+      capture('purchase_failed', { ...props, reason: 'no_entitlement' });
+      Alert.alert(
+        'Almost there',
+        'Your payment went through but Pro hasn’t switched on yet. Tap Restore to unlock it.',
+      );
+    } else {
+      capture('purchase_failed', { ...props, reason: result.code ?? 'unknown' });
+      Alert.alert(
+        'Purchase didn’t go through',
+        'Please try again. If you were charged, tap Restore to unlock Pro.',
+      );
     }
   }
 
@@ -133,6 +209,7 @@ export function ProPaywallModal() {
     setPurchasing(true);
     const success = await restorePurchases();
     setPurchasing(false);
+    capture('restore_tapped', { source: paywallSource, restored: success });
     if (success) {
       markProActive();
       hidePaywall();
@@ -145,14 +222,14 @@ export function ProPaywallModal() {
     <Modal
       visible={paywallVisible}
       animationType="slide"
-      onRequestClose={hidePaywall}>
+      onRequestClose={close}>
 
       <SafeAreaView style={[s.screen, { backgroundColor: c.bg }]}>
           <ScrollView style={{ flex: 1 }} contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
             {/* ── Hero: the user's own covers, fanned like the Year in Review banner ── */}
             <View style={s.hero2}>
               <View style={s.glow} />
-              <Pressable onPress={hidePaywall} style={s.closeAbs} hitSlop={10}>
+              <Pressable onPress={close} style={s.closeAbs} hitSlop={10}>
                 <Ionicons name="close" size={18} color={c.textMuted} />
               </Pressable>
 
@@ -273,11 +350,15 @@ export function ProPaywallModal() {
                           {pkg.product.priceString}
                           <Text style={s.packagePeriod}>{periodSuffix(pkg)}</Text>
                         </Text>
-                        {isAnnual && pkg.product.pricePerMonthString && (
+                        {trialFor(pkg) ? (
+                          <Text style={[s.packageSub, { color: c.accent, fontWeight: '700' }]}>
+                            {trialFor(pkg)} free
+                          </Text>
+                        ) : isAnnual && pkg.product.pricePerMonthString ? (
                           <Text style={[s.packageSub, { color: c.textDim }]}>
                             {pkg.product.pricePerMonthString}/month
                           </Text>
-                        )}
+                        ) : null}
                       </Pressable>
                     );
                   })}
@@ -295,14 +376,18 @@ export function ProPaywallModal() {
                     {purchasing
                       ? <ActivityIndicator color={c.onAccent} />
                       : <Text style={[s.ctaText, { color: c.onAccent }]}>
-                          Start Pro — {activePkg?.product.priceString}{activePkg ? periodSuffix(activePkg) : ''}
+                          {activeTrial
+                            ? `Try ${activeTrial} free`
+                            : `Start Pro — ${activePkg?.product.priceString ?? ''}${activePkg ? periodSuffix(activePkg) : ''}`}
                         </Text>
                     }
                   </LinearGradient>
                 </Pressable>
 
                 <Text style={[s.renewText, { color: c.textDim }]}>
-                  Renews automatically. Cancel anytime in Settings.
+                  {activeTrial && activePkg
+                    ? `${activeTrial} free, then ${activePkg.product.priceString}${periodSuffix(activePkg)}. Cancel in Settings before the trial ends and you won’t be charged.`
+                    : 'Renews automatically. Cancel anytime in Settings.'}
                 </Text>
               </>
             ) : (

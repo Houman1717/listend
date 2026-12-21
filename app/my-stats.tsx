@@ -1787,6 +1787,7 @@ export default function MyStatsScreen() {
               onLayout={e => { setTeaseCardY(e.nativeEvent.layout.y); updatePinnedUnlock(e.nativeEvent.layout.y); }}>
               <UnlockCard
                 title="Unlock My Stats"
+                source="my_stats"
                 sub={`Genres, decades, you vs the community and more, all from your ${loggedAlbums.length} album${loggedAlbums.length === 1 ? '' : 's'}.`}
                 albums={loggedAlbums}
                 colors={c}
@@ -1799,7 +1800,7 @@ export default function MyStatsScreen() {
             pointerEvents={pinnedUnlockShown ? 'auto' : 'none'}
             style={{ position: 'absolute', left: 0, right: 0, bottom: 0, opacity: pinnedUnlockOpacity, paddingHorizontal: 16, paddingTop: 12, paddingBottom: insets.bottom + 12, backgroundColor: c.background, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border }}>
             <Pressable
-              onPress={showPaywall}
+              onPress={() => showPaywall('my_stats_pinned')}
               style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>
               <View style={{ backgroundColor: ACCENT, borderRadius: 14, paddingVertical: 15, alignItems: 'center' }}>
                 <Text style={{ color: '#0F0A07', fontSize: 16, fontWeight: '800', letterSpacing: 0.2 }}>

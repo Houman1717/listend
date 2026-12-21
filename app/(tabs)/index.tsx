@@ -1500,10 +1500,10 @@ export default function HomeScreen() {
       <YearStorySheet
         year={storyYear}
         onClose={() => setStoryYear(null)}
-        onSeePro={showPaywall}
+        onSeePro={() => showPaywall('home_year_story')}
         onOpenFull={year => router.push({ pathname: '/year-in-review', params: { year: String(year) } } as any)}
       />
-      {!updateCardShown && !yearCardShown && <ProHomeCard colors={colors} onPress={showPaywall} />}
+      {!updateCardShown && !yearCardShown && <ProHomeCard colors={colors} onPress={() => showPaywall('home_card')} />}
 
       {/* 1 — Most Listend Albums This Week */}
       <Section title="Most Listend Albums This Week" loading={loading}>

@@ -458,7 +458,7 @@ export default function MonthInReviewScreen() {
         note={isPro ? undefined : {
           text: 'Pro adds your hours, average rating and top album to the card.',
           action: 'See Pro',
-          onPress: () => { setShareOpen(false); setTimeout(showPaywall, 400); },
+          onPress: () => { setShareOpen(false); setTimeout(() => showPaywall('month_in_review_share'), 400); },
         }}
       />
 
@@ -577,6 +577,7 @@ export default function MonthInReviewScreen() {
                     still get those two cards with their real numbers, so the push
                     notification that opens this screen isn't a bare paywall. */}
                 <ProLockedSection
+                  source="month_in_review"
                   locked={recapLocked}
                   colors={{ background: colors.background, text: txt, subtext: sub }}
                   albums={monthAlbums}

@@ -611,7 +611,7 @@ export default function MyPlaylistsScreen() {
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: 16, marginTop: 14, marginBottom: 4 }}>
           <Pressable
             onPress={() => {
-              if (!isPro && totalPlaylists >= 3) { showPaywall(); return; }
+              if (!isPro && totalPlaylists >= 3) { showPaywall('playlist_limit'); return; }
               setShowNewPlaylist(true);
             }}
             style={({ pressed }) => [s.newBtn, { marginHorizontal: 0, marginTop: 0, marginBottom: 0, opacity: pressed ? 0.7 : 1 }]}>
@@ -624,7 +624,7 @@ export default function MyPlaylistsScreen() {
             const atLimit = totalPlaylists >= 3;
             return (
               <Pressable
-                onPress={showPaywall}
+                onPress={() => showPaywall('playlist_counter')}
                 hitSlop={8}
                 style={({ pressed }) => ({
                   flexDirection: 'row', alignItems: 'center', gap: 5,

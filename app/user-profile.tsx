@@ -1329,7 +1329,7 @@ export default function UserProfileScreen() {
         setProSheetVisible(false);
         // Let the sheet finish dismissing before the paywall slides up,
         // otherwise the two modals fight over the presentation context.
-        setTimeout(() => showPaywall(), 300);
+        setTimeout(() => showPaywall('pro_tick_sheet'), 300);
       }}
       displayName={nameOrHandle(profile?.display_name, profile?.username, viewedUserId, 'This user')}
       themeKey={(profile?.pro_theme as any) ?? null}

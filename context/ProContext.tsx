@@ -12,7 +12,10 @@ interface ProContextValue {
   proTheme: ProThemeKey;
   setProTheme: (theme: ProThemeKey) => Promise<void>;
   paywallVisible: boolean;
-  showPaywall: () => void;
+  /** Which screen opened the paywall, for the funnel in PostHog. */
+  paywallSource: string;
+  /** `source` names the screen or button that opened it, e.g. 'my_stats'. */
+  showPaywall: (source: string) => void;
   hidePaywall: () => void;
   refreshPro: () => void;
   markProActive: () => void;
@@ -24,6 +27,7 @@ const ProContext = createContext<ProContextValue>({
   proTheme: 'default',
   setProTheme: async () => {},
   paywallVisible: false,
+  paywallSource: 'unknown',
   showPaywall: () => {},
   hidePaywall: () => {},
   refreshPro: () => {},
@@ -36,7 +40,16 @@ export function ProProvider({ children }: { children: React.ReactNode }) {
   const [proLoaded,       setProLoaded]       = useState(false);
   const [proTheme,        setProThemeState]   = useState<ProThemeKey>('default');
   const [paywallVisible,  setPaywallVisible]  = useState(false);
+  const [paywallSource,   setPaywallSource]   = useState('unknown');
   const loadedFor = useRef<string | null>(null);
+
+  const showPaywall = useCallback((source: string) => {
+    // Guard against `onPress={showPaywall}`, which would pass the press event.
+    const src = typeof source === 'string' ? source : 'unknown';
+    capture('paywall_shown', { source: src });
+    setPaywallSource(src);
+    setPaywallVisible(true);
+  }, []);
 
   const loadPro = useCallback(() => {
     if (!user) return;
@@ -80,7 +93,8 @@ export function ProProvider({ children }: { children: React.ReactNode }) {
       proTheme,
       setProTheme,
       paywallVisible,
-      showPaywall:  () => { capture('paywall_shown'); setPaywallVisible(true); },
+      paywallSource,
+      showPaywall,
       hidePaywall:  () => setPaywallVisible(false),
       refreshPro:   loadPro,
       // RevenueCat's own purchase/restore result is already ground truth —
@@ -97,10 +111,10 @@ export function usePro() {
   return useContext(ProContext);
 }
 
-export function useProGate(): () => boolean {
+export function useProGate(source: string): () => boolean {
   const { isPro, showPaywall } = usePro();
   return () => {
-    if (!isPro) { showPaywall(); return false; }
+    if (!isPro) { showPaywall(source); return false; }
     return true;
   };
 }

@@ -88,7 +88,7 @@ export function SongPlaylistsTab({ viewingUserId, albumPlaylistCount, query, col
         <View style={s.newRow}>
           <Pressable
             onPress={() => {
-              if (!isPro && atLimit) { showPaywall(); return; }
+              if (!isPro && atLimit) { showPaywall('song_playlist_limit'); return; }
               setShowNew(true);
             }}
             style={({ pressed }) => [s.newBtn, { opacity: pressed ? 0.7 : 1 }]}>
@@ -97,7 +97,7 @@ export function SongPlaylistsTab({ viewingUserId, albumPlaylistCount, query, col
           </Pressable>
           {proLoaded && !isPro && (
             <Pressable
-              onPress={showPaywall}
+              onPress={() => showPaywall('song_playlist_counter')}
               hitSlop={8}
               style={({ pressed }) => [s.limitChip, {
                 borderColor: atLimit ? '#D4A017' : colors.border,

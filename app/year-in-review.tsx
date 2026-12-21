@@ -620,12 +620,12 @@ export default function YearInReviewScreen() {
         kind="year"
         slides={shareOpen ? yearSlides(yearAlbums, selectedYear, cardColors, artistImages, {
           isPro: proLoaded && isPro,
-          onUnlock: () => { setShareOpen(false); setTimeout(showPaywall, 400); },
+          onUnlock: () => { setShareOpen(false); setTimeout(() => showPaywall('year_in_review_milestones'), 400); },
         }) : []}
         note={!proLoaded || isPro ? undefined : {
           text: 'Unlock all-time stats, month by month and compare with friends.',
           action: 'Get Pro',
-          onPress: () => { setShareOpen(false); setTimeout(showPaywall, 400); },
+          onPress: () => { setShareOpen(false); setTimeout(() => showPaywall('year_in_review_share'), 400); },
         }}
       />
 
@@ -732,6 +732,7 @@ export default function YearInReviewScreen() {
                 {/* Pro from here down — the hero and stats strip stay free so the
                     year still opens on something real. */}
                 <ProLockedSection
+                  source="year_in_review"
                   locked={recapLocked}
                   colors={{ background: colors.background, text: txt, subtext: sub }}
                   albums={yearAlbums}

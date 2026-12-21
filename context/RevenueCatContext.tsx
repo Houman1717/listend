@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
-import Purchases, { CustomerInfo, LOG_LEVEL, Offerings, PurchasesPackage } from 'react-native-purchases';
+import Purchases, { CustomerInfo, LOG_LEVEL, PurchasesOfferings as Offerings, PurchasesPackage } from 'react-native-purchases';
 import { useAuth } from './AuthContext';
 import { supabase } from '@/lib/supabase';
 
@@ -17,10 +17,17 @@ const REVENUECAT_KEY_VAR = Platform.OS === 'android'
   : 'EXPO_PUBLIC_REVENUECAT_IOS_KEY';
 const PRO_ENTITLEMENT_ID = 'pro';
 
+export type PurchaseResult =
+  | { status: 'purchased' }
+  | { status: 'cancelled' }
+  // Paid, but the `pro` entitlement didn't come back active.
+  | { status: 'no_entitlement' }
+  | { status: 'failed'; code?: string; message?: string };
+
 interface RevenueCatContextValue {
   isPro: boolean;
   offerings: Offerings | null;
-  purchasePackage: (pkg: PurchasesPackage) => Promise<boolean>;
+  purchasePackage: (pkg: PurchasesPackage) => Promise<PurchaseResult>;
   restorePurchases: () => Promise<boolean>;
   isLoading: boolean;
   offeringsError: string | null;
@@ -29,7 +36,7 @@ interface RevenueCatContextValue {
 const RevenueCatContext = createContext<RevenueCatContextValue>({
   isPro: false,
   offerings: null,
-  purchasePackage: async () => false,
+  purchasePackage: async () => ({ status: 'failed', message: 'RevenueCat not ready' }),
   restorePurchases: async () => false,
   isLoading: true,
   offeringsError: null,
@@ -144,8 +151,9 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
   // Listen for real-time entitlement changes (e.g. subscription expires mid-session)
   useEffect(() => {
     if (!REVENUECAT_KEY) return;
-    const listener = Purchases.addCustomerInfoUpdateListener(syncCustomerInfo);
-    return () => listener?.remove();
+    // add… returns nothing; the listener is removed by passing the same function.
+    Purchases.addCustomerInfoUpdateListener(syncCustomerInfo);
+    return () => { Purchases.removeCustomerInfoUpdateListener(syncCustomerInfo); };
   }, [syncCustomerInfo]);
 
   // Log in / log out with Supabase user ID
@@ -167,16 +175,17 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
     }
   }, [user?.id, syncCustomerInfo]);
 
-  const purchasePackage = useCallback(async (pkg: PurchasesPackage): Promise<boolean> => {
+  const purchasePackage = useCallback(async (pkg: PurchasesPackage): Promise<PurchaseResult> => {
     try {
       const { customerInfo } = await Purchases.purchasePackage(pkg);
       syncCustomerInfo(customerInfo);
-      return PRO_ENTITLEMENT_ID in customerInfo.entitlements.active;
+      return PRO_ENTITLEMENT_ID in customerInfo.entitlements.active
+        ? { status: 'purchased' }
+        : { status: 'no_entitlement' };
     } catch (e: any) {
-      if (!e.userCancelled) {
-        console.warn('[RevenueCat] purchasePackage error:', e);
-      }
-      return false;
+      if (e?.userCancelled) return { status: 'cancelled' };
+      console.warn('[RevenueCat] purchasePackage error:', e);
+      return { status: 'failed', code: e?.code != null ? String(e.code) : undefined, message: e?.message };
     }
   }, [syncCustomerInfo]);
 

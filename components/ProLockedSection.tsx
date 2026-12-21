@@ -21,9 +21,12 @@ export function ProLockedSection({
   title,
   sub,
   albums,
+  source,
   children,
 }: {
   locked: boolean;
+  /** Analytics name for the screen this sits on, e.g. 'year_in_review'. */
+  source: string;
   colors: { background: string; text: string; subtext: string };
   title: string;
   sub: string;
@@ -48,7 +51,7 @@ export function ProLockedSection({
         />
       </View>
 
-      <UnlockCard title={title} sub={sub} albums={albums} colors={colors} />
+      <UnlockCard title={title} sub={sub} albums={albums} colors={colors} source={source} />
     </View>
   );
 }
@@ -63,11 +66,14 @@ export function UnlockCard({
   sub,
   albums,
   colors,
+  source,
 }: {
   title: string;
   sub: string;
   albums?: LoggedAlbum[];
   colors: { text: string; subtext: string };
+  /** Analytics name for where this card is, e.g. 'my_stats'. */
+  source: string;
 }) {
   const { showPaywall } = usePro();
   const covers = albums ? mosaicCovers(albums) : [];
@@ -86,7 +92,7 @@ export function UnlockCard({
         {sub}
       </Text>
       <Pressable
-        onPress={showPaywall}
+        onPress={() => showPaywall(source)}
         style={({ pressed }) => ({ alignSelf: 'stretch', marginTop: 8, opacity: pressed ? 0.85 : 1 })}>
         <View style={{ backgroundColor: ACCENT, borderRadius: 14, paddingVertical: 15, alignItems: 'center' }}>
           <Text style={{ color: '#0F0A07', fontSize: 15.5, fontWeight: '800', letterSpacing: 0.2 }}>

@@ -896,7 +896,7 @@ function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => 
               if (isPro) {
                 setTimeout(() => router.push('/pro-settings'), 300);
               } else {
-                setTimeout(() => showPaywall(), 300);
+                setTimeout(() => showPaywall('settings'), 300);
               }
             }}>
             <View style={ss.iconWrap}>

@@ -82,7 +82,7 @@ export default function ProThemePicker() {
 
   const choose = (key: ProThemeKey) => {
     if (isPro) setProTheme(key);
-    else if (key !== PRO_THEMES[0].key) showPaywall();
+    else if (key !== PRO_THEMES[0].key) showPaywall('theme_picker');
   };
   const isLocked = (key: ProThemeKey) => !isPro && key !== PRO_THEMES[0].key;
 
