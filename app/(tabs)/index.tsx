@@ -1492,7 +1492,7 @@ export default function HomeScreen() {
       {/* Year in Review (15 Dec – 15 Jan), then the Pro promo, which hides itself for
           Pro users and for 14 days after dismissal. One card at a time, so Home
           never opens on two promos. */}
-      {showFirstAlbums && <FirstAlbumsHomeCard colors={colors} />}
+      {showFirstAlbums && <FirstAlbumsHomeCard />}
 
       {!updateCardShown && !showFirstAlbums && (
         <YearInReviewHomeCard
