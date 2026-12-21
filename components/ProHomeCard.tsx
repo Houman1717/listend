@@ -42,9 +42,11 @@ const VARIANTS = [
 export function ProHomeCard({
   colors,
   onPress,
+  onVisibleChange,
 }: {
   colors: { card: string; border: string; text: string; subtext: string };
   onPress: () => void;
+  onVisibleChange?: (visible: boolean) => void;
 }) {
   const { isPro, proLoaded } = usePro();
   // null = still reading storage; don't flash the card in before we know
@@ -71,7 +73,9 @@ export function ProHomeCard({
 
   // Wait for proLoaded too — otherwise a paying user sees the card flash up
   // on every cold start while their profile row is still being fetched.
-  if (isPro || !proLoaded || dismissed !== false) return null;
+  const visible = !isPro && proLoaded && dismissed === false;
+  useEffect(() => { onVisibleChange?.(visible); }, [visible, onVisibleChange]);
+  if (!visible) return null;
 
   const copy = VARIANTS[variant];
 

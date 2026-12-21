@@ -1183,6 +1183,7 @@ export default function HomeScreen() {
   const { showPaywall } = usePro();
   const [updateCardShown, setUpdateCardShown] = useState(false);
   const [yearCardShown, setYearCardShown] = useState(false);
+  const [proCardShown, setProCardShown] = useState(false);
   const [storyYear, setStoryYear] = useState<number | null>(null);
   const { loggedAlbums, isRemoteLoaded } = useAlbums();
   // Nothing logged yet: the first-album card replaces the promo cards.
@@ -1486,6 +1487,10 @@ export default function HomeScreen() {
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.tint} colors={[colors.tint]} />
       }>
 
+      {/* Top cards share one slot of the content's 32pt gap: stacked straight
+          in the ScrollView, two cards in a row sat ~80pt apart. The -32 cancels
+          that slot when no card is showing, so Home starts exactly as before. */}
+      <View style={{ marginBottom: (updateCardShown || showFirstAlbums || yearCardShown || proCardShown) ? -14 : -32 }}>
       {/* App-store update prompt — only when this binary is older than the latest release */}
       <UpdateHomeCard colors={colors} onVisibleChange={setUpdateCardShown} />
 
@@ -1508,7 +1513,8 @@ export default function HomeScreen() {
         onSeePro={() => showPaywall('home_year_story')}
         onOpenFull={year => router.push({ pathname: '/year-in-review', params: { year: String(year) } } as any)}
       />
-      {!updateCardShown && !yearCardShown && !showFirstAlbums && <ProHomeCard colors={colors} onPress={() => showPaywall('home_card')} />}
+      {!updateCardShown && !yearCardShown && !showFirstAlbums && <ProHomeCard colors={colors} onPress={() => showPaywall('home_card')} onVisibleChange={setProCardShown} />}
+      </View>
 
       {/* 1 — Most Listend Albums This Week */}
       <Section title="Most Listend Albums This Week" loading={loading}>
