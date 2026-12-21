@@ -133,6 +133,7 @@ type AlbumsContextType = {
   pendingAlbum: PendingAlbum | null;
   setPendingAlbum: (album: PendingAlbum | null) => void;
   logAlbum: (rating: number, review: string, listenedAt?: Date) => Promise<boolean>;
+  quickLogAlbum: (album: PendingAlbum, rating: number) => Promise<string | null>;
   reListenMode: boolean;
   setReListenMode: (v: boolean) => void;
   updateReview: (id: string, rating: number, review: string) => Promise<boolean>;
@@ -743,6 +744,34 @@ export function AlbumsProvider({ children }: { children: ReactNode }) {
       return true;
     }
 
+    const savedId = await saveNewLog(resolved, rating, review, listenedAt);
+    if (!savedId) return false;
+    setPendingAlbum(null);
+    return true;
+  }
+
+  // One tap on the first-albums grid: log without going through pendingAlbum
+  // or the log screen. Returns the canonical id it was saved under (it can
+  // differ from album.spotifyId), or null if the save failed.
+  async function quickLogAlbum(album: PendingAlbum, rating: number): Promise<string | null> {
+    const resolved = await resolveCanonicalAlbum({
+      id:         album.spotifyId,
+      title:      album.title,
+      artist:     album.artist,
+      year:       album.year,
+      artworkUrl: album.artworkUrl,
+    });
+    return saveNewLog(resolved, rating, '');
+  }
+
+  // Writes a first-time log for an already-resolved album. Returns its id, or
+  // null when the write failed (the optimistic entry is rolled back).
+  async function saveNewLog(
+    resolved: { id: string; title: string; artist: string; year: number; artworkUrl: string },
+    rating: number,
+    review: string,
+    listenedAt?: Date,
+  ): Promise<string | null> {
     const dateLogged = (listenedAt ?? new Date()).toISOString();
     const colorIndex = loggedAlbums.length % COVER_COLORS.length;
 
@@ -792,14 +821,13 @@ export function AlbumsProvider({ children }: { children: ReactNode }) {
         setLoggedAlbums(prev => replaced
           ? prev.map(a => (a === newAlbum ? replaced : a))
           : prev.filter(a => a !== newAlbum));
-        return false;
+        return null;
       }
     }
 
     // Only now that the log is saved: clearing these earlier closed the log
     // screen and dropped the album from Want to Listen even when the save failed.
     setWantToListen((prev) => prev.filter((a) => a.id !== newAlbum.id));
-    setPendingAlbum(null);
 
     if (user) {
       // Save the runtime now — otherwise duration_ms stays null until the
@@ -838,7 +866,7 @@ export function AlbumsProvider({ children }: { children: ReactNode }) {
         })
         .catch(() => {});
     }
-    return true;
+    return newAlbum.id;
   }
 
   // Returns whether the write actually persisted — a silently-failed
@@ -1443,7 +1471,7 @@ export function AlbumsProvider({ children }: { children: ReactNode }) {
 
   return (
     <AlbumsContext.Provider value={{
-      loggedAlbums, pendingAlbum, setPendingAlbum, logAlbum, reListenMode, setReListenMode, updateReview, updateReListenReview, updateListenedDate, updateDuration, updateDurations, removeLoggedAlbum, removeReListenEntry, undoLastReListenEntry,
+      loggedAlbums, pendingAlbum, setPendingAlbum, logAlbum, quickLogAlbum, reListenMode, setReListenMode, updateReview, updateReListenReview, updateListenedDate, updateDuration, updateDurations, removeLoggedAlbum, removeReListenEntry, undoLastReListenEntry,
       topAlbums, topSongs, topArtists,
       addTopAlbum, addTopAlbumAtSlot, removeTopAlbum, reorderTopAlbums,
       addTopSong, addTopSongAtSlot, removeTopSong, reorderTopSongs,

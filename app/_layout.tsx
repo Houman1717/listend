@@ -422,6 +422,7 @@ function ThemedApp() {
           <Stack.Screen name="choose-username" options={{ headerShown: false, gestureEnabled: false }} />
           <Stack.Screen name="user-profile" options={{ title: 'Profile', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
           <Stack.Screen name="followers-following" options={{ title: '', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
+          <Stack.Screen name="first-albums" options={{ title: 'Log Albums', gestureEnabled: false }} />
           <Stack.Screen name="find-people" options={{ title: 'Find People', gestureEnabled: false }} />
           <Stack.Screen name="share-profile" options={{ title: 'Share Profile', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
           <Stack.Screen name="artist-detail" options={{ title: '', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />

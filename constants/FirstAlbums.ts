@@ -1,0 +1,44 @@
+// Albums shown on the "first albums" screen (onboarding step + Home card for
+// accounts with no logs yet). The 36 albums the most Listend members have
+// logged, at most 2 per artist so the grid isn't a quarter Kanye.
+// Pulled from user_albums on 2026-12-21; refresh by re-running that count.
+import type { CatalogAlbum } from '@/context/CatalogService';
+
+export const FIRST_ALBUMS: CatalogAlbum[] = [
+  { id: "1097861387", title: "OK Computer", artist: "Radiohead", year: 1997, artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/07/60/ba/0760ba0f-148c-b18f-d0ff-169ee96f3af5/634904078164.png/500x500bb.jpg" },
+  { id: "1451901307", title: "Graduation", artist: "Kanye West", year: 2007, artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/2f/db/2c/2fdb2c9d-171c-c6dc-57ee-4bae2b4bb11a/07UMGIM12671.rgb.jpg/500x500bb.jpg" },
+  { id: "1065973699", title: "The Dark Side of the Moon", artist: "Pink Floyd", year: 1973, artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/3e/76/b0/3e76b0e3-762b-2286-a019-8afb19cee541/886445635829.jpg/500x500bb.jpg" },
+  { id: "1109714933", title: "In Rainbows", artist: "Radiohead", year: 2007, artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/dd/50/c7/dd50c790-99ac-d3d0-5ab8-e3891fb8fd52/634904032463.png/500x500bb.jpg" },
+  { id: "1463409338", title: "IGOR", artist: "Tyler, The Creator", year: 2019, artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/0c/06/05/0c060581-6242-6a2a-a677-20170f2cf8da/886447710180.jpg/500x500bb.jpg" },
+  { id: "1443160553", title: "My Beautiful Dark Twisted Fantasy", artist: "Kanye West", year: 2010, artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/d1/74/da/d174dacf-5782-dfe2-19f7-ce037dcd0237/00602527584935.rgb.jpg/500x500bb.jpg" },
+  { id: "1146195596", title: "Blonde", artist: "Frank Ocean", year: 2016, artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/bb/45/68/bb4568f3-68cd-619d-fbcb-4e179916545d/BlondCover-Final.jpg/500x500bb.jpg" },
+  { id: "1065973975", title: "Wish You Were Here", artist: "Pink Floyd", year: 1975, artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/aa/e0/ab/aae0ab6a-d906-a189-81bf-70b56aa43f7a/886445635843.jpg/500x500bb.jpg" },
+  { id: "1440828886", title: "To Pimp a Butterfly", artist: "Kendrick Lamar", year: 2015, artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/0d/ae/61/0dae6140-d4af-d0df-eae0-3c92eb392a33/15UMGIM11922.rgb.jpg/500x500bb.jpg" },
+  { id: "663097964", title: "AM", artist: "Arctic Monkeys", year: 2013, artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/69/9c/b5/699cb5d6-115c-ff73-9d26-e57ea4350d72/887828031795.png/500x500bb.jpg" },
+  { id: "1440838039", title: "Currents", artist: "Tame Impala", year: 2015, artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/a8/2e/b4/a82eb490-f30a-a321-461a-0383c88fec95/15UMGIM23316.rgb.jpg/500x500bb.jpg" },
+  { id: "1046187510", title: "Grace", artist: "Jeff Buckley", year: 1994, artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/26/d6/e3/26d6e339-a7a9-d61e-1b5f-0852a5515a55/886445517880.jpg/500x500bb.jpg" },
+  { id: "1889992111", title: "you seem pretty sad for a girl so in love", artist: "Olivia Rodrigo", year: 2026, artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/1d/1b/f9/1d1bf9b1-44c6-9a6c-6ffb-c158488c06ce/26UMGIM39303.rgb.jpg/500x500bb.jpg" },
+  { id: "269572838", title: "Thriller", artist: "Michael Jackson", year: 1982, artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/32/4f/fd/324ffda2-9e51-8f6a-0c2d-c6fd2b41ac55/074643811224.jpg/500x500bb.jpg" },
+  { id: "1440783617", title: "Nevermind", artist: "Nirvana", year: 1991, artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/95/fd/b9/95fdb9b2-6d2b-92a6-97f2-51c1a6d77f1a/00602527874609.rgb.jpg/500x500bb.jpg" },
+  { id: "1440881047", title: "DAMN.", artist: "Kendrick Lamar", year: 2017, artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/86/c9/bb/86c9bb30-fe3d-442e-33c1-c106c4d23705/17UMGIM88776.rgb.jpg/500x500bb.jpg" },
+  { id: "594061854", title: "Rumours", artist: "Fleetwood Mac", year: 1977, artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/4d/13/ba/4d13bac3-d3d5-7581-2c74-034219eadf2b/081227970949.jpg/500x500bb.jpg" },
+  { id: "1441164426", title: "Abbey Road (Remastered)", artist: "The Beatles", year: 1969, artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/df/db/61/dfdb615d-47f8-06e9-9533-b96daccc029f/18UMGIM31076.rgb.jpg/500x500bb.jpg" },
+  { id: "1776500452", title: "CHROMAKOPIA", artist: "Tyler, The Creator", year: 2024, artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/7d/bd/e9/7dbde97e-b97d-8cc3-0203-218b687408a9/196872555059.jpg/500x500bb.jpg" },
+  { id: "6792085051", title: "Dopamine Chamber", artist: "Fontaines D.C.", year: 2026, artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/24/10/8c/24108c9c-845b-40f3-6175-9effb95e1d5c/191404167373.png/500x500bb.jpg" },
+  { id: "111153953", title: "Whatever People Say I Am, That's What I'm Not", artist: "Arctic Monkeys", year: 2006, artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Features125/v4/cf/9b/96/cf9b9637-f619-eceb-5382-e9b4d44e74fb/dj.npwkgmai.jpg/500x500bb.jpg" },
+  { id: "1440765580", title: "channel ORANGE", artist: "Frank Ocean", year: 2012, artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/04/f8/63/04f863fc-2852-604f-c910-a97ac069506b/12UMGIM40339.rgb.jpg/500x500bb.jpg" },
+  { id: "1517447039", title: "(What's the Story) Morning Glory?", artist: "Oasis", year: 1995, artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Music113/v4/04/92/e0/0492e08b-cbcc-9969-9ad6-8f5a0888068c/5051961007107.jpg/500x500bb.jpg" },
+  { id: "1517506402", title: "Definitely Maybe", artist: "Oasis", year: 1994, artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/9f/e7/ea/9fe7eac2-87dc-c1df-3333-dc30b82bdd74/5051961006100.jpg/500x500bb.jpg" },
+  { id: "266376953", title: "Is This It", artist: "The Strokes", year: 2001, artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Features115/v4/ea/04/d4/ea04d45d-6f5d-ede6-fb64-71f3e6a6e62f/dj.ojkzzidd.jpg/500x500bb.jpg" },
+  { id: "800092985", title: "The Queen Is Dead", artist: "The Smiths", year: 1986, artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/1a/e8/70/1ae870c3-b402-096b-c4c4-8022af5a2ed9/745099189662.jpg/500x500bb.jpg" },
+  { id: "1421241217", title: "ASTROWORLD", artist: "Travis Scott", year: 2018, artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/30/66/90/306690d4-2a29-402e-e406-6b319ce7731a/886447227169.jpg/500x500bb.jpg" },
+  { id: "1441164670", title: "Revolver", artist: "The Beatles", year: 1966, artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/58/4a/10/584a1058-de0a-6a6b-d0bd-da09a028b8bc/00602567705499.rgb.jpg/500x500bb.jpg" },
+  { id: "918534711", title: "In the Court of the Crimson King (Expanded Edition)", artist: "King Crimson", year: 1969, artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Music5/v4/2f/c7/19/2fc71988-6871-be2c-6731-a3d0f2a6b232/Court_2500px.jpg/500x500bb.jpg" },
+  { id: "1862934946", title: "Don't Be Dumb", artist: "A$AP Rocky", year: 2026, artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/58/99/f1/5899f1b4-674b-3033-9e12-14348a9de396/196873986029.jpg/500x500bb.jpg" },
+  { id: "1397651890", title: "KIDS SEE GHOSTS", artist: "KIDS SEE GHOSTS, Kanye West & Kid Cudi", year: 2018, artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/3f/2e/d3/3f2ed3b1-d260-4e92-816b-4beac102c676/00602567794318.rgb.jpg/500x500bb.jpg" },
+  { id: "1440788438", title: "Songs in the Key of Life", artist: "Stevie Wonder", year: 1976, artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/eb/1f/12/eb1f12ec-474c-63aa-43af-09282f423b9d/00602537004737.rgb.jpg/500x500bb.jpg" },
+  { id: "1039796877", title: "The Rise and Fall of Ziggy Stardust and the Spiders from Mars (2012 Remaster)", artist: "David Bowie", year: 1972, artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/5f/fa/56/5ffa56c2-ea1f-7a17-6bad-192ff9b6476d/825646124206.jpg/500x500bb.jpg" },
+  { id: "1560735414", title: "SOUR", artist: "Olivia Rodrigo", year: 2021, artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/33/fd/32/33fd32b1-0e43-9b4a-8ed6-19643f23544e/21UMGIM26092.rgb.jpg/500x500bb.jpg" },
+  { id: "1699712635", title: "UTOPIA", artist: "Travis Scott", year: 2023, artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/09/7d/b0/097db06f-8403-3cf7-7510-139e570ca66b/196871341882.jpg/500x500bb.jpg" },
+  { id: "1737990072", title: "Romance", artist: "Fontaines D.C.", year: 2024, artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/4d/3a/76/4d3a7621-8b56-56a3-829f-545dde0b2b6a/191404143674.png/500x500bb.jpg" },
+];

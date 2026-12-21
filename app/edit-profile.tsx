@@ -263,7 +263,7 @@ export default function EditProfileScreen() {
       setTimeout(() => {
         setToast(false);
         // During sign-up the next step is Find People; from Settings, go back.
-        if (isOnboarding) router.replace('/find-people');
+        if (isOnboarding) router.replace('/first-albums?source=onboarding');
         else router.back();
       }, 2400);
     } catch (err: any) {

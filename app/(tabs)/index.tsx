@@ -47,6 +47,7 @@ import { ProBadge } from '@/components/ProBadge';
 import { ProHomeCard } from '@/components/ProHomeCard';
 import { UpdateHomeCard } from '@/components/UpdateHomeCard';
 import { PeopleToFollowSection } from '@/components/PeopleToFollowSection';
+import { FirstAlbumsHomeCard } from '@/components/FirstAlbumsHomeCard';
 import { usePro } from '@/context/ProContext';
 import { ListendMark } from '@/components/AlbumGridCard';
 
@@ -1183,7 +1184,9 @@ export default function HomeScreen() {
   const [updateCardShown, setUpdateCardShown] = useState(false);
   const [yearCardShown, setYearCardShown] = useState(false);
   const [storyYear, setStoryYear] = useState<number | null>(null);
-  const { loggedAlbums } = useAlbums();
+  const { loggedAlbums, isRemoteLoaded } = useAlbums();
+  // Nothing logged yet: the first-album card replaces the promo cards.
+  const showFirstAlbums = !!user && isRemoteLoaded && loggedAlbums.length === 0;
   const loggedIds = new Set(loggedAlbums.map((a) => a.id));
 
   const [albums,         setAlbums]         = useState<CatalogAlbum[]>(cache.albums         ?? []);
@@ -1489,7 +1492,9 @@ export default function HomeScreen() {
       {/* Year in Review (15 Dec – 15 Jan), then the Pro promo, which hides itself for
           Pro users and for 14 days after dismissal. One card at a time, so Home
           never opens on two promos. */}
-      {!updateCardShown && (
+      {showFirstAlbums && <FirstAlbumsHomeCard colors={colors} />}
+
+      {!updateCardShown && !showFirstAlbums && (
         <YearInReviewHomeCard
           colors={colors}
           onVisibleChange={setYearCardShown}
@@ -1503,7 +1508,7 @@ export default function HomeScreen() {
         onSeePro={() => showPaywall('home_year_story')}
         onOpenFull={year => router.push({ pathname: '/year-in-review', params: { year: String(year) } } as any)}
       />
-      {!updateCardShown && !yearCardShown && <ProHomeCard colors={colors} onPress={() => showPaywall('home_card')} />}
+      {!updateCardShown && !yearCardShown && !showFirstAlbums && <ProHomeCard colors={colors} onPress={() => showPaywall('home_card')} />}
 
       {/* 1 — Most Listend Albums This Week */}
       <Section title="Most Listend Albums This Week" loading={loading}>
