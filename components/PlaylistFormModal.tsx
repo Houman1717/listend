@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { useState, useEffect } from 'react';
 import { ColorsShape } from '@/constants/Colors';
+import { textOn } from '@/lib/coverColor';
 
 // Bottom sheet for a playlist's name + description — used to create one
 // (My Playlists) and to edit one (playlist detail). Colours come in as a prop
@@ -96,7 +97,7 @@ export default function PlaylistFormModal({
             style={[s.submitBtn, { backgroundColor: canSubmit ? colors.tint : colors.border }]}
             onPress={handleSubmit}
             disabled={!canSubmit}>
-            <Text style={[s.submitText, { color: canSubmit ? '#fff' : colors.subtext }]}>
+            <Text style={[s.submitText, { color: canSubmit ? textOn(colors.tint) : colors.subtext }]}>
               {submitLabel}
             </Text>
           </Pressable>
@@ -126,28 +127,25 @@ const s = StyleSheet.create({
     alignSelf: 'center',
     marginBottom: 20,
   },
-  title: { fontSize: 18, fontWeight: '700', marginBottom: 20 },
+  title: { fontSize: 20, fontWeight: '800', letterSpacing: -0.4, marginBottom: 20 },
   label: {
-    fontSize: 12,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
+    fontSize: 14,
+    fontWeight: '700',
     marginBottom: 8,
   },
   input: {
-    borderRadius: 10,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     fontSize: 15,
   },
   inputMulti: { minHeight: 72, textAlignVertical: 'top' },
   submitBtn: {
     marginTop: 24,
     height: 50,
-    borderRadius: 12,
+    borderRadius: 25,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  submitText: { fontSize: 16, fontWeight: '600' },
+  submitText: { fontSize: 16, fontWeight: '800' },
 });

@@ -230,7 +230,7 @@ export default function LogAlbumScreen() {
       </Text>
 
       <Pressable
-        style={[styles.dateRow, { borderColor: isDark ? '#3a2818' : '#e0e0e0' }]}
+        style={[styles.dateRow, { backgroundColor: colors.surface }]}
         onPress={() => {
           // Android's picker is a native dialog, not an inline view. Rendering
           // <DateTimePicker> re-opens that dialog on every re-render, so any tap
@@ -268,12 +268,12 @@ export default function LogAlbumScreen() {
         />
       )}
 
-      <Text style={[styles.sectionLabel, { color: colors.subtext }]}>
+      <Text style={[styles.sectionLabel, { color: colors.text }]}>
         Your rating <Text style={{ fontWeight: '400' }}>(optional)</Text>
       </Text>
       <RatingPicker rating={rating} onChange={setRating} isDark={isDark} />
 
-      <Text style={[styles.sectionLabel, { color: colors.subtext, marginTop: 28 }]}>
+      <Text style={[styles.sectionLabel, { color: colors.text, marginTop: 28 }]}>
         Review <Text style={{ fontWeight: '400' }}>(optional)</Text>
       </Text>
       <MentionInput
@@ -282,8 +282,7 @@ export default function LogAlbumScreen() {
           styles.reviewInput,
           {
             color: colors.text,
-            backgroundColor: isDark ? '#2e2018' : '#f2f2f2',
-            borderColor: isDark ? '#3a2818' : '#e0e0e0',
+            backgroundColor: colors.surface,
           },
         ]}
         placeholder="What did you think?"
@@ -313,7 +312,7 @@ export default function LogAlbumScreen() {
         style={[styles.logButton, { backgroundColor: '#D4A017', opacity: saving ? 0.6 : 1 }]}
         disabled={saving}
         onPress={handleLog}>
-        <Text style={[styles.logButtonText, { color: '#fff' }]}>
+        <Text style={[styles.logButtonText, { color: '#1A0F0A' }]}>
           Log Album
         </Text>
       </Pressable>
@@ -335,16 +334,12 @@ const styles = StyleSheet.create({
   artwork: {
     width: 160,
     height: 160,
-    borderRadius: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.3,
-    shadowRadius: 16,
+    borderRadius: 12,
   },
   title: {
     marginTop: 20,
-    fontSize: 20,
-    fontWeight: '700',
+    fontSize: 22,
+    fontWeight: '800',
     textAlign: 'center',
     letterSpacing: -0.5,
   },
@@ -360,9 +355,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 10,
+    paddingHorizontal: 14,
+    borderRadius: 18,
   },
   dateRowText: {
     fontSize: 13,
@@ -381,10 +375,9 @@ const styles = StyleSheet.create({
   sectionLabel: {
     marginTop: 28,
     alignSelf: 'flex-start',
-    fontSize: 12,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 1,
+    fontSize: 17,
+    fontWeight: '800',
+    letterSpacing: -0.4,
   },
   ratingContainer: {
     width: '100%',
@@ -426,9 +419,8 @@ const styles = StyleSheet.create({
     width: '100%',
     minHeight: 100,
     marginTop: 10,
-    borderRadius: 10,
-    borderWidth: 1,
-    padding: 12,
+    borderRadius: 18,
+    padding: 14,
     fontSize: 15,
     lineHeight: 22,
   },
@@ -441,13 +433,13 @@ const styles = StyleSheet.create({
     marginTop: 28,
     width: '100%',
     height: 52,
-    borderRadius: 12,
+    borderRadius: 26,
     justifyContent: 'center',
     alignItems: 'center',
   },
   logButtonText: {
     fontSize: 17,
-    fontWeight: '600',
+    fontWeight: '800',
   },
   cancelButton: {
     marginTop: 14,

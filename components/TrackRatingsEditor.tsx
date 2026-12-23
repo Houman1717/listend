@@ -168,17 +168,16 @@ export type TrackRatingsDraft = ReturnType<typeof useTrackRatingsDraft>;
 export function TrackRatingsEditor({ draft, isDark, colors }: {
   draft:  TrackRatingsDraft;
   isDark: boolean;
-  colors: { text: string; subtext: string };
+  colors: { text: string; subtext: string; surface: string };
 }) {
   const insets  = useSafeAreaInsets();
-  const border  = isDark ? '#3a2818' : '#e0e0e0';
   const divider = isDark ? '#2a1e14' : '#ececec';
   const { open, tracks, failed, ready } = draft;
 
   return (
     <View style={s.wrap}>
       <Pressable
-        style={[s.toggle, { borderColor: border }]}
+        style={[s.toggle, { backgroundColor: colors.surface }]}
         onPress={() => {
           LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
           draft.setOpen(v => !v);
@@ -201,7 +200,7 @@ export function TrackRatingsEditor({ draft, isDark, colors }: {
           ) : (
             <>
               <Pressable
-                style={[s.favRow, { borderColor: border }]}
+                style={[s.favRow, { backgroundColor: colors.surface }]}
                 onPress={() => draft.setFavPickerOpen(true)}>
                 <Ionicons name="trophy" size={14} color={ACCENT} />
                 <Text style={[s.favLabel, { color: colors.subtext }]}>Favourite track</Text>
@@ -220,7 +219,7 @@ export function TrackRatingsEditor({ draft, isDark, colors }: {
                 const reviewOpen = draft.openReviewId === t.id;
                 const hasReview  = (draft.reviews[t.id] ?? '').trim().length > 0;
                 return (
-                  <View key={t.id} style={[s.block, { borderBottomColor: divider }]}>
+                  <View key={t.id} style={s.block}>
                     <View style={s.row}>
                       <Text style={[s.num, { color: colors.subtext }]}>{t.number}</Text>
                       <Pressable
@@ -251,8 +250,7 @@ export function TrackRatingsEditor({ draft, isDark, colors }: {
                         colors={colors}
                         style={[s.reviewInput, {
                           color: colors.text,
-                          backgroundColor: isDark ? '#2e2018' : '#f2f2f2',
-                          borderColor: border,
+                          backgroundColor: colors.surface,
                         }]}
                         placeholder={`Your thoughts on "${t.title}"…`}
                         placeholderTextColor={colors.subtext}
@@ -278,7 +276,7 @@ export function TrackRatingsEditor({ draft, isDark, colors }: {
         animationType="slide"
         onRequestClose={() => draft.setFavPickerOpen(false)}>
         <Pressable style={s.backdrop} onPress={() => draft.setFavPickerOpen(false)} />
-        <View style={[s.sheet, { backgroundColor: isDark ? '#141414' : '#fff', paddingBottom: 20 + insets.bottom }]}>
+        <View style={[s.sheet, { backgroundColor: isDark ? '#1A110B' : '#F2EBE0', paddingBottom: 20 + insets.bottom }]}>
           <View style={s.handle} />
           <Text style={[s.sheetTitle, { color: colors.text }]}>Favourite track</Text>
           <ScrollView style={{ flexGrow: 0 }} showsVerticalScrollIndicator={false}>
@@ -308,25 +306,25 @@ export function TrackRatingsEditor({ draft, isDark, colors }: {
 
 const s = StyleSheet.create({
   wrap: { width: '100%' },
-  toggle: { marginTop: 24, width: '100%', flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingHorizontal: 12, borderWidth: StyleSheet.hairlineWidth, borderRadius: 10 },
+  toggle: { marginTop: 24, width: '100%', flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 18 },
   toggleText: { flex: 1, fontSize: 14, fontWeight: '600' },
   list: { width: '100%', marginTop: 6 },
-  favRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8, paddingVertical: 10, paddingHorizontal: 12, borderWidth: StyleSheet.hairlineWidth, borderRadius: 10 },
+  favRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 18 },
   favLabel: { fontSize: 13 },
   favValue: { flex: 1, fontSize: 14, fontWeight: '600', textAlign: 'right' },
   hint: { fontSize: 12, marginVertical: 6 },
   empty: { fontSize: 13, marginVertical: 12, textAlign: 'center' },
-  block: { paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
+  block: { paddingVertical: 10 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   num: { width: 20, fontSize: 12, textAlign: 'right' },
   titleBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
   title: { flexShrink: 1, fontSize: 14 },
   prev: { fontSize: 11, fontVariant: ['tabular-nums'] },
-  reviewInput: { marginTop: 8, marginLeft: 30, minHeight: 64, borderRadius: 8, borderWidth: 1, padding: 10, fontSize: 14, lineHeight: 20 },
+  reviewInput: { marginTop: 8, marginLeft: 30, minHeight: 64, borderRadius: 14, padding: 12, fontSize: 14, lineHeight: 20 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' },
   sheet: { maxHeight: '70%', borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 10, paddingHorizontal: 20 },
   handle: { width: 36, height: 4, borderRadius: 2, backgroundColor: '#4a3020', alignSelf: 'center', marginBottom: 14 },
   sheetTitle: { fontSize: 17, fontWeight: '700', marginBottom: 6 },
-  option: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 13, borderBottomWidth: StyleSheet.hairlineWidth },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 13 },
   optionText: { flex: 1, fontSize: 15 },
 });

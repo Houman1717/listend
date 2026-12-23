@@ -9,7 +9,7 @@ export const VOLUME_EMPTY_LIGHT = 'rgba(0,0,0,0.12)';
 
 export const PALETTE = {
   background:    '#0F0A07',  // deep espresso
-  surface:       '#2E2018',  // walnut
+  surface:       '#241811',  // walnut
   elevated:      '#3A2820',  // mocha
   border:        '#3A2818',
   textPrimary:   '#F5ECD8',

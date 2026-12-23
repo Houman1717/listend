@@ -50,9 +50,9 @@ export function GenresCard({
   const shownGenres = new Set(listend.slice(0, 5).map(([g]) => g));
 
   return (
-    <View style={[s.card, { backgroundColor: colors.cardBg, borderColor: colors.cardBorder }]}>
+    <View style={[s.card, { backgroundColor: colors.cardBg }]}>
       <View style={s.titleRow}>
-        <Text style={[s.title, { color: colors.muted }]}>GENRES</Text>
+        <Text style={[s.title, { color: colors.text }]}>Genres</Text>
         <View style={[s.toggle, { backgroundColor: colors.toggleBg }]}>
           {(['listend', 'rated'] as const).map(v => (
             <Pressable key={v} onPress={() => setView(v)} style={[s.toggleBtn, view === v && { backgroundColor: colors.tint }]}>
@@ -125,9 +125,9 @@ function SeeAll({ label, tint, onPress }: { label: string; tint: string; onPress
 }
 
 const s = StyleSheet.create({
-  card:             { borderRadius: 14, padding: 18, borderWidth: StyleSheet.hairlineWidth },
+  card:             { borderRadius: 18, padding: 18 },
   titleRow:         { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 },
-  title:            { fontSize: 11, fontWeight: '700', letterSpacing: 1.5 },
+  title:            { fontSize: 17, fontWeight: '800', letterSpacing: -0.4 },
   toggle:           { flexDirection: 'row', borderRadius: 8, padding: 2 },
   toggleBtn:        { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 7 },
   toggleText:       { fontSize: 13, fontWeight: '600' },

@@ -97,7 +97,7 @@ export function RatingChart<A extends RatedAlbum>({
       </View>
 
       {/* Albums rated the selected number */}
-      <View style={[s.strip, { borderTopColor: colors.border }]}>
+      <View style={s.strip}>
         <Text style={[s.stripTitle, { color: colors.text }]}>
           Rated {selected}
           <Text style={{ color: colors.subtext, fontWeight: '500' }}>
@@ -136,7 +136,7 @@ const s = StyleSheet.create({
   dot:         { width: 5, height: 5, borderRadius: 2.5 },
   axis:        { flexDirection: 'row', gap: GAP, marginTop: 6 },
   axisLabel:   { textAlign: 'center', fontSize: 13, fontWeight: '700' },
-  strip:       { marginTop: 18, paddingTop: 16, borderTopWidth: StyleSheet.hairlineWidth, gap: 10 },
+  strip:       { marginTop: 18, paddingTop: 16, gap: 10 },
   stripTitle:  { fontSize: 15, fontWeight: '700' },
   covers:      { gap: 12 },
   coverCard:   { width: 84, gap: 3 },

@@ -168,9 +168,9 @@ export function SongStatsCard({
     : `Most of ${theirs} songs land on ${peak === 8 ? 'an' : 'a'} ${peak}`;
 
   return (
-    <View style={[st.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+    <View style={[st.card, { backgroundColor: colors.surface }]}>
       <View style={st.titleRow}>
-        <Text style={[st.title, { color: colors.textMuted }]}>SONGS</Text>
+        <Text style={[st.title, { color: colors.text }]}>Songs</Text>
         <Text style={[st.titleValue, { color: colors.text }]}>{songs.length} logged</Text>
       </View>
 
@@ -332,9 +332,9 @@ const CHART_H = 110;
 const BAR_GAP = 4;
 
 const st = StyleSheet.create({
-  card:         { borderRadius: 14, padding: 18, borderWidth: StyleSheet.hairlineWidth },
+  card:         { borderRadius: 18, padding: 18 },
   titleRow:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
-  title:        { fontSize: 11, fontWeight: '700', letterSpacing: 1.5 },
+  title:        { fontSize: 17, fontWeight: '800', letterSpacing: -0.4 },
   titleValue:   { fontSize: 15, fontWeight: '700' },
   tileRow:      { flexDirection: 'row', gap: 8 },
   section:      { paddingTop: 22, gap: 10 },

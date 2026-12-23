@@ -32,7 +32,7 @@ export function AddToSongPlaylistSheet({ song, visible, onClose, isDark, colors 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={s.backdrop} onPress={onClose} />
-      <View style={[s.sheet, { backgroundColor: isDark ? '#141414' : '#fff' }]}>
+      <View style={[s.sheet, { backgroundColor: isDark ? '#1A110B' : '#F2EBE0' }]}>
         <View style={[s.handle, { backgroundColor: colors.border }]} />
         <Text style={[s.title, { color: colors.text }]}>Add to Playlist</Text>
         <Text style={[s.subtitle, { color: colors.subtext }]} numberOfLines={1}>{song.title} · {song.artist}</Text>
@@ -50,7 +50,7 @@ export function AddToSongPlaylistSheet({ song, visible, onClose, isDark, colors 
                 <Pressable
                   key={pl.id}
                   onPress={() => toggle(pl.id, inIt)}
-                  style={({ pressed }) => [s.row, { borderBottomColor: colors.border, opacity: pressed || busy === pl.id ? 0.6 : 1 }]}>
+                  style={({ pressed }) => [s.row, { opacity: pressed || busy === pl.id ? 0.6 : 1 }]}>
                   <SongPlaylistMosaic playlist={pl} size={40} fallbackColor={isDark ? '#3a2820' : '#EDE9E3'} />
                   <View style={{ flex: 1 }}>
                     <Text style={[s.name, { color: colors.text }]} numberOfLines={1}>{pl.name}</Text>
@@ -79,9 +79,9 @@ const s = StyleSheet.create({
   title: { fontSize: 17, fontWeight: '700' },
   subtitle: { fontSize: 13, marginTop: 2, marginBottom: 8 },
   empty: { fontSize: 14, lineHeight: 20, paddingVertical: 20, textAlign: 'center' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
   name: { fontSize: 15, fontWeight: '600' },
   meta: { fontSize: 12, marginTop: 1 },
-  done: { height: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginTop: 14 },
-  doneText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  done: { height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', marginTop: 14 },
+  doneText: { color: '#1A0F0A', fontSize: 15, fontWeight: '700' },
 });

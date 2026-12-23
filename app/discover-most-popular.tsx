@@ -3,6 +3,7 @@ import { StyleSheet, FlatList, useWindowDimensions } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
+import { ChartHero } from '@/components/ListChrome';
 import { AlbumGridCard, AlbumGridCardPlaceholder, cardWidth, COLS, GAP, PADDING } from '@/components/AlbumGridCard';
 import { CatalogAlbum } from '@/context/CatalogService';
 import { discoverSections } from '@/context/discoverSections';
@@ -37,7 +38,7 @@ export default function DiscoverMostPopularScreen() {
   const loading = albums.length === 0;
   const data: CatalogAlbum[] = loading
     ? Array.from({ length: PLACEHOLDER_COUNT }, (_, i) => ({ id: `placeholder-${i}` } as CatalogAlbum))
-    : albums;
+    : albums.slice(1);
 
   return (
     <>
@@ -54,17 +55,27 @@ export default function DiscoverMostPopularScreen() {
         maxToRenderPerBatch={12}
         windowSize={7}
         removeClippedSubviews
-        renderItem={({ item }) => (
+        ListHeaderComponent={!loading && albums[0] ? (
+          <ChartHero
+            title={albums[0].title}
+            subtitle={albums[0].artist}
+            artworkUrl={albums[0].artworkUrl}
+            isDark={isDark}
+            onPress={() => router.push({ pathname: '/album-detail', params: { id: albums[0].id, title: albums[0].title, artist: albums[0].artist, year: String(albums[0].year), artworkUrl: albums[0].artworkUrl } } as any)}
+          />
+        ) : null}
+        renderItem={({ item, index }) => (
           loading ? (
             <AlbumGridCardPlaceholder width={cw} isDark={isDark} />
           ) : (
             <AlbumGridCard
               album={item}
               width={cw}
+              rank={index + 2}
               isDark={isDark}
               isLogged={loggedIds.has(item.id)}
               textColor={colors.text}
-              subColor={isDark ? '#a07850' : '#7a5535'}
+              subColor={colors.subtext}
               onPress={() => router.push({ pathname: '/album-detail', params: { id: item.id, title: item.title, artist: item.artist, year: String(item.year), artworkUrl: item.artworkUrl } } as any)}
             />
           )

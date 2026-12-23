@@ -8,6 +8,8 @@ import {
   StyleSheet,
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { textOn } from '@/lib/coverColor';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -162,7 +164,6 @@ export function SortBar({
   tint = '#D4A017',
   bg,
   surface: surfaceProp,
-  border: borderProp,
   subtext: subtextProp,
   labelColor: labelColorProp,
 }: {
@@ -177,30 +178,28 @@ export function SortBar({
   tint?: string;
   bg?: string;
   surface?: string;
-  border?: string;
   subtext?: string;
   labelColor?: string;
 }) {
   const subtext    = subtextProp  ?? (isDark ? '#a07850' : '#7a5535');
-  const surface    = surfaceProp  ?? (isDark ? '#2e2018' : '#f0ece7');
-  const border     = borderProp   ?? (isDark ? '#3a2818' : '#ddd');
-  const barBg      = bg           ?? (isDark ? '#1c1410' : '#faf7f4');
+  const surface    = surfaceProp  ?? (isDark ? '#241811' : '#FFFFFF');
+  const barBg      = bg           ?? (isDark ? '#0F0A07' : '#F2EBE0');
   const labelColor = labelColorProp ?? (isDark ? '#f5e6c8' : '#1A0F0A');
   return (
-    <View style={[sb.bar, { backgroundColor: barBg, borderBottomColor: border }]}>
-      <Text style={[sb.count, { color: subtext }]} numberOfLines={1}>{count} {noun}</Text>
+    <View style={[sb.bar, { backgroundColor: barBg }]}>
+      <Text style={[sb.count, { color: labelColor }]} numberOfLines={1}>{count} {noun}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         {onSearchPress && (
           <Pressable
             onPress={onSearchPress}
             hitSlop={8}
-            style={({ pressed }) => [sb.btn, { backgroundColor: searchActive ? tint : surface, borderColor: border, opacity: pressed ? 0.7 : 1 }]}>
-            <Ionicons name="search-outline" size={13} color={searchActive ? '#fff' : tint} />
+            style={({ pressed }) => [sb.btn, { backgroundColor: searchActive ? tint : surface, opacity: pressed ? 0.7 : 1 }]}>
+            <FontAwesome name="search" size={14} color={searchActive ? textOn(tint) : tint} />
           </Pressable>
         )}
         <Pressable
           onPress={onPress}
-          style={({ pressed }) => [sb.btn, { backgroundColor: surface, borderColor: border, opacity: pressed ? 0.7 : 1 }]}>
+          style={({ pressed }) => [sb.btn, { backgroundColor: surface, opacity: pressed ? 0.7 : 1 }]}>
           <Ionicons name={filterActive ? 'funnel' : 'funnel-outline'} size={13} color={tint} />
           <Text style={[sb.btnText, { color: labelColor }]} numberOfLines={1}>
             {sortLabel(sortKey)}
@@ -225,11 +224,11 @@ export type FilterSection = {
 
 // One filter as a sideways-scrolling row of chips. Taps leave the sheet open,
 // so a genre and a decade can be picked together.
-function FilterRow({ section, tint, surface, border, subtext }: {
+function FilterRow({ section, tint, surface, text, subtext }: {
   section: FilterSection;
   tint: string;
   surface: string;
-  border: string;
+  text: string;
   subtext: string;
 }) {
   // The sheet's Modal unmounts its content while closed, so this runs fresh on
@@ -255,19 +254,19 @@ function FilterRow({ section, tint, surface, border, subtext }: {
           ss.optBtn,
           ss.filterBtn,
           active
-            ? { backgroundColor: tint, borderColor: tint }
-            : { backgroundColor: surface, borderColor: border },
+            ? { backgroundColor: tint }
+            : { backgroundColor: surface },
         ]}>
-        <Text style={[ss.optText, { color: active ? '#fff' : subtext }]}>{label}</Text>
+        <Text style={[ss.optText, { color: active ? textOn(tint) : text }]}>{label}</Text>
         {count !== null && (
-          <Text style={[ss.filterCount, { color: active ? 'rgba(255,255,255,0.85)' : subtext }]}>{count}</Text>
+          <Text style={[ss.filterCount, { color: active ? textOn(tint) : subtext }]}>{count}</Text>
         )}
       </Pressable>
     );
   };
 
   return (
-    <View style={[ss.row, { borderBottomColor: border }]}>
+    <View style={ss.row}>
       <Text style={[ss.groupLabel, ss.filterLabel, { color: subtext }]}>{section.title}</Text>
       <ScrollView
         ref={scrollRef}
@@ -307,11 +306,10 @@ export function SortSheet({
   // the rest keep their usual order below.
   leadKeys?: SortKey[];
 }) {
-  const bg      = isDark ? '#1c1410' : '#fff';
+  const bg      = isDark ? '#1A110B' : '#F2EBE0';
   const text    = isDark ? '#f5e6c8' : '#1A0F0A';
-  const subtext = isDark ? '#a07850' : '#7a5535';
-  const border  = isDark ? '#2e2018' : '#ececec';
-  const surface = isDark ? '#2e2018' : '#f5f5f5';
+  const subtext = isDark ? '#A08060' : '#6B4C35';
+  const surface = isDark ? '#241811' : '#FFFFFF';
 
   const listRef = useRef<ScrollView>(null);
 
@@ -343,7 +341,7 @@ export function SortSheet({
               section={section}
               tint={tint}
               surface={surface}
-              border={border}
+              text={text}
               subtext={subtext}
             />
           ))}
@@ -351,7 +349,7 @@ export function SortSheet({
             <Text style={[ss.sectionLabel, { color: text }]}>Sort By</Text>
           )}
           {orderGroups(SORT_GROUPS, leadKeys).filter(g => !excludeKeys.includes(g.a.key) && !excludeKeys.includes(g.b.key)).map((group) => (
-            <View key={group.label} style={[ss.row, { borderBottomColor: border }]}>
+            <View key={group.label} style={ss.row}>
               <Text style={[ss.groupLabel, { color: subtext }]}>{group.label}</Text>
               <View style={ss.btnPair}>
                 {([group.a, group.b] as const).map((opt) => {
@@ -363,10 +361,10 @@ export function SortSheet({
                       style={[
                         ss.optBtn,
                         active
-                          ? { backgroundColor: tint, borderColor: tint }
-                          : { backgroundColor: surface, borderColor: border },
+                          ? { backgroundColor: tint }
+                          : { backgroundColor: surface },
                       ]}>
-                      <Text style={[ss.optText, { color: active ? '#fff' : subtext }]}>
+                      <Text style={[ss.optText, { color: active ? textOn(tint) : text }]}>
                         {opt.label}
                       </Text>
                     </Pressable>
@@ -379,21 +377,21 @@ export function SortSheet({
 
         {/* Shuffle — pinned below the list so it's never cut off at the bottom. */}
         {showShuffle && (
-        <View style={[ss.footer, { borderTopColor: border }]}>
+        <View style={ss.footer}>
           <Pressable
             onPress={() => handleSelect('shuffle')}
             style={[
               ss.shuffleBtn,
               activeKey === 'shuffle'
-                ? { backgroundColor: tint, borderColor: tint }
-                : { backgroundColor: surface, borderColor: border },
+                ? { backgroundColor: tint }
+                : { backgroundColor: surface },
             ]}>
             <Ionicons
               name="shuffle"
               size={16}
-              color={activeKey === 'shuffle' ? '#fff' : subtext}
+              color={activeKey === 'shuffle' ? textOn(tint) : text}
             />
-            <Text style={[ss.shuffleText, { color: activeKey === 'shuffle' ? '#fff' : subtext }]}>
+            <Text style={[ss.shuffleText, { color: activeKey === 'shuffle' ? textOn(tint) : text }]}>
               Shuffle
             </Text>
           </Pressable>
@@ -408,35 +406,33 @@ export function SortSheet({
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const sb = StyleSheet.create({
-  bar:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
-  count:   { fontSize: 13, flexShrink: 1, marginRight: 8 },
-  btn:     { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, borderWidth: 1 },
-  btnText: { fontSize: 13, fontWeight: '500', maxWidth: 180 },
+  bar:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 8 },
+  count:   { fontSize: 17, fontWeight: '800', letterSpacing: -0.4, flexShrink: 1, marginRight: 8 },
+  btn:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 36, minWidth: 36, paddingHorizontal: 11, borderRadius: 18 },
+  btnText: { fontSize: 13, fontWeight: '700', maxWidth: 180 },
 });
 
 const ss = StyleSheet.create({
   overlay:  { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' },
   sheet:    { borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingBottom: 34, maxHeight: '85%' },
   handle:   { width: 40, height: 4, borderRadius: 2, alignSelf: 'center', marginTop: 10, marginBottom: 4 },
-  title:    { fontSize: 17, fontWeight: '700', textAlign: 'center', paddingVertical: 14 },
+  title:    { fontSize: 20, fontWeight: '800', letterSpacing: -0.5, paddingHorizontal: 20, paddingVertical: 14 },
   content:  { paddingHorizontal: 20, paddingBottom: 4 },
-  footer:   { paddingHorizontal: 20, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
+  footer:   { paddingHorizontal: 20, paddingTop: 12 },
 
-  row:        { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
+  row:        { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 },
   groupLabel: { fontSize: 13, fontWeight: '600', flex: 1, marginRight: 12 },
   btnPair:    { flexDirection: 'row', gap: 8 },
-  optBtn:     { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 16, borderWidth: 1 },
-  optBtnActive: { backgroundColor: '#D4A017', borderColor: '#D4A017' },
-  optText:    { fontSize: 13, fontWeight: '500' },
+  optBtn:     { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 17 },
+  optText:    { fontSize: 13, fontWeight: '700' },
 
-  sectionLabel: { fontSize: 15, fontWeight: '700', marginTop: 18, marginBottom: 2 },
+  sectionLabel: { fontSize: 17, fontWeight: '800', marginTop: 18, marginBottom: 2 },
   filterLabel:  { flex: 0, width: 64, marginRight: 8 },
   filterScroll: { flex: 1, marginRight: -20 },
   filterChips:  { gap: 8, paddingRight: 20 },
   filterBtn:    { flexDirection: 'row', alignItems: 'center', gap: 6 },
   filterCount:  { fontSize: 12 },
 
-  shuffleBtn:       { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 12, borderRadius: 16, borderWidth: 1 },
-  shuffleBtnActive: { backgroundColor: '#D4A017', borderColor: '#D4A017' },
-  shuffleText:      { fontSize: 15, fontWeight: '600' },
+  shuffleBtn:       { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 12, borderRadius: 18 },
+  shuffleText:      { fontSize: 15, fontWeight: '700' },
 });

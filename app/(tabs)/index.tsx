@@ -46,6 +46,8 @@ import {
 } from '@/lib/homeData';
 import { fetchReviewComments, insertReviewComment } from '@/lib/reviewComments';
 import { ProBadge } from '@/components/ProBadge';
+import { ChartHero, RankCorner, SheetHeader } from '@/components/ListChrome';
+import { AlbumGridCard } from '@/components/AlbumGridCard';
 import { MentionText } from '@/components/MentionText';
 import { ProHomeCard } from '@/components/ProHomeCard';
 import { UpdateHomeCard } from '@/components/UpdateHomeCard';
@@ -53,6 +55,8 @@ import { PeopleToFollowSection } from '@/components/PeopleToFollowSection';
 import { FirstAlbumsHomeCard } from '@/components/FirstAlbumsHomeCard';
 import { usePro } from '@/context/ProContext';
 import { ListendMark } from '@/components/AlbumGridCard';
+import { useCoverCard } from '@/hooks/useCoverColors';
+import type { CoverColors } from '@/lib/coverColor';
 
 // ─── Placeholder friends ──────────────────────────────────────────────────────
 
@@ -139,6 +143,13 @@ export function getHomePopularReviews(userId?: string): PopularReview[] | undefi
   return cache.userId === userId ? cache.popularReviews : undefined;
 }
 
+// Search's "Trending on Listend" grid: the same chart as Home's first row,
+// without asking the server again while Home's copy is there.
+export async function getHomeTopAlbums(userId?: string): Promise<CatalogAlbum[]> {
+  if (cache.userId === userId && cache.albums?.length) return cache.albums;
+  return (await fetchHomeThisWeek(userId)).albums ?? [];
+}
+
 // avatarColor is re-exported so popular-reviews.tsx can import it from here
 export { avatarColor };
 
@@ -148,7 +159,7 @@ const ALBUM_CARD       = 120;
 const ARTIST_CARD      = 90;
 const SONG_CARD        = 120;
 const FRIEND_CARD      = 140;
-const REVIEW_CARD_W    = 220;
+const REVIEW_CARD_W    = 272;
 const FALLBACK_BG      = '#2e2018';
 
 // ─── Shared components ────────────────────────────────────────────────────────
@@ -178,30 +189,51 @@ function ArtFallback({ size, radius, label }: { size: number; radius: number; la
 
 // ─── Volume + bars badge ──────────────────────────────────────────────────────
 
-function VolumeBadge({ rating, showNumber, isDark }: { rating: number; showNumber?: boolean; isDark?: boolean }) {
-  const inactive = isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT;
+const COVER_BARS = [4, 5, 6, 7, 8, 10, 11, 13, 14, 16];
+
+function VolumeBadge({ rating, showNumber, isDark, cover }: { rating: number; showNumber?: boolean; isDark?: boolean; /** On a cover-coloured card: bars in the card's own ink. */ cover?: CoverColors }) {
+  const inactive = cover?.off ?? (isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT);
+  const active = cover?.text ?? '#D4A017';
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-      <FontAwesome name="volume-up" size={10} color={rating > 0 ? '#D4A017' : inactive} />
-      <VolumeBars rating={rating} activeColor={'#D4A017'} inactiveColor={inactive} />
+      <FontAwesome name="volume-up" size={10} color={rating > 0 ? active : inactive} />
+      <VolumeBars rating={rating} activeColor={active} inactiveColor={inactive} {...(cover && { heights: COVER_BARS, barWidth: 3 })} />
       {showNumber && rating > 0 && (
-        <Text style={{ color: '#D4A017', fontSize: 10, fontWeight: '700' }}>{rating}</Text>
+        <Text style={{ color: active, fontSize: cover ? 13 : 11, fontWeight: '800' }}>{rating}</Text>
       )}
     </View>
   );
 }
 
+// Last tile of a row.
+function SeeMoreTile({ size, circle, stretch, isDark, onPress }: { size: number; circle?: boolean; stretch?: boolean; isDark: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => ({
+        width: size, borderRadius: circle ? size / 2 : 10,
+        ...(stretch ? { flex: 1 } : { height: size }),
+        justifyContent: 'center', alignItems: 'center',
+        backgroundColor: isDark ? '#241811' : '#FFFFFF',
+        opacity: pressed ? 0.7 : 1,
+      })}>
+      <Text style={{ fontSize: 14, fontWeight: '800', textAlign: 'center', letterSpacing: -0.2, color: isDark ? '#f5e6c8' : '#1A0F0A' }}>See{'\n'}More</Text>
+    </Pressable>
+  );
+}
+
 // ─── Album card ───────────────────────────────────────────────────────────────
 
-function AlbumCard({ item, isDark, isLogged, onPress }: { item: CatalogAlbum; isDark: boolean; isLogged?: boolean; onPress: () => void }) {
+function AlbumCard({ item, rank, isDark, isLogged, onPress }: { item: CatalogAlbum; rank: number; isDark: boolean; isLogged?: boolean; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [s.card, { width: ALBUM_CARD, opacity: pressed ? 0.7 : 1 }]}>
       <View>
         {item.artworkUrl ? (
-          <ExpoImage source={{ uri: item.artworkUrl }} style={{ width: ALBUM_CARD, height: ALBUM_CARD, borderRadius: 6 }} contentFit="cover" cachePolicy="disk" transition={200} />
+          <ExpoImage source={{ uri: item.artworkUrl }} style={{ width: ALBUM_CARD, height: ALBUM_CARD, borderRadius: 10 }} contentFit="cover" cachePolicy="disk" transition={200} />
         ) : (
-          <ArtFallback size={ALBUM_CARD} radius={6} label={item.title} />
+          <ArtFallback size={ALBUM_CARD} radius={10} label={item.title} />
         )}
+        <RankCorner rank={rank} />
       </View>
       <Text style={[s.cardTitle, { color: isDark ? '#f5e6c8' : '#1A0F0A' }]} numberOfLines={1}>
         {isLogged && <ListendMark />}{item.title}
@@ -213,14 +245,17 @@ function AlbumCard({ item, isDark, isLogged, onPress }: { item: CatalogAlbum; is
 
 // ─── Song card ────────────────────────────────────────────────────────────────
 
-function SongCard({ item, isDark, onPress }: { item: CatalogTrack; isDark: boolean; onPress: () => void }) {
+function SongCard({ item, rank, isDark, onPress }: { item: CatalogTrack; rank: number; isDark: boolean; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [s.card, { width: SONG_CARD, opacity: pressed ? 0.7 : 1 }]}>
+      <View>
       {item.artworkUrl ? (
-        <ExpoImage source={{ uri: item.artworkUrl }} style={{ width: SONG_CARD, height: SONG_CARD, borderRadius: 6 }} contentFit="cover" cachePolicy="disk" transition={200} />
+        <ExpoImage source={{ uri: item.artworkUrl }} style={{ width: SONG_CARD, height: SONG_CARD, borderRadius: 10 }} contentFit="cover" cachePolicy="disk" transition={200} />
       ) : (
-        <ArtFallback size={SONG_CARD} radius={6} label={item.title} />
+        <ArtFallback size={SONG_CARD} radius={10} label={item.title} />
       )}
+      <RankCorner rank={rank} />
+      </View>
       <Text style={[s.cardTitle, { color: isDark ? '#f5e6c8' : '#1A0F0A' }]} numberOfLines={1}>{item.title}</Text>
       <Text style={[s.cardSub,   { color: isDark ? '#A08060' : '#6B4C35' }]} numberOfLines={1}>{item.artist}</Text>
     </Pressable>
@@ -238,7 +273,7 @@ function ArtistCard({ item, isDark, onPress }: { item: CatalogArtist; isDark: bo
         <ArtFallback size={ARTIST_CARD} radius={ARTIST_CARD / 2} label={item.name} />
       )}
       <Text style={[s.cardTitle, { color: isDark ? '#f5e6c8' : '#1A0F0A', textAlign: 'center' }]} numberOfLines={1}>{item.name}</Text>
-      <Text style={[s.cardSub,   { color: isDark ? '#A08060' : '#6B4C35', textAlign: 'center' }]} numberOfLines={1}>{item.genre}</Text>
+      {!!item.genre && <Text style={[s.cardSub, { color: isDark ? '#A08060' : '#6B4C35', textAlign: 'center' }]} numberOfLines={1}>{item.genre}</Text>}
     </Pressable>
   );
 }
@@ -278,42 +313,32 @@ function PopularReviewCard({
   colors: any;
 }) {
   const displayCount = item.likeCount + (liked ? 1 : 0);
-  const subtext = isDark ? '#6B4C35' : '#A08060';
+  const c = useCoverCard(item.artworkUrl, isDark);
   return (
     <Pressable
       onPress={onPress}
-      style={[
-        pr.card,
-        {
-          width: REVIEW_CARD_W,
-          backgroundColor: isDark ? '#3A2820' : '#FFFFFF',
-          borderColor: isDark ? '#2a1e14' : '#DDD5C8',
-        },
-      ]}>
+      style={({ pressed }) => [pr.card, { width: REVIEW_CARD_W, backgroundColor: c.bg, opacity: pressed ? 0.85 : 1 }]}>
       {/* Top row: art + album info — tappable to go to album profile */}
       <Pressable
         onPress={(e) => { e.stopPropagation?.(); onAlbumPress(); }}
         style={({ pressed }) => [pr.topRow, { opacity: pressed ? 0.7 : 1 }]}>
         <ExpoImage source={{ uri: item.artworkUrl }} style={pr.art} contentFit="cover" cachePolicy="disk" transition={200} />
         <View style={pr.albumInfo}>
-          <Text style={[pr.albumTitle, { color: isDark ? '#f5e6c8' : '#1A0F0A' }]} numberOfLines={2}>
+          <Text style={[pr.albumTitle, { color: c.text }]} numberOfLines={2}>
             {item.albumTitle}
           </Text>
-          <Text style={[pr.albumArtist, { color: isDark ? '#A08060' : '#6B4C35' }]} numberOfLines={1}>
-            {item.albumArtist}
-          </Text>
-          <Text style={[pr.albumYear, { color: isDark ? '#6B4C35' : '#A08060' }]}>
-            {item.albumYear}
+          <Text style={[pr.albumArtist, { color: c.subtext }]} numberOfLines={1}>
+            {item.albumArtist}{item.albumYear ? ` · ${item.albumYear}` : ''}
           </Text>
           <View style={pr.ratingRow}>
-            <VolumeBadge rating={item.rating} showNumber isDark={isDark} />
+            <VolumeBadge rating={item.rating} showNumber cover={c} />
           </View>
         </View>
       </Pressable>
 
       {/* Review snippet */}
-      <Text style={[pr.reviewText, { color: isDark ? '#A08060' : '#6B4C35' }]} numberOfLines={3}>
-        "<MentionText text={item.review} onPress={onMentionPress} />"
+      <Text style={[pr.reviewText, { color: c.text }]} numberOfLines={3}>
+        <MentionText text={item.review} onPress={onMentionPress} color={c.text} />
       </Text>
 
       {/* Footer: avatar + username | comments + like */}
@@ -331,10 +356,10 @@ function PopularReviewCard({
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1, minWidth: 0 }}>
             {/* flexShrink on the Text itself so a long handle truncates with "…"
                 instead of pushing the Pro tick over the comment/like counts */}
-            <Text style={[pr.username, { color: '#D4A017', flexShrink: 1 }]} numberOfLines={1} ellipsizeMode="tail">
+            <Text style={[pr.username, { color: c.text, flexShrink: 1 }]} numberOfLines={1} ellipsizeMode="tail">
               {prHandle(item)}
             </Text>
-            {item.isPro && <View style={{ flexShrink: 0 }}><ProBadge size="xs" /></View>}
+            {item.isPro && <View style={{ flexShrink: 0 }}><ProBadge size="xs" color={c.text} /></View>}
           </View>
         </Pressable>
         <View style={[pr.footerActions, { flexShrink: 0 }]}>
@@ -342,8 +367,8 @@ function PopularReviewCard({
             onPress={(e) => { e.stopPropagation?.(); onCommentCountPress(); }}
             hitSlop={8}
             style={pr.actionBtn}>
-            <FontAwesome name="comment-o" size={12} color={subtext} />
-            <Text style={[pr.actionCount, { color: subtext }]}>{commentCount}</Text>
+            <FontAwesome name="comment-o" size={15} color={c.text} />
+            <Text style={[pr.actionCount, { color: c.text }]}>{commentCount}</Text>
           </Pressable>
           <Pressable
             onPress={(e) => { e.stopPropagation?.(); onLike(); }}
@@ -351,10 +376,10 @@ function PopularReviewCard({
             style={pr.actionBtn}>
             <FontAwesome
               name={liked ? 'heart' : 'heart-o'}
-              size={12}
-              color={liked ? '#D4A017' : subtext}
+              size={15}
+              color={c.text}
             />
-            <Text style={[pr.actionCount, { color: liked ? '#D4A017' : subtext }]}>
+            <Text style={[pr.actionCount, { color: c.text }]}>
               {displayCount}
             </Text>
           </Pressable>
@@ -399,7 +424,8 @@ function PopularReviewModal({
 }) {
   const commentCount = comments.length;
   const bg = isDark ? colors.background : colors.background;
-  const border = isDark ? '#2a1e14' : '#e5e5e5';
+  const border = isDark ? '#3a2820' : '#DDD3C2';
+  const c = useCoverCard(review.artworkUrl, isDark);
 
   // RN's SafeAreaView is a no-op on Android, so add the nav bar on top.
   const insets = useSafeAreaInsets();
@@ -414,7 +440,7 @@ function PopularReviewModal({
         <SafeAreaView style={{ flex: 1 }}>
 
           {/* Header */}
-          <View style={[rm.header, { borderBottomColor: border }]}>
+          <View style={rm.header}>
             <Pressable onPress={onClose} hitSlop={12} style={rm.headerSide}>
               <FontAwesome name="chevron-down" size={16} color={isDark ? '#A08060' : '#6B4C35'} />
             </Pressable>
@@ -440,18 +466,19 @@ function PopularReviewModal({
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}>
 
+            <View style={[rm.block, { backgroundColor: c.bg }]}>
             {/* Album row — tappable to open album profile */}
             <Pressable
               onPress={onAlbumPress}
               style={({ pressed }) => [rm.albumRow, { opacity: pressed ? 0.7 : 1 }]}>
               <ExpoImage source={{ uri: review.artworkUrl }} style={rm.art} contentFit="cover" cachePolicy="disk" />
               <View style={{ flex: 1, gap: 3 }}>
-                <Text style={[rm.albumTitle, { color: isDark ? '#f5e6c8' : '#1A0F0A' }]}>{review.albumTitle}</Text>
-                <Text style={[rm.albumArtist, { color: isDark ? '#A08060' : '#6B4C35' }]}>
+                <Text style={[rm.albumTitle, { color: c.text }]}>{review.albumTitle}</Text>
+                <Text style={[rm.albumArtist, { color: c.subtext }]}>
                   {review.albumArtist} · {review.albumYear}
                 </Text>
                 <View style={rm.ratingRow}>
-                  <VolumeBadge rating={review.rating} showNumber isDark={isDark} />
+                  <VolumeBadge rating={review.rating} showNumber cover={c} />
                 </View>
               </View>
             </Pressable>
@@ -468,15 +495,16 @@ function PopularReviewModal({
                 }
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <Text style={rm.username}>{prHandle(review)}</Text>
-                {review.isPro && <ProBadge size="xs" />}
+                <Text style={[rm.username, { color: c.text }]}>{prHandle(review)}</Text>
+                {review.isPro && <ProBadge size="xs" color={c.text} />}
               </View>
             </Pressable>
 
             {/* Full review */}
-            <Text style={[rm.reviewText, { color: isDark ? '#A08060' : '#6B4C35' }]}>
-              "<MentionText text={review.review} onPress={(username) => { onClose(); onUsernamePress?.(username); }} />"
+            <Text style={[rm.reviewText, { color: c.text }]}>
+              <MentionText text={review.review} onPress={(username) => { onClose(); onUsernamePress?.(username); }} color={c.text} />
             </Text>
+            </View>
 
             <ReviewTrackRatings
               userId={review.userId}
@@ -501,13 +529,13 @@ function PopularReviewModal({
               <Pressable
                 onPress={onToggleComments}
                 hitSlop={8}
-                style={[rm.commentsToggle, { borderColor: border, flex: 1, marginBottom: 0 }]}>
+                style={[rm.commentsToggle, { backgroundColor: isDark ? '#241811' : '#FFFFFF', flex: 1 }]}>
                 <FontAwesome
                   name="comment-o"
                   size={13}
-                  color={commentsExpanded ? '#D4A017' : (isDark ? '#6B4C35' : '#A08060')}
+                  color={isDark ? '#f5e6c8' : '#1A0F0A'}
                 />
-                <Text style={[rm.commentsToggleText, { color: commentsExpanded ? '#D4A017' : (isDark ? '#6B4C35' : '#A08060') }]}>
+                <Text style={[rm.commentsToggleText, { color: isDark ? '#f5e6c8' : '#1A0F0A' }]}>
                   {commentCount === 0
                     ? 'No comments yet'
                     : `${commentCount} comment${commentCount !== 1 ? 's' : ''}`}
@@ -569,8 +597,7 @@ function FriendFullRow({
     FRIEND_COMMENTS.filter(c => c.reviewId === friend.id)
   );
 
-  const border  = isDark ? '#2a1e14' : '#e8e8e8';
-  const subtext = isDark ? '#6B4C35' : '#A08060';
+  const c = useCoverCard(friend.artworkUrl, isDark);
 
   function handleAddComment(body: string, parentId?: string | null, commenterUsername?: string, replyToUsername?: string, avatarUrl?: string | null, commenterHandle?: string) {
     setLocalComments(prev => [...prev, {
@@ -584,16 +611,16 @@ function FriendFullRow({
   }
 
   return (
-    <View style={[flr.card, { backgroundColor: isDark ? '#2e2018' : '#fff', borderColor: border }]}>
+    <View style={[flr.card, { backgroundColor: c.bg }]}>
       {/* Album row */}
       <Pressable onPress={onAlbumPress} style={({ pressed }) => [flr.topRow, { opacity: pressed ? 0.7 : 1 }]}>
         <ExpoImage source={{ uri: friend.artworkUrl }} style={flr.art} contentFit="cover" cachePolicy="disk" transition={200} />
         <View style={flr.albumInfo}>
-          <Text style={[flr.albumTitle, { color: isDark ? '#f5e6c8' : '#1c1410' }]} numberOfLines={2}>{friend.album}</Text>
-          <Text style={[flr.albumArtist, { color: isDark ? '#a07850' : '#7a5535' }]} numberOfLines={1}>{friend.artist} · {friend.year}</Text>
+          <Text style={[flr.albumTitle, { color: c.text }]} numberOfLines={2}>{friend.album}</Text>
+          <Text style={[flr.albumArtist, { color: c.subtext }]} numberOfLines={1}>{friend.artist} · {friend.year}</Text>
           {friend.rating != null && (
             <View style={flr.ratingRow}>
-              <VolumeBadge rating={friend.rating} showNumber isDark={isDark} />
+              <VolumeBadge rating={friend.rating} showNumber cover={c} />
             </View>
           )}
         </View>
@@ -601,17 +628,17 @@ function FriendFullRow({
 
       {/* Review text */}
       {friend.review ? (
-        <Text style={[flr.reviewText, { color: isDark ? '#a07850' : '#3a2818' }]}>
-          "<MentionText text={friend.review} onPress={onMentionPress} />"
+        <Text style={[flr.reviewText, { color: c.text }]}>
+          <MentionText text={friend.review} onPress={onMentionPress} color={c.text} />
         </Text>
       ) : (
-        <Text style={[flr.reviewText, { color: isDark ? '#4a3020' : '#C8B89A', fontStyle: 'italic' }]}>
+        <Text style={[flr.reviewText, { color: c.subtext }]}>
           No written review.
         </Text>
       )}
 
       {/* Footer */}
-      <View style={[flr.footer, { borderTopColor: border }]}>
+      <View style={flr.footer}>
         <Pressable
           style={flr.userRow}
           onPress={onUsernamePress}
@@ -624,26 +651,26 @@ function FriendFullRow({
           </View>
           <View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <Text style={flr.username}>{friend.handle ?? `@${friend.user}`}</Text>
-              {friend.isPro && <ProBadge size="xs" />}
+              <Text style={[flr.username, { color: c.text }]}>{friend.handle ?? `@${friend.user}`}</Text>
+              {friend.isPro && <ProBadge size="xs" color={c.text} />}
             </View>
-            <Text style={[flr.listenedDate, { color: isDark ? '#A08060' : '#6B4C35' }]}>Listend {friend.loggedDate}</Text>
+            <Text style={[flr.listenedDate, { color: c.subtext }]}>Listend {friend.loggedDate}</Text>
           </View>
         </Pressable>
         <View style={flr.footerActions}>
           <Pressable onPress={() => setCommentsExpanded(p => !p)} hitSlop={8} style={flr.actionBtn}>
-            <FontAwesome name="comment-o" size={16} color={commentsExpanded ? '#D4A017' : subtext} />
-            <Text style={[flr.actionCount, { color: commentsExpanded ? '#D4A017' : subtext }]}>{localComments.length}</Text>
+            <FontAwesome name="comment-o" size={16} color={c.text} />
+            <Text style={[flr.actionCount, { color: c.text }]}>{localComments.length}</Text>
           </Pressable>
           <Pressable onPress={() => { if (onLike) { onLike(); } else { setLikedLocal(p => !p); } setLikeCount(n => liked ? n - 1 : n + 1); }} hitSlop={8} style={flr.actionBtn}>
-            <FontAwesome name={liked ? 'heart' : 'heart-o'} size={16} color={liked ? '#D4A017' : subtext} />
-            <Text style={[flr.actionCount, { color: liked ? '#D4A017' : subtext }]}>{likeCount}</Text>
+            <FontAwesome name={liked ? 'heart' : 'heart-o'} size={16} color={c.text} />
+            <Text style={[flr.actionCount, { color: c.text }]}>{likeCount}</Text>
           </Pressable>
         </View>
       </View>
 
       {commentsExpanded && (
-        <View style={{ paddingHorizontal: 14, paddingBottom: 4 }}>
+        <View style={{ paddingHorizontal: 14, paddingBottom: 4, backgroundColor: isDark ? '#241811' : '#FFFFFF' }}>
           <CommentsSection
             comments={localComments}
             isDark={isDark}
@@ -673,42 +700,40 @@ function FriendCard({
   onPress: () => void;
   onUsernamePress?: () => void;
 }) {
-  const artSize = FRIEND_CARD - 24;
   return (
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => [
-        s.friendCard,
-        {
-          width: FRIEND_CARD,
-          backgroundColor: isDark ? '#3A2820' : '#FFFFFF',
-          borderColor: isDark ? '#2a1e14' : '#DDD5C8',
-          opacity: pressed ? 0.7 : 1,
-        },
-      ]}>
-      {friend.artworkUrl ? (
-        <ExpoImage source={{ uri: friend.artworkUrl }} style={{ width: artSize, height: artSize, borderRadius: 6 }} contentFit="cover" cachePolicy="disk" transition={200} />
-      ) : (
-        <ArtFallback size={artSize} radius={6} label={friend.album} />
-      )}
-      <Pressable onPress={(e) => { e.stopPropagation?.(); onUsernamePress?.(); }} hitSlop={6} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-        <Text style={[s.friendUser, { color: '#D4A017', flexShrink: 1 }]} numberOfLines={1}>{friend.handle ?? `@${friend.user}`}</Text>
+      accessibilityLabel={`${friend.handle ?? friend.user} ${friend.isReListened ? 're-listend' : 'listend'} ${friend.album} by ${friend.artist}${friend.rating ? `, ${friend.rating} out of 10` : ''}${friend.review ? ', with a review' : ''}`}
+      style={({ pressed }) => [s.card, { width: FRIEND_CARD, opacity: pressed ? 0.7 : 1 }]}>
+      <View>
+        {friend.artworkUrl ? (
+          <ExpoImage source={{ uri: friend.artworkUrl }} style={{ width: FRIEND_CARD, height: FRIEND_CARD, borderRadius: 10 }} contentFit="cover" cachePolicy="disk" transition={200} />
+        ) : (
+          <ArtFallback size={FRIEND_CARD} radius={10} label={friend.album} />
+        )}
+        {/* They wrote something — tap to read it. */}
+        {!!friend.review && (
+          <View style={s.quoteBadge}>
+            <FontAwesome name="quote-left" size={12} color="#1A0F0A" />
+          </View>
+        )}
+      </View>
+      <Pressable onPress={(e) => { e.stopPropagation?.(); onUsernamePress?.(); }} hitSlop={6} style={s.friendUserRow}>
+        <View style={[pr.avatar, { backgroundColor: avatarColor(friend.user), overflow: 'hidden' }]}>
+          {friend.avatarUrl
+            ? <ExpoImage source={{ uri: friend.avatarUrl }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
+            : <Text style={pr.avatarLetter}>{(friend.handle ?? friend.user).replace(/^@/, '')[0]?.toUpperCase() ?? '?'}</Text>
+          }
+        </View>
+        <Text style={[s.friendUser, { color: colors.text }]} numberOfLines={1}>{friend.handle ?? `@${friend.user}`}</Text>
         {friend.isPro && <ProBadge size="xs" />}
       </Pressable>
-      <Text style={[s.cardTitle,  { color: isDark ? '#f5e6c8' : '#1A0F0A' }]} numberOfLines={1}>{friend.album}</Text>
-      <Text style={[s.cardSub,    { color: isDark ? '#A08060' : '#6B4C35' }]} numberOfLines={1}>{friend.artist}</Text>
-      <Text style={[s.friendAgo, { color: colors.subtext, marginTop: 2 }]}>{friend.isReListened ? 'Re-Listend' : 'Listend'} {friend.loggedDate}</Text>
       {(!!friend.rating || friend.isReListened) && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           {!!friend.rating && <VolumeBadge rating={friend.rating} showNumber isDark={isDark} />}
-          {friend.isReListened && <FontAwesome name="repeat" size={9} color="#D4A017" />}
+          {friend.isReListened && <FontAwesome name="repeat" size={11} color="#D4A017" />}
         </View>
       )}
-      {friend.review ? (
-        <Text style={[s.friendReviewSnippet, { color: isDark ? '#A08060' : '#6B4C35' }]} numberOfLines={2}>
-          "{friend.review}"
-        </Text>
-      ) : null}
     </Pressable>
   );
 }
@@ -743,7 +768,8 @@ function FriendReviewModal({
   const [commentsExpanded, setCommentsExpanded] = useState(false);
 
   const bg     = isDark ? colors.background : colors.background;
-  const border = isDark ? '#2a1e14' : '#e5e5e5';
+  const border = isDark ? '#3a2820' : '#DDD3C2';
+  const c = useCoverCard(friend.artworkUrl, isDark);
 
   // RN's SafeAreaView is a no-op on Android, so add the nav bar on top.
   const insets = useSafeAreaInsets();
@@ -758,7 +784,7 @@ function FriendReviewModal({
         <SafeAreaView style={{ flex: 1 }}>
 
           {/* Header */}
-          <View style={[rm.header, { borderBottomColor: border }]}>
+          <View style={rm.header}>
             <Pressable onPress={onClose} hitSlop={12} style={rm.headerSide}>
               <FontAwesome name="chevron-down" size={16} color={isDark ? '#A08060' : '#6B4C35'} />
             </Pressable>
@@ -784,23 +810,24 @@ function FriendReviewModal({
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}>
 
+            <View style={[rm.block, { backgroundColor: c.bg }]}>
             {/* Album row — tappable */}
             <Pressable
               onPress={onAlbumPress}
               style={({ pressed }) => [rm.albumRow, { opacity: pressed ? 0.7 : 1 }]}>
               <ExpoImage source={{ uri: friend.artworkUrl }} style={rm.art} contentFit="cover" cachePolicy="disk" />
               <View style={{ flex: 1, gap: 3 }}>
-                <Text style={[rm.albumTitle, { color: isDark ? '#f5e6c8' : '#1A0F0A' }]}>{friend.album}</Text>
-                <Text style={[rm.albumArtist, { color: isDark ? '#A08060' : '#6B4C35' }]}>
+                <Text style={[rm.albumTitle, { color: c.text }]}>{friend.album}</Text>
+                <Text style={[rm.albumArtist, { color: c.subtext }]}>
                   {friend.artist} · {friend.year}
                 </Text>
                 {!!friend.rating && (
                   <View style={rm.ratingRow}>
-                    <VolumeBadge rating={friend.rating} showNumber isDark={isDark} />
+                    <VolumeBadge rating={friend.rating} showNumber cover={c} />
                   </View>
                 )}
                 {friend.isReListened && (
-                  <FontAwesome name="repeat" size={9} color="#D4A017" style={{ marginTop: 2 }} />
+                  <FontAwesome name="repeat" size={11} color={c.text} style={{ marginTop: 2 }} />
                 )}
               </View>
             </Pressable>
@@ -818,10 +845,10 @@ function FriendReviewModal({
               </View>
               <View style={{ gap: 1 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                  <Text style={rm.username}>{friend.handle ?? `@${friend.user}`}</Text>
-                  {friend.isPro && <ProBadge size="xs" />}
+                  <Text style={[rm.username, { color: c.text }]}>{friend.handle ?? `@${friend.user}`}</Text>
+                  {friend.isPro && <ProBadge size="xs" color={c.text} />}
                 </View>
-                <Text style={[rm.listenedDate, { color: isDark ? '#A08060' : '#6B4C35' }]}>
+                <Text style={[rm.listenedDate, { color: c.subtext }]}>
                   Listend {friend.loggedDate}
                 </Text>
               </View>
@@ -829,14 +856,15 @@ function FriendReviewModal({
 
             {/* Review text */}
             {friend.review ? (
-              <Text style={[rm.reviewText, { color: isDark ? '#A08060' : '#6B4C35' }]}>
-                "<MentionText text={friend.review} onPress={(username) => { onClose(); onUsernamePress?.(username); }} />"
+              <Text style={[rm.reviewText, { color: c.text }]}>
+                <MentionText text={friend.review} onPress={(username) => { onClose(); onUsernamePress?.(username); }} color={c.text} />
               </Text>
             ) : (
-              <Text style={[rm.reviewText, { color: isDark ? '#4a3020' : '#C8B89A', fontStyle: 'italic' }]}>
+              <Text style={[rm.reviewText, { color: c.subtext }]}>
                 No written review.
               </Text>
             )}
+            </View>
 
             <ReviewTrackRatings
               userId={parseReviewTargetId(friend.id)?.userId}
@@ -862,13 +890,13 @@ function FriendReviewModal({
               <Pressable
                 onPress={() => setCommentsExpanded(prev => !prev)}
                 hitSlop={8}
-                style={[rm.commentsToggle, { borderColor: border, flex: 1, marginBottom: 0 }]}>
+                style={[rm.commentsToggle, { backgroundColor: isDark ? '#241811' : '#FFFFFF', flex: 1 }]}>
                 <FontAwesome
                   name="comment-o"
                   size={13}
-                  color={commentsExpanded ? '#D4A017' : (isDark ? '#6B4C35' : '#A08060')}
+                  color={isDark ? '#f5e6c8' : '#1A0F0A'}
                 />
-                <Text style={[rm.commentsToggleText, { color: commentsExpanded ? '#D4A017' : (isDark ? '#6B4C35' : '#A08060') }]}>
+                <Text style={[rm.commentsToggleText, { color: isDark ? '#f5e6c8' : '#1A0F0A' }]}>
                   {comments.length === 0
                     ? 'No comments yet'
                     : `${comments.length} comment${comments.length !== 1 ? 's' : ''}`}
@@ -1092,12 +1120,23 @@ function PlaylistMosaicSmall({ artworkUrls, size, fallback }: { artworkUrls: str
   const half = size / 2;
   const slots = Array.from({ length: 4 }, (_, i) => artworkUrls[i] ?? null);
   return (
-    <View style={{ width: size, height: size, borderRadius: 6, overflow: 'hidden', flexDirection: 'row', flexWrap: 'wrap', flexShrink: 0 }}>
+    <View style={{ width: size, height: size, borderRadius: 10, overflow: 'hidden', flexDirection: 'row', flexWrap: 'wrap', flexShrink: 0 }}>
       {slots.map((url, i) =>
         url
           ? <ExpoImage key={i} source={{ uri: url }} style={{ width: half, height: half }} contentFit="cover" cachePolicy="disk" />
           : <View key={i} style={{ width: half, height: half, backgroundColor: fallback }} />
       )}
+    </View>
+  );
+}
+
+// What the friend did: a small solid tag, never an outline.
+function ActivityTag({ icon, label, isDark }: { icon: string; label: string; isDark: boolean }) {
+  const ink = isDark ? '#F5ECD8' : '#1A0F0A';
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 4, borderRadius: 11, height: 22, paddingHorizontal: 7, marginTop: 2, backgroundColor: isDark ? '#3A2820' : '#EBDDB9' }}>
+      <FontAwesome name={icon as any} size={10} color={ink} />
+      <Text style={{ color: ink, fontSize: 10.5, fontWeight: '700' }}>{label}</Text>
     </View>
   );
 }
@@ -1113,7 +1152,7 @@ function FriendActivityCard({
 }) {
   const pill = FA_PILL[item.kind];
   const artSize = FRIEND_CARD - 24;
-  const fallback = isDark ? '#2a1e14' : '#e5ddd5';
+  const fallback = isDark ? '#3a2820' : '#E6DDCF';
 
   let imageUrl: string | null = null;
   let isCircle = false;
@@ -1145,34 +1184,28 @@ function FriendActivityCard({
     <Pressable
       onPress={onPress}
       style={({ pressed }) => [{
-        width: FRIEND_CARD, borderRadius: 12, borderWidth: 1, padding: 12,
+        width: FRIEND_CARD, borderRadius: 14, padding: 12,
         gap: 5,
-        backgroundColor: isDark ? '#3A2820' : '#FFFFFF',
-        borderColor: isDark ? '#2a1e14' : '#DDD5C8',
+        backgroundColor: isDark ? '#241811' : '#FFFFFF',
         opacity: pressed ? 0.7 : 1,
       }]}>
       {mosaicUrls !== null ? (
         <PlaylistMosaicSmall artworkUrls={mosaicUrls} size={artSize} fallback={fallback} />
       ) : imageUrl ? (
-        <ExpoImage source={{ uri: imageUrl }} style={{ width: artSize, height: artSize, borderRadius: isCircle ? artSize / 2 : 6 }} contentFit="cover" cachePolicy="disk" />
+        <ExpoImage source={{ uri: imageUrl }} style={{ width: artSize, height: artSize, borderRadius: isCircle ? artSize / 2 : 10 }} contentFit="cover" cachePolicy="disk" />
       ) : (
-        <View style={{ width: artSize, height: artSize, borderRadius: isCircle ? artSize / 2 : 6, backgroundColor: fallback, justifyContent: 'center', alignItems: 'center' }}>
+        <View style={{ width: artSize, height: artSize, borderRadius: isCircle ? artSize / 2 : 10, backgroundColor: fallback, justifyContent: 'center', alignItems: 'center' }}>
           <Text style={{ color: isDark ? '#7a5535' : '#a07850', fontSize: 28, fontWeight: '700' }}>{itemName.charAt(0)}</Text>
         </View>
       )}
       <Pressable onPress={(e) => { e.stopPropagation?.(); onUsernamePress(); }} hitSlop={6} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-        <Text style={{ color: '#D4A017', fontSize: 11, fontWeight: '700', flexShrink: 1 }} numberOfLines={1}>{item.friend.handle}</Text>
+        <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700', flexShrink: 1 }} numberOfLines={1}>{item.friend.handle}</Text>
         {item.friend.isPro && <ProBadge size="xs" />}
       </Pressable>
-      <Text style={{ color: isDark ? '#f5e6c8' : '#1A0F0A', fontSize: 12, fontWeight: '600', lineHeight: 16 }} numberOfLines={2}>{itemName}</Text>
-      {itemSub ? <Text style={{ color: isDark ? '#A08060' : '#6B4C35', fontSize: 11 }} numberOfLines={1}>{itemSub}</Text> : null}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderColor: '#D4A017', borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2 }}>
-          <FontAwesome name={pill.icon as any} size={8} color="#D4A017" />
-          <Text style={{ color: '#D4A017', fontSize: 9, fontWeight: '700', letterSpacing: 0.3 }}>{pill.label}</Text>
-        </View>
-      </View>
-      <Text style={{ color: isDark ? '#7a5535' : '#a07850', fontSize: 10 }} numberOfLines={1}>{item.dateLabel}</Text>
+      <Text style={{ color: colors.text, fontSize: 14, fontWeight: '700', lineHeight: 18 }} numberOfLines={2}>{itemName}</Text>
+      {itemSub ? <Text style={{ color: colors.subtext, fontSize: 12 }} numberOfLines={1}>{itemSub}</Text> : null}
+      <ActivityTag icon={pill.icon} label={pill.label} isDark={isDark} />
+      <Text style={{ color: colors.subtext, fontSize: 11 }} numberOfLines={1}>{item.dateLabel}</Text>
     </Pressable>
   );
 }
@@ -1538,21 +1571,12 @@ export default function HomeScreen() {
           keyExtractor={(item) => item.id}
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={s.row}
-          renderItem={({ item }) => (
-            <AlbumCard item={item} isDark={isDark} isLogged={loggedIds.has(item.id)} onPress={() => handleAlbumPress(item)} />
+          renderItem={({ item, index }) => (
+            <AlbumCard item={item} rank={index + 1} isDark={isDark} isLogged={loggedIds.has(item.id)} onPress={() => handleAlbumPress(item)} />
           )}
           ListFooterComponent={
             albums.length > 10 ? (
-              <Pressable
-                onPress={() => setShowAllAlbums(true)}
-                style={({ pressed }) => ({
-                  width: ALBUM_CARD, height: ALBUM_CARD, borderRadius: 6,
-                  justifyContent: 'center', alignItems: 'center',
-                  backgroundColor: isDark ? '#2e2018' : '#EDE8E0',
-                  opacity: pressed ? 0.7 : 1,
-                })}>
-                <Text style={{ fontSize: 13, fontWeight: '700', textAlign: 'center', letterSpacing: -0.2, color: isDark ? '#f5e6c8' : '#1A0F0A' }}>See{'\n'}More</Text>
-              </Pressable>
+              <SeeMoreTile size={ALBUM_CARD} isDark={isDark} onPress={() => setShowAllAlbums(true)} />
             ) : null
           }
         />
@@ -1582,18 +1606,7 @@ export default function HomeScreen() {
             />
           )}
           ListFooterComponent={
-            <Pressable
-              onPress={() => router.push('/popular-reviews')}
-              style={({ pressed }) => ({
-                width: 120, height: 192, borderRadius: 6,
-                justifyContent: 'center', alignItems: 'center',
-                backgroundColor: isDark ? '#2e2018' : '#EDE8E0',
-                opacity: pressed ? 0.7 : 1,
-              })}>
-              <Text style={{ fontSize: 13, fontWeight: '700', textAlign: 'center', letterSpacing: -0.2, color: isDark ? '#f5e6c8' : '#1A0F0A' }}>
-                See{'\n'}More
-              </Text>
-            </Pressable>
+            <SeeMoreTile size={120} stretch isDark={isDark} onPress={() => router.push('/popular-reviews')} />
           }
         />
       </Section>
@@ -1613,18 +1626,7 @@ export default function HomeScreen() {
               onUsernamePress={() => navigateToProfile(item.user, router)}
             />
           ))}
-          <Pressable
-            onPress={() => setShowAllFriends(true)}
-            style={({ pressed }) => ({
-              width: 120, height: 285, borderRadius: 6,
-              justifyContent: 'center', alignItems: 'center',
-              backgroundColor: isDark ? '#2e2018' : '#EDE8E0',
-              opacity: pressed ? 0.7 : 1,
-            })}>
-            <Text style={{ fontSize: 13, fontWeight: '700', textAlign: 'center', letterSpacing: -0.2, color: isDark ? '#f5e6c8' : '#1A0F0A' }}>
-              See{'\n'}More
-            </Text>
-          </Pressable>
+          <SeeMoreTile size={FRIEND_CARD} isDark={isDark} onPress={() => setShowAllFriends(true)} />
         </ScrollView>
       </Section>
       )}
@@ -1652,18 +1654,7 @@ export default function HomeScreen() {
             )}
             ListFooterComponent={
               friendsActivity.length > 10 ? (
-                <Pressable
-                  onPress={() => setShowAllFriendActivity(true)}
-                  style={({ pressed }) => ({
-                    width: 120, height: 240, borderRadius: 6,
-                    justifyContent: 'center', alignItems: 'center',
-                    backgroundColor: isDark ? '#2e2018' : '#EDE8E0',
-                    opacity: pressed ? 0.7 : 1,
-                  })}>
-                  <Text style={{ fontSize: 13, fontWeight: '700', textAlign: 'center', letterSpacing: -0.2, color: isDark ? '#f5e6c8' : '#1A0F0A' }}>
-                    See{'\n'}More
-                  </Text>
-                </Pressable>
+                <SeeMoreTile size={120} stretch isDark={isDark} onPress={() => setShowAllFriendActivity(true)} />
               ) : null
             }
           />
@@ -1674,18 +1665,12 @@ export default function HomeScreen() {
       <Modal visible={showAllFriendActivity} animationType="slide" onRequestClose={() => setShowAllFriendActivity(false)}>
         <View style={{ flex: 1, backgroundColor: colors.background }}>
           <SafeAreaView style={{ flex: 1 }}>
-            <View style={[s.allFriendsHeader, { borderBottomColor: isDark ? '#2a1e14' : '#eee' }]}>
-              <Text style={[s.allFriendsTitle, { color: colors.text }]}>Friends Recent Activity</Text>
-              <Pressable onPress={() => setShowAllFriendActivity(false)} hitSlop={12} style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}>
-                <FontAwesome name="times" size={20} color={colors.subtext} />
-              </Pressable>
-            </View>
+            <SheetHeader title="Friends Recent Activity" onClose={() => setShowAllFriendActivity(false)} colors={colors} />
             <FlatList
               data={friendsActivity}
               keyExtractor={item => item.key}
               showsVerticalScrollIndicator={false}
               contentContainerStyle={{ paddingVertical: 8, paddingBottom: 48 }}
-              ItemSeparatorComponent={() => <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginLeft: 83 }} />}
               renderItem={({ item }) => {
                 let imageUrl: string | null = null;
                 let isCircle = false;
@@ -1712,33 +1697,29 @@ export default function HomeScreen() {
                   imageUrl = item.artworkUrl; itemName = item.albumTitle; itemSub = item.albumArtist;
                 }
 
-                const fallback = isDark ? '#2a1e14' : '#e5ddd5';
+                const fallback = isDark ? '#3a2820' : '#E6DDCF';
                 return (
                   <Pressable
-                    style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingVertical: 13, gap: 13, opacity: pressed ? 0.72 : 1 })}
+                    style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10, gap: 14, opacity: pressed ? 0.72 : 1 })}
                     onPress={() => { setShowAllFriendActivity(false); handleFriendActivityPress(item); }}>
                     {mosaicUrls !== null ? (
-                      <PlaylistMosaicSmall artworkUrls={mosaicUrls} size={52} fallback={fallback} />
+                      <PlaylistMosaicSmall artworkUrls={mosaicUrls} size={68} fallback={fallback} />
                     ) : imageUrl ? (
-                      <ExpoImage source={{ uri: imageUrl }} style={{ width: 52, height: 52, borderRadius: isCircle ? 26 : 8, flexShrink: 0 }} contentFit="cover" cachePolicy="disk" />
+                      <ExpoImage source={{ uri: imageUrl }} style={{ width: 68, height: 68, borderRadius: isCircle ? 34 : 10, flexShrink: 0 }} contentFit="cover" cachePolicy="disk" />
                     ) : (
-                      <View style={{ width: 52, height: 52, borderRadius: isCircle ? 26 : 8, backgroundColor: fallback, justifyContent: 'center', alignItems: 'center', flexShrink: 0 }}>
+                      <View style={{ width: 68, height: 68, borderRadius: isCircle ? 34 : 10, backgroundColor: fallback, justifyContent: 'center', alignItems: 'center', flexShrink: 0 }}>
                         <Text style={{ color: isDark ? '#7a5535' : '#a07850', fontSize: 18, fontWeight: '700' }}>{itemName.charAt(0)}</Text>
                       </View>
                     )}
-                    <View style={{ flex: 1, gap: 3 }}>
+                    <View style={{ flex: 1, gap: 2 }}>
                       <Pressable onPress={() => { setShowAllFriendActivity(false); navigateToProfile(item.friend.username ?? '', router); }} hitSlop={6}>
-                        <Text style={{ color: '#D4A017', fontSize: 12, fontWeight: '700' }} numberOfLines={1}>{item.friend.handle}</Text>
+                        <Text style={{ color: colors.subtext, fontSize: 13 }} numberOfLines={1}>
+                          <Text style={{ color: colors.text, fontWeight: '700' }}>{item.friend.handle}</Text> · {item.dateLabel}
+                        </Text>
                       </Pressable>
-                      <Text style={{ color: colors.text, fontSize: 14, fontWeight: '600' }} numberOfLines={1}>{itemName}</Text>
-                      {itemSub ? <Text style={{ color: colors.subtext, fontSize: 12 }} numberOfLines={1}>{itemSub}</Text> : null}
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2, flexWrap: 'wrap' }}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderColor: '#D4A017', borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2 }}>
-                          <FontAwesome name={pill.icon as any} size={9} color="#D4A017" />
-                          <Text style={{ color: '#D4A017', fontSize: 10, fontWeight: '700', letterSpacing: 0.3 }}>{pill.label}</Text>
-                        </View>
-                        <Text style={{ color: colors.subtext, fontSize: 11 }}>{item.dateLabel}</Text>
-                      </View>
+                      <Text style={{ color: colors.text, fontSize: 16, fontWeight: '700', letterSpacing: -0.2 }} numberOfLines={1}>{itemName}</Text>
+                      {itemSub ? <Text style={{ color: colors.subtext, fontSize: 13 }} numberOfLines={1}>{itemSub}</Text> : null}
+                      <ActivityTag icon={pill.icon} label={pill.label} isDark={isDark} />
                     </View>
                   </Pressable>
                 );
@@ -1754,12 +1735,7 @@ export default function HomeScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={{ flex: 1, backgroundColor: colors.background, paddingBottom: keyboardHeight > 0 ? keyboardHeight + insets.bottom : 0 }}>
           <SafeAreaView style={{ flex: 1 }}>
-            <View style={[s.allFriendsHeader, { borderBottomColor: isDark ? '#2a1e14' : '#eee' }]}>
-              <Text style={[s.allFriendsTitle, { color: colors.text }]}>Friends Recent Listend</Text>
-              <Pressable onPress={() => setShowAllFriends(false)} hitSlop={12} style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}>
-                <FontAwesome name="times" size={20} color={colors.subtext} />
-              </Pressable>
-            </View>
+            <SheetHeader title="Friends Recent Listend" onClose={() => setShowAllFriends(false)} colors={colors} />
             <FlatList
               data={friendsListened}
               keyExtractor={item => item.id}
@@ -1855,16 +1831,7 @@ export default function HomeScreen() {
           )}
           ListFooterComponent={
             artists.length > 10 ? (
-              <Pressable
-                onPress={() => setShowAllArtists(true)}
-                style={({ pressed }) => ({
-                  width: ARTIST_CARD, height: ARTIST_CARD, borderRadius: ARTIST_CARD / 2,
-                  justifyContent: 'center', alignItems: 'center',
-                  backgroundColor: isDark ? '#2e2018' : '#EDE8E0',
-                  opacity: pressed ? 0.7 : 1,
-                })}>
-                <Text style={{ fontSize: 13, fontWeight: '700', textAlign: 'center', letterSpacing: -0.2, color: isDark ? '#f5e6c8' : '#1A0F0A' }}>See{'\n'}More</Text>
-              </Pressable>
+              <SeeMoreTile size={ARTIST_CARD} circle isDark={isDark} onPress={() => setShowAllArtists(true)} />
             ) : null
           }
         />
@@ -1878,21 +1845,12 @@ export default function HomeScreen() {
           keyExtractor={(item) => item.id}
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={s.row}
-          renderItem={({ item }) => (
-            <SongCard item={item} isDark={isDark} onPress={() => handleSongPress(item)} />
+          renderItem={({ item, index }) => (
+            <SongCard item={item} rank={index + 1} isDark={isDark} onPress={() => handleSongPress(item)} />
           )}
           ListFooterComponent={
             songs.length > 10 ? (
-              <Pressable
-                onPress={() => setShowAllSongs(true)}
-                style={({ pressed }) => ({
-                  width: SONG_CARD, height: SONG_CARD, borderRadius: 6,
-                  justifyContent: 'center', alignItems: 'center',
-                  backgroundColor: isDark ? '#2e2018' : '#EDE8E0',
-                  opacity: pressed ? 0.7 : 1,
-                })}>
-                <Text style={{ fontSize: 13, fontWeight: '700', textAlign: 'center', letterSpacing: -0.2, color: isDark ? '#f5e6c8' : '#1A0F0A' }}>See{'\n'}More</Text>
-              </Pressable>
+              <SeeMoreTile size={SONG_CARD} isDark={isDark} onPress={() => setShowAllSongs(true)} />
             ) : null
           }
         />
@@ -1904,33 +1862,34 @@ export default function HomeScreen() {
       <Modal visible={showAllAlbums} animationType="slide" onRequestClose={() => setShowAllAlbums(false)}>
         <View style={{ flex: 1, backgroundColor: colors.background }}>
           <SafeAreaView style={{ flex: 1 }}>
-            <View style={[s.allFriendsHeader, { borderBottomColor: isDark ? '#2a1e14' : '#eee' }]}>
-              <Text style={[s.allFriendsTitle, { color: colors.text }]}>Most Listend Albums This Week</Text>
-              <Pressable onPress={() => setShowAllAlbums(false)} hitSlop={12} style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}>
-                <FontAwesome name="times" size={20} color={colors.subtext} />
-              </Pressable>
-            </View>
+            <SheetHeader title="Most Listend Albums This Week" onClose={() => setShowAllAlbums(false)} colors={colors} />
             <FlatList
-              data={albums}
+              data={albums.slice(1)}
               keyExtractor={item => item.id}
               numColumns={3}
               showsVerticalScrollIndicator={false}
               contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 48 }}
               columnWrapperStyle={{ gap: 12 }}
-              renderItem={({ item }) => {
-                const cardW = (width - 32 - 24) / 3;
-                return (
-                  <Pressable
-                    style={({ pressed }) => ({ width: cardW, opacity: pressed ? 0.7 : 1, gap: 5 })}
-                    onPress={() => { setShowAllAlbums(false); handleAlbumPress(item); }}>
-                    {item.artworkUrl
-                      ? <ExpoImage source={{ uri: item.artworkUrl }} style={{ width: cardW, height: cardW, borderRadius: 8 }} contentFit="cover" cachePolicy="disk" />
-                      : <ArtFallback size={cardW} radius={8} label={item.title} />}
-                    <Text style={{ color: colors.text, fontSize: 11, fontWeight: '600' }} numberOfLines={1}>{item.title}</Text>
-                    {item.artist ? <Text style={{ color: colors.subtext, fontSize: 10 }} numberOfLines={1}>{item.artist}</Text> : null}
-                  </Pressable>
-                );
-              }}
+              ListHeaderComponent={albums[0] ? (
+                <ChartHero
+                  title={albums[0].title}
+                  subtitle={albums[0].artist}
+                  artworkUrl={albums[0].artworkUrl}
+                  isDark={isDark}
+                  onPress={() => { setShowAllAlbums(false); handleAlbumPress(albums[0]); }}
+                />
+              ) : null}
+              renderItem={({ item, index }) => (
+                <AlbumGridCard
+                  album={item}
+                  width={(width - 32 - 24) / 3}
+                  rank={index + 2}
+                  isDark={isDark}
+                  textColor={colors.text}
+                  subColor={colors.subtext}
+                  onPress={() => { setShowAllAlbums(false); handleAlbumPress(item); }}
+                />
+              )}
             />
           </SafeAreaView>
         </View>
@@ -1940,33 +1899,34 @@ export default function HomeScreen() {
       <Modal visible={showAllSongs} animationType="slide" onRequestClose={() => setShowAllSongs(false)}>
         <View style={{ flex: 1, backgroundColor: colors.background }}>
           <SafeAreaView style={{ flex: 1 }}>
-            <View style={[s.allFriendsHeader, { borderBottomColor: isDark ? '#2a1e14' : '#eee' }]}>
-              <Text style={[s.allFriendsTitle, { color: colors.text }]}>Most Listend Songs This Week</Text>
-              <Pressable onPress={() => setShowAllSongs(false)} hitSlop={12} style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}>
-                <FontAwesome name="times" size={20} color={colors.subtext} />
-              </Pressable>
-            </View>
+            <SheetHeader title="Most Listend Songs This Week" onClose={() => setShowAllSongs(false)} colors={colors} />
             <FlatList
-              data={songs}
+              data={songs.slice(1)}
               keyExtractor={item => item.id}
               numColumns={3}
               showsVerticalScrollIndicator={false}
               contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 48 }}
               columnWrapperStyle={{ gap: 12 }}
-              renderItem={({ item }) => {
-                const cardW = (width - 32 - 24) / 3;
-                return (
-                  <Pressable
-                    style={({ pressed }) => ({ width: cardW, opacity: pressed ? 0.7 : 1, gap: 5 })}
-                    onPress={() => { setShowAllSongs(false); handleSongPress(item); }}>
-                    {item.artworkUrl
-                      ? <ExpoImage source={{ uri: item.artworkUrl }} style={{ width: cardW, height: cardW, borderRadius: 8 }} contentFit="cover" cachePolicy="disk" />
-                      : <ArtFallback size={cardW} radius={8} label={item.title} />}
-                    <Text style={{ color: colors.text, fontSize: 11, fontWeight: '600' }} numberOfLines={1}>{item.title}</Text>
-                    {item.artist ? <Text style={{ color: colors.subtext, fontSize: 10 }} numberOfLines={1}>{item.artist}</Text> : null}
-                  </Pressable>
-                );
-              }}
+              ListHeaderComponent={songs[0] ? (
+                <ChartHero
+                  title={songs[0].title}
+                  subtitle={songs[0].artist}
+                  artworkUrl={songs[0].artworkUrl}
+                  isDark={isDark}
+                  onPress={() => { setShowAllSongs(false); handleSongPress(songs[0]); }}
+                />
+              ) : null}
+              renderItem={({ item, index }) => (
+                <AlbumGridCard
+                  album={item}
+                  width={(width - 32 - 24) / 3}
+                  rank={index + 2}
+                  isDark={isDark}
+                  textColor={colors.text}
+                  subColor={colors.subtext}
+                  onPress={() => { setShowAllSongs(false); handleSongPress(item); }}
+                />
+              )}
             />
           </SafeAreaView>
         </View>
@@ -1976,30 +1936,38 @@ export default function HomeScreen() {
       <Modal visible={showAllArtists} animationType="slide" onRequestClose={() => setShowAllArtists(false)}>
         <View style={{ flex: 1, backgroundColor: colors.background }}>
           <SafeAreaView style={{ flex: 1 }}>
-            <View style={[s.allFriendsHeader, { borderBottomColor: isDark ? '#2a1e14' : '#eee' }]}>
-              <Text style={[s.allFriendsTitle, { color: colors.text }]}>Most Listend Artists This Week</Text>
-              <Pressable onPress={() => setShowAllArtists(false)} hitSlop={12} style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}>
-                <FontAwesome name="times" size={20} color={colors.subtext} />
-              </Pressable>
-            </View>
+            <SheetHeader title="Most Listend Artists This Week" onClose={() => setShowAllArtists(false)} colors={colors} />
             <FlatList
-              data={artists}
+              data={artists.slice(1)}
               keyExtractor={item => item.id}
               numColumns={3}
               showsVerticalScrollIndicator={false}
               contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 48 }}
               columnWrapperStyle={{ gap: 12 }}
-              renderItem={({ item }) => {
+              ListHeaderComponent={artists[0] ? (
+                <ChartHero
+                  circle
+                  title={artists[0].name}
+                  subtitle={artists[0].genre}
+                  artworkUrl={artists[0].artworkUrl}
+                  isDark={isDark}
+                  onPress={() => { setShowAllArtists(false); handleArtistPress(artists[0]); }}
+                />
+              ) : null}
+              renderItem={({ item, index }) => {
                 const cardW = (width - 32 - 24) / 3;
                 return (
                   <Pressable
                     style={({ pressed }) => ({ width: cardW, opacity: pressed ? 0.7 : 1, gap: 5, alignItems: 'center' })}
                     onPress={() => { setShowAllArtists(false); handleArtistPress(item); }}>
-                    {item.artworkUrl
-                      ? <ExpoImage source={{ uri: item.artworkUrl }} style={{ width: cardW, height: cardW, borderRadius: cardW / 2 }} contentFit="cover" cachePolicy="disk" />
-                      : <ArtFallback size={cardW} radius={cardW / 2} label={item.name} />}
-                    <Text style={{ color: colors.text, fontSize: 11, fontWeight: '600', textAlign: 'center' }} numberOfLines={1}>{item.name}</Text>
-                    {item.genre ? <Text style={{ color: colors.subtext, fontSize: 10, textAlign: 'center' }} numberOfLines={1}>{item.genre}</Text> : null}
+                    <View>
+                      {item.artworkUrl
+                        ? <ExpoImage source={{ uri: item.artworkUrl }} style={{ width: cardW, height: cardW, borderRadius: cardW / 2 }} contentFit="cover" cachePolicy="disk" />
+                        : <ArtFallback size={cardW} radius={cardW / 2} label={item.name} />}
+                      <RankCorner rank={index + 2} round />
+                    </View>
+                    <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700', textAlign: 'center' }} numberOfLines={1}>{item.name}</Text>
+                    {item.genre ? <Text style={{ color: colors.subtext, fontSize: 12, textAlign: 'center' }} numberOfLines={1}>{item.genre}</Text> : null}
                   </Pressable>
                 );
               }}
@@ -2017,7 +1985,7 @@ const s = StyleSheet.create({
   content: { paddingTop: 20, paddingBottom: 48, gap: 32 },
 
   section:      { gap: 12 },
-  sectionLabel: { fontSize: 18, fontWeight: '700', letterSpacing: -0.3, paddingHorizontal: 16 },
+  sectionLabel: { fontSize: 18, fontWeight: '800', letterSpacing: -0.4, paddingHorizontal: 16 },
   sectionLoader:{ height: ALBUM_CARD, justifyContent: 'center', alignItems: 'center' },
   row:          { paddingHorizontal: 16, gap: 12 },
 
@@ -2033,73 +2001,28 @@ const s = StyleSheet.create({
     fontWeight: '700',
   },
 
-  cardTitle: { fontSize: 12, fontWeight: '600' },
-  cardSub:   { fontSize: 11 },
+  cardTitle: { fontSize: 13, fontWeight: '700' },
+  cardSub:   { fontSize: 12 },
 
-  rankBadge: {
-    position: 'absolute',
-    bottom: 6,
-    left: 6,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    borderRadius: 4,
-    paddingHorizontal: 5,
-    paddingVertical: 2,
+  quoteBadge: {
+    position: 'absolute', right: 8, bottom: 8,
+    width: 28, height: 28, borderRadius: 14,
+    backgroundColor: '#D4A017',
+    alignItems: 'center', justifyContent: 'center',
   },
-  rankText: { color: '#fff', fontSize: 10, fontWeight: '700' },
-
-  friendCard: {
-    borderRadius: 10,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 12,
-    gap: 5,
-  },
-  friendUser:          { fontSize: 11, fontWeight: '600', marginTop: 4 },
-  friendAgo:           { fontSize: 10 },
-  friendRatingBadge:   { backgroundColor: '#D4A017', borderRadius: 4, paddingHorizontal: 5, paddingVertical: 1 },
-  friendRatingNum:     { color: '#fff', fontSize: 10, fontWeight: '700' },
-  friendReviewSnippet: { fontSize: 11, lineHeight: 15, fontStyle: 'italic', marginTop: 2 },
-
-  friendSeeMore: {
-    width: 80,
-    borderRadius: 10,
-    borderWidth: StyleSheet.hairlineWidth,
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 8,
-    alignSelf: 'stretch',
-  },
-  friendSeeMoreText: { fontSize: 12, fontWeight: '700', textAlign: 'center' },
-
-  // All friends grid modal
-  allFriendsHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: StyleSheet.hairlineWidth },
-  allFriendsTitle:  { fontSize: 17, fontWeight: '700' },
-  allFriendsGrid:   { flexDirection: 'row', flexWrap: 'wrap', padding: 12, gap: 10 },
-  allFriendCell: {
-    width: '31%',
-    borderRadius: 10,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 10,
-    gap: 4,
-  },
-  allFriendArt:        { width: '100%', aspectRatio: 1, borderRadius: 6 },
-  allFriendUser:       { fontSize: 11, fontWeight: '700', marginTop: 2 },
-  allFriendAlbum:      { fontSize: 11, fontWeight: '600' },
-  allFriendArtist:     { fontSize: 10 },
-  allFriendFooter:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 },
-  allFriendAgo:        { fontSize: 10 },
-  allFriendRatingBadge:{ backgroundColor: '#D4A017', borderRadius: 3, paddingHorizontal: 4, paddingVertical: 1 },
-  allFriendRatingNum:  { color: '#fff', fontSize: 9, fontWeight: '700' },
+  friendUserRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3 },
+  friendUser:    { fontSize: 13, fontWeight: '700', flexShrink: 1 },
 });
 
 // ─── Popular review card styles ───────────────────────────────────────────────
 
 const pr = StyleSheet.create({
-  card: {
-    borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 12,
-    gap: 10,
-  },
+  card:        { flex: 1, borderRadius: 18, padding: 14, gap: 12 },
+  albumTitle:  { fontSize: 16, fontWeight: '800', letterSpacing: -0.3, lineHeight: 20 },
+  albumArtist: { fontSize: 13, fontWeight: '500' },
+  reviewText:  { fontSize: 14, lineHeight: 20, fontWeight: '500' },
+  username:    { fontSize: 13, fontWeight: '700' },
+  actionCount: { fontSize: 13, fontWeight: '700' },
   topRow: {
     flexDirection: 'row',
     gap: 10,
@@ -2114,30 +2037,18 @@ const pr = StyleSheet.create({
     gap: 3,
     justifyContent: 'center',
   },
-  albumTitle:  { fontSize: 12, fontWeight: '700', lineHeight: 16 },
-  albumArtist: { fontSize: 11 },
-  albumYear:   { fontSize: 10 },
   ratingRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     marginTop: 4,
   },
-  ratingBadge: {
-    backgroundColor: '#D4A017',
-    borderRadius: 5,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    alignItems: 'center',
-  },
-  ratingNum: { color: '#fff', fontSize: 11, fontWeight: '700' },
-  reviewText: { fontSize: 12, lineHeight: 18, fontStyle: 'italic' },
   footer: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
-    marginTop: 2,
+    marginTop: 'auto',
   },
   userRow: {
     flexDirection: 'row',
@@ -2154,13 +2065,6 @@ const pr = StyleSheet.create({
     alignItems: 'center',
   },
   avatarLetter: { color: '#fff', fontSize: 10, fontWeight: '700' },
-  username: { fontSize: 11, fontWeight: '600' },
-  likeBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  likeCount: { fontSize: 11 },
   footerActions: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2171,17 +2075,6 @@ const pr = StyleSheet.create({
     alignItems: 'center',
     gap: 3,
   },
-  actionCount: { fontSize: 11, fontWeight: '600' },
-  seeMoreCard: {
-    width: 80,
-    borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 8,
-    alignSelf: 'stretch',
-  },
-  seeMoreText: { fontSize: 12, fontWeight: '600', textAlign: 'center', lineHeight: 17 },
 });
 
 // ─── Review modal styles ──────────────────────────────────────────────────────
@@ -2196,14 +2089,14 @@ const rm = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  headerTitle: { fontSize: 16, fontWeight: '700', letterSpacing: -0.2 },
+  headerTitle: { fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
   body: { padding: 16, gap: 14 },
+  block: { borderRadius: 20, padding: 16, gap: 14 },
 
   albumRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
-  art: { width: 80, height: 80, borderRadius: 8 },
-  albumTitle:  { fontSize: 15, fontWeight: '700', lineHeight: 20 },
+  art: { width: 88, height: 88, borderRadius: 8 },
+  albumTitle:  { fontSize: 18, fontWeight: '800', letterSpacing: -0.4, lineHeight: 22 },
   albumArtist: { fontSize: 13 },
   ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4 },
   ratingBadge: {
@@ -2226,18 +2119,17 @@ const rm = StyleSheet.create({
   username:     { color: '#D4A017', fontSize: 13, fontWeight: '600' },
   listenedDate: { fontSize: 11 },
 
-  reviewText: { fontSize: 14, lineHeight: 22, fontStyle: 'italic' },
+  reviewText: { fontSize: 16, lineHeight: 23, fontWeight: '500' },
 
   commentsToggle: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    borderWidth: StyleSheet.hairlineWidth,
+    height: 42,
+    paddingHorizontal: 14,
+    borderRadius: 21,
   },
-  commentsToggleText: { fontSize: 13, fontWeight: '600', flex: 1 },
+  commentsToggleText: { fontSize: 14, fontWeight: '700', flex: 1 },
 });
 
 // ─── Friend review modal styles ───────────────────────────────────────────────
@@ -2249,15 +2141,15 @@ const frm = StyleSheet.create({
 });
 
 const flr = StyleSheet.create({
-  card:         { borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  card:         { borderRadius: 18, overflow: 'hidden' },
   topRow:       { flexDirection: 'row', gap: 12, padding: 14, paddingBottom: 10 },
   art:          { width: 84, height: 84, borderRadius: 8, flexShrink: 0 },
   albumInfo:    { flex: 1, gap: 4, paddingTop: 2 },
   albumTitle:   { fontSize: 15, fontWeight: '700', lineHeight: 20 },
   albumArtist:  { fontSize: 13 },
   ratingRow:    { marginTop: 2 },
-  reviewText:   { fontSize: 14, lineHeight: 21, fontStyle: 'italic', paddingHorizontal: 14, paddingBottom: 10 },
-  footer:       { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth },
+  reviewText:   { fontSize: 15, lineHeight: 21, fontWeight: '500', paddingHorizontal: 14, paddingBottom: 10 },
+  footer:       { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, paddingBottom: 14, paddingTop: 2 },
   userRow:      { flexDirection: 'row', alignItems: 'center', gap: 8 },
   avatar:       { width: 26, height: 26, borderRadius: 13, justifyContent: 'center', alignItems: 'center' },
   avatarLetter: { color: '#fff', fontSize: 11, fontWeight: '700' },

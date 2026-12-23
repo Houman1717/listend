@@ -17,6 +17,7 @@ import { supabase } from '@/lib/supabase';
 import { nameOrHandle } from '@/lib/userHandle';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
+import { textOn } from '@/lib/coverColor';
 import { usePro } from '@/context/ProContext';
 import { getProTheme, themeToColors } from '@/lib/proThemes';
 import { navigateToReviewNotification } from '@/lib/navigateToReviewNotification';
@@ -98,7 +99,7 @@ function NotifRow({
             </View>
           )}
           <View style={[n.typeBadge, { backgroundColor: meta.iconColor, borderColor: colors.background }]}>
-            <FontAwesome name={meta.iconName as any} size={8} color="#fff" />
+            <FontAwesome name={meta.iconName as any} size={10} color="#1A0F0A" />
           </View>
         </View>
       </Pressable>
@@ -115,12 +116,12 @@ function NotifRow({
             onPress={() => onRespond(true)}
             disabled={responding}
             style={({ pressed }) => [n.requestBtn, { backgroundColor: colors.tint, opacity: pressed || responding ? 0.6 : 1 }]}>
-            <Text style={[n.requestBtnText, { color: '#fff' }]}>Confirm</Text>
+            <Text style={[n.requestBtnText, { color: textOn(colors.tint) }]}>Confirm</Text>
           </Pressable>
           <Pressable
             onPress={() => onRespond(false)}
             disabled={responding}
-            style={({ pressed }) => [n.requestBtn, { borderWidth: 1, borderColor: colors.border, opacity: pressed || responding ? 0.6 : 1 }]}>
+            style={({ pressed }) => [n.requestBtn, { backgroundColor: colors.surface, opacity: pressed || responding ? 0.6 : 1 }]}>
             <Text style={[n.requestBtnText, { color: colors.text }]}>Delete</Text>
           </Pressable>
         </View>
@@ -243,7 +244,7 @@ export default function NotificationsScreen() {
       <>
         <Stack.Screen options={{ title: 'Notifications', headerStyle: { backgroundColor: colors.background }, headerTintColor: colors.text, headerShadowVisible: false }} />
         <View style={[n.emptyWrap, { backgroundColor: colors.background }]}>
-          <View style={[n.emptyRing, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View style={[n.emptyRing, { backgroundColor: colors.surface }]}>
             <FontAwesome name="bell-o" size={32} color={colors.tint} />
           </View>
           <Text style={[n.emptyTitle, { color: colors.text }]}>No notifications yet</Text>
@@ -262,7 +263,6 @@ export default function NotificationsScreen() {
         style={{ flex: 1, backgroundColor: colors.background }}
         contentContainerStyle={n.list}
         showsVerticalScrollIndicator={false}
-        ItemSeparatorComponent={() => <View style={[n.sep, { backgroundColor: colors.border }]} />}
         renderItem={({ item }) => (
           <NotifRow
             item={item}
@@ -305,33 +305,32 @@ const n = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 18,
-    paddingVertical: 14,
-    gap: 13,
+    paddingHorizontal: 16,
+    paddingVertical: 11,
+    gap: 14,
   },
 
   avatarWrap:    { position: 'relative', flexShrink: 0 },
-  avatar:        { width: 48, height: 48, borderRadius: 24 },
+  avatar:        { width: 54, height: 54, borderRadius: 27 },
   avatarInitial: { fontSize: 17, fontWeight: '700' },
   typeBadge: {
     position: 'absolute', bottom: 0, right: -2,
-    width: 18, height: 18, borderRadius: 9,
+    width: 22, height: 22, borderRadius: 11,
     alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1.5,
+    borderWidth: 2,
   },
 
   info:  { flex: 1, gap: 4 },
-  body:  { fontSize: 14, lineHeight: 20 },
-  actor: { fontWeight: '700' },
+  body:  { fontSize: 15, lineHeight: 20 },
+  actor: { fontWeight: '800' },
   date:  { fontSize: 12 },
 
   dot: { width: 8, height: 8, borderRadius: 4, flexShrink: 0 },
 
   requestBtns:    { flexDirection: 'row', gap: 6, flexShrink: 0 },
-  requestBtn:     { paddingHorizontal: 12, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  requestBtnText: { fontSize: 13, fontWeight: '600' },
+  requestBtn:     { paddingHorizontal: 12, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  requestBtnText: { fontSize: 13, fontWeight: '700' },
 
-  sep: { height: StyleSheet.hairlineWidth, marginLeft: 79 },
 
   emptyWrap: {
     flex: 1,
@@ -339,10 +338,9 @@ const n = StyleSheet.create({
   },
   emptyRing: {
     width: 80, height: 80, borderRadius: 40,
-    borderWidth: 1,
     justifyContent: 'center', alignItems: 'center',
     marginBottom: 20,
   },
-  emptyTitle: { fontSize: 18, fontWeight: '700', marginBottom: 8 },
+  emptyTitle: { fontSize: 18, fontWeight: '800', marginBottom: 8 },
   emptySub:   { fontSize: 14, lineHeight: 21, textAlign: 'center' },
 });

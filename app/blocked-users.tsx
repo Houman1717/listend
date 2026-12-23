@@ -108,7 +108,6 @@ export default function BlockedUsersScreen() {
       style={[s.container, { backgroundColor: colors.background }]}
       data={blockedUsers}
       keyExtractor={item => item.id}
-      ItemSeparatorComponent={() => <View style={[s.sep, { backgroundColor: sepColor }]} />}
       ListEmptyComponent={
         <View style={s.emptyWrap}>
           <FontAwesome name="ban" size={40} color={colors.subtext} style={{ marginBottom: 12, opacity: 0.4 }} />
@@ -162,7 +161,6 @@ const s = StyleSheet.create({
   emptyWrap: { flex: 1, alignItems: 'center', paddingTop: 80 },
   emptyText: { fontSize: 15 },
 
-  sep: { height: StyleSheet.hairlineWidth, marginLeft: 72 },
 
   row: {
     flexDirection: 'row', alignItems: 'center',

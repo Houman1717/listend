@@ -31,7 +31,6 @@ export function EditListenDateModal({
   const insets = useSafeAreaInsets();
   // Every colour comes from the caller's theme, so a pro theme (Sessions passes
   // its own) carries into the sheet instead of the old fixed gold/brown.
-  const border  = colors.border;
   const text    = colors.text;
   const subtext = colors.subtext;
   const tint    = colors.tint;
@@ -91,7 +90,7 @@ export function EditListenDateModal({
     <Modal visible animationType="slide" onRequestClose={onClose} transparent>
       <View style={s.overlay}>
         <View style={[s.sheet, { backgroundColor: colors.background, paddingBottom: insets.bottom + 20 }]}>
-          <View style={[s.header, { borderBottomColor: border }]}>
+          <View style={s.header}>
             <Pressable onPress={chosen && options.length > 0 ? () => setChosen(null) : onClose} hitSlop={12}>
               <FontAwesome
                 name={chosen && options.length > 0 ? 'chevron-left' : 'close'}
@@ -126,7 +125,7 @@ export function EditListenDateModal({
                     onPress={() => selectOption(opt)}
                     style={({ pressed }) => [
                       s.optionRow,
-                      { borderColor: border, opacity: pressed ? 0.7 : 1 },
+                      { backgroundColor: colors.surface, opacity: pressed ? 0.7 : 1 },
                     ]}>
                     <View>
                       <Text style={[s.optionLabel, { color: text }]}>{opt.label}</Text>
@@ -158,7 +157,7 @@ export function EditListenDateModal({
                     })}
                     style={({ pressed }) => [
                       s.optionRow,
-                      { borderColor: border, opacity: pressed ? 0.7 : 1, width: '100%' },
+                      { backgroundColor: colors.surface, opacity: pressed ? 0.7 : 1, width: '100%' },
                     ]}>
                     <Text style={[s.optionLabel, { color: text }]}>
                       {formatDate(date.toISOString())}
@@ -183,7 +182,7 @@ export function EditListenDateModal({
                   onPress={handleSave}
                   disabled={saving}>
                   {saving
-                    ? <ActivityIndicator color="#fff" size="small" />
+                    ? <ActivityIndicator color="#1A0F0A" size="small" />
                     : <Text style={s.saveButtonText}>Save Date</Text>}
                 </Pressable>
               </View>
@@ -201,9 +200,8 @@ const s = StyleSheet.create({
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingHorizontal: 20, paddingVertical: 16,
-    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  headerTitle: { fontSize: 16, fontWeight: '700' },
+  headerTitle: { fontSize: 20, fontWeight: '800', letterSpacing: -0.4 },
   body: { padding: 20 },
   albumTitle: { fontSize: 16, fontWeight: '700' },
   albumArtist: { fontSize: 13, marginTop: 2 },
@@ -211,13 +209,13 @@ const s = StyleSheet.create({
   optionRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingVertical: 14, paddingHorizontal: 14,
-    borderWidth: StyleSheet.hairlineWidth, borderRadius: 10,
+    borderRadius: 16,
   },
   optionLabel: { fontSize: 14, fontWeight: '600' },
   optionDate: { fontSize: 12, marginTop: 2 },
   saveButton: {
-    marginTop: 20, width: '100%', height: 50, borderRadius: 12,
+    marginTop: 20, width: '100%', height: 50, borderRadius: 25,
     justifyContent: 'center', alignItems: 'center',
   },
-  saveButtonText: { fontSize: 16, fontWeight: '600', color: '#fff' },
+  saveButtonText: { fontSize: 16, fontWeight: '800', color: '#1A0F0A' },
 });

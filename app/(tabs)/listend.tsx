@@ -15,7 +15,7 @@ import {
 import { Image as ExpoImage } from 'expo-image';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useSharedValue, useAnimatedStyle, withSpring, runOnJS, SharedValue } from 'react-native-reanimated';
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useRouter, useNavigation, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -47,6 +47,9 @@ const profileCacheKey = (uid: string) => `listend:profile:${uid}`;
 import { navigateToAlbum } from '@/lib/navigateToAlbum';
 import { usePro } from '@/context/ProContext';
 import { ProBadge } from '@/components/ProBadge';
+import { ProfileNavButton, ProfileNavGrid } from '@/components/ProfileNavGrid';
+import { CoverStatusBar } from '@/components/CoverStatusBar';
+import { accentHero } from '@/lib/coverColor';
 import { getProTheme, themeToColors } from '@/lib/proThemes';
 import { effectiveRating } from '@/lib/effectiveRating';
 import { handleText, isAutoUsername, nameOrHandle } from '@/lib/userHandle';
@@ -62,7 +65,7 @@ const SUBTEXT   = '#A08060';
 const ACCENT    = '#D4A017';
 
 // COVER_H removed — cover now uses aspectRatio: 16/9
-const AVATAR_SIZE = 80;
+const AVATAR_SIZE = 92;
 
 // ─── Profile header ───────────────────────────────────────────────────────────
 
@@ -80,7 +83,6 @@ function ProfileHeader({
   onPressAlbums,
   onPressThisYear,
   onPressAvgRating,
-  isDark,
   colors,
   isPro,
   refreshKey,
@@ -99,7 +101,6 @@ function ProfileHeader({
   onPressAlbums: () => void;
   onPressThisYear: () => void;
   onPressAvgRating: () => void;
-  isDark: boolean;
   colors: ColorsShape;
   isPro?: boolean;
   refreshKey?: number;
@@ -179,13 +180,15 @@ function ProfileHeader({
     setFollowLoading(false);
   }
 
+  const hero = accentHero(colors);
+
   return (
-    <View style={[ph.outer, { borderBottomColor: colors.border }]}>
+    <View style={[ph.outer, { backgroundColor: hero.bg }]}>
 
       {/* ── Body (avatar + text + buttons) ───────────────────────────────── */}
       <View style={[ph.body, ph.bodyNoCover]}>
 
-        <View style={[ph.avatarWrap, ph.avatarWrapNoCover]}>
+        <View style={[ph.avatarWrap, ph.avatarWrapNoCover, { borderColor: hero.text }]}>
           {avatarUrl
             ? <ExpoImage source={{ uri: avatarUrl }} style={ph.avatarImg} contentFit="cover" cachePolicy="disk" />
             : <View style={ph.avatarFallback}>
@@ -196,19 +199,19 @@ function ProfileHeader({
 
         {/* Name + Pro badge */}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Text style={[ph.name, { color: colors.text }]}>{shownName}</Text>
-          {isPro && <ProBadge />}
+          <Text style={[ph.name, { color: hero.text }]}>{shownName}</Text>
+          {isPro && <ProBadge color={hero.text} />}
         </View>
 
         {/* Username */}
         {/* Username, with the Flip a Record streak coin while one is going */}
         <View style={ph.handleRow}>
-          {ownHandle ? <Text style={[ph.username, { color: colors.subtext, marginTop: 0, marginBottom: 0 }]}>{ownHandle}</Text> : null}
+          {ownHandle ? <Text style={[ph.username, { color: hero.subtext, marginTop: 0, marginBottom: 0 }]}>{ownHandle}</Text> : null}
           <ProfileStreakCoin history={flipHistory} onOpenFlip={() => router.push('/flip-a-record' as any)} name={shownName} isOwn colors={colors} />
         </View>
 
         {/* Bio */}
-        {bio ? <Text style={[ph.bio, { color: colors.subtext }]}>{bio}</Text> : null}
+        {bio ? <Text style={[ph.bio, { color: hero.subtext }]}>{bio}</Text> : null}
 
         {/* Username prompt — only while they're still on a placeholder */}
         {needsUsername && (
@@ -234,15 +237,15 @@ function ProfileHeader({
           <Pressable
             style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1, flexDirection: 'row', alignItems: 'center' })}
             onPress={() => router.push({ pathname: '/followers-following', params: { userId: profileUserId, type: 'following' } })}>
-            <Text style={[ph.socialCount, { color: colors.text }]}>{followingCount ?? '—'}</Text>
-            <Text style={[ph.socialLabel, { color: colors.subtext }]}> Following</Text>
+            <Text style={[ph.socialCount, { color: hero.text }]}>{followingCount ?? '—'}</Text>
+            <Text style={[ph.socialLabel, { color: hero.subtext }]}> Following</Text>
           </Pressable>
-          <Text style={[ph.socialDot, { color: colors.subtext }]}> · </Text>
+          <Text style={[ph.socialDot, { color: hero.subtext }]}> · </Text>
           <Pressable
             style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1, flexDirection: 'row', alignItems: 'center' })}
             onPress={() => router.push({ pathname: '/followers-following', params: { userId: profileUserId, type: 'followers' } })}>
-            <Text style={[ph.socialCount, { color: colors.text }]}>{followersCount ?? '—'}</Text>
-            <Text style={[ph.socialLabel, { color: colors.subtext }]}> Followers</Text>
+            <Text style={[ph.socialCount, { color: hero.text }]}>{followersCount ?? '—'}</Text>
+            <Text style={[ph.socialLabel, { color: hero.subtext }]}> Followers</Text>
           </Pressable>
         </View>
 
@@ -251,42 +254,37 @@ function ProfileHeader({
           <Pressable
             style={({ pressed }) => [
               ph.followBtn,
-              isFollowing && ph.followBtnActive,
+              { backgroundColor: hero.text },
+              isFollowing && [ph.followBtnActive, { borderColor: hero.text }],
               { opacity: pressed || followLoading ? 0.7 : 1 },
             ]}
             onPress={handleFollow}
             disabled={followLoading}>
-            <Text style={[ph.followBtnText, isFollowing && ph.followBtnTextActive]}>
+            <Text style={[ph.followBtnText, { color: isFollowing ? hero.text : hero.bg }]}>
               {isFollowing ? 'Following' : 'Follow'}
             </Text>
           </Pressable>
         )}
 
         {/* Stats row */}
-        <View style={[
-          ph.statsRow,
-          { backgroundColor: colors.card },
-          !isDark && { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
-        ]}>
+        <View style={ph.statsRow}>
           <Pressable
             style={({ pressed }) => [ph.statBox, { opacity: pressed ? 0.7 : 1 }]}
             onPress={onPressAlbums}>
-            <Text style={[ph.statValue, { color: colors.text }]}>{albumCount ?? '—'}</Text>
-            <Text style={[ph.statLabel, { color: colors.textMuted }]}>Albums</Text>
+            <Text style={[ph.statValue, { color: hero.text }]}>{albumCount ?? '—'}</Text>
+            <Text style={[ph.statLabel, { color: hero.subtext }]}>Albums</Text>
           </Pressable>
-          <View style={[ph.statDivider, { backgroundColor: colors.border }]} />
           <Pressable
             style={({ pressed }) => [ph.statBox, { opacity: pressed ? 0.7 : 1 }]}
             onPress={onPressThisYear}>
-            <Text style={[ph.statValue, { color: colors.text }]}>{thisYearCount ?? '—'}</Text>
-            <Text style={[ph.statLabel, { color: colors.textMuted }]}>This Year</Text>
+            <Text style={[ph.statValue, { color: hero.text }]}>{thisYearCount ?? '—'}</Text>
+            <Text style={[ph.statLabel, { color: hero.subtext }]}>This year</Text>
           </Pressable>
-          <View style={[ph.statDivider, { backgroundColor: colors.border }]} />
           <Pressable
             style={({ pressed }) => [ph.statBox, { opacity: pressed ? 0.7 : 1 }]}
             onPress={onPressAvgRating}>
-            <Text style={[ph.statValue, { color: colors.text }]}>{avgRating}</Text>
-            <Text style={[ph.statLabel, { color: colors.textMuted }]}>Avg Rating</Text>
+            <Text style={[ph.statValue, { color: hero.text }]}>{avgRating}</Text>
+            <Text style={[ph.statLabel, { color: hero.subtext }]}>Avg rating</Text>
           </Pressable>
         </View>
 
@@ -296,29 +294,11 @@ function ProfileHeader({
 }
 
 const ph = StyleSheet.create({
-  outer: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: BORDER,
-  },
-
-  // ── Cover ───────────────────────────────────────────────────────────────────
-  cover: {
-    width: '100%',
-    aspectRatio: 16 / 9,
-    backgroundColor: '#0F0A07',
-    overflow: 'hidden',
-  },
-  coverImg: { width: '100%', height: '100%' },
+  outer: { borderBottomLeftRadius: 26, borderBottomRightRadius: 26 },
 
   // ── Body ────────────────────────────────────────────────────────────────────
-  body: {
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingBottom: 24,
-  },
-  bodyNoCover: {
-    paddingTop: 24,
-  },
+  body: { alignItems: 'center', paddingHorizontal: 20, paddingBottom: 22 },
+  bodyNoCover: { paddingTop: 12 },
 
   // ── Avatar ──────────────────────────────────────────────────────────────────
   avatarWrap: {
@@ -328,8 +308,7 @@ const ph = StyleSheet.create({
     overflow: 'hidden',
     marginTop: -(AVATAR_SIZE / 2),  // pulls avatar up so it straddles the cover edge
     marginBottom: 12,
-    borderWidth: 2,
-    borderColor: '#3a2818',
+    borderWidth: 4,
     backgroundColor: '#2a1e14',
   },
   avatarWrapNoCover: {
@@ -345,12 +324,7 @@ const ph = StyleSheet.create({
   avatarInitial: { color: ACCENT, fontSize: 36, fontWeight: '700' },
 
   // ── Text ────────────────────────────────────────────────────────────────────
-  name: {
-    color: TEXT,
-    fontSize: 21,
-    fontWeight: '700',
-    letterSpacing: -0.3,
-  },
+  name: { fontSize: 30, fontWeight: '800', letterSpacing: -1, textAlign: 'center', flexShrink: 1 },
   usernamePrompt: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -364,18 +338,14 @@ const ph = StyleSheet.create({
   },
   usernamePromptTitle: { fontSize: 14, fontWeight: '700' },
   usernamePromptSub:   { fontSize: 12, marginTop: 1 },
-  username: {
-    color: SUBTEXT,
-    fontSize: 14,
-    marginTop: 3,
-    marginBottom: 6,
-  },
+  username: { fontSize: 14, fontWeight: '700' },
   handleRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3, marginBottom: 6 },
   bio: {
     color: SUBTEXT,
-    fontSize: 13,
+    fontSize: 14,
+    fontWeight: '500',
     textAlign: 'center',
-    lineHeight: 18,
+    lineHeight: 19,
     marginBottom: 10,
     paddingHorizontal: 12,
   },
@@ -386,9 +356,9 @@ const ph = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 14,
   },
-  socialCount: { color: TEXT,    fontSize: 13, fontWeight: '700' },
-  socialLabel: { color: SUBTEXT, fontSize: 13 },
-  socialDot:   { color: SUBTEXT, fontSize: 13 },
+  socialCount: { fontSize: 14, fontWeight: '800' },
+  socialLabel: { fontSize: 14, fontWeight: '600' },
+  socialDot: { fontSize: 14 },
 
   // ── Follow button ────────────────────────────────────────────────────────────
   followBtn: {
@@ -407,20 +377,10 @@ const ph = StyleSheet.create({
   followBtnTextActive: { color: ACCENT },
 
   // ── Stats ────────────────────────────────────────────────────────────────────
-  statsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: CARD_BG,
-    borderRadius: 14,
-    paddingVertical: 14,
-    paddingHorizontal: 8,
-    width: '100%',
-    marginTop: 4,
-  },
+  statsRow: { flexDirection: 'row', alignItems: 'center', width: '100%', marginTop: 4 },
   statBox: { flex: 1, alignItems: 'center', gap: 3 },
-  statValue: { color: TEXT,    fontSize: 20, fontWeight: '700' },
-  statLabel: { color: SUBTEXT, fontSize: 11, fontWeight: '500', textTransform: 'uppercase', letterSpacing: 0.8 },
-  statDivider: { width: StyleSheet.hairlineWidth, height: 32, backgroundColor: BORDER },
+  statValue: { fontSize: 30, fontWeight: '800', letterSpacing: -1 },
+  statLabel: { fontSize: 13, fontWeight: '700' },
 });
 
 const FAV_GAP = 3;
@@ -692,53 +652,6 @@ function DraggableFavRow({
 
 // ─── Navigation row ───────────────────────────────────────────────────────────
 
-function NavRow({
-  icon,
-  label,
-  sub,
-  onPress,
-  colors,
-  badge,
-}: {
-  icon: React.ComponentProps<typeof FontAwesome>['name'];
-  label: string;
-  sub: string;
-  onPress: () => void;
-  colors: ColorsShape;
-  badge?: number;
-}) {
-  return (
-    <Pressable
-      style={({ pressed }) => [s.navRow, { opacity: pressed ? 0.6 : 1 }]}
-      onPress={onPress}>
-      <View style={s.navIconWrap}>
-        <FontAwesome name={icon} size={16} color={colors.tint} />
-      </View>
-      <View style={s.navRowText}>
-        <Text style={[s.navLabel, { color: colors.text }]}>{label}</Text>
-        <Text style={[s.navSub, { color: colors.subtext }]}>{sub}</Text>
-      </View>
-      {badge != null && badge > 0 ? (
-        <View style={{
-          backgroundColor: colors.tint,
-          borderRadius: 10,
-          minWidth: 20,
-          height: 20,
-          alignItems: 'center',
-          justifyContent: 'center',
-          paddingHorizontal: 6,
-          marginRight: 8,
-        }}>
-          <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>
-            {badge > 99 ? '99+' : badge}
-          </Text>
-        </View>
-      ) : null}
-      <FontAwesome name="chevron-right" size={13} color={colors.subtext} />
-    </Pressable>
-  );
-}
-
 // ─── Settings sheet ───────────────────────────────────────────────────────────
 
 function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
@@ -849,8 +762,6 @@ function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => 
             <FontAwesome name="chevron-right" size={13} color={segTextColor} />
           </Pressable>
 
-          <View style={[ss.separator, { backgroundColor: sepColor }]} />
-
           {/* Profile Theme — free users see the picker with locked themes */}
           {proLoaded && (
             <>
@@ -866,8 +777,6 @@ function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => 
                   : <View style={[ss.proBadgeInline, { backgroundColor: accentColor }]}><Text style={ss.proBadgeText}>PRO</Text></View>
                 }
               </Pressable>
-
-              <View style={[ss.separator, { backgroundColor: sepColor }]} />
             </>
           )}
 
@@ -882,8 +791,6 @@ function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => 
             <FontAwesome name="chevron-right" size={13} color={segTextColor} />
           </Pressable>
 
-          <View style={[ss.separator, { backgroundColor: sepColor }]} />
-
           {/* Notifications */}
           <Pressable
             style={({ pressed }) => [ss.row, { opacity: pressed ? 0.6 : 1 }]}
@@ -894,8 +801,6 @@ function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => 
             <Text style={[ss.rowLabel, { color: labelColor }]}>Notifications</Text>
             <FontAwesome name="chevron-right" size={13} color={segTextColor} />
           </Pressable>
-
-          <View style={[ss.separator, { backgroundColor: sepColor }]} />
 
           {/* Listend Pro / Subscription */}
           <Pressable
@@ -920,8 +825,6 @@ function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => 
             }
           </Pressable>
 
-          <View style={[ss.separator, { backgroundColor: sepColor }]} />
-
           {/* Help & Feedback */}
           <Pressable
             style={({ pressed }) => [ss.row, { opacity: pressed ? 0.6 : 1 }]}
@@ -933,8 +836,6 @@ function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => 
             <FontAwesome name="chevron-right" size={13} color={segTextColor} />
           </Pressable>
 
-          <View style={[ss.separator, { backgroundColor: sepColor }]} />
-
           {/* Suggest an Album — for records missing from the catalog (licensing) */}
           <Pressable
             style={({ pressed }) => [ss.row, { opacity: pressed ? 0.6 : 1 }]}
@@ -945,8 +846,6 @@ function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => 
             <Text style={[ss.rowLabel, { color: labelColor }]}>Suggest an Album</Text>
             <FontAwesome name="chevron-right" size={13} color={segTextColor} />
           </Pressable>
-
-          <View style={[ss.separator, { backgroundColor: sepColor }]} />
 
           {/* Rate Us */}
           <Pressable
@@ -965,8 +864,6 @@ function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => 
             </Text>
             <FontAwesome name="chevron-right" size={13} color={segTextColor} />
           </Pressable>
-
-          <View style={[ss.separator, { backgroundColor: sepColor }]} />
 
           {/* Dark Mode */}
           <View style={ss.row}>
@@ -988,8 +885,6 @@ function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => 
             </View>
           </View>
 
-          <View style={[ss.divider, { backgroundColor: sepColor }]} />
-
           {/* Sign Out */}
           <Pressable
             style={({ pressed }) => [ss.row, { opacity: pressed ? 0.6 : 1 }]}
@@ -999,8 +894,6 @@ function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => 
             </View>
             <Text style={[ss.rowLabel, ss.signOutLabel]}>Sign Out</Text>
           </Pressable>
-
-          <View style={[ss.separator, { backgroundColor: sepColor }]} />
 
           {/* Delete Account */}
           <Pressable
@@ -1037,8 +930,6 @@ const ss = StyleSheet.create({
     backgroundColor: '#161616',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#2a1e14',
   },
   handle: {
     width: 36, height: 4, borderRadius: 2,
@@ -1054,9 +945,7 @@ const ss = StyleSheet.create({
     gap: 14,
   },
   iconWrap: { width: 24, alignItems: 'center' },
-  rowLabel: { flex: 1, color: TEXT, fontSize: 16, fontWeight: '500' },
-  separator: { height: StyleSheet.hairlineWidth, backgroundColor: '#2a1e14', marginLeft: 58 },
-  divider: { height: StyleSheet.hairlineWidth, backgroundColor: '#3a2818', marginVertical: 8, marginHorizontal: 20 },
+  rowLabel: { flex: 1, color: TEXT, fontSize: 16, fontWeight: '600' },
   signOutLabel: { color: '#FF4444' },
   segmented: {
     flexDirection: 'row',
@@ -1234,12 +1123,13 @@ export default function ListendScreen() {
       },
     });
   }, [router, profileUsername, profileDisplayName, profileAvatarUrl, user?.id]);
-  const headerIconColor = colors.text;
+  const hero = useMemo(() => accentHero(colors), [colors.tint, colors.background, colors.text]);
+  const headerIconColor = hero.text;
   const headerBtnStyle = { width: 34, height: 36, alignItems: 'center', justifyContent: 'center' } as const;
   const headerDotStyle = {
-    position: 'absolute', top: 5, right: 5,
-    width: 8, height: 8, borderRadius: 4,
-    backgroundColor: '#D4A017',
+    position: 'absolute', top: 3, right: 3,
+    width: 11, height: 11, borderRadius: 6,
+    backgroundColor: hero.text, borderWidth: 2, borderColor: hero.bg,
   } as const;
   useEffect(() => {
     // Whose profile this is, under the wordmark, so a screenshot of it carries
@@ -1247,21 +1137,22 @@ export default function ListendScreen() {
     // picked one (Apple / Google sign-up) show their display name instead.
     const ownerLabel = handleText(profileUsername, user?.id) ?? (profileDisplayName.trim() || null);
     navigation.setOptions({
-      headerStyle: { backgroundColor: colors.background },
-      headerTintColor: colors.text,
+      headerStyle: { backgroundColor: hero.bg },
+      headerShadowVisible: false,
+      headerTintColor: hero.text,
       headerTitle: () => (
-        <View style={{ alignItems: 'center' }}>
-          <Text style={{ fontSize: 17, fontWeight: '800', color: colors.text }}>Listend</Text>
+        <View>
+          <Text style={{ fontSize: 21, lineHeight: 24, fontWeight: '800', letterSpacing: -0.7, color: hero.text }}>Listend</Text>
           {ownerLabel ? (
-            <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '600', color: colors.subtext, marginTop: 1 }}>
+            <Text numberOfLines={1} style={{ fontSize: 11, lineHeight: 14, fontWeight: '600', color: hero.subtext }}>
               {ownerLabel}
             </Text>
           ) : null}
         </View>
       ),
       headerRight: () => (
-        // Equal 34×36 boxes, no gap — four icons must still clear the centred
-        // title on 375pt iPhones. Equal boxes so the glyphs (different natural widths)
+        // Equal 34×36 boxes, no gap — four icons must still clear the title
+        // and handle on 375pt iPhones. Equal boxes so the glyphs (different natural widths)
         // sit on an even rhythm; dots anchor to the box, not the glyph.
         <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 8 }}>
           {/* Share profile (QR card + share sheet) — each platform's own share glyph */}
@@ -1285,15 +1176,12 @@ export default function ListendScreen() {
         </View>
       ),
     });
-  }, [navigation, openSettings, openShareProfile, unreadCount, unreadDMCount, router, headerIconColor, colors.background, colors.text, colors.subtext, profileUsername, profileDisplayName, user?.id]);
+  }, [navigation, openSettings, openShareProfile, unreadCount, unreadDMCount, router, hero, profileUsername, profileDisplayName, user?.id]);
 
   const reviewCount = loggedAlbums.filter((a) => !!(a.lastReview ?? a.review)).length;
   const { songReviews, songsLoaded, getSongReview } = useSongReviews();
   const reListendAlbumCount = loggedAlbums.filter(a => a.isRelistened).length;
   const reListendSongCount  = songReviews.filter(x => (x.reListenCount ?? 0) > 0).length;
-  const reListendSub = reListendSongCount > 0
-    ? `${reListendAlbumCount} albums · ${reListendSongCount} songs`
-    : `${reListendAlbumCount} albums`;
   const [cardSong, setCardSong] = useState<SongReview | null>(null);
   // A Top 5 song you've rated opens your review card (like an album in My
   // Listend); one you haven't goes straight to its Song page.
@@ -1315,6 +1203,9 @@ export default function ListendScreen() {
     ? (ratedAlbums.reduce((sum, a) => sum + effectiveRating(a), 0) / ratedAlbums.length).toFixed(1)
     : '—';
 
+  // Gold text is too faint on the light theme's cream.
+  const editColor = colors.tint === ACCENT && !isDark ? '#805E00' : colors.tint;
+
   return (
     <>
     <ScrollView
@@ -1323,8 +1214,12 @@ export default function ListendScreen() {
       contentContainerStyle={s.content}
       showsVerticalScrollIndicator={false}
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.tint} colors={[colors.tint]} />
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={hero.text} colors={[colors.tint]} />
       }>
+
+      <CoverStatusBar cover={hero} />
+      {/* Carries the colour on when the page is pulled down past its top. */}
+      <View style={[s.heroOverscroll, { backgroundColor: hero.bg }]} />
 
       {/* Profile header */}
       <ProfileHeader
@@ -1341,7 +1236,6 @@ export default function ListendScreen() {
         onPressAlbums={() => router.push('/my-listend')}
         onPressThisYear={() => router.push('/sessions')}
         onPressAvgRating={() => setRatingModalVisible(true)}
-        isDark={isDark}
         colors={colors}
         isPro={isPro}
         refreshKey={refreshKey}
@@ -1373,7 +1267,7 @@ export default function ListendScreen() {
         style={s.section}
         onLayout={e => { top5Y.current = e.nativeEvent.layout.y; revealTop5(); }}>
         <View style={s.sectionHeader}>
-          <Text style={[s.sectionTitle, { color: colors.textMuted }]}>MY TOP 5 ALBUMS</Text>
+          <Text style={[s.sectionTitle, { color: colors.text }]}>My Top 5 Albums</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
             {!top5EditMode && top5ModesFor({ albums: topAlbums, artists: topArtists, songs: topSongs }).length > 0 && (
               <Pressable
@@ -1384,13 +1278,13 @@ export default function ListendScreen() {
                 }}
                 hitSlop={10}
                 style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1, marginTop: -2 })}>
-                <ShareIcon size={17} color={colors.tint} />
+                <ShareIcon size={17} color={editColor} />
               </Pressable>
             )}
             <Pressable
               onPress={() => setTop5EditMode(v => !v)}
               style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
-              <Text style={[s.editLabel, { color: colors.tint }]}>{top5EditMode ? 'Done' : 'Edit'}</Text>
+              <Text style={[s.editLabel, { color: editColor }]}>{top5EditMode ? 'Done' : 'Edit'}</Text>
             </Pressable>
           </View>
         </View>
@@ -1435,12 +1329,16 @@ export default function ListendScreen() {
         />
       </View>
 
-      <View style={[s.rule, { backgroundColor: colors.border }]} />
-
       {/* Top 5 Artists */}
       <View style={s.section}>
         <View style={s.sectionHeader}>
-          <Text style={[s.sectionTitle, { color: colors.textMuted }]}>MY TOP 5 ARTISTS</Text>
+          <Text style={[s.sectionTitle, { color: colors.text }]}>My Top 5 Artists</Text>
+          <Pressable
+            onPress={() => setTop5EditMode(v => !v)}
+            hitSlop={8}
+            style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+            <Text style={[s.editLabel, { color: editColor }]}>{top5EditMode ? 'Done' : 'Edit'}</Text>
+          </Pressable>
         </View>
         <DraggableFavRow
           colors={colors}
@@ -1465,12 +1363,16 @@ export default function ListendScreen() {
         />
       </View>
 
-      <View style={[s.rule, { backgroundColor: colors.border }]} />
-
       {/* Top 5 Songs */}
       <View style={s.section}>
         <View style={s.sectionHeader}>
-          <Text style={[s.sectionTitle, { color: colors.textMuted }]}>MY TOP 5 SONGS</Text>
+          <Text style={[s.sectionTitle, { color: colors.text }]}>My Top 5 Songs</Text>
+          <Pressable
+            onPress={() => setTop5EditMode(v => !v)}
+            hitSlop={8}
+            style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+            <Text style={[s.editLabel, { color: editColor }]}>{top5EditMode ? 'Done' : 'Edit'}</Text>
+          </Pressable>
         </View>
         {/* Songs read as a pressable list; the cover row only appears for editing */}
         {!top5EditMode ? (
@@ -1511,32 +1413,22 @@ export default function ListendScreen() {
         )}
       </View>
 
-      {/* ── Nav rows ─────────────────────────────────────────────────────────── */}
-      <View style={[s.navGroup, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <NavRow colors={colors} icon="music"      label="My Listend"      sub={`${loggedAlbums.length} albums`}                                            onPress={() => router.push('/my-listend')} />
-        <View style={[s.navSeparator, { backgroundColor: colors.border }]} />
-        <NavRow colors={colors} icon="calendar"   label="Sessions"        sub="Your listening diary"                                                        onPress={() => router.push('/sessions')} />
-        <View style={[s.navSeparator, { backgroundColor: colors.border }]} />
-        <NavRow colors={colors} icon="bookmark-o" label="Want to Listen"  sub={`${wantToListen.length} saved`}                                             onPress={() => router.push('/want-to-listen')} />
-        <View style={[s.navSeparator, { backgroundColor: colors.border }]} />
-        <NavRow colors={colors} icon="quote-left" label="My Reviews"      sub={`${reviewCount} reviews`}                                                    onPress={() => router.push('/my-reviews')} />
-        <View style={[s.navSeparator, { backgroundColor: colors.border }]} />
-        <NavRow colors={colors} icon="play-circle-o" label="My Songs"     sub={songsLoaded ? `${songReviews.length} songs` : 'Your rated songs'}            onPress={() => router.push('/my-songs')} />
-        <View style={[s.navSeparator, { backgroundColor: colors.border }]} />
-        <NavRow colors={colors} icon="clock-o"    label="Recent Activity" sub="Your recent activity"                                                        onPress={() => router.push('/recent-activity')} />
-        <View style={[s.navSeparator, { backgroundColor: colors.border }]} />
-        <NavRow colors={colors} icon="repeat"     label="Re-Listend"      sub={reListendSub}                 onPress={() => router.push('/re-listened')} />
-        <View style={[s.navSeparator, { backgroundColor: colors.border }]} />
-        <NavRow colors={colors} icon="list"       label="My Playlists"    sub="Album & song lists"                                                            onPress={() => router.push('/my-playlists')} />
-        <View style={[s.navSeparator, { backgroundColor: colors.border }]} />
-        <NavRow colors={colors} icon="heart"      label="Liked Artists"   sub={`${likedArtists.length} artists`}                                            onPress={() => router.push('/liked-artists')} />
-        <View style={[s.navSeparator, { backgroundColor: colors.border }]} />
-        <NavRow colors={colors} icon="paper-plane-o" label="DMs"          sub="Messages"                                                                    onPress={() => router.push('/dms')} badge={unreadDMCount} />
-        <View style={[s.navSeparator, { backgroundColor: colors.border }]} />
+      {/* ── Everything else ─────────────────────────────────────────────────── */}
+      <ProfileNavGrid>
+        <ProfileNavButton colors={colors} icon="music" label="My Listend" count={statsKnown ? loggedAlbums.length : null} onPress={() => router.push('/my-listend')} />
+        <ProfileNavButton colors={colors} icon="calendar" label="Sessions" onPress={() => router.push('/sessions')} />
+        <ProfileNavButton colors={colors} icon="bookmark-o" label="Want to Listen" count={wantToListen.length} onPress={() => router.push('/want-to-listen')} />
+        <ProfileNavButton colors={colors} icon="quote-left" label="My Reviews" count={statsKnown ? reviewCount : null} onPress={() => router.push('/my-reviews')} />
+        <ProfileNavButton colors={colors} icon="play-circle-o" label="My Songs" count={songsLoaded ? songReviews.length : null} onPress={() => router.push('/my-songs')} />
+        <ProfileNavButton colors={colors} icon="list" label="My Playlists" onPress={() => router.push('/my-playlists')} />
+        <ProfileNavButton colors={colors} icon="repeat" label="Re-Listend" count={statsKnown ? reListendAlbumCount + reListendSongCount : null} onPress={() => router.push('/re-listened')} />
+        <ProfileNavButton colors={colors} icon="clock-o" label="Recent Activity" onPress={() => router.push('/recent-activity')} />
+        <ProfileNavButton colors={colors} icon="heart" label="Liked Artists" count={likedArtists.length} onPress={() => router.push('/liked-artists')} />
+        <ProfileNavButton colors={colors} icon="paper-plane-o" label="DMs" badge={unreadDMCount} onPress={() => router.push('/dms')} />
         {/* Always navigate — my-stats renders its own tease for free users, which
-            sells better than firing the paywall straight off this row. */}
-        <NavRow colors={colors} icon="bar-chart"  label="My Stats"        sub="Your listening insights"                                                     onPress={() => router.push('/my-stats')} />
-      </View>
+            sells better than firing the paywall straight off this button. */}
+        <ProfileNavButton colors={colors} icon="bar-chart" label="My Stats" wide onPress={() => router.push('/my-stats')} />
+      </ProfileNavGrid>
 
     </ScrollView>
 
@@ -1577,22 +1469,17 @@ export default function ListendScreen() {
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: DARK_BG },
   content: { paddingBottom: 48 },
+  heroOverscroll: { position: 'absolute', left: 0, right: 0, top: -1000, height: 1001 },
 
-  section: { paddingHorizontal: 20, paddingVertical: 18 },
+  section: { paddingHorizontal: 20, paddingTop: 20 },
   sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 12,
   },
-  sectionTitle: {
-    color: SUBTEXT,
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1.5,
-    textTransform: 'uppercase',
-  },
-  editLabel: { color: '#D4A017', fontSize: 12 },
+  sectionTitle: { fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
+  editLabel: { fontSize: 14, fontWeight: '700' },
 
   favRow: { flexDirection: 'row', gap: FAV_GAP },
   favSlot: {
@@ -1628,29 +1515,7 @@ const s = StyleSheet.create({
     zIndex: 10,
   },
 
-  rule: { height: StyleSheet.hairlineWidth, backgroundColor: BORDER, marginHorizontal: 20 },
 
-  navGroup: {
-    marginTop: 24,
-    marginHorizontal: 20,
-    backgroundColor: '#0F0A07',
-    borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#2a1e14',
-    overflow: 'hidden',
-  },
-  navRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    gap: 14,
-  },
-  navIconWrap: { width: 28, alignItems: 'center' },
-  navRowText: { flex: 1, gap: 2 },
-  navLabel: { color: TEXT, fontSize: 16, fontWeight: '600' },
-  navSub: { color: SUBTEXT, fontSize: 13 },
-  navSeparator: { height: StyleSheet.hairlineWidth, backgroundColor: '#2a1e14', marginLeft: 58 },
 });
 
 // ─── Rating modal styles ──────────────────────────────────────────────────────

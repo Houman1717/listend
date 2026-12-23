@@ -66,7 +66,7 @@ const AlbumCard = memo(function AlbumCard({
       {album.artworkUrl ? (
         <ExpoImage
           source={{ uri: album.artworkUrl }}
-          style={{ width: cardWidth, height: cardWidth, borderRadius: 8 }}
+          style={{ width: cardWidth, height: cardWidth, borderRadius: 10 }}
           contentFit="cover" cachePolicy="disk"
         />
       ) : (
@@ -295,12 +295,11 @@ export default function WantToListenScreen() {
         tint={colors.tint}
         bg={colors.background}
         surface={colors.surface}
-        border={colors.border}
         subtext={colors.subtext}
         labelColor={colors.text}
       />
       {searchOpen && (
-        <View style={[s.searchBar, { borderBottomColor: colors.border }]}>
+        <View style={[s.searchBar, { backgroundColor: colors.surface }]}>
           <FontAwesome name="search" size={14} color={colors.subtext} />
           <TextInput
             ref={searchInputRef}
@@ -366,21 +365,21 @@ const s = StyleSheet.create({
   gridWrap:  { padding: PADDING, paddingBottom: 48 },
   row:       { gap: GAP, marginBottom: GAP },
 
-  albumCard:   { gap: 4 },
-  albumTitle:  { fontSize: 12, fontWeight: '600', marginTop: 2 },
-  albumArtist: { fontSize: 11 },
+  albumCard:   { gap: 2 },
+  albumTitle:  { fontSize: 13, fontWeight: '700', marginTop: 4 },
+  albumArtist: { fontSize: 12 },
 
-  fallback:     { borderRadius: 8, backgroundColor: '#2a1e14', justifyContent: 'center', alignItems: 'center' },
+  fallback:     { borderRadius: 10, backgroundColor: '#3a2820', justifyContent: 'center', alignItems: 'center' },
   fallbackText: { color: 'rgba(255,255,255,0.5)', fontWeight: '700' },
 
   empty:        { alignItems: 'center', marginTop: 80, paddingHorizontal: 32 },
-  emptyTitle:   { fontSize: 17, fontWeight: '600', marginBottom: 8 },
+  emptyTitle:   { fontSize: 18, fontWeight: '800', marginBottom: 8 },
   emptySubtext: { fontSize: 14, textAlign: 'center', lineHeight: 20 },
 
   searchBar: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
-    paddingHorizontal: 16, paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 14,
+    borderRadius: 18,
   },
-  searchInput: { flex: 1, fontSize: 15, height: 36 },
+  searchInput: { flex: 1, fontSize: 16, height: 44 },
 });

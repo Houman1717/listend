@@ -52,7 +52,7 @@ export default function DiscoverAllTimeClassicsScreen() {
                   isDark={isDark}
                   isLogged={loggedIds.has(album.id)}
                   textColor={colors.text}
-                  subColor={isDark ? '#a07850' : '#7a5535'}
+                  subColor={colors.subtext}
                   onPress={() => router.push({ pathname: '/album-detail', params: { id: album.id, title: album.title, artist: album.artist, year: String(album.year), artworkUrl: album.artworkUrl } } as any)}
                 />
               ))

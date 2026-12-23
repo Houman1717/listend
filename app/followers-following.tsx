@@ -10,7 +10,6 @@ import {
 import { Image as ExpoImage } from 'expo-image';
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { supabase } from '@/lib/supabase';
 import { fetchAllRows } from '@/lib/supabaseQuery';
@@ -19,6 +18,7 @@ import { handleText, nameOrHandle } from '@/lib/userHandle';
 import { useAuth } from '@/context/AuthContext';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
+import { SearchToggle } from '@/components/ListChrome';
 import { ProBadge } from '@/components/ProBadge';
 import { usePro } from '@/context/ProContext';
 import { getProTheme, themeToColors } from '@/lib/proThemes';
@@ -169,23 +169,14 @@ export default function FollowersFollowingScreen() {
   return (
     <View style={[s.container, { backgroundColor: colors.background }]}>
       {header}
-      <View style={[s.bar, { borderBottomColor: colors.border }]}>
-        <Text style={[s.count, { color: colors.subtext }]}>
+      <View style={s.bar}>
+        <Text style={[s.count, { color: colors.text }]}>
           {users.length} {type === 'followers' ? (users.length === 1 ? 'follower' : 'followers') : 'following'}
         </Text>
-        <Pressable
-          onPress={toggleSearch}
-          hitSlop={8}
-          style={({ pressed }) => [s.searchBtn, {
-            backgroundColor: searchOpen ? colors.tint : colors.surface,
-            borderColor: colors.border,
-            opacity: pressed ? 0.7 : 1,
-          }]}>
-          <Ionicons name="search-outline" size={13} color={searchOpen ? '#fff' : colors.tint} />
-        </Pressable>
+        <SearchToggle active={searchOpen} onPress={toggleSearch} colors={colors} />
       </View>
       {searchOpen && (
-        <View style={[s.searchBar, { borderBottomColor: colors.border }]}>
+        <View style={[s.searchBar, { backgroundColor: colors.surface }]}>
           <FontAwesome name="search" size={14} color={colors.subtext} />
           <TextInput
             ref={searchInputRef}
@@ -208,7 +199,6 @@ export default function FollowersFollowingScreen() {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentContainerStyle={shownUsers.length === 0 ? s.centerContent : { paddingBottom: 40 }}
-        ItemSeparatorComponent={() => <View style={[s.separator, { backgroundColor: colors.border }]} />}
         ListEmptyComponent={() => (
           <Text style={[s.empty, { color: colors.subtext }]}>{emptyLabel}</Text>
         )}
@@ -261,13 +251,11 @@ const s = StyleSheet.create({
   empty: { fontSize: 15, textAlign: 'center' },
 
   // Count + search button row and pop-out search — matches My Listend's SortBar.
-  bar:         { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
-  count:       { fontSize: 13 },
-  searchBtn:   { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, borderWidth: 1 },
-  searchBar:   { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
+  bar:         { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 8 },
+  count:       { fontSize: 17, fontWeight: '800', letterSpacing: -0.4 },
+  searchBar:   { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 14, height: 44, borderRadius: 18 },
   searchInput: { flex: 1, fontSize: 15, height: 36 },
 
-  separator: { height: StyleSheet.hairlineWidth, marginLeft: 76 },
 
   row: {
     flexDirection: 'row',
@@ -277,10 +265,10 @@ const s = StyleSheet.create({
     gap: 14,
   },
 
-  avatar: { width: 48, height: 48, borderRadius: 24, flexShrink: 0 },
+  avatar: { width: 58, height: 58, borderRadius: 29, flexShrink: 0 },
   avatarInitial: { fontSize: 20, fontWeight: '700' },
 
   textWrap: { flex: 1, gap: 2 },
-  name:     { fontSize: 15, fontWeight: '600' },
+  name:     { fontSize: 16, fontWeight: '700', letterSpacing: -0.2 },
   username: { fontSize: 13 },
 });

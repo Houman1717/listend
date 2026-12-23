@@ -84,7 +84,7 @@ export function StatsMilestones({
           onPress={() => onAlbumPress(album)}
           style={({ pressed }) => [
             m.row,
-            i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: borderColor },
+            i > 0 && { borderTopColor: borderColor },
             { opacity: pressed ? 0.6 : 1 },
           ]}>
           <Text style={[m.count, { color: tint }]}>{ordinal(count)}</Text>
@@ -104,7 +104,7 @@ export function StatsMilestones({
       ))}
 
       {next && (
-        <View style={[m.next, reached.length > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: borderColor }]}>
+        <View style={[m.next]}>
           <View style={m.nextRow}>
             <Text style={[m.nextLabel, { color: textColor }]}>Next: {ordinal(next)} album</Text>
             <Text style={[m.nextLeft, { color: subtextColor }]}>{next - total} to go</Text>

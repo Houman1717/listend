@@ -151,9 +151,9 @@ export function ArtistDepthCard({
   const lead      = rows[0];
 
   return (
-    <View style={[st.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+    <View style={[st.card, { backgroundColor: colors.surface }]}>
       <View style={st.titleRow}>
-        <Text style={[st.title, { color: colors.textMuted }]}>ARTIST DEPTH</Text>
+        <Text style={[st.title, { color: colors.text }]}>Artist depth</Text>
         <Text style={[st.titleValue, { color: colors.text }]}>{multiCount} artist{multiCount !== 1 ? 's' : ''}</Text>
       </View>
 
@@ -222,9 +222,9 @@ export function ArtistDepthCard({
 }
 
 const st = StyleSheet.create({
-  card:         { borderRadius: 14, padding: 18, borderWidth: StyleSheet.hairlineWidth },
+  card:         { borderRadius: 18, padding: 18 },
   titleRow:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
-  title:        { fontSize: 11, fontWeight: '700', letterSpacing: 1.5 },
+  title:        { fontSize: 17, fontWeight: '800', letterSpacing: -0.4 },
   titleValue:   { fontSize: 15, fontWeight: '700' },
   tileRow:      { flexDirection: 'row', gap: 8 },
   section:      { paddingTop: 22, gap: 14 },

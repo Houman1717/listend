@@ -2,6 +2,7 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { RankCorner } from '@/components/ListChrome';
 
 const GAP = 12;
 const COLS = 3;
@@ -28,6 +29,7 @@ export function AlbumGridCard({
   subColor,
   isDark,
   isLogged,
+  rank,
 }: {
   album: Album;
   width: number;
@@ -36,6 +38,8 @@ export function AlbumGridCard({
   subColor: string;
   isDark: boolean;
   isLogged?: boolean;
+  /** Chart position, shown in the cover's corner. */
+  rank?: number;
 }) {
   return (
     <Pressable
@@ -45,16 +49,17 @@ export function AlbumGridCard({
         {album.artworkUrl ? (
           <ExpoImage
             source={{ uri: album.artworkUrl }}
-            style={{ width, height: width, borderRadius: 8 }}
+            style={{ width, height: width, borderRadius: 10 }}
             contentFit="cover"
             cachePolicy="disk"
             transition={200}
           />
         ) : (
-          <View style={[s.fallback, { width, height: width, backgroundColor: isDark ? '#2a1e14' : '#e0e0e0' }]}>
-            <FontAwesome name="music" size={width * 0.28} color={isDark ? '#7a5535' : '#a07850'} />
+          <View style={[s.fallback, { width, height: width, backgroundColor: isDark ? '#241811' : '#E6DDCF' }]}>
+            <FontAwesome name="music" size={width * 0.28} color={isDark ? '#A08060' : '#6B4C35'} />
           </View>
         )}
+        {rank !== undefined && <RankCorner rank={rank} />}
       </View>
       <Text style={[s.title, { color: textColor }]} numberOfLines={1}>
         {isLogged && <ListendMark />}{album.title}
@@ -73,18 +78,18 @@ export function AlbumGridCardPlaceholder({
 }) {
   return (
     <View style={[s.card, { width }]}>
-      <View style={{ width, height: width, borderRadius: 8, backgroundColor: isDark ? '#2e2018' : '#e5e5e5' }} />
-      <View style={[s.placeholderText, { width: width * 0.7, backgroundColor: isDark ? '#2a1e14' : '#ddd' }]} />
-      <View style={[s.placeholderText, { width: width * 0.5, backgroundColor: isDark ? '#2a1e14' : '#e8e8e8' }]} />
+      <View style={{ width, height: width, borderRadius: 10, backgroundColor: isDark ? '#241811' : '#E6DDCF' }} />
+      <View style={[s.placeholderText, { width: width * 0.7, backgroundColor: isDark ? '#241811' : '#E6DDCF' }]} />
+      <View style={[s.placeholderText, { width: width * 0.5, backgroundColor: isDark ? '#241811' : '#E6DDCF' }]} />
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  card:          { gap: 4 },
-  fallback:      { borderRadius: 8, justifyContent: 'center', alignItems: 'center' },
-  title:         { fontSize: 12, fontWeight: '600', marginTop: 2 },
-  artist:        { fontSize: 11 },
+  card:          { gap: 2 },
+  fallback:      { borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
+  title:         { fontSize: 13, fontWeight: '700', marginTop: 4 },
+  artist:        { fontSize: 12 },
   placeholderText: { height: 10, borderRadius: 4, marginTop: 2 },
 });
 

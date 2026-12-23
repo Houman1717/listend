@@ -120,12 +120,12 @@ export default function PickItemScreen() {
   const placeholder = isAlbum ? 'Search albums…' : isArtist ? 'Search artists…' : 'Search songs…';
   const emptyPrompt = isAlbum ? 'Search for an album to add.' : isArtist ? 'Search for an artist to add.' : 'Search for a song to add.';
 
-  const suggestionsTitle = isAlbum ? "ALBUMS YOU'VE LOGGED" : isArtist ? 'ARTISTS YOU LIKE' : "SONGS YOU'VE LOGGED";
+  const suggestionsTitle = isAlbum ? "Albums you've logged" : isArtist ? 'Artists you like' : "Songs you've logged";
   const showSuggestions = !loading && !searched && suggestions.length > 0;
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={[styles.searchBar, { backgroundColor: isDark ? '#2e2018' : '#efefef' }]}>
+      <View style={[styles.searchBar, { backgroundColor: isDark ? '#241811' : '#FFFFFF' }]}>
         <Text style={[styles.searchIcon, { color: colors.subtext }]}>⌕</Text>
         <TextInput
           style={[styles.input, { color: colors.text }]}
@@ -165,7 +165,7 @@ export default function PickItemScreen() {
         data={showSuggestions ? suggestions : results}
         keyboardDismissMode="on-drag"
         ListHeaderComponent={showSuggestions ? (
-          <Text style={[styles.listTitle, { color: colors.subtext }]}>{suggestionsTitle}</Text>
+          <Text style={[styles.listTitle, { color: colors.text }]}>{suggestionsTitle}</Text>
         ) : null}
         keyExtractor={(item) => item.id}
         keyboardShouldPersistTaps="handled"
@@ -194,7 +194,7 @@ export default function PickItemScreen() {
             contentFit="cover" cachePolicy="disk"
           />
               ) : (
-                <View style={[styles.artwork, { borderRadius: artworkRadius, backgroundColor: isDark ? '#2a1e14' : '#e0e0e0' }]} />
+                <View style={[styles.artwork, { borderRadius: artworkRadius, backgroundColor: isDark ? '#241811' : '#E6DDCF' }]} />
               )}
               <View style={styles.resultText}>
                 <Text style={[styles.resultTitle, { color: colors.text }]} numberOfLines={1}>{title}</Text>
@@ -204,9 +204,6 @@ export default function PickItemScreen() {
             </Pressable>
           );
         }}
-        ItemSeparatorComponent={() => (
-          <View style={[styles.separator, { backgroundColor: isDark ? '#2a1e14' : '#eee' }]} />
-        )}
       />
     </View>
   );
@@ -228,7 +225,7 @@ const styles = StyleSheet.create({
   spinner: { marginTop: 40 },
   empty: { alignItems: 'center', marginTop: 60 },
   emptyText: { fontSize: 15 },
-  listTitle: { fontSize: 11, fontWeight: '700', letterSpacing: 1.4, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 6 },
+  listTitle: { fontSize: 17, fontWeight: '800', letterSpacing: -0.4, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 6 },
   resultRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -240,5 +237,4 @@ const styles = StyleSheet.create({
   resultTitle: { fontSize: 15, fontWeight: '600' },
   resultArtist: { fontSize: 13 },
   addIcon: { fontSize: 24, fontWeight: '300', marginLeft: 8 },
-  separator: { height: StyleSheet.hairlineWidth, marginLeft: 80 },
 });

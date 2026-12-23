@@ -17,6 +17,7 @@ import { usePro } from '@/context/ProContext';
 import { getProTheme, themeToColors } from '@/lib/proThemes';
 import { useMemo, useState, useEffect, useRef } from 'react';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useCoverCard } from '@/hooks/useCoverColors';
 import { useAlbums } from '@/context/AlbumsContext';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
@@ -24,6 +25,7 @@ import { fetchPlaylistCovers } from '@/lib/playlistArtwork';
 import { handleText, handleOrName, nameOrHandle } from '@/lib/userHandle';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors, { type ColorsShape, VOLUME_EMPTY_DARK, VOLUME_EMPTY_LIGHT } from '@/constants/Colors';
+import { textOn } from '@/lib/coverColor';
 import VolumeBars from '@/components/VolumeBars';
 import { CompactRating } from '@/components/CompactRating';
 import { ReviewComment, CommentsSection, avatarColor } from '@/components/ReviewComments';
@@ -548,7 +550,7 @@ function ReviewCardModal({
   reviewerId?: string | null;
 }) {
   const router = useRouter();
-  const border = isDark ? '#2a1e14' : '#e5e5e5';
+  const c = useCoverCard(item.artworkUrl, isDark);
   const inactive = isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT;
   const [commentsExpanded, setCommentsExpanded] = useState(false);
   const [localComments, setLocalComments] = useState<ReviewComment[]>([]);
@@ -581,7 +583,7 @@ function ReviewCardModal({
         <SafeAreaView style={{ flex: 1 }}>
 
           {/* Header */}
-          <View style={[rm.header, { borderBottomColor: border }]}>
+          <View style={rm.header}>
             <Pressable onPress={onClose} hitSlop={12}>
               <FontAwesome name="chevron-down" size={16} color={isDark ? '#A08060' : '#6B4C35'} />
             </Pressable>
@@ -594,6 +596,7 @@ function ReviewCardModal({
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}>
 
+            <View style={[rm.block, { backgroundColor: c.bg }]}>
             {/* Album row */}
             <Pressable
               onPress={onAlbumPress}
@@ -606,15 +609,15 @@ function ReviewCardModal({
                 </View>
               )}
               <View style={{ flex: 1, gap: 4 }}>
-                <Text style={[rm.albumTitle, { color: colors.text }]} numberOfLines={2}>{item.title}</Text>
-                <Text style={[rm.albumArtist, { color: colors.subtext }]} numberOfLines={1}>
+                <Text style={[rm.albumTitle, { color: c.text }]} numberOfLines={2}>{item.title}</Text>
+                <Text style={[rm.albumArtist, { color: c.subtext }]} numberOfLines={1}>
                   {item.artist}{item.year ? ` · ${item.year}` : ''}
                 </Text>
                 {item.rating > 0 && (
                   <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 3, marginTop: 2 }}>
-                    <FontAwesome name="volume-up" size={11} color={colors.tint} />
-                    <VolumeBars rating={item.rating} activeColor={colors.tint} inactiveColor={inactive} heights={BAR_HEIGHTS} barWidth={2.5} gap={2} />
-                    <Text style={{ color: colors.tint, fontSize: 11, fontWeight: '700', lineHeight: 16 }}>{item.rating}</Text>
+                    <FontAwesome name="volume-up" size={11} color={c.text} />
+                    <VolumeBars rating={item.rating} activeColor={c.text} inactiveColor={c.off} heights={BAR_HEIGHTS} barWidth={2.5} gap={2} />
+                    <Text style={{ color: c.text, fontSize: 11, fontWeight: '700', lineHeight: 16 }}>{item.rating}</Text>
                   </View>
                 )}
               </View>
@@ -628,31 +631,32 @@ function ReviewCardModal({
               {avatarUrl ? (
                 <ExpoImage source={{ uri: avatarUrl }} style={rm.avatar} contentFit="cover" cachePolicy="disk" />
               ) : (
-                <View style={[rm.avatar, { backgroundColor: reviewerUsername === 'you' ? colors.tint : avatarColor(reviewerUsername) }]}>
+                <View style={[rm.avatar, { backgroundColor: reviewerUsername === 'you' ? c.text : avatarColor(reviewerUsername) }]}>
                   <Text style={rm.avatarLetter}>{(reviewerHandle ?? reviewerUsername).replace(/^@/, '')[0]?.toUpperCase() ?? '?'}</Text>
                 </View>
               )}
               <View style={{ gap: 2 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                  <Text style={rm.username}>{reviewerHandle ?? `@${reviewerUsername}`}</Text>
-                  {reviewerIsPro && <ProBadge size="xs" />}
+                  <Text style={[rm.username, { color: c.text }]}>{reviewerHandle ?? `@${reviewerUsername}`}</Text>
+                  {reviewerIsPro && <ProBadge size="xs" color={c.text} />}
                 </View>
                 {item.dateLabel ? (
-                  <Text style={[rm.listenedDate, { color: colors.subtext }]}>Listend {item.dateLabel}</Text>
+                  <Text style={[rm.listenedDate, { color: c.subtext }]}>Listend {item.dateLabel}</Text>
                 ) : null}
               </View>
             </Pressable>
 
             {/* Review text */}
             {item.review ? (
-              <Text style={[rm.reviewText, { color: isDark ? '#A08060' : '#6B4C35' }]}>
-                "<MentionText text={item.review} onPress={(username) => { onClose(); navigateToProfile(username, router); }} />"
+              <Text style={[rm.reviewText, { color: c.text }]}>
+                <MentionText text={item.review} onPress={(username) => { onClose(); navigateToProfile(username, router); }} color={c.text} />
               </Text>
             ) : (
-              <Text style={[rm.reviewText, { color: isDark ? '#4a3020' : '#C8B89A', fontStyle: 'italic' }]}>
+              <Text style={[rm.reviewText, { color: c.subtext }]}>
                 No written review.
               </Text>
             )}
+            </View>
 
             <ReviewTrackRatings
               userId={reviewerId}
@@ -663,7 +667,7 @@ function ReviewCardModal({
             />
 
             {/* Like + comments row */}
-            <View style={[rm.likeCommentRow, { borderColor: border }]}>
+            <View style={rm.likeCommentRow}>
               {onLike ? (
                 <Pressable onPress={onLike} hitSlop={8} style={rm.likeBtn}>
                   <FontAwesome
@@ -677,8 +681,8 @@ function ReviewCardModal({
                 </Pressable>
               ) : (
                 <View style={rm.likeBtn}>
-                  <FontAwesome name="heart" size={15} color={likeState.count > 0 ? colors.tint : (isDark ? '#3a2818' : '#ddd')} />
-                  <Text style={[rm.likeCount, { color: likeState.count > 0 ? colors.tint : (isDark ? '#3a2818' : '#bbb') }]}>
+                  <FontAwesome name="heart" size={15} color={likeState.count > 0 ? colors.tint : colors.subtext} />
+                  <Text style={[rm.likeCount, { color: likeState.count > 0 ? colors.tint : colors.subtext }]}>
                     {likeState.count}
                   </Text>
                 </View>
@@ -686,13 +690,13 @@ function ReviewCardModal({
               <Pressable
                 onPress={() => setCommentsExpanded(p => !p)}
                 hitSlop={8}
-                style={[rm.commentsToggle, { borderColor: border, flex: 1 }]}>
+                style={[rm.commentsToggle, { backgroundColor: colors.surface, flex: 1 }]}>
                 <FontAwesome
                   name="comment-o"
                   size={13}
-                  color={commentsExpanded ? '#D4A017' : (isDark ? '#6B4C35' : '#A08060')}
+                  color={colors.text}
                 />
-                <Text style={[rm.commentsToggleText, { color: commentsExpanded ? '#D4A017' : (isDark ? '#6B4C35' : '#A08060') }]}>
+                <Text style={[rm.commentsToggleText, { color: colors.text }]}>
                   {localComments.length === 0
                     ? 'No comments yet'
                     : `${localComments.length} comment${localComments.length !== 1 ? 's' : ''}`}
@@ -700,7 +704,7 @@ function ReviewCardModal({
                 <FontAwesome
                   name={commentsExpanded ? 'chevron-up' : 'chevron-down'}
                   size={10}
-                  color={isDark ? '#6B4C35' : '#A08060'}
+                  color={colors.subtext}
                   style={{ marginLeft: 'auto' }}
                 />
               </Pressable>
@@ -747,9 +751,9 @@ function ActivityRow({ item, onPress, colors }: { item: ActivityItem; onPress: (
         <Text style={[s.title, { color: colors.text }]} numberOfLines={1}>{item.title}</Text>
         <Text style={[s.artist, { color: colors.subtext }]} numberOfLines={1}>{item.artist}{item.year ? ` · ${item.year}` : ''}</Text>
         <View style={s.meta}>
-          <View style={[s.typePill, { borderColor: colors.tint }]}>
-            <FontAwesome name={meta.icon as any} size={9} color={colors.tint} />
-            <Text style={[s.typeLabel, { color: colors.tint }]}>{meta.label}</Text>
+          <View style={[s.typePill, { backgroundColor: colors.surface }]}>
+            <FontAwesome name={meta.icon as any} size={10} color={colors.tint} />
+            <Text style={[s.typeLabel, { color: colors.text }]}>{meta.label}</Text>
           </View>
           {item.dateLabel ? <Text style={[s.date, { color: colors.subtext }]}>{item.dateLabel}</Text> : null}
         </View>
@@ -758,7 +762,7 @@ function ActivityRow({ item, onPress, colors }: { item: ActivityItem; onPress: (
       {item.rating > 0 && (
         <View style={s.bars}>
           <FontAwesome name="volume-up" size={10} color={colors.tint} />
-          <VolumeBars rating={item.rating} activeColor={colors.tint} inactiveColor={colors.border} heights={BAR_HEIGHTS} barWidth={2.5} gap={2.5} />
+          <VolumeBars rating={item.rating} activeColor={colors.tint} inactiveColor={colors.isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT} heights={BAR_HEIGHTS} barWidth={2.5} gap={2.5} />
           <Text style={[s.ratingNum, { color: colors.tint }]}>{item.rating}</Text>
         </View>
       )}
@@ -787,9 +791,9 @@ function FriendRow({ item, onPress, colors }: { item: FriendItem; onPress: () =>
           </View>
         ) : null}
         <View style={s.meta}>
-          <View style={[s.typePill, { borderColor: colors.tint }]}>
-            <FontAwesome name="handshake-o" size={9} color={colors.tint} />
-            <Text style={[s.typeLabel, { color: colors.tint }]}>Friends</Text>
+          <View style={[s.typePill, { backgroundColor: colors.surface }]}>
+            <FontAwesome name="handshake-o" size={10} color={colors.tint} />
+            <Text style={[s.typeLabel, { color: colors.text }]}>Friends</Text>
           </View>
           {item.dateLabel ? <Text style={[s.date, { color: colors.subtext }]}>{item.dateLabel}</Text> : null}
         </View>
@@ -811,9 +815,9 @@ function LikedArtistRow({ item, onPress, colors }: { item: LikedArtistItem; onPr
       <View style={s.info}>
         <Text style={[s.title, { color: colors.text }]} numberOfLines={1}>{item.name}</Text>
         <View style={s.meta}>
-          <View style={[s.typePill, { borderColor: colors.tint }]}>
-            <FontAwesome name="heart" size={9} color={colors.tint} />
-            <Text style={[s.typeLabel, { color: colors.tint }]}>Liked Artist</Text>
+          <View style={[s.typePill, { backgroundColor: colors.surface }]}>
+            <FontAwesome name="heart" size={10} color={colors.tint} />
+            <Text style={[s.typeLabel, { color: colors.text }]}>Liked Artist</Text>
           </View>
           {item.dateLabel ? <Text style={[s.date, { color: colors.subtext }]}>{item.dateLabel}</Text> : null}
         </View>
@@ -826,7 +830,7 @@ function PlaylistMosaic({ artworkUrls, size, fallback }: { artworkUrls: string[]
   const half  = size / 2;
   const slots = Array.from({ length: 4 }, (_, i) => artworkUrls[i] ?? null);
   return (
-    <View style={{ width: size, height: size, borderRadius: 8, overflow: 'hidden', flexDirection: 'row', flexWrap: 'wrap', flexShrink: 0 }}>
+    <View style={{ width: size, height: size, borderRadius: 10, overflow: 'hidden', flexDirection: 'row', flexWrap: 'wrap', flexShrink: 0 }}>
       {slots.map((url, i) =>
         url ? (
           <ExpoImage key={i} source={{ uri: url }} style={{ width: half, height: half }} contentFit="cover" cachePolicy="disk" />
@@ -842,16 +846,16 @@ function LikedPlaylistRow({ item, onPress, colors }: { item: LikedPlaylistItem; 
   const isByListend = item.targetId.startsWith('featured:');
   return (
     <Pressable style={({ pressed }) => [s.row, { opacity: pressed ? 0.72 : 1 }]} onPress={onPress}>
-      <PlaylistMosaic artworkUrls={item.artworkUrls} size={52} fallback={colors.border} />
+      <PlaylistMosaic artworkUrls={item.artworkUrls} size={64} fallback={colors.border} />
       <View style={s.info}>
         <Text style={[s.title, { color: colors.text }]} numberOfLines={1}>{item.name}</Text>
         {isByListend && (
           <Text style={[s.artist, { color: colors.tint, fontWeight: '600' }]}>by Listend</Text>
         )}
         <View style={s.meta}>
-          <View style={[s.typePill, { borderColor: colors.tint }]}>
-            <FontAwesome name="heart" size={9} color={colors.tint} />
-            <Text style={[s.typeLabel, { color: colors.tint }]}>Liked Playlist</Text>
+          <View style={[s.typePill, { backgroundColor: colors.surface }]}>
+            <FontAwesome name="heart" size={10} color={colors.tint} />
+            <Text style={[s.typeLabel, { color: colors.text }]}>Liked Playlist</Text>
           </View>
           {item.dateLabel ? <Text style={[s.date, { color: colors.subtext }]}>{item.dateLabel}</Text> : null}
         </View>
@@ -863,13 +867,13 @@ function LikedPlaylistRow({ item, onPress, colors }: { item: LikedPlaylistItem; 
 function CreatedPlaylistRow({ item, onPress, colors }: { item: CreatedPlaylistItem; onPress: () => void; colors: ColorsType }) {
   return (
     <Pressable style={({ pressed }) => [s.row, { opacity: pressed ? 0.72 : 1 }]} onPress={onPress}>
-      <PlaylistMosaic artworkUrls={item.artworkUrls} size={52} fallback={colors.border} />
+      <PlaylistMosaic artworkUrls={item.artworkUrls} size={64} fallback={colors.border} />
       <View style={s.info}>
         <Text style={[s.title, { color: colors.text }]} numberOfLines={1}>{item.name}</Text>
         <View style={s.meta}>
-          <View style={[s.typePill, { borderColor: colors.tint }]}>
-            <FontAwesome name="list" size={9} color={colors.tint} />
-            <Text style={[s.typeLabel, { color: colors.tint }]}>{item.isSongPlaylist ? 'Created Song Playlist' : 'Created Playlist'}</Text>
+          <View style={[s.typePill, { backgroundColor: colors.surface }]}>
+            <FontAwesome name="list" size={10} color={colors.tint} />
+            <Text style={[s.typeLabel, { color: colors.text }]}>{item.isSongPlaylist ? 'Created Song Playlist' : 'Created Playlist'}</Text>
           </View>
           {item.dateLabel ? <Text style={[s.date, { color: colors.subtext }]}>{item.dateLabel}</Text> : null}
         </View>
@@ -884,7 +888,7 @@ function FlippedRecordRow({ item, colors }: { item: FlipItem; colors: ColorsType
       {item.artworkUrl ? (
         <ExpoImage source={{ uri: item.artworkUrl }} style={s.art} contentFit="cover" cachePolicy="disk" />
       ) : (
-        <View style={[s.art, { backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: 8 }]}>
+        <View style={[s.art, { backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' }]}>
           <FontAwesome name="random" size={18} color={colors.tint} />
         </View>
       )}
@@ -894,9 +898,9 @@ function FlippedRecordRow({ item, colors }: { item: FlipItem; colors: ColorsType
           {item.albumArtist}{item.albumYear ? ` · ${item.albumYear}` : ''}
         </Text>
         <View style={s.meta}>
-          <View style={[s.typePill, { borderColor: colors.tint }]}>
-            <FontAwesome name="random" size={9} color={colors.tint} />
-            <Text style={[s.typeLabel, { color: colors.tint }]}>Flipped a Record</Text>
+          <View style={[s.typePill, { backgroundColor: colors.surface }]}>
+            <FontAwesome name="random" size={10} color={colors.tint} />
+            <Text style={[s.typeLabel, { color: colors.text }]}>Flipped a Record</Text>
           </View>
           {item.dateLabel ? <Text style={[s.date, { color: colors.subtext }]}>{item.dateLabel}</Text> : null}
         </View>
@@ -922,9 +926,9 @@ function SongRow({ item, onPress, colors }: { item: SongItem; onPress: () => voi
         <Text style={[s.title, { color: colors.text }]} numberOfLines={1}>{song.title}</Text>
         <Text style={[s.artist, { color: colors.subtext }]} numberOfLines={1}>{song.artist}</Text>
         <View style={s.meta}>
-          <View style={[s.typePill, { borderColor: colors.tint }]}>
-            <FontAwesome name={item.reListen ? 'repeat' : 'music'} size={9} color={colors.tint} />
-            <Text style={[s.typeLabel, { color: colors.tint }]}>{label}</Text>
+          <View style={[s.typePill, { backgroundColor: colors.surface }]}>
+            <FontAwesome name={item.reListen ? 'repeat' : 'music'} size={10} color={colors.tint} />
+            <Text style={[s.typeLabel, { color: colors.text }]}>{label}</Text>
           </View>
           {song.isFavorite && <Ionicons name="trophy" size={11} color={colors.tint} />}
           {item.dateLabel ? <Text style={[s.date, { color: colors.subtext }]}>{item.dateLabel}</Text> : null}
@@ -958,9 +962,9 @@ function AlbumSongsRow({ item, onPress, colors }: { item: SongItem; onPress: () 
           {fav ? `Favourite: ${fav.title}` : first.artist}
         </Text>
         <View style={s.meta}>
-          <View style={[s.typePill, { borderColor: colors.tint }]}>
-            <FontAwesome name={item.reListen ? 'repeat' : 'music'} size={9} color={colors.tint} />
-            <Text style={[s.typeLabel, { color: colors.tint }]}>
+          <View style={[s.typePill, { backgroundColor: colors.surface }]}>
+            <FontAwesome name={item.reListen ? 'repeat' : 'music'} size={10} color={colors.tint} />
+            <Text style={[s.typeLabel, { color: colors.text }]}>
               {item.reListen
                 ? `Re-listened ${item.songs.length} track${item.songs.length === 1 ? '' : 's'}`
                 : item.reviewedOnly
@@ -1001,9 +1005,9 @@ function Top5Row({ item, onPress, colors }: { item: Top5ChangeItem; onPress: () 
           <Text style={[s.artist, { color: colors.subtext }]} numberOfLines={1}>{item.itemArtist}</Text>
         ) : null}
         <View style={s.meta}>
-          <View style={[s.typePill, s.typePillFilled, { backgroundColor: colors.tint }]}>
-            <FontAwesome name="list-ol" size={9} color="#1A0F0A" />
-            <Text style={[s.typeLabel, { color: '#1A0F0A' }]}>
+          <View style={[s.typePill, { backgroundColor: colors.tint }]}>
+            <FontAwesome name="list-ol" size={10} color={textOn(colors.tint)} />
+            <Text style={[s.typeLabel, { color: textOn(colors.tint) }]}>
               {`Updated ${catLabel} · #${item.position}`}
             </Text>
           </View>
@@ -1375,7 +1379,6 @@ export default function RecentActivityScreen() {
       style={[s.container, { backgroundColor: colors.background }]}
       contentContainerStyle={s.list}
       showsVerticalScrollIndicator={false}
-      ItemSeparatorComponent={() => <View style={[s.sep, { backgroundColor: colors.border }]} />}
       renderItem={({ item }) => {
         if (item.kind === 'friend') {
           return (
@@ -1535,41 +1538,35 @@ const s = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 18,
-    paddingVertical: 13,
-    gap: 13,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    gap: 14,
   },
-  art:        { width: 52, height: 52, borderRadius: 8, flexShrink: 0 },
-  artCircle:  { borderRadius: 26 },
+  art:        { width: 64, height: 64, borderRadius: 10, flexShrink: 0 },
+  artCircle:  { borderRadius: 32 },
   artInitial: { color: 'rgba(255,255,255,0.45)', fontSize: 18, fontWeight: '700' },
 
   info:   { flex: 1, gap: 3 },
-  title:  { fontSize: 14, fontWeight: '600' },
-  artist: { fontSize: 12 },
+  title:  { fontSize: 16, fontWeight: '700', letterSpacing: -0.2 },
+  artist: { fontSize: 13 },
 
   meta:     { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 3, flexWrap: 'wrap' },
   typePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    borderWidth: 1,
-    borderRadius: 4,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    gap: 5,
+    borderRadius: 11,
+    height: 22,
+    paddingHorizontal: 9,
   },
-  typePillFilled: {
-    backgroundColor: '#D4A017',
-    borderWidth: 0,
-  },
-  typeLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 0.3 },
-  date:      { fontSize: 11 },
+  typeLabel: { fontSize: 11, fontWeight: '700' },
+  date:      { fontSize: 12 },
 
   bars:      { flexDirection: 'row', alignItems: 'flex-end', gap: 2.5, flexShrink: 0 },
   ratingNum: { color: '#D4A017', fontSize: 10, fontWeight: '700', lineHeight: 15, marginLeft: 1 },
 
-  sep: { height: StyleSheet.hairlineWidth, marginLeft: 83 },
 
-  followAvatar:  { width: 52, height: 52, borderRadius: 26, flexShrink: 0 },
+  followAvatar:  { width: 64, height: 64, borderRadius: 32, flexShrink: 0 },
   followInitial: { fontSize: 18, fontWeight: '700' },
 
   emptyWrap: {
@@ -1584,26 +1581,27 @@ const s = StyleSheet.create({
     justifyContent: 'center', alignItems: 'center',
     marginBottom: 20,
   },
-  emptyTitle: { fontSize: 18, fontWeight: '700', marginBottom: 10 },
+  emptyTitle: { fontSize: 18, fontWeight: '800', marginBottom: 10 },
   emptySub:   { fontSize: 14, lineHeight: 21, textAlign: 'center' },
 });
 
 const rm = StyleSheet.create({
-  header:       { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth },
-  headerTitle:  { fontSize: 16, fontWeight: '700' },
-  albumRow:     { flexDirection: 'row', gap: 14, padding: 20, paddingBottom: 12 },
-  art:          { width: 80, height: 80, borderRadius: 8, flexShrink: 0 },
-  albumTitle:   { fontSize: 16, fontWeight: '700', letterSpacing: -0.3 },
+  header:       { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 14 },
+  headerTitle:  { fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
+  albumRow:     { flexDirection: 'row', gap: 14, alignItems: 'center' },
+  block:        { margin: 16, marginTop: 4, padding: 16, borderRadius: 20, gap: 14 },
+  art:          { width: 92, height: 92, borderRadius: 10, flexShrink: 0 },
+  albumTitle:   { fontSize: 18, fontWeight: '800', letterSpacing: -0.4, lineHeight: 22 },
   albumArtist:  { fontSize: 13 },
-  authorRow:    { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20, paddingVertical: 10 },
+  authorRow:    { flexDirection: 'row', alignItems: 'center', gap: 10 },
   avatar:       { width: 30, height: 30, borderRadius: 15, justifyContent: 'center', alignItems: 'center' },
   avatarLetter: { color: '#fff', fontSize: 12, fontWeight: '700' },
-  username:     { color: '#D4A017', fontWeight: '600', fontSize: 14 },
+  username:     { fontWeight: '700', fontSize: 14 },
   listenedDate: { fontSize: 12 },
-  reviewText:   { fontSize: 14, lineHeight: 22, fontStyle: 'italic', paddingHorizontal: 20, paddingVertical: 6 },
-  likeCommentRow:     { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, marginTop: 6 },
+  reviewText:   { fontSize: 16, lineHeight: 23, fontWeight: '500' },
+  likeCommentRow:     { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 10, marginTop: 6 },
   likeBtn:            { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, paddingVertical: 6 },
   likeCount:          { fontSize: 13, fontWeight: '600' },
-  commentsToggle:     { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 6, borderWidth: StyleSheet.hairlineWidth },
-  commentsToggleText: { fontSize: 12 },
+  commentsToggle:     { flexDirection: 'row', alignItems: 'center', gap: 7, height: 42, paddingHorizontal: 14, borderRadius: 21 },
+  commentsToggleText: { fontSize: 14, fontWeight: '700' },
 });

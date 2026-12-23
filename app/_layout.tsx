@@ -388,6 +388,8 @@ function ThemedApp() {
           screenOptions={({ navigation, route }) => ({
             headerBackTitle: '',
             headerBackButtonDisplayMode: 'minimal',
+            headerTitleStyle: { fontSize: 18, fontWeight: '800' },
+            headerShadowVisible: false,
             // iOS 26 native back button is dead on RNScreens 4.16 — see HeaderBackButton.
             ...(needsJsBackButton && !MODAL_ROUTES.has(route.name) && {
               headerLeft: ({ canGoBack, tintColor }: { canGoBack?: boolean; tintColor?: string }) =>
@@ -402,9 +404,9 @@ function ThemedApp() {
           <Stack.Screen name="forgot-password" options={{ headerShown: false }} />
           <Stack.Screen name="reset-password" options={{ headerShown: false }} />
           <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="log-album" options={{ presentation: 'modal', title: 'Log Album' }} />
+          <Stack.Screen name="log-album" options={{ presentation: 'modal', title: 'Log Album', headerStyle: { backgroundColor: colorScheme === 'dark' ? '#0F0A07' : '#F2EBE0' } }} />
           <Stack.Screen name="album-detail" options={{ presentation: 'modal', title: 'Album' }} />
-          <Stack.Screen name="pick-item" options={{ presentation: 'modal', title: 'Search' }} />
+          <Stack.Screen name="pick-item" options={{ presentation: 'modal', title: 'Search', headerStyle: { backgroundColor: colorScheme === 'dark' ? '#0F0A07' : '#F2EBE0' } }} />
           <Stack.Screen name="discover-results" options={{ headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
           <Stack.Screen name="discover-new-releases" options={{ title: 'New Releases', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
           <Stack.Screen name="discover-coming-soon" options={{ title: 'Coming Soon', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />

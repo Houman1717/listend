@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image as ExpoImage } from 'expo-image';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { textOn } from '@/lib/coverColor';
 import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors, { ColorsShape } from '@/constants/Colors';
@@ -45,7 +46,7 @@ function AlbumRow({
   colors: ColorsShape;
 }) {
   return (
-    <View style={[s.row, { borderBottomColor: colors.border }]}>
+    <View style={s.row}>
       {item.artworkUrl ? (
         <ExpoImage source={{ uri: item.artworkUrl }} style={s.artwork} 
             contentFit="cover" cachePolicy="disk"
@@ -66,9 +67,9 @@ function AlbumRow({
         hitSlop={12}
         style={[s.addBtn, { backgroundColor: inPlaylist ? colors.subtext : colors.tint }]}>
         {inPlaylist ? (
-          <FontAwesome name="check" size={13} color="#fff" />
+          <FontAwesome name="check" size={13} color={textOn(colors.tint)} />
         ) : (
-          <FontAwesome name="plus" size={13} color="#fff" />
+          <FontAwesome name="plus" size={13} color={textOn(colors.tint)} />
         )}
       </Pressable>
     </View>
@@ -125,7 +126,7 @@ function ListendCell({
           </View>
         ) : inPlaylist ? (
           <View style={[s.checkBadge, { backgroundColor: colors.subtext }]}>
-            <FontAwesome name="check" size={11} color="#fff" />
+            <FontAwesome name="check" size={11} color={textOn(colors.tint)} />
           </View>
         ) : null}
       </View>
@@ -263,13 +264,13 @@ export default function PlaylistAddAlbumsScreen() {
 
       <View style={[s.container, { backgroundColor: colors.background }]}>
         {/* Source tabs */}
-        <View style={[s.segment, { backgroundColor: isDark ? colors.surface : colors.elevated }]}>
+        <View style={[s.segment, { backgroundColor: colors.surface }]}>
           {(['listend', 'search'] as const).map((t) => (
             <Pressable
               key={t}
               onPress={() => setTab(t)}
-              style={[s.segmentBtn, tab === t && { backgroundColor: isDark ? colors.elevated : colors.surface }]}>
-              <Text style={[s.segmentText, { color: tab === t ? colors.text : colors.subtext }]}>
+              style={[s.segmentBtn, tab === t && { backgroundColor: colors.tint }]}>
+              <Text style={[s.segmentText, { color: tab === t ? textOn(colors.tint) : colors.text }]}>
                 {t === 'listend' ? 'My Listend' : 'Search All'}
               </Text>
             </Pressable>
@@ -278,7 +279,7 @@ export default function PlaylistAddAlbumsScreen() {
 
         {tab === 'listend' ? (
           <>
-            <View style={[s.searchBar, { backgroundColor: isDark ? colors.surface : colors.elevated }]}>
+            <View style={[s.searchBar, { backgroundColor: colors.surface }]}>
               <FontAwesome name="search" size={15} color={colors.subtext} />
               <TextInput
                 style={[s.input, { color: colors.text }]}
@@ -337,13 +338,13 @@ export default function PlaylistAddAlbumsScreen() {
             )}
 
             {selected.size > 0 && (
-              <View style={[s.addBar, { paddingBottom: Math.max(insets.bottom, 12), backgroundColor: colors.background, borderTopColor: colors.border }]}>
-                <Pressable onPress={() => setSelected(new Set())} hitSlop={8} style={({ pressed }) => [s.clearBtn, { backgroundColor: isDark ? colors.surface : colors.elevated, opacity: pressed ? 0.7 : 1 }]}>
+              <View style={[s.addBar, { paddingBottom: Math.max(insets.bottom, 12), backgroundColor: colors.background }]}>
+                <Pressable onPress={() => setSelected(new Set())} hitSlop={8} style={({ pressed }) => [s.clearBtn, { backgroundColor: colors.surface, opacity: pressed ? 0.7 : 1 }]}>
                   <Text style={[s.clearBtnText, { color: colors.text }]}>Clear</Text>
                 </Pressable>
                 <Pressable onPress={handleAddSelected} style={({ pressed }) => [s.addSelectedBtn, { backgroundColor: colors.tint, opacity: pressed ? 0.8 : 1 }]}>
-                  <FontAwesome name="plus" size={14} color="#fff" />
-                  <Text style={s.addSelectedText}>
+                  <FontAwesome name="plus" size={14} color={textOn(colors.tint)} />
+                  <Text style={[s.addSelectedText, { color: textOn(colors.tint) }]}>
                     Add {selected.size} {selected.size === 1 ? 'Album' : 'Albums'}
                   </Text>
                 </Pressable>
@@ -353,7 +354,7 @@ export default function PlaylistAddAlbumsScreen() {
         ) : (
           <>
         {/* Search bar */}
-        <View style={[s.searchBar, { backgroundColor: isDark ? colors.surface : colors.elevated }]}>
+        <View style={[s.searchBar, { backgroundColor: colors.surface }]}>
           <FontAwesome name="search" size={15} color={colors.subtext} />
           <TextInput
             style={[s.input, { color: colors.text }]}
@@ -427,10 +428,10 @@ const s = StyleSheet.create({
     marginHorizontal: 12,
     marginTop: 10,
     marginBottom: 10,
-    borderRadius: 10,
-    padding: 3,
+    borderRadius: 20,
+    padding: 4,
   },
-  segmentBtn:  { flex: 1, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  segmentBtn:  { flex: 1, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   segmentText: { fontSize: 14, fontWeight: '600' },
 
   selectedRing: { borderRadius: 8, borderWidth: 3 },
@@ -447,7 +448,7 @@ const s = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: '#fff',
   },
-  checkBadgeText: { color: '#fff', fontSize: 11, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  checkBadgeText: { color: '#1A0F0A', fontSize: 11, fontWeight: '800', fontVariant: ['tabular-nums'] },
   cellTitle:  { marginTop: 5, fontSize: 11, fontWeight: '600', lineHeight: 14 },
   cellArtist: { fontSize: 10, lineHeight: 13, marginTop: 1 },
 
@@ -460,7 +461,6 @@ const s = StyleSheet.create({
     gap: 10,
     paddingHorizontal: 16,
     paddingTop: 12,
-    borderTopWidth: StyleSheet.hairlineWidth,
   },
   clearBtn:       { height: 50, paddingHorizontal: 20, borderRadius: 25, alignItems: 'center', justifyContent: 'center' },
   clearBtnText:   { fontSize: 15, fontWeight: '600' },
@@ -484,8 +484,8 @@ const s = StyleSheet.create({
     alignItems: 'center',
     marginHorizontal: 12,
     marginBottom: 8,
-    borderRadius: 10,
-    paddingHorizontal: 12,
+    borderRadius: 18,
+    paddingHorizontal: 14,
     height: 44,
     gap: 8,
   },
@@ -500,10 +500,9 @@ const s = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 16,
     paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
     gap: 12,
   },
-  artwork: { width: 52, height: 52, borderRadius: 4, flexShrink: 0 },
+  artwork: { width: 56, height: 56, borderRadius: 8, flexShrink: 0 },
   artPlaceholder: { justifyContent: 'center', alignItems: 'center' },
   rowText: { flex: 1, gap: 3 },
   rowTitle: { fontSize: 15, fontWeight: '600' },

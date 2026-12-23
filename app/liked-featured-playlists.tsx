@@ -10,7 +10,7 @@ function Mosaic({ urls, size }: { urls: string[]; size: number }) {
   const half = size / 2 - 1;
   const filled = [...urls, '', '', '', ''].slice(0, 4);
   return (
-    <View style={{ width: size, height: size, flexDirection: 'row', flexWrap: 'wrap', gap: 2, borderRadius: 8, overflow: 'hidden' }}>
+    <View style={{ width: size, height: size, flexDirection: 'row', flexWrap: 'wrap', gap: 2, borderRadius: 10, overflow: 'hidden' }}>
       {filled.map((url, i) =>
         url
           ? <ExpoImage key={i} source={{ uri: url }} style={{ width: half, height: half }} contentFit="cover" />
@@ -27,13 +27,13 @@ function PlaylistRow({ playlist, colors, isDark, onPress }: {
   onPress: () => void;
 }) {
   return (
-    <TouchableOpacity style={[s.row, { borderBottomColor: colors.border }]} onPress={onPress} activeOpacity={0.75}>
-      <Mosaic urls={playlist.artworkUrls} size={60} />
+    <TouchableOpacity style={[s.row, { backgroundColor: colors.surface }]} onPress={onPress} activeOpacity={0.75}>
+      <Mosaic urls={playlist.artworkUrls} size={72} />
       <View style={s.info}>
         <Text style={[s.name, { color: colors.text }]} numberOfLines={1}>{playlist.name}</Text>
-        <Text style={[s.desc, { color: isDark ? '#a07850' : '#7a5535' }]} numberOfLines={2}>{playlist.description}</Text>
+        <Text style={[s.desc, { color: colors.subtext }]} numberOfLines={2}>{playlist.description}</Text>
       </View>
-      <FontAwesome name="chevron-right" size={14} color={isDark ? '#a07850' : '#7a5535'} />
+      <FontAwesome name="chevron-right" size={14} color={colors.subtext} />
     </TouchableOpacity>
   );
 }
@@ -49,13 +49,13 @@ export default function LikedFeaturedPlaylistsScreen() {
     <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={s.wrap}>
       {likedPlaylists.length === 0 ? (
         <View style={s.empty}>
-          <FontAwesome name="heart-o" size={40} color={isDark ? '#a07850' : '#7a5535'} />
-          <Text style={[s.emptyText, { color: isDark ? '#a07850' : '#7a5535' }]}>
+          <FontAwesome name="heart-o" size={40} color={colors.subtext} />
+          <Text style={[s.emptyText, { color: colors.subtext }]}>
             No liked playlists yet.{'\n'}Heart a playlist to save it here.
           </Text>
         </View>
       ) : (
-        <View style={[s.list, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <View style={s.list}>
           {likedPlaylists.map(pl => (
             <PlaylistRow
               key={pl.id}
@@ -78,10 +78,10 @@ export default function LikedFeaturedPlaylistsScreen() {
 
 const s = StyleSheet.create({
   wrap:      { padding: 16, paddingBottom: 48 },
-  list:      { borderRadius: 12, borderWidth: 1, overflow: 'hidden' },
-  row:       { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  list:      { gap: 10 },
+  row:       { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 12, borderRadius: 18 },
   info:      { flex: 1 },
-  name:      { fontSize: 15, fontWeight: '600', marginBottom: 2 },
+  name:      { fontSize: 16, fontWeight: '800', letterSpacing: -0.3, marginBottom: 2 },
   desc:      { fontSize: 13 },
   empty:     { alignItems: 'center', marginTop: 80, gap: 16 },
   emptyText: { fontSize: 15, textAlign: 'center', lineHeight: 22 },

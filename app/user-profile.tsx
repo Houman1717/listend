@@ -31,6 +31,9 @@ import { RatingBreakdownSheet, type RatedAlbum } from '@/components/RatingBreakd
 import { handleText, nameOrHandle } from '@/lib/userHandle';
 import { reportContent } from '@/lib/reports';
 import { ProBadge } from '@/components/ProBadge';
+import { ProfileNavButton, ProfileNavGrid } from '@/components/ProfileNavGrid';
+import { CoverStatusBar } from '@/components/CoverStatusBar';
+import { accentHero } from '@/lib/coverColor';
 import { ProfileStreakCoin } from '@/components/ProfileStreakCoin';
 import { ProAttributionSheet } from '@/components/ProAttributionSheet';
 import { usePro } from '@/context/ProContext';
@@ -46,7 +49,7 @@ import { useHeaderHeight } from '@react-navigation/elements';
 
 const API_URL     = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080';
 const ACCENT      = '#D4A017';
-const AVATAR_SIZE = 80;
+const AVATAR_SIZE = 92;
 // Upper bound for paging a user's library (20 × 1000 rows), same as My Listend.
 const MAX_LIBRARY_PAGES = 20;
 
@@ -351,35 +354,6 @@ function SlotPickerModal({
 
 // ─── Nav row ──────────────────────────────────────────────────────────────────
 
-function NavRow({
-  icon,
-  label,
-  sub,
-  onPress,
-  colors,
-}: {
-  icon: React.ComponentProps<typeof FontAwesome>['name'];
-  label: string;
-  sub: string;
-  onPress: () => void;
-  colors: ColorsType;
-}) {
-  return (
-    <Pressable
-      style={({ pressed }) => [s.navRow, { opacity: pressed ? 0.6 : 1 }]}
-      onPress={onPress}>
-      <View style={s.navIconWrap}>
-        <FontAwesome name={icon} size={16} color={colors.tint} />
-      </View>
-      <View style={s.navRowText}>
-        <Text style={[s.navLabel, { color: colors.text }]}>{label}</Text>
-        <Text style={[s.navSub, { color: colors.subtext }]}>{sub}</Text>
-      </View>
-      <FontAwesome name="chevron-right" size={13} color={colors.subtext} />
-    </Pressable>
-  );
-}
-
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function UserProfileScreen() {
@@ -430,7 +404,6 @@ export default function UserProfileScreen() {
   const colors = (profile?.is_pro && profile.pro_theme && profile.pro_theme !== 'default')
     ? themeToColors(getProTheme(profile.pro_theme))
     : systemColors;
-  const profileAccent = colors.tint;
 
   const [top5EditMode,    setTop5EditMode]    = useState(false);
   const [isSaving,        setIsSaving]        = useState(false);
@@ -640,13 +613,21 @@ export default function UserProfileScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId, user?.id, reloadKey]);
 
+  // The coloured top: gold, or their Pro theme's accent.
+  const hero = accentHero(colors);
+  const showsHero = !loading && !loadError && !!profile && !isBlockedByMe && !isBlockedByThem;
+  const headerInk = showsHero ? hero.text : colors.text;
+
   // ── Sync header background to the viewed user's pro theme ────────────────────
   useEffect(() => {
+    // Only once there's a coloured top under it — not on the loading, error,
+    // not-found or blocked screens.
     navigation.setOptions({
-      headerStyle: { backgroundColor: colors.background },
-      headerTintColor: colors.text,
+      headerStyle: { backgroundColor: showsHero ? hero.bg : colors.background },
+      headerTintColor: showsHero ? hero.text : colors.text,
+      headerShadowVisible: false,
     });
-  }, [colors.background, colors.text]);
+  }, [showsHero, hero.bg, hero.text, colors.background, colors.text]);
 
   // ── Header 3-dot menu button ─────────────────────────────────────────────────
   useEffect(() => {
@@ -661,16 +642,16 @@ export default function UserProfileScreen() {
               style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}
               accessibilityRole="button"
               accessibilityLabel="Activity notifications">
-              <FontAwesome name={bellIsOn(bellPrefs) ? 'bell' : 'bell-o'} size={18} color={bellIsOn(bellPrefs) ? profileAccent : colors.text} />
+              <FontAwesome name={bellIsOn(bellPrefs) ? 'bell' : 'bell-o'} size={18} color={headerInk} />
             </Pressable>
           )}
           <Pressable onPress={handleOptionsMenu} hitSlop={12} style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}>
-            <FontAwesome name="ellipsis-v" size={18} color={colors.text} />
+            <FontAwesome name="ellipsis-v" size={18} color={headerInk} />
           </Pressable>
         </View>
       ),
     });
-  }, [isOwnProfile, profile, isBlockedByMe, colors.text, isFollowing, bellPrefs, profileAccent]);
+  }, [isOwnProfile, profile, isBlockedByMe, headerInk, isFollowing, bellPrefs]);
 
   // ── Follow / Unfollow ────────────────────────────────────────────────────────
   function handleFollow() {
@@ -946,14 +927,18 @@ export default function UserProfileScreen() {
       contentContainerStyle={s.content}
       showsVerticalScrollIndicator={false}>
 
+      <CoverStatusBar cover={hero} />
+      {/* Carries the colour on when the page is pulled down past its top. */}
+      <View style={[s.heroOverscroll, { backgroundColor: hero.bg }]} />
+
       {/* ── Profile body ───────────────────────────────────────────────────── */}
-      <View style={[s.profileBody, s.profileBodyNoCover, { borderBottomColor: colors.border }]}>
+      <View style={[s.profileBody, s.profileBodyNoCover, { backgroundColor: hero.bg }]}>
 
         {/* Avatar */}
         <View style={[
           s.avatarWrap,
           s.avatarWrapNoCover,
-          { borderColor: colors.border, backgroundColor: colors.border },
+          { borderColor: hero.text, backgroundColor: colors.border },
         ]}>
           {profile.avatar_url ? (
             <ExpoImage source={{ uri: profile.avatar_url }} style={s.avatarImg} contentFit="cover" cachePolicy="disk" />
@@ -968,16 +953,16 @@ export default function UserProfileScreen() {
             explains itself — this is the only Pro entry point that rides on
             another user's purchase, so it stays subtle. */}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Text style={[s.name, { color: colors.text }]}>{name}</Text>
+          <Text style={[s.name, { color: hero.text }]}>{name}</Text>
           {profile.is_pro && (
             (viewerIsPro || !proLoaded)
-              ? <ProBadge />
+              ? <ProBadge color={hero.text} />
               : (
                 <Pressable
                   onPress={() => setProSheetVisible(true)}
                   hitSlop={10}
                   style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
-                  <ProBadge />
+                  <ProBadge color={hero.text} />
                 </Pressable>
               )
           )}
@@ -986,14 +971,14 @@ export default function UserProfileScreen() {
         {/* Username */}
         {/* Username, with the Flip a Record streak coin while one is going */}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
-          {handle ? <Text style={[s.username, { color: colors.subtext, marginTop: 0 }]}>{handle}</Text> : null}
+          {handle ? <Text style={[s.username, { color: hero.subtext, marginTop: 0 }]}>{handle}</Text> : null}
           {!isPrivateWall && !isBlocked && (
             <ProfileStreakCoin userId={viewedUserId} onOpenFlip={() => router.push('/flip-a-record' as any)} name={name} isOwn={false} colors={colors} />
           )}
         </View>
 
         {/* Bio */}
-        {profile.bio ? <Text style={[s.bio, { color: colors.subtext }]}>{profile.bio}</Text> : null}
+        {profile.bio ? <Text style={[s.bio, { color: hero.subtext }]}>{profile.bio}</Text> : null}
 
         {/* Following / Followers */}
         <View style={s.socialRow}>
@@ -1001,16 +986,16 @@ export default function UserProfileScreen() {
             style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1, flexDirection: 'row', alignItems: 'center' })}
             disabled={isPrivateWall}
             onPress={() => router.push({ pathname: '/followers-following', params: { userId: viewedUserId, type: 'following', ...(navProTheme && { proTheme: navProTheme }) } })}>
-            <Text style={[s.socialCount, { color: colors.text }]}>{displayCount(followingCount)}</Text>
-            <Text style={[s.socialLabel, { color: colors.subtext }]}> Following</Text>
+            <Text style={[s.socialCount, { color: hero.text }]}>{displayCount(followingCount)}</Text>
+            <Text style={[s.socialLabel, { color: hero.subtext }]}> Following</Text>
           </Pressable>
-          <Text style={[s.socialDot, { color: colors.subtext }]}> · </Text>
+          <Text style={[s.socialDot, { color: hero.subtext }]}> · </Text>
           <Pressable
             style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1, flexDirection: 'row', alignItems: 'center' })}
             disabled={isPrivateWall}
             onPress={() => router.push({ pathname: '/followers-following', params: { userId: viewedUserId, type: 'followers', ...(navProTheme && { proTheme: navProTheme }) } })}>
-            <Text style={[s.socialCount, { color: colors.text }]}>{displayCount(followersCount)}</Text>
-            <Text style={[s.socialLabel, { color: colors.subtext }]}> Followers</Text>
+            <Text style={[s.socialCount, { color: hero.text }]}>{displayCount(followersCount)}</Text>
+            <Text style={[s.socialLabel, { color: hero.subtext }]}> Followers</Text>
           </Pressable>
         </View>
 
@@ -1020,24 +1005,24 @@ export default function UserProfileScreen() {
             style={({ pressed }) => [
               s.followBtn,
               // Their pro theme's accent (gold for everyone else), like Following/Message.
-              { backgroundColor: profileAccent },
-              isFollowing && { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: profileAccent },
-              isRequested && { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: colors.border },
+              { backgroundColor: hero.text },
+              isFollowing && { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: hero.text },
+              isRequested && { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: hero.subtext },
               isMutual && s.followBtnMutual,
               { opacity: pressed || followLoading ? 0.7 : 1 },
             ]}
             onPress={handleFollow}
             disabled={followLoading}>
-            <Text style={[s.followBtnText, isFollowing && { color: profileAccent }, isRequested && { color: colors.subtext }]}>
+            <Text style={[s.followBtnText, { color: hero.bg }, isFollowing && { color: hero.text }, isRequested && { color: hero.subtext }]}>
               {isFollowing ? 'Following' : isRequested ? 'Requested' : 'Follow'}
             </Text>
           </Pressable>
 
           {isMutual && profile.allow_dms && (
             <Pressable
-              style={({ pressed }) => [s.messageBtn, { borderColor: profileAccent, opacity: pressed ? 0.7 : 1 }]}
+              style={({ pressed }) => [s.messageBtn, { borderColor: hero.text, opacity: pressed ? 0.7 : 1 }]}
               onPress={() => router.push({ pathname: '/dm-conversation', params: { userId: viewedUserId } })}>
-              <Text style={[s.messageBtnText, { color: profileAccent }]}>Message</Text>
+              <Text style={[s.messageBtnText, { color: hero.text }]}>Message</Text>
             </Pressable>
           )}
         </View>}
@@ -1046,8 +1031,8 @@ export default function UserProfileScreen() {
         {isPrivateWall && (
           <View style={s.privateWall}>
             <FontAwesome name="lock" size={32} color={colors.subtext} style={{ opacity: 0.35, marginBottom: 12 }} />
-            <Text style={[s.wallTitle, { color: colors.text }]}>This account is private</Text>
-            <Text style={[s.wallSub, { color: colors.subtext }]}>
+            <Text style={[s.wallTitle, { color: hero.text }]}>This account is private</Text>
+            <Text style={[s.wallSub, { color: hero.subtext }]}>
               {isRequested
                 ? "You'll see their library, reviews, and playlists once they accept your request."
                 : 'Follow to see their library, reviews, and playlists.'}
@@ -1057,26 +1042,24 @@ export default function UserProfileScreen() {
 
         {/* Stats */}
         {!isPrivateWall && (
-          <View style={[s.statsRow, { backgroundColor: colors.surface }]}>
+          <View style={s.statsRow}>
             <Pressable
               style={({ pressed }) => [s.statBox, { opacity: pressed ? 0.7 : 1 }]}
               onPress={() => router.push({ pathname: '/my-listend', params: { userId: viewedUserId, username: profile?.username ?? '', ...(navProTheme && { proTheme: navProTheme }) } })}>
-              <Text style={[s.statValue, { color: colors.text }]}>{albumCount}</Text>
-              <Text style={[s.statLabel, { color: colors.subtext }]}>Albums</Text>
+              <Text style={[s.statValue, { color: hero.text }]}>{albumCount}</Text>
+              <Text style={[s.statLabel, { color: hero.subtext }]}>Albums</Text>
             </Pressable>
-            <View style={[s.statDivider, { backgroundColor: colors.border }]} />
             <Pressable
               style={({ pressed }) => [s.statBox, { opacity: pressed ? 0.7 : 1 }]}
               onPress={() => router.push({ pathname: '/sessions', params: { userId: viewedUserId, ...(navProTheme && { proTheme: navProTheme }) } })}>
-              <Text style={[s.statValue, { color: colors.text }]}>{thisYearCount}</Text>
-              <Text style={[s.statLabel, { color: colors.subtext }]}>This Year</Text>
+              <Text style={[s.statValue, { color: hero.text }]}>{thisYearCount}</Text>
+              <Text style={[s.statLabel, { color: hero.subtext }]}>This year</Text>
             </Pressable>
-            <View style={[s.statDivider, { backgroundColor: colors.border }]} />
             <Pressable
               style={({ pressed }) => [s.statBox, { opacity: pressed ? 0.7 : 1 }]}
               onPress={() => setRatingModalVisible(true)}>
-              <Text style={[s.statValue, { color: colors.text }]}>{avgRating}</Text>
-              <Text style={[s.statLabel, { color: colors.subtext }]}>Avg Rating</Text>
+              <Text style={[s.statValue, { color: hero.text }]}>{avgRating}</Text>
+              <Text style={[s.statLabel, { color: hero.subtext }]}>Avg rating</Text>
             </Pressable>
           </View>
         )}
@@ -1101,7 +1084,7 @@ export default function UserProfileScreen() {
           {/* ── Top 5 Albums ─────────────────────────────────────────────────── */}
           <View style={s.section}>
             <View style={s.sectionHeader}>
-              <Text style={[s.sectionTitle, { color: colors.textMuted }]}>TOP 5 ALBUMS</Text>
+              <Text style={[s.sectionTitle, { color: colors.text }]}>Top 5 Albums</Text>
               {isOwnProfile && (
                 top5EditMode ? (
                   <Pressable
@@ -1162,12 +1145,10 @@ export default function UserProfileScreen() {
             </View>
           </View>
 
-          <View style={[s.rule, { backgroundColor: colors.border }]} />
-
           {/* ── Top 5 Artists ────────────────────────────────────────────────── */}
           <View style={s.section}>
             <View style={s.sectionHeader}>
-              <Text style={[s.sectionTitle, { color: colors.textMuted }]}>TOP 5 ARTISTS</Text>
+              <Text style={[s.sectionTitle, { color: colors.text }]}>Top 5 Artists</Text>
             </View>
             <View style={s.favRow}>
               {Array.from({ length: 5 }).map((_, i) => {
@@ -1198,12 +1179,10 @@ export default function UserProfileScreen() {
           {/* Empty Top 5 Songs is hidden on other people's profiles — blank slots read as broken */}
           {(isOwnProfile || top5EditMode || profile.top_songs.some(Boolean)) && (
             <>
-              <View style={[s.rule, { backgroundColor: colors.border }]} />
-
               {/* ── Top 5 Songs ──────────────────────────────────────────────────── */}
               <View style={s.section}>
                 <View style={s.sectionHeader}>
-                  <Text style={[s.sectionTitle, { color: colors.textMuted }]}>TOP 5 SONGS</Text>
+                  <Text style={[s.sectionTitle, { color: colors.text }]}>Top 5 Songs</Text>
                 </View>
                 {/* Songs read as a pressable list; the cover row only appears for editing */}
                 {!top5EditMode ? (
@@ -1247,28 +1226,19 @@ export default function UserProfileScreen() {
             </>
           )}
 
-          {/* ── Nav rows ────────────────────────────────────────────────────── */}
-          <View style={[s.navGroup, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <NavRow icon="music"      label="Listend"         sub={`${albumCount} albums`}         onPress={() => router.push({ pathname: '/my-listend',      params: { userId: viewedUserId, username: profile?.username ?? '', ...(navProTheme && { proTheme: navProTheme }) } })} colors={colors} />
-            <View style={[s.navSeparator, { backgroundColor: colors.border }]} />
-            <NavRow icon="calendar"   label="Sessions"        sub="Listening diary"                onPress={() => router.push({ pathname: '/sessions',         params: { userId: viewedUserId,                                    ...(navProTheme && { proTheme: navProTheme }) } })} colors={colors} />
-            <View style={[s.navSeparator, { backgroundColor: colors.border }]} />
-            <NavRow icon="bookmark-o" label="Want to Listen"  sub={`${displayCount(wantCount)} saved`}           onPress={() => router.push({ pathname: '/want-to-listen',   params: { userId: viewedUserId,                                    ...(navProTheme && { proTheme: navProTheme }) } })} colors={colors} />
-            <View style={[s.navSeparator, { backgroundColor: colors.border }]} />
-            <NavRow icon="quote-left" label="Reviews"         sub={`${reviewCount} reviews`}       onPress={() => router.push({ pathname: '/my-reviews',       params: { userId: viewedUserId,                                    ...(navProTheme && { proTheme: navProTheme }) } })} colors={colors} />
-            <View style={[s.navSeparator, { backgroundColor: colors.border }]} />
-            <NavRow icon="play-circle-o" label="Songs"        sub={`${displayCount(songCount)} songs`} onPress={() => router.push({ pathname: '/my-songs',         params: { userId: viewedUserId,                                    ...(navProTheme && { proTheme: navProTheme }) } })} colors={colors} />
-            <View style={[s.navSeparator, { backgroundColor: colors.border }]} />
-            <NavRow icon="clock-o"    label="Recent Activity" sub={`${albumCount} logged albums`}  onPress={() => router.push({ pathname: '/recent-activity',  params: { userId: viewedUserId,                                    ...(navProTheme && { proTheme: navProTheme }) } })} colors={colors} />
-            <View style={[s.navSeparator, { backgroundColor: colors.border }]} />
-            <NavRow icon="repeat"     label="Re-listend"      sub="Albums & songs re-listend"      onPress={() => router.push({ pathname: '/re-listened',      params: { userId: viewedUserId,                                    ...(navProTheme && { proTheme: navProTheme }) } } as any)} colors={colors} />
-            <View style={[s.navSeparator, { backgroundColor: colors.border }]} />
-            <NavRow icon="list"       label="Playlists"       sub="Album & song lists"                  onPress={() => router.push({ pathname: '/my-playlists',     params: { userId: viewedUserId,                                    ...(navProTheme && { proTheme: navProTheme }) } })} colors={colors} />
-            <View style={[s.navSeparator, { backgroundColor: colors.border }]} />
-            <NavRow icon="heart"      label="Liked Artists"   sub="Their favourites"               onPress={() => router.push({ pathname: '/liked-artists',    params: { readOnly: '1', userId: viewedUserId,                     ...(navProTheme && { proTheme: navProTheme }) } })} colors={colors} />
-            <View style={[s.navSeparator, { backgroundColor: colors.border }]} />
-            <NavRow icon="bar-chart"  label="Stats"           sub="Listening insights"             onPress={() => router.push({ pathname: '/my-stats',         params: { userId: viewedUserId, displayName: nameOrHandle(profile?.display_name, profile?.username, viewedUserId, ''), viewedIsPro: profile?.is_pro ? '1' : '0', ...(navProTheme && { proTheme: navProTheme }) } })} colors={colors} />
-          </View>
+          {/* ── Everything else ──────────────────────────────────────────────────── */}
+          <ProfileNavGrid>
+            <ProfileNavButton icon="music" label="Listend" count={albumCount} onPress={() => router.push({ pathname: '/my-listend',      params: { userId: viewedUserId, username: profile?.username ?? '', ...(navProTheme && { proTheme: navProTheme }) } })} colors={colors} />
+            <ProfileNavButton icon="calendar" label="Sessions" onPress={() => router.push({ pathname: '/sessions',         params: { userId: viewedUserId,                                    ...(navProTheme && { proTheme: navProTheme }) } })} colors={colors} />
+            <ProfileNavButton icon="bookmark-o" label="Want to Listen" count={displayCount(wantCount)} onPress={() => router.push({ pathname: '/want-to-listen',   params: { userId: viewedUserId,                                    ...(navProTheme && { proTheme: navProTheme }) } })} colors={colors} />
+            <ProfileNavButton icon="quote-left" label="Reviews" count={reviewCount} onPress={() => router.push({ pathname: '/my-reviews',       params: { userId: viewedUserId,                                    ...(navProTheme && { proTheme: navProTheme }) } })} colors={colors} />
+            <ProfileNavButton icon="play-circle-o" label="Songs" count={displayCount(songCount)} onPress={() => router.push({ pathname: '/my-songs',         params: { userId: viewedUserId,                                    ...(navProTheme && { proTheme: navProTheme }) } })} colors={colors} />
+            <ProfileNavButton icon="clock-o" label="Recent Activity" onPress={() => router.push({ pathname: '/recent-activity',  params: { userId: viewedUserId,                                    ...(navProTheme && { proTheme: navProTheme }) } })} colors={colors} />
+            <ProfileNavButton icon="repeat" label="Re-listend" onPress={() => router.push({ pathname: '/re-listened',      params: { userId: viewedUserId,                                    ...(navProTheme && { proTheme: navProTheme }) } } as any)} colors={colors} />
+            <ProfileNavButton icon="list" label="Playlists" onPress={() => router.push({ pathname: '/my-playlists',     params: { userId: viewedUserId,                                    ...(navProTheme && { proTheme: navProTheme }) } })} colors={colors} />
+            <ProfileNavButton icon="heart" label="Liked Artists" onPress={() => router.push({ pathname: '/liked-artists',    params: { readOnly: '1', userId: viewedUserId,                     ...(navProTheme && { proTheme: navProTheme }) } })} colors={colors} />
+            <ProfileNavButton icon="bar-chart" label="Stats" onPress={() => router.push({ pathname: '/my-stats',         params: { userId: viewedUserId, displayName: nameOrHandle(profile?.display_name, profile?.username, viewedUserId, ''), viewedIsPro: profile?.is_pro ? '1' : '0', ...(navProTheme && { proTheme: navProTheme }) } })} colors={colors} />
+          </ProfileNavGrid>
         </>
       )}
 
@@ -1350,20 +1320,12 @@ export default function UserProfileScreen() {
 const s = StyleSheet.create({
   container: { flex: 1 },
   content:   { paddingBottom: 48 },
+  heroOverscroll: { position: 'absolute', left: 0, right: 0, top: -1000, height: 1001 },
   center:    { flex: 1, alignItems: 'center', justifyContent: 'center' },
 
-  // Cover
-  cover:    { width: '100%', aspectRatio: 16 / 9, overflow: 'hidden' },
-  coverImg: { width: '100%', height: '100%' },
-
   // Profile body
-  profileBody: {
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingBottom: 24,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  profileBodyNoCover: { paddingTop: 24 },
+  profileBody: { alignItems: 'center', paddingHorizontal: 20, paddingBottom: 22, borderBottomLeftRadius: 26, borderBottomRightRadius: 26 },
+  profileBodyNoCover: { paddingTop: 6 },
 
   // Avatar
   avatarWrap: {
@@ -1373,7 +1335,7 @@ const s = StyleSheet.create({
     overflow: 'hidden',
     marginTop: -(AVATAR_SIZE / 2),
     marginBottom: 12,
-    borderWidth: 2,
+    borderWidth: 4,
   },
   avatarWrapNoCover: { marginTop: 0 },
   avatarImg:     { width: '100%', height: '100%' },
@@ -1381,8 +1343,8 @@ const s = StyleSheet.create({
   avatarInitial: { fontSize: 28, fontWeight: '700' },
 
   // Text
-  name:     { fontSize: 20, fontWeight: '700', textAlign: 'center' },
-  username: { fontSize: 14, marginTop: 2, textAlign: 'center' },
+  name: { fontSize: 30, fontWeight: '800', letterSpacing: -1, textAlign: 'center', flexShrink: 1 },
+  username: { fontSize: 14, fontWeight: '700', textAlign: 'center' },
   bio:      { fontSize: 14, lineHeight: 20, textAlign: 'center', marginTop: 10, maxWidth: 320 },
 
   // Social counts
@@ -1392,9 +1354,9 @@ const s = StyleSheet.create({
     marginTop: 12,
     marginBottom: 4,
   },
-  socialCount: { fontSize: 13, fontWeight: '700' },
-  socialLabel: { fontSize: 13 },
-  socialDot:   { fontSize: 13 },
+  socialCount: { fontSize: 14, fontWeight: '800' },
+  socialLabel: { fontSize: 14, fontWeight: '600' },
+  socialDot: { fontSize: 14 },
 
   // Follow + Message button row
   actionRow: {
@@ -1426,30 +1388,20 @@ const s = StyleSheet.create({
   messageBtnText: { fontSize: 14, fontWeight: '700' },
 
   // Stats
-  statsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 14,
-    paddingVertical: 14,
-    paddingHorizontal: 8,
-    width: '100%',
-    marginTop: 4,
-  },
+  statsRow: { flexDirection: 'row', alignItems: 'center', width: '100%', marginTop: 8 },
   statBox:     { flex: 1, alignItems: 'center', gap: 3 },
-  statValue:   { fontSize: 20, fontWeight: '700' },
-  statLabel:   { fontSize: 11, fontWeight: '500', textTransform: 'uppercase', letterSpacing: 0.8 },
-  statDivider: { width: StyleSheet.hairlineWidth, height: 32 },
+  statValue: { fontSize: 30, fontWeight: '800', letterSpacing: -1 },
+  statLabel: { fontSize: 13, fontWeight: '700' },
 
   // Sections (Top 5)
-  section: { paddingHorizontal: 20, paddingVertical: 18 },
+  section: { paddingHorizontal: 20, paddingTop: 20 },
   sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 12,
   },
-  sectionTitle: { fontSize: 11, fontWeight: '700', letterSpacing: 1.5, textTransform: 'uppercase' },
-  rule:         { height: StyleSheet.hairlineWidth, marginHorizontal: 20 },
+  sectionTitle: { fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
 
   // Fav slots (layout only — colors applied inline)
   favRow: { flexDirection: 'row', gap: FAV_GAP },
@@ -1475,27 +1427,6 @@ const s = StyleSheet.create({
     alignItems: 'center',
   },
   favInitial: { fontSize: 16, fontWeight: '700' },
-
-  // Nav rows
-  navGroup: {
-    marginTop: 24,
-    marginHorizontal: 20,
-    borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
-  },
-  navRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    gap: 14,
-  },
-  navIconWrap:  { width: 28, alignItems: 'center' },
-  navRowText:   { flex: 1, gap: 2 },
-  navLabel:     { fontSize: 16, fontWeight: '600' },
-  navSub:       { fontSize: 13 },
-  navSeparator: { height: StyleSheet.hairlineWidth, marginLeft: 58 },
 
   // Private account wall
   privateWall: {

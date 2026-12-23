@@ -114,42 +114,41 @@ export function ReviewTrackRatings({ userId, album, isDark, colors, onUsernamePr
   const others   = favorite ? songs.filter(s => s !== favorite) : songs;
   const favNum   = favorite ? positions?.get(favorite.songId)?.number : undefined;
 
-  const border   = colors.border ?? (isDark ? '#2a1e14' : '#ececec');
   // Pro theme accent (every theme accent is #RRGGBB, so alpha can be appended).
   const accent   = colors.tint ?? ACCENT;
   const shown    = expanded ? others : others.slice(0, PREVIEW_COUNT);
 
   return (
-    <View style={[s.wrap, { borderTopColor: border }]}>
+    <View style={s.wrap}>
       {favorite && (
         <Pressable
           onPress={() => setOpenSong(favorite)}
-          style={({ pressed }) => [s.favCard, { backgroundColor: `${accent}14`, borderColor: `${accent}33`, opacity: pressed ? 0.7 : 1 }]}>
+          style={({ pressed }) => [s.favCard, { backgroundColor: `${accent}14`, opacity: pressed ? 0.7 : 1 }]}>
           <View style={s.favHead}>
             <View style={[s.favIcon, { backgroundColor: `${accent}26` }]}>
               <Ionicons name="trophy" size={14} color={accent} />
             </View>
             <View style={{ flex: 1, gap: 1 }}>
               <Text style={[s.favLabel, { color: accent }]}>
-                FAVOURITE TRACK{favNum ? <Text style={{ color: colors.subtext }}>{`  ·  TRACK ${favNum}`}</Text> : null}
+                Favourite track{favNum ? <Text style={{ color: colors.subtext }}>{`  ·  Track ${favNum}`}</Text> : null}
               </Text>
               <Text style={[s.favTitle, { color: colors.text }]} numberOfLines={1}>{favorite.title}</Text>
             </View>
             {favorite.rating > 0 && <CompactRating value={favorite.rating} color={accent} size={13} />}
           </View>
           {!!favorite.review && (
-            <Text style={[s.favReview, { color: colors.subtext }]} numberOfLines={3}>"{favorite.review}"</Text>
+            <Text style={[s.favReview, { color: colors.subtext }]} numberOfLines={3}>{favorite.review}</Text>
           )}
         </Pressable>
       )}
       {others.length > 0 && (
-        <Text style={[s.label, { color: colors.subtext, marginTop: favorite ? 14 : 0 }]}>TRACK RATINGS</Text>
+        <Text style={[s.label, { color: colors.text, marginTop: favorite ? 14 : 0 }]}>Track ratings</Text>
       )}
       {shown.map(song => (
         <Pressable
           key={song.songId}
           onPress={() => setOpenSong(song)}
-          style={({ pressed }) => [s.row, { borderBottomColor: border, opacity: pressed ? 0.6 : 1 }]}>
+          style={({ pressed }) => [s.row, { opacity: pressed ? 0.6 : 1 }]}>
           <View style={s.head}>
             <Text style={[s.num, { color: colors.subtext }]}>{positions?.get(song.songId)?.number ?? '·'}</Text>
             <Text style={[s.title, { color: colors.text }]} numberOfLines={1}>
@@ -162,7 +161,7 @@ export function ReviewTrackRatings({ userId, album, isDark, colors, onUsernamePr
             )}
           </View>
           {!!song.review && (
-            <Text style={[s.review, { color: colors.subtext }]} numberOfLines={2}>"{song.review}"</Text>
+            <Text style={[s.review, { color: colors.subtext }]} numberOfLines={2}>{song.review}</Text>
           )}
         </Pressable>
       ))}
@@ -202,20 +201,20 @@ export function ReviewTrackRatings({ userId, album, isDark, colors, onUsernamePr
 }
 
 const s = StyleSheet.create({
-  wrap: { marginTop: 18, marginBottom: 14, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth },
-  label: { fontSize: 11, fontWeight: '700', letterSpacing: 0.8, marginBottom: 4 },
-  row: { paddingVertical: 9, borderBottomWidth: StyleSheet.hairlineWidth, gap: 4 },
-  favCard: { padding: 10, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, gap: 6 },
+  wrap: { marginTop: 18, marginBottom: 14, paddingTop: 14 },
+  label: { fontSize: 17, fontWeight: '800', letterSpacing: -0.4, marginBottom: 6 },
+  row: { paddingVertical: 9, gap: 4 },
+  favCard: { padding: 12, borderRadius: 16, gap: 6 },
   favHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  favReview: { fontSize: 13, lineHeight: 18, fontStyle: 'italic', marginLeft: 40 },
+  favReview: { fontSize: 13, lineHeight: 18, marginLeft: 40 },
   favIcon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  favLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 0.8 },
+  favLabel: { fontSize: 12, fontWeight: '700' },
   favTitle: { fontSize: 14, fontWeight: '600' },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   num: { width: 18, fontSize: 12, textAlign: 'right' },
   title: { flex: 1, fontSize: 14, fontWeight: '500' },
   listened: { fontSize: 11 },
-  review: { fontSize: 13, lineHeight: 18, fontStyle: 'italic', marginLeft: 26 },
+  review: { fontSize: 13, lineHeight: 18, marginLeft: 26 },
   more: { alignSelf: 'flex-start', paddingTop: 10 },
   moreText: { fontSize: 13, fontWeight: '600' },
 });

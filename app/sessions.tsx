@@ -22,10 +22,13 @@ import { reportContent } from '@/lib/reports';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors, { VOLUME_EMPTY_DARK, VOLUME_EMPTY_LIGHT } from '@/constants/Colors';
 import VolumeBars from '@/components/VolumeBars';
+import { accentHero } from '@/lib/coverColor';
 import { AlbumReviewModal } from '@/components/AlbumReviewModal';
 import { EditListenDateModal } from '@/components/EditListenDateModal';
 
-const DAY_LABELS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+const DAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+const SIDE = 20;      // page padding
+const DAY_GAP = 6;
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December',
@@ -42,39 +45,18 @@ function dateKey(year: number, month: number, day: number): string {
   return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
-// Rating badge
-function RatingPip({ rating }: { rating: number }) {
-  const colorScheme = useColorScheme();
-  const colors      = Colors[colorScheme ?? 'light'];
-  if (!rating) return null;
-  return (
-    <View style={[rb.wrap, { backgroundColor: colors.surface, borderColor: '#D4A017' }]}>
-      <Text style={rb.text}>{rating}</Text>
-    </View>
-  );
-}
-const rb = StyleSheet.create({
-  wrap: {
-    borderWidth: 1,
-    borderRadius: 5,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    alignSelf: 'flex-start',
-  },
-  text: { color: '#D4A017', fontSize: 11, fontWeight: '700' },
-});
-
 const COVER_COLORS = ['#2d5a27','#7a4a2e','#1a3018','#d4a017','#7a3a1a','#8b1a1a','#1a5a5a','#4a2818'];
 
 // ─── Volume badge ─────────────────────────────────────────────────────────────
+
+const BARS = [3, 4, 5, 6, 7, 9, 10, 11, 13, 14];
 
 function VolumeBadge({ rating, isDark, tint = '#D4A017' }: { rating: number; isDark?: boolean; tint?: string }) {
   const inactive = isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-      <FontAwesome name="volume-up" size={9} color={tint} />
-      <VolumeBars rating={rating} activeColor={tint} inactiveColor={inactive} />
-      <Text style={{ color: tint, fontSize: 10, fontWeight: '700' }}>{rating}</Text>
+      <VolumeBars rating={rating} activeColor={tint} inactiveColor={inactive} heights={BARS} barWidth={3} />
+      <Text style={{ color: tint, fontSize: 14, fontWeight: '800', minWidth: 17, textAlign: 'right' }}>{rating}</Text>
     </View>
   );
 }
@@ -333,9 +315,17 @@ export default function SessionsScreen() {
   for (let d = 1; d <= daysInMonth; d++) cells.push(d);
   while (cells.length % 7 !== 0) cells.push(null);
 
-  const cellSize = Math.floor((width - 40) / 7); // 20px padding each side
+  const cellSize = Math.floor((width - SIDE * 2 - DAY_GAP * 6) / 7);
+  const todayKey = dateKey(now.getFullYear(), now.getMonth(), now.getDate());
 
-  const selectedAlbums = selectedKey ? (albumsByDate.get(selectedKey) ?? []) : [];
+  // The month, or just the day that's been picked in the calendar.
+  const listed = selectedKey ? (albumsByDate.get(selectedKey) ?? []) : monthlyAlbums;
+
+  // One album that day opens it; several narrow the list below to that day.
+  function handleDayPress(key: string, albums: LoggedAlbum[]) {
+    if (albums.length === 1) { setSelectedKey(null); handleAlbumPress(albums[0]); }
+    else setSelectedKey(selectedKey === key ? null : key);
+  }
 
   return (
     <>
@@ -356,168 +346,128 @@ export default function SessionsScreen() {
       contentContainerStyle={s.content}
       showsVerticalScrollIndicator={false}>
 
-      {/* ── Month navigator ───────────────────────────────────────────────────── */}
+      {/* ── Month ────────────────────────────────────────────────────────────── */}
       <View style={s.monthNav}>
-        <Pressable onPress={prevMonth} style={s.navBtn} hitSlop={12}>
-          <FontAwesome name="chevron-left" size={15} color={colors.text} />
+        <View style={{ flex: 1 }}>
+          <Text style={[s.monthTitle, { color: colors.text }]}>{MONTH_NAMES[viewMonth]} {viewYear}</Text>
+          <Text style={[s.monthCount, { color: colors.subtext }]}>
+            {monthlyCount} {monthlyCount === 1 ? 'album' : 'albums'} · {yearlyCount} in {viewYear}
+          </Text>
+        </View>
+        <Pressable onPress={prevMonth} hitSlop={6} accessibilityRole="button" accessibilityLabel="Previous month"
+          style={({ pressed }) => [s.navBtn, { backgroundColor: colors.card, opacity: pressed ? 0.6 : 1 }]}>
+          <FontAwesome name="chevron-left" size={13} color={colors.text} />
         </Pressable>
-        <Text style={[s.monthTitle, { color: colors.text }]}>{MONTH_NAMES[viewMonth]} {viewYear}</Text>
-        <Pressable onPress={nextMonth} style={s.navBtn} hitSlop={12}>
-          <FontAwesome name="chevron-right" size={15} color={colors.text} />
+        <Pressable onPress={nextMonth} hitSlop={6} accessibilityRole="button" accessibilityLabel="Next month"
+          style={({ pressed }) => [s.navBtn, { backgroundColor: colors.card, opacity: pressed ? 0.6 : 1 }]}>
+          <FontAwesome name="chevron-right" size={13} color={colors.text} />
         </Pressable>
       </View>
 
       {dateEditMode && (
-        <View style={{ marginHorizontal: 20, marginBottom: 12 }}>
-          <Text style={{ fontSize: 12, color: colors.subtext }}>
-            Tap an album below to change the date it was logged.
-          </Text>
-        </View>
+        <Text style={[s.editHint, { color: colors.subtext }]}>
+          Tap an album to change the date it was logged.
+        </Text>
       )}
 
-      {/* ── Day-of-week header ────────────────────────────────────────────────── */}
+      {/* ── Calendar ─────────────────────────────────────────────────────────── */}
       <View style={s.weekRow}>
-        {DAY_LABELS.map(d => (
-          <Text key={d} style={[s.weekLabel, { width: cellSize, color: colors.subtext }]}>{d}</Text>
+        {DAY_LABELS.map((d, i) => (
+          <Text key={i} style={[s.weekLabel, { width: cellSize, color: colors.subtext }]}>{d}</Text>
         ))}
       </View>
 
-      {/* ── Calendar grid ────────────────────────────────────────────────────── */}
       <View style={s.calGrid}>
         {cells.map((day, idx) => {
-          if (!day) {
-            return <View key={`e-${idx}`} style={{ width: cellSize, height: cellSize + 10 }} />;
-          }
+          const box = { width: cellSize, height: cellSize };
+          if (!day) return <View key={`e-${idx}`} style={box} />;
           const k = dateKey(viewYear, viewMonth, day);
-          const hasAlbums = albumsByDate.has(k);
-          const isSelected = selectedKey === k;
-          const isToday =
-            day === now.getDate() &&
-            viewMonth === now.getMonth() &&
-            viewYear === now.getFullYear();
+          const albums = albumsByDate.get(k) ?? [];
+          const isToday = k === todayKey;
 
+          if (!albums.length) {
+            return (
+              <View key={k} style={[s.dayCell, box, isToday && { backgroundColor: colors.card }]}>
+                <Text style={[s.dayNum, { color: isToday ? colors.tint : colors.text }, k > todayKey && { color: colors.textMuted, opacity: 0.6 }]}>{day}</Text>
+              </View>
+            );
+          }
+
+          const top = albums[0];
           return (
             <Pressable
               key={k}
-              style={[
-                s.dayCell,
-                { width: cellSize, height: cellSize + 10 },
-                isSelected && { backgroundColor: colors.tint },
-                isToday && !isSelected && { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-              ]}
-              onPress={() => setSelectedKey(isSelected ? null : k)}>
-              <Text style={[
-                s.dayNum,
-                { color: colors.text },
-                isSelected && s.dayNumSelected,
-                isToday && !isSelected && { color: colors.tint },
-              ]}>
-                {day}
-              </Text>
-              {hasAlbums && (
-                <View style={[s.dot, isSelected ? s.dotSelected : { backgroundColor: colors.tint }]} />
+              onPress={() => handleDayPress(k, albums)}
+              accessibilityRole="button"
+              accessibilityLabel={`${MONTH_NAMES[viewMonth]} ${day}, ${albums.length === 1 ? top.title : `${albums.length} albums`}`}
+              style={({ pressed }) => [s.dayCell, box, { opacity: pressed ? 0.7 : selectedKey && selectedKey !== k ? 0.35 : 1 }]}>
+              {top.artworkUrl ? (
+                <ExpoImage source={{ uri: top.artworkUrl }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
+              ) : (
+                <View style={[StyleSheet.absoluteFill, { backgroundColor: top.coverColor ?? colors.border }]} />
+              )}
+              <View style={[s.dayTag, { backgroundColor: colors.background }]}>
+                <Text style={[s.dayTagText, { color: isToday ? colors.tint : colors.text }]}>{day}</Text>
+              </View>
+              {albums.length > 1 && (
+                <View style={[s.moreTag, { backgroundColor: colors.tint }]}>
+                  <Text style={[s.moreTagText, { color: accentHero(colors).text }]}>{albums.length}</Text>
+                </View>
               )}
             </Pressable>
           );
         })}
       </View>
 
-      {/* ── This Month ───────────────────────────────────────────────────────── */}
-      <View style={s.monthSection}>
-        <Text style={[s.monthSectionTitle, { color: colors.text }]}>
-          {MONTH_NAMES[viewMonth]} {viewYear}
+      {/* ── The month as a list, newest first ────────────────────────────────── */}
+      <View style={s.listHeader}>
+        <Text style={[s.listTitle, { color: colors.text }]}>
+          {selectedKey
+            ? `${MONTH_NAMES[viewMonth]} ${parseInt(selectedKey.split('-')[2], 10)}`
+            : viewYear === now.getFullYear() && viewMonth === now.getMonth() ? 'This month' : MONTH_NAMES[viewMonth]}
         </Text>
-        {monthlyAlbums.length === 0 ? (
-          <Text style={[s.noMonthAlbums, { color: colors.subtext }]}>No albums logged this month.</Text>
-        ) : (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={s.monthRow}>
-            {monthlyAlbums.map(album => (
-              <Pressable
-                key={`${album.id}_${album.dateLogged}`}
-                style={({ pressed }) => [s.monthCard, { opacity: pressed ? 0.7 : 1 }]}
-                onPress={() => handleAlbumPress(album)}>
-                {album.artworkUrl ? (
-                  <ExpoImage source={{ uri: album.artworkUrl }} style={s.monthArt}
-            contentFit="cover" cachePolicy="disk"
-          />
-                ) : (
-                  <View style={[s.monthArt, { backgroundColor: album.coverColor ?? colors.border, justifyContent: 'center', alignItems: 'center' }]}>
-                    <Text style={s.monthArtInitial}>{album.title.charAt(0)}</Text>
-                  </View>
-                )}
-                <Text style={[s.monthCardTitle, { color: colors.text }]} numberOfLines={1}>{album.title}</Text>
-                <Text style={[s.monthCardArtist, { color: colors.subtext }]} numberOfLines={1}>{album.artist}</Text>
-                {((album.lastRating ?? album.rating) > 0 || !!(album.lastReview ?? album.review) || album.isRelistened) && (
-                  <View style={{ marginTop: 3, flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                    {(album.lastRating ?? album.rating) > 0 && <VolumeBadge rating={album.lastRating ?? album.rating} isDark={colors.isDark} tint={colors.tint} />}
-                    {!!(album.lastReview ?? album.review) && <FontAwesome name="quote-left" size={8} color={colors.tint} />}
-                    {album.isRelistened && <FontAwesome name="repeat" size={8} color={colors.tint} />}
-                  </View>
-                )}
-              </Pressable>
-            ))}
-          </ScrollView>
+        {selectedKey && (
+          <Pressable onPress={() => setSelectedKey(null)} hitSlop={10}>
+            <Text style={[s.showAll, { color: colors.tint }]}>Show all</Text>
+          </Pressable>
         )}
       </View>
-
-      {/* ── Selected date albums ─────────────────────────────────────────────── */}
-      {selectedKey && (
-        <View style={[s.dayDetail, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <Text style={[s.dayDetailTitle, { color: colors.text }]}>
-            {MONTH_NAMES[viewMonth]} {parseInt(selectedKey.split('-')[2], 10)}, {viewYear}
-          </Text>
-          <Text style={[s.dayAlbumCount, { color: colors.subtext }]}>
-            {selectedAlbums.length === 1 ? '1 album' : `${selectedAlbums.length} albums`}
-          </Text>
-          {selectedAlbums.length === 0 ? (
-            <Text style={[s.noAlbums, { color: colors.subtext }]}>No albums logged this day.</Text>
-          ) : (
-            selectedAlbums.map(album => (
-              <Pressable
-                key={`${album.id}_${album.dateLogged}`}
-                style={({ pressed }) => [s.albumRow, { borderTopColor: colors.border, opacity: pressed ? 0.7 : 1 }]}
-                onPress={() => handleAlbumPress(album)}>
-                {album.artworkUrl ? (
-                  <ExpoImage source={{ uri: album.artworkUrl }} style={s.albumArt}
-            contentFit="cover" cachePolicy="disk"
-          />
-                ) : (
-                  <View style={[s.albumArt, { backgroundColor: album.coverColor, justifyContent: 'center', alignItems: 'center' }]}>
-                    <Text style={s.albumInitial}>{album.title.charAt(0)}</Text>
-                  </View>
-                )}
-                <View style={s.albumInfo}>
-                  <Text style={[s.albumTitle, { color: colors.text }]} numberOfLines={1}>{album.title}</Text>
-                  <Text style={[s.albumArtist, { color: colors.subtext }]} numberOfLines={1}>{album.artist}</Text>
+      {listed.length === 0 ? (
+        <Text style={[s.noAlbums, { color: colors.subtext }]}>{selectedKey ? 'No albums logged this day.' : 'No albums logged this month.'}</Text>
+      ) : listed.map((album, i) => {
+        const day = parseLogged(album.dateLogged)?.getDate();
+        const sameDay = i > 0 && parseLogged(listed[i - 1].dateLogged)?.getDate() === day;
+        const rating = album.lastRating ?? album.rating;
+        const hasReview = !!(album.lastReview ?? album.review);
+        return (
+          <Pressable
+            key={`${album.id}_${album.dateLogged}`}
+            style={({ pressed }) => [s.albumRow, { opacity: pressed ? 0.7 : 1 }]}
+            onPress={() => handleAlbumPress(album)}>
+            <Text style={[s.rowDay, { color: colors.text }]}>{sameDay ? '' : day}</Text>
+            {album.artworkUrl ? (
+              <ExpoImage source={{ uri: album.artworkUrl }} style={s.albumArt} contentFit="cover" cachePolicy="disk" />
+            ) : (
+              <View style={[s.albumArt, { backgroundColor: album.coverColor ?? colors.border, justifyContent: 'center', alignItems: 'center' }]}>
+                <Text style={s.albumInitial}>{album.title.charAt(0)}</Text>
+              </View>
+            )}
+            <View style={s.albumInfo}>
+              <Text style={[s.albumTitle, { color: colors.text }]} numberOfLines={1}>{album.title}</Text>
+              <Text style={[s.albumArtist, { color: colors.subtext }]} numberOfLines={1}>{album.artist}</Text>
+            </View>
+            <View style={{ alignItems: 'flex-end', gap: 4 }}>
+              {rating > 0 && <VolumeBadge rating={rating} isDark={colors.isDark} tint={colors.tint} />}
+              {(hasReview || album.isRelistened) && (
+                <View style={{ flexDirection: 'row', gap: 6 }}>
+                  {hasReview && <FontAwesome name="quote-left" size={11} color={colors.tint} />}
+                  {album.isRelistened && <FontAwesome name="repeat" size={11} color={colors.tint} />}
                 </View>
-                <View style={{ alignItems: 'flex-end', gap: 4 }}>
-                  {(album.lastRating ?? album.rating) > 0 && <VolumeBadge rating={album.lastRating ?? album.rating} isDark={colors.isDark} tint={colors.tint} />}
-                  <View style={{ flexDirection: 'row', gap: 5 }}>
-                    {!!(album.lastReview ?? album.review) && <FontAwesome name="quote-left" size={10} color={colors.tint} />}
-                    {album.isRelistened && <FontAwesome name="repeat" size={10} color={colors.tint} />}
-                  </View>
-                </View>
-              </Pressable>
-            ))
-          )}
-        </View>
-      )}
-
-      {/* ── Monthly + yearly stats ────────────────────────────────────────────── */}
-      <View style={[s.statsRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <View style={s.statBox}>
-          <Text style={[s.statValue, { color: colors.text }]}>{monthlyCount}</Text>
-          <Text style={[s.statLabel, { color: colors.subtext }]}>{MONTH_NAMES[viewMonth].slice(0, 3)}</Text>
-        </View>
-        <View style={[s.statDivider, { backgroundColor: colors.border }]} />
-        <View style={s.statBox}>
-          <Text style={[s.statValue, { color: colors.text }]}>{yearlyCount}</Text>
-          <Text style={[s.statLabel, { color: colors.subtext }]}>{viewYear}</Text>
-        </View>
-      </View>
+              )}
+            </View>
+          </Pressable>
+        );
+      })}
 
     </ScrollView>
 
@@ -572,122 +522,31 @@ const s = StyleSheet.create({
   container: { flex: 1 },
   content:   { paddingBottom: 48 },
 
-  // Month nav
-  monthNav: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingTop: 24,
-    paddingBottom: 16,
-  },
-  navBtn:     { padding: 4 },
-  monthTitle: { fontSize: 18, fontWeight: '700', letterSpacing: -0.3 },
+  monthNav:   { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: SIDE, paddingTop: 12, paddingBottom: 14 },
+  monthTitle: { fontSize: 22, fontWeight: '800', letterSpacing: -0.6 },
+  monthCount: { fontSize: 13, fontWeight: '600', marginTop: 2 },
+  navBtn:     { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  editHint:   { fontSize: 13, paddingHorizontal: SIDE, marginBottom: 12 },
 
-  // Day labels
-  weekRow: {
-    flexDirection: 'row',
-    paddingHorizontal: 20,
-    marginBottom: 4,
-  },
-  weekLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    textAlign: 'center',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
+  weekRow:   { flexDirection: 'row', gap: DAY_GAP, paddingHorizontal: SIDE, marginBottom: 6 },
+  weekLabel: { fontSize: 12, fontWeight: '700', textAlign: 'center' },
+  calGrid:   { flexDirection: 'row', flexWrap: 'wrap', gap: DAY_GAP, paddingHorizontal: SIDE },
+  dayCell:   { alignItems: 'center', justifyContent: 'center', borderRadius: 8, overflow: 'hidden' },
+  dayNum:    { fontSize: 15, fontWeight: '700' },
+  dayTag:    { position: 'absolute', left: 0, bottom: 0, minWidth: 19, paddingHorizontal: 4, height: 17, borderTopRightRadius: 7, alignItems: 'center', justifyContent: 'center' },
+  dayTagText: { fontSize: 11, fontWeight: '800' },
+  moreTag:   { position: 'absolute', right: 3, top: 3, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center' },
+  moreTagText: { fontSize: 10, fontWeight: '800' },
 
-  // Grid
-  calGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    paddingHorizontal: 20,
-    rowGap: 2,
-  },
-  dayCell: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 8,
-    gap: 3,
-  },
-  dayCellSelected: { backgroundColor: '#D4A017' },
-  dayNum:         { fontSize: 13, fontWeight: '500' },
-  dayNumSelected: { color: '#fff', fontWeight: '700' },
-  dot:         { width: 4, height: 4, borderRadius: 2, backgroundColor: '#D4A017' },
-  dotSelected: { backgroundColor: '#fff' },
-
-  // This Month section
-  monthSection: {
-    marginHorizontal: 20,
-    marginTop: 24,
-  },
-  monthSectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    marginBottom: 14,
-    letterSpacing: -0.2,
-  },
-  noMonthAlbums: { fontSize: 14 },
-  monthRow: { gap: 12, paddingBottom: 4 },
-  monthCard: { width: 100 },
-  monthArt: {
-    width: 100,
-    height: 100,
-    borderRadius: 8,
-    marginBottom: 6,
-  },
-  monthArtInitial: {
-    color: 'rgba(255,255,255,0.45)',
-    fontSize: 24,
-    fontWeight: '700',
-  },
-  monthCardTitle:  { fontSize: 12, fontWeight: '600' },
-  monthCardArtist: { fontSize: 11, marginTop: 1 },
-
-  // Day detail
-  dayDetail: {
-    marginHorizontal: 20,
-    marginTop: 20,
-    borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 16,
-  },
-  dayDetailTitle: { fontSize: 14, fontWeight: '700', marginBottom: 2 },
-  dayAlbumCount:  { fontSize: 12, marginBottom: 12 },
-  noAlbums:       { fontSize: 14 },
-  albumRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  albumArt:     { width: 44, height: 44, borderRadius: 6 },
-  albumInitial: { color: 'rgba(255,255,255,0.5)', fontSize: 16, fontWeight: '700' },
-  albumInfo:    { flex: 1, gap: 3 },
-  albumTitle:   { fontSize: 14, fontWeight: '600' },
-  albumArtist:  { fontSize: 12 },
-
-  // Stats
-  statsRow: {
-    flexDirection: 'row',
-    marginHorizontal: 20,
-    marginTop: 24,
-    borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingVertical: 18,
-  },
-  statBox: { flex: 1, alignItems: 'center', gap: 4 },
-  statValue: { fontSize: 26, fontWeight: '700' },
-  statLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-  },
-  statDivider: {
-    width: StyleSheet.hairlineWidth,
-    alignSelf: 'stretch',
-  },
+  listHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SIDE, marginTop: 24, marginBottom: 8 },
+  listTitle:  { fontSize: 18, fontWeight: '800', letterSpacing: -0.4 },
+  showAll:    { fontSize: 14, fontWeight: '700' },
+  noAlbums:   { fontSize: 14, paddingHorizontal: SIDE },
+  albumRow:   { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: SIDE, paddingVertical: 6 },
+  rowDay:     { width: 26, fontSize: 17, fontWeight: '800', textAlign: 'center' },
+  albumArt:     { width: 54, height: 54, borderRadius: 7 },
+  albumInitial: { color: 'rgba(255,255,255,0.5)', fontSize: 18, fontWeight: '700' },
+  albumInfo:    { flex: 1, gap: 2 },
+  albumTitle:   { fontSize: 15, fontWeight: '700' },
+  albumArtist:  { fontSize: 13 },
 });

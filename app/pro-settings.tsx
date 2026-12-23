@@ -45,7 +45,7 @@ export default function ProSettingsScreen() {
     <ScrollView style={[s.container, { backgroundColor: colors.background }]} contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
 
       {/* Badge info */}
-      <View style={[s.infoCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      <View style={[s.infoCard, { backgroundColor: colors.surface }]}>
         <View style={[s.infoIconWrap, { backgroundColor: colors.elevated, borderColor: accent }]}>
           <FontAwesome name="star" size={20} color={accent} />
         </View>
@@ -56,8 +56,8 @@ export default function ProSettingsScreen() {
       </View>
 
       {/* What's included */}
-      <Text style={[s.sectionLabel, { color: colors.subtext }]}>WHAT'S INCLUDED</Text>
-      <View style={[s.featureList, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      <Text style={[s.sectionLabel, { color: colors.text }]}>What's included</Text>
+      <View style={[s.featureList, { backgroundColor: colors.surface }]}>
         <View style={s.featureRow}>
           <FontAwesome name="bar-chart" size={16} color={accent} style={s.featureIcon} />
           <Text style={[s.featureLabel, { color: colors.text }]}>My Stats</Text>
@@ -97,7 +97,7 @@ const s = StyleSheet.create({
   infoCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 14,
+    borderRadius: 18,
     padding: 16,
     gap: 14,
     borderWidth: 1,
@@ -116,14 +116,12 @@ const s = StyleSheet.create({
   infoSub:   { fontSize: 13, lineHeight: 18 },
 
   sectionLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1,
-    marginBottom: 12,
+    fontSize: 17, fontWeight: '800', letterSpacing: -0.4,
+    marginBottom: 10, marginLeft: 4,
   },
 
   featureList: {
-    borderRadius: 14,
+    borderRadius: 18,
     borderWidth: 1,
     paddingVertical: 6,
     marginBottom: 28,

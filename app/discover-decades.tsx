@@ -60,7 +60,7 @@ function AlbumCard({
             contentFit="cover" cachePolicy="disk"
           />
       ) : (
-        <View style={[s.cardImage, { backgroundColor: isDark ? '#2a1e14' : '#e0e0e0' }]} />
+        <View style={[s.cardImage, { backgroundColor: isDark ? '#2a1e14' : '#E6DDCF' }]} />
       )}
       <Text style={[s.cardTitle, { color: isDark ? '#f5e6c8' : '#1c1410' }]} numberOfLines={1}>
         {album.title}
@@ -176,7 +176,7 @@ const s = StyleSheet.create({
   section: { paddingTop: 24, paddingBottom: 8 },
   sectionLabel: {
     fontSize: 18,
-    fontWeight: '700',
+    fontWeight: '800',
     letterSpacing: -0.3,
     paddingHorizontal: 16,
     marginBottom: 12,
@@ -193,9 +193,9 @@ const s = StyleSheet.create({
   cardImage: {
     width: CARD_SIZE,
     height: CARD_SIZE,
-    borderRadius: 6,
+    borderRadius: 10,
     marginBottom: 6,
   },
-  cardTitle: { fontSize: 12, fontWeight: '600' },
-  cardArtist: { fontSize: 11 },
+  cardTitle: { fontSize: 13, fontWeight: '700' },
+  cardArtist: { fontSize: 12 },
 });

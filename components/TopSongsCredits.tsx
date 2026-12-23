@@ -5,7 +5,7 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 
 type CreditSong = { title: string; artist: string; artworkUrl?: string } | null | undefined;
 
-const THUMB = 24;
+const THUMB = 38;
 
 // Catalog noise that only lengthens a title: "(Original)", "(Remastered 2011)",
 // "- 2009 Remaster", "- Single Version"… Featured artists, remixes and live tags are kept.
@@ -28,7 +28,7 @@ export default function TopSongsCredits({
   onAddPress,
 }: {
   songs: CreditSong[];
-  colors: { text: string; textMuted: string; border: string; tint: string; card?: string; surface?: string };
+  colors: { text: string; textMuted: string; subtext?: string; border: string; tint: string; card?: string; surface?: string };
   onSongPress?: (index: number) => void;
   // Own profile only: with no songs picked, show an invite row instead of nothing.
   onAddPress?: () => void;
@@ -51,24 +51,20 @@ export default function TopSongsCredits({
 
   return (
     <View>
-      {filled.map(({ song, i }, n) => (
+      {filled.map(({ song, i }) => (
         <Pressable
           key={i}
           onPress={onSongPress ? () => onSongPress(i) : undefined}
-          style={({ pressed }) => [
-            s.row,
-            n > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-            pressed && { opacity: 0.6 },
-          ]}>
+          style={({ pressed }) => [s.row, pressed && { opacity: 0.6 }]}>
           {song.artworkUrl ? (
             <ExpoImage source={{ uri: song.artworkUrl }} style={s.thumb} contentFit="cover" cachePolicy="disk" />
           ) : (
             <View style={[s.thumb, { backgroundColor: colors.card ?? colors.surface ?? colors.border }]} />
           )}
-          <Text style={s.line}>
-            <Text style={{ color: colors.text }}>{cleanSongTitle(song.title)}</Text>
-            {!!song.artist && <Text style={{ color: colors.textMuted }}>{' – '}{song.artist}</Text>}
-          </Text>
+          <View style={{ flex: 1 }}>
+            <Text style={[s.title, { color: colors.text }]}>{cleanSongTitle(song.title)}</Text>
+            {!!song.artist && <Text style={[s.artist, { color: colors.subtext ?? colors.textMuted }]}>{song.artist}</Text>}
+          </View>
         </Pressable>
       ))}
     </View>
@@ -76,8 +72,10 @@ export default function TopSongsCredits({
 }
 
 const s = StyleSheet.create({
-  row:   { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36, paddingVertical: 6 },
-  thumb: { width: THUMB, height: THUMB, borderRadius: 2 },
+  row:   { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 50, paddingVertical: 5 },
+  thumb: { width: THUMB, height: THUMB, borderRadius: 5 },
   addThumb: { borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 15, fontWeight: '700', lineHeight: 19 },
+  artist: { fontSize: 13, lineHeight: 17, marginTop: 1 },
   line:  { flex: 1, fontSize: 13, lineHeight: 18 },
 });

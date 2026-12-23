@@ -5,6 +5,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { effectiveRating } from '@/lib/effectiveRating';
 import { useRouter, Stack, useLocalSearchParams } from 'expo-router';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { textOn } from '@/lib/coverColor';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors, { VOLUME_EMPTY_DARK, VOLUME_EMPTY_LIGHT } from '@/constants/Colors';
 import VolumeBars from '@/components/VolumeBars';
@@ -170,7 +171,7 @@ function AlbumListModal({
     <Modal visible={title !== null} transparent animationType="slide" onRequestClose={onClose}>
       <View style={rm.overlay}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View style={[rm.sheet, { backgroundColor: bg, borderTopColor: border, paddingBottom: Math.max(insets.bottom + 16, 32) }]}>
+        <View style={[rm.sheet, { backgroundColor: bg, paddingBottom: Math.max(insets.bottom + 16, 32) }]}>
           <View style={[rm.handle, { backgroundColor: border }]} />
           <View style={rm.header}>
             <Pressable onPress={onTitlePress} disabled={!onTitlePress} style={{ flex: 1, marginRight: 12 }}>
@@ -227,7 +228,7 @@ function AlbumListModal({
 
 const rm = StyleSheet.create({
   overlay:    { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.6)' },
-  sheet:      { borderTopLeftRadius: 20, borderTopRightRadius: 20, borderTopWidth: StyleSheet.hairlineWidth, maxHeight: '85%' },
+  sheet:      { borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '85%' },
   handle:     { width: 36, height: 4, borderRadius: 2, alignSelf: 'center', marginTop: 10, marginBottom: 4 },
   header:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 14 },
   title:      { fontSize: 18, fontWeight: '700' },
@@ -287,7 +288,7 @@ function RankedListModal({ title, items, showImages, unranked, searchPlaceholder
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={rm.overlay}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
         {/* A fixed height when searchable, so the sheet doesn't jump as matches narrow. */}
-        <View style={[rm.sheet, searchPlaceholder ? { height: '85%' } : null, { backgroundColor: bg, borderTopColor: border, paddingBottom: bottomPad }]}>
+        <View style={[rm.sheet, searchPlaceholder ? { height: '85%' } : null, { backgroundColor: bg, paddingBottom: bottomPad }]}>
           <View style={[rm.handle, { backgroundColor: border }]} />
           <View style={rm.header}>
             <Text style={[rm.title, { color: txt, flex: 1, marginRight: 12 }]}>{title}</Text>
@@ -296,7 +297,7 @@ function RankedListModal({ title, items, showImages, unranked, searchPlaceholder
             </Pressable>
           </View>
           {searchPlaceholder ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginHorizontal: 16, marginBottom: 8, backgroundColor: surface, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, borderColor: border, paddingHorizontal: 12 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginHorizontal: 16, marginBottom: 8, backgroundColor: surface, borderRadius: 18, paddingHorizontal: 12 }}>
               <FontAwesome name="search" size={14} color={sub} />
               <TextInput
                 style={{ flex: 1, paddingHorizontal: 10, paddingVertical: 10, color: txt, fontSize: 15 }}
@@ -322,7 +323,6 @@ function RankedListModal({ title, items, showImages, unranked, searchPlaceholder
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
             contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 8 }}
-            ItemSeparatorComponent={() => <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: border }} />}
             ListEmptyComponent={needle ? (
               <Text style={{ color: sub, fontSize: 14, textAlign: 'center', paddingVertical: 24 }}>No artists match “{query.trim()}”</Text>
             ) : null}
@@ -409,7 +409,7 @@ function ArtistListModal({
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={rm.overlay}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View style={[rm.sheet, { backgroundColor: bg, borderTopColor: border, paddingBottom: Math.max(insets.bottom + 16, 32) }]}>
+        <View style={[rm.sheet, { backgroundColor: bg, paddingBottom: Math.max(insets.bottom + 16, 32) }]}>
           <View style={[rm.handle, { backgroundColor: border }]} />
           <View style={rm.header}>
             <Text style={[rm.title, { color: txt, flex: 1 }]}>Unique Artists</Text>
@@ -428,7 +428,7 @@ function ArtistListModal({
                 onPress={() => { onClose(); setTimeout(() => onArtistPress(name, artistAlbums), 300); }}
                 style={({ pressed }) => [{
                   flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-                  paddingVertical: 13, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: border,
+                  paddingVertical: 13,
                   opacity: pressed ? 0.6 : 1,
                 }]}>
                 <Text style={{ color: txt, fontSize: 15, fontWeight: '600', flex: 1 }} numberOfLines={1}>{name}</Text>
@@ -459,11 +459,11 @@ function ReviewLink({
   return (
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => [rl2.card, { backgroundColor: bg, borderColor: tint, opacity: pressed ? 0.7 : 1 }]}>
+      style={({ pressed }) => [rl2.card, { backgroundColor: bg, opacity: pressed ? 0.7 : 1 }]}>
       <View style={[StyleSheet.absoluteFill, { backgroundColor: tint, opacity: 0.1 }]} />
       <View style={rl2.top}>
         <View style={[rl2.icon, { backgroundColor: tint }]}>
-          <FontAwesome name={icon} size={15} color="#FFFFFF" />
+          <FontAwesome name={icon} size={15} color={textOn(tint)} />
         </View>
         <FontAwesome name="arrow-right" size={14} color={tint} />
       </View>
@@ -474,7 +474,7 @@ function ReviewLink({
 }
 
 const rl2 = StyleSheet.create({
-  card:  { flex: 1, borderRadius: 14, borderWidth: 1, padding: 14, gap: 4, overflow: 'hidden' },
+  card:  { flex: 1, borderRadius: 18, padding: 14, gap: 4, overflow: 'hidden' },
   top:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
   icon:  { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 17, fontWeight: '800', letterSpacing: -0.3 },
@@ -1381,10 +1381,6 @@ export default function MyStatsScreen() {
         style={({ pressed }) => ({
           flexDirection: 'row', alignItems: 'center', gap: 12,
           paddingHorizontal: 18, paddingVertical: 12, opacity: pressed ? 0.7 : 1,
-          borderTopWidth: i === 0 ? StyleSheet.hairlineWidth : 0,
-          borderTopColor: colors.border,
-          borderBottomWidth: StyleSheet.hairlineWidth,
-          borderBottomColor: colors.border,
         })}>
         {person.avatarUrl
           ? <ExpoImage source={{ uri: person.avatarUrl }} style={{ width: 40, height: 40, borderRadius: 20 }} contentFit="cover" />
@@ -1760,7 +1756,7 @@ export default function MyStatsScreen() {
                   {lockedSections.map(sec => (
                     <View
                       key={sec.label}
-                      style={{ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: c.card, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border, padding: 16 }}>
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: c.card, borderRadius: 14, padding: 16 }}>
                       <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(212,160,23,0.14)', alignItems: 'center', justifyContent: 'center' }}>
                         <FontAwesome name={sec.icon as any} size={15} color={ACCENT} />
                       </View>
@@ -1798,7 +1794,7 @@ export default function MyStatsScreen() {
           {/* Pinned until the card above scrolls into view */}
           <Animated.View
             pointerEvents={pinnedUnlockShown ? 'auto' : 'none'}
-            style={{ position: 'absolute', left: 0, right: 0, bottom: 0, opacity: pinnedUnlockOpacity, paddingHorizontal: 16, paddingTop: 12, paddingBottom: insets.bottom + 12, backgroundColor: c.background, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border }}>
+            style={{ position: 'absolute', left: 0, right: 0, bottom: 0, opacity: pinnedUnlockOpacity, paddingHorizontal: 16, paddingTop: 12, paddingBottom: insets.bottom + 12, backgroundColor: c.background }}>
             <Pressable
               onPress={() => showPaywall('my_stats_pinned')}
               style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>
@@ -1862,12 +1858,10 @@ export default function MyStatsScreen() {
               key={t}
               onPress={() => setMainTab(t)}
               style={{
-                flex: 1, paddingVertical: 9, borderRadius: 10, alignItems: 'center',
+                flex: 1, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center',
                 backgroundColor: mainTab === t ? colors.tint : colors.surface,
-                borderWidth: StyleSheet.hairlineWidth,
-                borderColor: mainTab === t ? colors.tint : colors.border,
               }}>
-              <Text style={{ fontSize: 13, fontWeight: '700', color: mainTab === t ? '#fff' : colors.subtext }}>
+              <Text style={{ fontSize: 13, fontWeight: '700', color: mainTab === t ? textOn(colors.tint) : colors.text }}>
                 {t === 'stats' ? 'My Stats' : 'Compare'}
               </Text>
             </Pressable>
@@ -1935,7 +1929,7 @@ export default function MyStatsScreen() {
                     const theirCount = friendAlbums.filter(a => a.artist.toLowerCase().trim() === artist).length;
                     const displayName = ownAlbums.find(a => a.artist.toLowerCase().trim() === artist)?.artist ?? artist;
                     return (
-                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 }}>
                         <Text style={{ color: colors.text, fontSize: 14, fontWeight: '600', flex: 1 }} numberOfLines={1}>{displayName}</Text>
                         <View style={{ flexDirection: 'row', gap: 12 }}>
                           <Text style={{ color: ACCENT, fontSize: 12, fontWeight: '700' }}>You: {myCount}</Text>
@@ -1949,7 +1943,7 @@ export default function MyStatsScreen() {
             </Modal>
 
             {/* Search bar — suggestions appear as you type */}
-            <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, paddingHorizontal: 12 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderRadius: 18, paddingHorizontal: 12 }}>
               <FontAwesome name="search" size={14} color={colors.subtext} />
               <TextInput
                 style={{ flex: 1, paddingHorizontal: 10, paddingVertical: 11, color: colors.text, fontSize: 15 }}
@@ -1973,7 +1967,7 @@ export default function MyStatsScreen() {
 
             {/* Live suggestions */}
             {!compareFriend && compareQuery.trim().length > 0 && compareResults.length > 0 && (
-              <View style={[s.card, { backgroundColor: colors.surface, borderColor: colors.border, padding: 0, overflow: 'hidden' }]}>
+              <View style={[s.card, { backgroundColor: colors.surface, padding: 0, overflow: 'hidden' }]}>
                 {compareResults.map((person, i) => renderComparePersonRow(person, i))}
               </View>
             )}
@@ -1983,15 +1977,15 @@ export default function MyStatsScreen() {
 
             {/* Following list — shown while the search box is empty */}
             {!compareFriend && compareQuery.trim().length === 0 && followingList.length > 0 && (
-              <View style={[s.card, { backgroundColor: colors.surface, borderColor: colors.border, padding: 0, overflow: 'hidden' }]}>
-                <Text style={[s.cardTitle, { color: colors.textMuted, paddingHorizontal: 18, paddingTop: 16, marginBottom: 0 }]}>PEOPLE YOU FOLLOW</Text>
+              <View style={[s.card, { backgroundColor: colors.surface, padding: 0, overflow: 'hidden' }]}>
+                <Text style={[s.cardTitle, { color: colors.text, paddingHorizontal: 18, paddingTop: 16, marginBottom: 0 }]}>People you follow</Text>
                 {followingList.map((person, i) => renderComparePersonRow(person, i))}
               </View>
             )}
 
             {/* Friend found but not Pro */}
             {compareFriend && !compareFriend.isPro && (
-              <View style={[s.card, { backgroundColor: colors.surface, borderColor: colors.border, alignItems: 'center', gap: 8 }]}>
+              <View style={[s.card, { backgroundColor: colors.surface, alignItems: 'center', gap: 8 }]}>
                 {compareFriend.avatarUrl
                   ? <ExpoImage source={{ uri: compareFriend.avatarUrl }} style={{ width: 56, height: 56, borderRadius: 28 }} contentFit="cover" />
                   : <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: CARD_BG, alignItems: 'center', justifyContent: 'center' }}><FontAwesome name="user" size={24} color={SUBTEXT} /></View>}
@@ -2137,9 +2131,9 @@ export default function MyStatsScreen() {
         </View>
 
         {/* ── Milestones ────────────────────────────────────────────────── */}
-        <View style={[s.card, { backgroundColor: cardBg, borderColor: cardBorder }]}>
+        <View style={[s.card, { backgroundColor: cardBg }]}>
           <View style={s.cardTitleRow}>
-            <Text style={[s.cardTitle, { color: colors.textMuted, marginBottom: 0 }]}>MILESTONES</Text>
+            <Text style={[s.cardTitle, { color: colors.text, marginBottom: 0 }]}>Milestones</Text>
             {loggedAlbums.length > 0 && (
               <Text style={[s.cardTitleValue, { color: colors.text }]}>{loggedAlbums.length} logged</Text>
             )}
@@ -2156,15 +2150,15 @@ export default function MyStatsScreen() {
         </View>
 
         {/* ── Year Chart ────────────────────────────────────────────────── */}
-        <View style={[s.card, { backgroundColor: cardBg, borderColor: cardBorder }]}>
-          <Text style={[s.cardTitle, { color: colors.textMuted }]}>BY RELEASE YEAR</Text>
+        <View style={[s.card, { backgroundColor: cardBg }]}>
+          <Text style={[s.cardTitle, { color: colors.text }]}>By release year</Text>
           <YearChart loggedAlbums={loggedAlbums} onAlbumPress={handleAlbumPress} tint={colors.tint} textColor={colors.text} subtextColor={colors.subtext} borderColor={colors.border} themeColors={colors} ownerName={viewedUserId ? (params.displayName || undefined) : undefined} />
         </View>
 
         {/* ── Rating Breakdown ───────────────────────────────────────────── */}
-        <View style={[s.card, { backgroundColor: cardBg, borderColor: cardBorder }]}>
+        <View style={[s.card, { backgroundColor: cardBg }]}>
           <View style={s.cardTitleRow}>
-            <Text style={[s.cardTitle, { color: colors.textMuted, marginBottom: 0 }]}>RATING BREAKDOWN</Text>
+            <Text style={[s.cardTitle, { color: colors.text, marginBottom: 0 }]}>Rating breakdown</Text>
             {ratedAlbums.length > 0 && <Text style={[s.cardTitleValue, { color: colors.text }]}>{avgRating} avg</Text>}
           </View>
           {ratedAlbums.length > 0 ? (
@@ -2181,8 +2175,8 @@ export default function MyStatsScreen() {
 
         {/* ── Rated Higher / Lower Than Average ─────────────────────────── */}
         {ratedAlbums.length > 0 && (
-          <View style={[s.card, { backgroundColor: cardBg, borderColor: cardBorder }]}>
-            <Text style={[s.cardTitle, { color: colors.textMuted }]}>RATED VS COMMUNITY</Text>
+          <View style={[s.card, { backgroundColor: cardBg }]}>
+            <Text style={[s.cardTitle, { color: colors.text }]}>Rated vs community</Text>
             {!communityLoaded ? <CommunityLoading tint={colors.tint} color={colors.subtext} /> : <>
             {!hasComparison && (
               <EmptyState text={`${viewedUserId ? 'Their' : 'Your'} ratings will be compared to the community once enough listeners have rated the same albums.`} />
@@ -2232,9 +2226,9 @@ export default function MyStatsScreen() {
         )}
 
         {/* ── Most Listend Artists ───────────────────────────────────────── */}
-        <View style={[s.card, { backgroundColor: cardBg, borderColor: cardBorder }]}>
+        <View style={[s.card, { backgroundColor: cardBg }]}>
           <View style={s.cardTitleRow}>
-            <Text style={[s.cardTitle, { color: colors.textMuted, marginBottom: 0 }]}>MOST LISTEND ARTISTS</Text>
+            <Text style={[s.cardTitle, { color: colors.text, marginBottom: 0 }]}>Most Listend artists</Text>
             <View style={[yc.toggle, { backgroundColor: colors.border }]}>
               {(['listend', 'rated'] as const).map(v => (
                 <Pressable key={v} onPress={() => setArtistView(v)} style={[yc.toggleBtn, artistView === v && { backgroundColor: colors.tint }]}>
@@ -2287,8 +2281,8 @@ export default function MyStatsScreen() {
 
         {/* ── Artists vs Community ───────────────────────────────────────── */}
         {ratedAlbums.length > 0 && (
-          <View style={[s.card, { backgroundColor: cardBg, borderColor: cardBorder }]}>
-            <Text style={[s.cardTitle, { color: colors.textMuted }]}>ARTISTS VS COMMUNITY</Text>
+          <View style={[s.card, { backgroundColor: cardBg }]}>
+            <Text style={[s.cardTitle, { color: colors.text }]}>Artists vs community</Text>
             {!communityLoaded ? <CommunityLoading tint={colors.tint} color={colors.subtext} /> : artistHigher.length === 0 && artistLower.length === 0 ? (
               <EmptyState text={`${viewedUserId ? 'Their' : 'Your'} artist ratings will be compared to the community once enough listeners have rated 2+ of the same artist's albums.`} />
             ) : (
@@ -2352,28 +2346,25 @@ export default function MyStatsScreen() {
 
         {/* ── Re-Listend ─────────────────────────────────────────────────── */}
         {reListenedAlbums.length > 0 && (
-          <View style={[s.card, { backgroundColor: cardBg, borderColor: cardBorder }]}>
-            <Text style={[s.cardTitle, { color: colors.textMuted }]}>RE-LISTEND</Text>
+          <View style={[s.card, { backgroundColor: cardBg }]}>
+            <Text style={[s.cardTitle, { color: colors.text }]}>Re-listend</Text>
 
             {/* Stats strip */}
-            <View style={[rl.strip, { borderColor: cardBorder }]}>
+            <View style={[rl.strip, { backgroundColor: colors.elevated }]}>
               <View style={rl.cell}>
                 <Text style={[rl.val, { color: colors.text }]}>{totalReListens}</Text>
                 <Text style={[rl.lbl, { color: colors.subtext }]}>Re-Listens</Text>
               </View>
-              <View style={[rl.divider, { backgroundColor: cardBorder }]} />
               <View style={rl.cell}>
                 <Text style={[rl.val, { color: evAvgDelta >= 0.5 ? GROW_CLR : evAvgDelta <= -0.5 ? FADE_CLR : colors.subtext }]}>
                   {evAvgDelta > 0 ? '+' : ''}{evAvgDelta.toFixed(1)}
                 </Text>
                 <Text style={[rl.lbl, { color: colors.subtext }]}>Avg Change</Text>
               </View>
-              <View style={[rl.divider, { backgroundColor: cardBorder }]} />
               <View style={rl.cell}>
                 <Text style={[rl.val, { color: colors.text }]}>{evFirstListenAvg > 0 ? evFirstListenAvg.toFixed(1) : '—'}</Text>
                 <Text style={[rl.lbl, { color: colors.subtext }]}>First Listen</Text>
               </View>
-              <View style={[rl.divider, { backgroundColor: cardBorder }]} />
               <View style={rl.cell}>
                 <Text style={[rl.val, { color: evLongTermAvg > evFirstListenAvg ? GROW_CLR : evLongTermAvg < evFirstListenAvg ? FADE_CLR : colors.text }]}>
                   {evLongTermAvg > 0 ? evLongTermAvg.toFixed(1) : '—'}
@@ -2467,8 +2458,8 @@ export default function MyStatsScreen() {
         />
 
         {/* ── Playlist Progress ──────────────────────────────────────────── */}
-        <View style={[s.card, { backgroundColor: cardBg, borderColor: cardBorder }]}>
-          <Text style={[s.cardTitle, { color: colors.textMuted }]}>PLAYLIST PROGRESS</Text>
+        <View style={[s.card, { backgroundColor: cardBg }]}>
+          <Text style={[s.cardTitle, { color: colors.text }]}>Playlist progress</Text>
           {(() => {
             const COL = 3;
             const RING_GAP = 12;
@@ -2634,18 +2625,16 @@ function EmptyState({ text }: { text: string }) {
 
 const s = StyleSheet.create({
   container: { flex: 1 },
-  content:   { padding: 20, gap: 16 },
+  content:   { padding: 16, gap: 14 },
 
   card: {
-    borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 18,
     padding: 18,
   },
   cardTitle: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1.5,
-    textTransform: 'uppercase',
+    fontSize: 17,
+    fontWeight: '800',
+    letterSpacing: -0.4,
     marginBottom: 18,
     flexShrink: 1,
   },
@@ -2739,11 +2728,10 @@ const pp = StyleSheet.create({
 });
 
 const rl = StyleSheet.create({
-  strip:        { flexDirection: 'row', alignItems: 'center', borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden', marginBottom: 4 },
+  strip:        { flexDirection: 'row', alignItems: 'center', borderRadius: 14, overflow: 'hidden', marginBottom: 4 },
   cell:         { flex: 1, alignItems: 'center', paddingVertical: 12, gap: 3 },
-  divider:      { width: StyleSheet.hairlineWidth, height: 32 },
-  val:          { color: TEXT,    fontSize: 17, fontWeight: '700' },
-  lbl:          { color: SUBTEXT, fontSize: 10, fontWeight: '500', textTransform: 'uppercase', letterSpacing: 0.6, textAlign: 'center' },
+  val:          { color: TEXT,    fontSize: 18, fontWeight: '800' },
+  lbl:          { color: SUBTEXT, fontSize: 10, fontWeight: '600', textAlign: 'center' },
   section:      { paddingTop: 16, gap: 10 },
   sectionHeader:{ flexDirection: 'row', alignItems: 'center', gap: 8 },
   sectionBadge: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },

@@ -18,6 +18,7 @@ import { useHeaderHeight } from '@react-navigation/elements';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { textOn } from '@/lib/coverColor';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   ZoomIn,
@@ -448,7 +449,7 @@ export default function DMConversationScreen() {
               {item.type === 'song' && item.album_data ? (
                 <AlbumCard
                   album={item.album_data}
-                  kindLabel="SONG"
+                  kindLabel="Song"
                   subtitle={item.album_data.albumTitle}
                   isMe={isMe}
                   colors={colors}
@@ -543,7 +544,7 @@ export default function DMConversationScreen() {
       {replyTo && (
         <Animated.View
           entering={FadeIn.duration(150)}
-          style={[s.replyBar, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
+          style={[s.replyBar, { backgroundColor: colors.surface }]}>
           <View style={[s.replyBarAccent, { backgroundColor: colors.tint }]} />
           <View style={s.replyBarText}>
             <Text style={[s.replyBarLabel, { color: colors.tint }]} numberOfLines={1}>
@@ -562,7 +563,6 @@ export default function DMConversationScreen() {
       {/* ── Input bar ──────────────────────────────────────────────────────── */}
       <View style={[s.inputBar, {
         backgroundColor: colors.surface,
-        borderTopColor: colors.border,
         // Keep the safe-area inset even while the keyboard is up: Android
         // reports the IME height measured from *above* the navigation bar, so
         // the root's keyboard padding alone leaves the bar a nav-bar's height
@@ -606,7 +606,7 @@ export default function DMConversationScreen() {
           onPress={sendText}
           disabled={!inputText.trim() || sending}
           hitSlop={8}>
-          <FontAwesome name="send" size={16} color="#fff" />
+          <FontAwesome name="send" size={16} color={textOn(colors.tint)} />
         </Pressable>
       </View>
 
@@ -620,7 +620,7 @@ export default function DMConversationScreen() {
           style={as.overlay}
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setAlbumSheetVisible(false)} />
-          <SafeAreaView style={[as.sheet, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
+          <SafeAreaView style={[as.sheet, { backgroundColor: colors.surface }]}>
             {/* Handle + header */}
             <View style={[as.handle, { backgroundColor: colors.border }]} />
             <View style={as.header}>
@@ -767,20 +767,20 @@ function ReplyQuote({ message, name, onBubble, colors, onPress }: {
     <Pressable
       onPress={onPress}
       style={[b.quote, onBubble
-        ? { backgroundColor: 'rgba(255,255,255,0.18)', borderLeftColor: 'rgba(255,255,255,0.85)' }
+        ? { backgroundColor: 'rgba(26,15,10,0.12)', borderLeftColor: textOn(colors.tint) }
         : { backgroundColor: colors.background, borderLeftColor: colors.tint }]}>
-      <Text style={[b.quoteName, { color: onBubble ? '#fff' : colors.tint }]} numberOfLines={1}>{name}</Text>
+      <Text style={[b.quoteName, { color: onBubble ? textOn(colors.tint) : colors.tint }]} numberOfLines={1}>{name}</Text>
       {album ? (
         <View style={b.quoteAlbum}>
           {album.artworkUrl ? (
             <ExpoImage source={{ uri: album.artworkUrl }} style={b.quoteArt} contentFit="cover" cachePolicy="disk" />
           ) : null}
-          <Text style={[b.quoteText, { color: onBubble ? 'rgba(255,255,255,0.85)' : colors.subtext, flexShrink: 1 }]} numberOfLines={2}>
+          <Text style={[b.quoteText, { color: onBubble ? textOn(colors.tint) : colors.subtext, flexShrink: 1 }]} numberOfLines={2}>
             {album.title} · {album.artist}
           </Text>
         </View>
       ) : (
-        <Text style={[b.quoteText, { color: onBubble ? 'rgba(255,255,255,0.85)' : colors.subtext }]} numberOfLines={2}>
+        <Text style={[b.quoteText, { color: onBubble ? textOn(colors.tint) : colors.subtext }]} numberOfLines={2}>
           {message.content}
         </Text>
       )}
@@ -816,7 +816,7 @@ function LikeBadge({ likedBy, myId, onToggleLike, isMe, colors }: LikeProps & { 
         onPress={mine ? onToggleLike : undefined}
         disabled={!mine}
         hitSlop={8}
-        style={[b.likeBadge, { backgroundColor: colors.elevated, borderColor: colors.border }]}>
+        style={[b.likeBadge, { backgroundColor: colors.elevated }]}>
         <FontAwesome name="heart" size={10} color={colors.tint} />
         {likedBy.length > 1 && <Text style={[b.likeCount, { color: colors.subtext }]}>{likedBy.length}</Text>}
       </Pressable>
@@ -832,8 +832,8 @@ function TextBubble({ text, isMe, time, colors, likedBy, myId, onToggleLike, quo
         <GestureDetector gesture={tap}>
           <View style={[b.bubble, isMe ? [b.bubbleMe, { backgroundColor: colors.tint }] : { ...b.bubbleThem, backgroundColor: colors.surface }]}>
             {quote}
-            <Text style={[b.text, isMe ? b.textMe : { color: colors.text }]}>{text}</Text>
-            <Text style={[b.time, isMe ? b.timeMe : { color: colors.subtext }]}>
+            <Text style={[b.text, isMe ? { color: textOn(colors.tint) } : { color: colors.text }]}>{text}</Text>
+            <Text style={[b.time, isMe ? { color: textOn(colors.tint), opacity: 0.65 } : { color: colors.subtext }]}>
               {new Date(time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
             </Text>
           </View>
@@ -913,7 +913,6 @@ function AlbumCard({
         {/* Only show review section if at least one person has logged it */}
         {(senderRating || senderReview || recipientRating || recipientReview) && (
           <>
-            <View style={[b.reviewDivider, { backgroundColor: colors.border }]} />
 
             {(senderRating || senderReview) && (
               <View style={b.reviewSection}>
@@ -921,13 +920,13 @@ function AlbumCard({
                   <Text style={[b.reviewSectionLabel, { color: colors.subtext }]}>{senderLabel}</Text>
                   {senderRating ? (
                     <View style={[b.ratingBadge, { backgroundColor: colors.tint }]}>
-                      <FontAwesome name="volume-up" size={8} color="#fff" />
-                      <Text style={b.ratingBadgeText}>{senderRating}</Text>
+                      <FontAwesome name="volume-up" size={8} color={textOn(colors.tint)} />
+                      <Text style={[b.ratingBadgeText, { color: textOn(colors.tint) }]}>{senderRating}</Text>
                     </View>
                   ) : null}
                 </View>
                 {senderReview ? (
-                  <Text style={[b.reviewText, { color: colors.subtext }]} numberOfLines={2}>"{senderReview}"</Text>
+                  <Text style={[b.reviewText, { color: colors.subtext }]} numberOfLines={2}>{senderReview}</Text>
                 ) : null}
               </View>
             )}
@@ -938,13 +937,13 @@ function AlbumCard({
                   <Text style={[b.reviewSectionLabel, { color: colors.subtext }]}>{recipientLabel}</Text>
                   {recipientRating ? (
                     <View style={[b.ratingBadge, { backgroundColor: colors.tint }]}>
-                      <FontAwesome name="volume-up" size={8} color="#fff" />
-                      <Text style={b.ratingBadgeText}>{recipientRating}</Text>
+                      <FontAwesome name="volume-up" size={8} color={textOn(colors.tint)} />
+                      <Text style={[b.ratingBadgeText, { color: textOn(colors.tint) }]}>{recipientRating}</Text>
                     </View>
                   ) : null}
                 </View>
                 {recipientReview ? (
-                  <Text style={[b.reviewText, { color: colors.subtext }]} numberOfLines={2}>"{recipientReview}"</Text>
+                  <Text style={[b.reviewText, { color: colors.subtext }]} numberOfLines={2}>{recipientReview}</Text>
                 ) : null}
               </View>
             )}
@@ -980,12 +979,10 @@ const s = StyleSheet.create({
     paddingVertical: 10,
     paddingBottom: Platform.OS === 'ios' ? 10 : 10,
     gap: 8,
-    borderTopWidth: StyleSheet.hairlineWidth,
   },
   albumBtn: {
     width: 36, height: 36,
     borderRadius: 18,
-    borderWidth: 1,
     alignItems: 'center', justifyContent: 'center',
     alignSelf: 'flex-end', marginBottom: 1,
   },
@@ -994,7 +991,6 @@ const s = StyleSheet.create({
     minHeight: 36,
     maxHeight: 120,
     borderRadius: 18,
-    borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 14,
     paddingVertical: 8,
     fontSize: 15,
@@ -1015,7 +1011,6 @@ const s = StyleSheet.create({
     gap: 10,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    borderTopWidth: StyleSheet.hairlineWidth,
   },
   replyBarAccent:  { width: 3, alignSelf: 'stretch', borderRadius: 2 },
   replyBarText:    { flex: 1, gap: 1 },
@@ -1048,7 +1043,7 @@ const b = StyleSheet.create({
   quoteArt:   { width: 24, height: 24, borderRadius: 3 },
   albumCol:  { width: 280, maxWidth: '85%' },
   likeBadgeWrap: { marginTop: -8, zIndex: 1 },
-  likeBadge: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 6, paddingVertical: 3, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth },
+  likeBadge: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 6, paddingVertical: 3, borderRadius: 10 },
   likeCount: { fontSize: 10, fontWeight: '600' },
 
   bubble: {
@@ -1061,19 +1056,16 @@ const b = StyleSheet.create({
   bubbleThem: { borderBottomLeftRadius: 4 },
 
   text:   { fontSize: 15, lineHeight: 21 },
-  textMe: { color: '#fff' },
 
   time:   { fontSize: 10, alignSelf: 'flex-end' },
-  timeMe: { color: 'rgba(255,255,255,0.6)' },
 
   // Album card
   albumCard: {
     maxWidth: 280,
-    borderRadius: 14,
+    borderRadius: 18,
     overflow: 'hidden',
     padding: 12,
     gap: 10,
-    borderWidth: StyleSheet.hairlineWidth,
   },
 
   albumTop: {
@@ -1082,15 +1074,15 @@ const b = StyleSheet.create({
     gap: 10,
   },
   albumArt: {
-    width: 52, height: 52,
-    borderRadius: 6,
+    width: 60, height: 60,
+    borderRadius: 8,
     flexShrink: 0,
   },
   albumMeta: { flex: 1, gap: 2, paddingTop: 1 },
-  albumTitle:  { fontSize: 13, fontWeight: '700', lineHeight: 17 },
+  albumTitle:  { fontSize: 14, fontWeight: '700', lineHeight: 17 },
   albumArtist: { fontSize: 12 },
   albumYear:   { fontSize: 11 },
-  kindLabel:   { fontSize: 9, fontWeight: '800', letterSpacing: 0.8, marginBottom: 1 },
+  kindLabel:   { fontSize: 11, fontWeight: '700', marginBottom: 1 },
 
   reviewDivider: { height: StyleSheet.hairlineWidth },
 
@@ -1100,7 +1092,7 @@ const b = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  reviewSectionLabel: { fontSize: 11, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 },
+  reviewSectionLabel: { fontSize: 12, fontWeight: '700' },
 
   ratingBadge: {
     flexDirection: 'row',
@@ -1113,8 +1105,8 @@ const b = StyleSheet.create({
   },
   ratingBadgeText: { color: '#fff', fontSize: 11, fontWeight: '700' },
 
-  reviewText:        { fontSize: 12, fontStyle: 'italic', lineHeight: 16 },
-  reviewPlaceholder: { fontSize: 12, fontStyle: 'italic' },
+  reviewText:        { fontSize: 13, lineHeight: 18 },
+  reviewPlaceholder: { fontSize: 12 },
 });
 
 // Album search sheet styles
@@ -1129,7 +1121,6 @@ const as = StyleSheet.create({
     borderTopRightRadius: 20,
     maxHeight: '80%',
     flexShrink: 1,
-    borderTopWidth: StyleSheet.hairlineWidth,
   },
   handle: {
     width: 36, height: 4, borderRadius: 2,

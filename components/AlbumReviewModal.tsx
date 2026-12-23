@@ -4,6 +4,7 @@ import {
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useCoverCard } from '@/hooks/useCoverColors';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { MentionText } from '@/components/MentionText';
@@ -91,7 +92,7 @@ export function AlbumReviewModal({
 
   const insets = useSafeAreaInsets();
   const keyboardHeight = useAndroidKeyboardHeight();
-  const border = isDark ? '#2a1e14' : '#e5e5e5';
+  const c = useCoverCard(album.artworkUrl, isDark);
   const dateStr = album.dateLogged
     ? new Date(album.dateLogged).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
     : '';
@@ -178,7 +179,7 @@ export function AlbumReviewModal({
         <View style={{ flex: 1, paddingTop: insets.top, paddingBottom: insets.bottom }}>
 
           {/* Header */}
-          <View style={[s.header, { borderBottomColor: border }]}>
+          <View style={s.header}>
             <Pressable onPress={onClose} hitSlop={12} style={s.headerSide}>
               <FontAwesome name="chevron-down" size={16} color={isDark ? '#A08060' : '#6B4C35'} />
             </Pressable>
@@ -204,6 +205,7 @@ export function AlbumReviewModal({
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}>
 
+            <View style={[s.block, { backgroundColor: c.bg }]}>
             {/* Album row */}
             <Pressable
               onPress={onAlbumPress}
@@ -216,17 +218,17 @@ export function AlbumReviewModal({
                 </View>
               )}
               <View style={{ flex: 1, gap: 3 }}>
-                <Text style={[s.albumTitle, { color: isDark ? '#f5e6c8' : '#1A0F0A' }]}>{album.title}</Text>
-                <Text style={[s.albumArtist, { color: isDark ? '#A08060' : '#6B4C35' }]}>
+                <Text style={[s.albumTitle, { color: c.text }]}>{album.title}</Text>
+                <Text style={[s.albumArtist, { color: c.subtext }]}>
                   {album.artist}{album.year > 0 ? ` · ${album.year}` : ''}
                 </Text>
                 {(album.lastRating ?? album.rating) > 0 && (
                   <View style={s.ratingRow}>
-                    <VolumeBadge rating={album.lastRating ?? album.rating} isDark={isDark} tint={colors.tint} />
+                    <VolumeBadge rating={album.lastRating ?? album.rating} isDark={c.isDark} tint={c.text} />
                   </View>
                 )}
                 {album.isRelistened && (
-                  <FontAwesome name="repeat" size={9} color={colors.tint} style={{ marginTop: 2 }} />
+                  <FontAwesome name="repeat" size={9} color={c.text} style={{ marginTop: 2 }} />
                 )}
               </View>
             </Pressable>
@@ -244,9 +246,9 @@ export function AlbumReviewModal({
                 </View>
               )}
               <View style={{ gap: 1 }}>
-                <Text style={[s.username, { color: colors.tint }]}>{handle}</Text>
+                <Text style={[s.username, { color: c.text }]}>{handle}</Text>
                 {dateStr ? (
-                  <Text style={[s.listenedDate, { color: isDark ? '#A08060' : '#6B4C35' }]}>
+                  <Text style={[s.listenedDate, { color: c.subtext }]}>
                     Listend {dateStr}
                   </Text>
                 ) : null}
@@ -255,14 +257,15 @@ export function AlbumReviewModal({
 
             {/* Review text */}
             {(album.lastReview ?? album.review) ? (
-              <Text style={[s.reviewText, { color: isDark ? '#A08060' : '#6B4C35' }]}>
-                "<MentionText text={(album.lastReview ?? album.review)!} onPress={openMention} color={colors.tint} />"
+              <Text style={[s.reviewText, { color: c.text }]}>
+                <MentionText text={(album.lastReview ?? album.review)!} onPress={openMention} color={c.text} />
               </Text>
             ) : (
-              <Text style={[s.reviewText, { color: isDark ? '#4a3020' : '#C8B89A', fontStyle: 'italic' }]}>
+              <Text style={[s.reviewText, { color: c.subtext }]}>
                 No written review.
               </Text>
             )}
+            </View>
 
             <ReviewTrackRatings
               userId={reviewUserId}
@@ -273,14 +276,14 @@ export function AlbumReviewModal({
             />
 
             {/* Like + comment row */}
-            <View style={[s.likeCommentRow, { borderColor: border }]}>
+            <View style={s.likeCommentRow}>
               <Pressable onPress={handleLike} hitSlop={8} style={s.likeBtn}>
                 <FontAwesome
                   name={liked ? 'heart' : 'heart-o'}
                   size={15}
-                  color={liked ? '#D4A017' : (isDark ? '#A08060' : '#6B4C35')}
+                  color={liked ? colors.tint : (isDark ? '#A08060' : '#6B4C35')}
                 />
-                <Text style={[s.likeCount, { color: liked ? '#D4A017' : (isDark ? '#A08060' : '#6B4C35') }]}>
+                <Text style={[s.likeCount, { color: liked ? colors.tint : (isDark ? '#A08060' : '#6B4C35') }]}>
                   {likeCount}
                 </Text>
               </Pressable>
@@ -288,13 +291,13 @@ export function AlbumReviewModal({
               <Pressable
                 onPress={() => setCommentsExpanded(prev => !prev)}
                 hitSlop={8}
-                style={[s.commentsToggle, { borderColor: border, flex: 1, marginBottom: 0 }]}>
+                style={[s.commentsToggle, { backgroundColor: colors.surface, flex: 1, marginBottom: 0 }]}>
                 <FontAwesome
                   name="comment-o"
                   size={13}
-                  color={commentsExpanded ? '#D4A017' : (isDark ? '#6B4C35' : '#A08060')}
+                  color={colors.text}
                 />
-                <Text style={[s.commentsToggleText, { color: commentsExpanded ? '#D4A017' : (isDark ? '#6B4C35' : '#A08060') }]}>
+                <Text style={[s.commentsToggleText, { color: colors.text }]}>
                   {localComments.length === 0
                     ? 'No comments yet'
                     : `${localComments.length} comment${localComments.length !== 1 ? 's' : ''}`}
@@ -302,7 +305,7 @@ export function AlbumReviewModal({
                 <FontAwesome
                   name={commentsExpanded ? 'chevron-up' : 'chevron-down'}
                   size={10}
-                  color={isDark ? '#6B4C35' : '#A08060'}
+                  color={colors.subtext}
                   style={{ marginLeft: 'auto' }}
                 />
               </Pressable>
@@ -321,7 +324,7 @@ export function AlbumReviewModal({
             {isOwner && onEdit && (
               <Pressable
                 onPress={onEdit}
-                style={({ pressed }) => [s.editBtn, { borderColor: colors.tint, opacity: pressed ? 0.7 : 1 }]}>
+                style={({ pressed }) => [s.editBtn, { backgroundColor: colors.surface, opacity: pressed ? 0.7 : 1 }]}>
                 <FontAwesome name="pencil" size={13} color={colors.tint} />
                 <Text style={[s.editBtnText, { color: colors.tint }]}>Edit Review</Text>
               </Pressable>
@@ -329,17 +332,17 @@ export function AlbumReviewModal({
             {isOwner && album.isRelistened && onUndoReListen && (
               <Pressable
                 onPress={onUndoReListen}
-                style={({ pressed }) => [s.undoRelistenBtn, onEdit && { marginTop: 10 }, { opacity: pressed ? 0.7 : 1 }]}>
-                <FontAwesome name="undo" size={13} color="#8B1A1A" />
-                <Text style={s.undoRelistenBtnText}>Undo Last Re-listen</Text>
+                style={({ pressed }) => [s.undoRelistenBtn, onEdit && { marginTop: 10 }, { backgroundColor: colors.surface, opacity: pressed ? 0.7 : 1 }]}>
+                <FontAwesome name="undo" size={13} color={isDark ? '#E07A6E' : '#8B1A1A'} />
+                <Text style={[s.undoRelistenBtnText, { color: isDark ? '#E07A6E' : '#8B1A1A' }]}>Undo Last Re-listen</Text>
               </Pressable>
             )}
             {isOwner && onDelete && !album.isRelistened && (
               <Pressable
                 onPress={onDelete}
-                style={({ pressed }) => [s.deleteBtn, onEdit && { marginTop: 10 }, { opacity: pressed ? 0.7 : 1 }]}>
-                <FontAwesome name="trash" size={13} color="#8B1A1A" />
-                <Text style={s.deleteBtnText}>Remove from Listend</Text>
+                style={({ pressed }) => [s.deleteBtn, onEdit && { marginTop: 10 }, { backgroundColor: colors.surface, opacity: pressed ? 0.7 : 1 }]}>
+                <FontAwesome name="trash" size={13} color={isDark ? '#E07A6E' : '#8B1A1A'} />
+                <Text style={[s.deleteBtnText, { color: isDark ? '#E07A6E' : '#8B1A1A' }]}>Remove from Listend</Text>
               </Pressable>
             )}
           </ScrollView>
@@ -353,51 +356,48 @@ const s = StyleSheet.create({
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingHorizontal: 20, paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  headerTitle: { fontSize: 16, fontWeight: '700' },
+  headerTitle: { fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
   // Equal-width sides keep the title centred with one or two icons on the right.
   headerSide:    { width: 64 },
   headerActions: { width: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 18 },
-  body: { padding: 20 },
-  albumRow:    { flexDirection: 'row', gap: 14, marginBottom: 20 },
-  art:         { width: 80, height: 80, borderRadius: 10 },
-  albumTitle:  { fontSize: 16, fontWeight: '700' },
+  body: { paddingHorizontal: 16, paddingTop: 4 },
+  block: { borderRadius: 20, padding: 16, gap: 14, marginBottom: 14 },
+  albumRow:    { flexDirection: 'row', gap: 14, alignItems: 'center' },
+  art:         { width: 92, height: 92, borderRadius: 10 },
+  albumTitle:  { fontSize: 18, fontWeight: '800', letterSpacing: -0.4, lineHeight: 22 },
   albumArtist: { fontSize: 13 },
   ratingRow:   { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
-  authorRow:   { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16 },
+  authorRow:   { flexDirection: 'row', alignItems: 'center', gap: 10 },
   avatar:      { width: 32, height: 32, borderRadius: 16, justifyContent: 'center', alignItems: 'center' },
   avatarLetter:{ color: '#fff', fontWeight: '700', fontSize: 14 },
-  username:    { color: '#D4A017', fontWeight: '600', fontSize: 14 },
+  username:    { fontWeight: '700', fontSize: 14 },
   listenedDate:{ fontSize: 12 },
-  reviewText:  { fontSize: 15, lineHeight: 22, fontStyle: 'italic', marginBottom: 20 },
+  reviewText:  { fontSize: 16, lineHeight: 23, fontWeight: '500' },
   likeCommentRow: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
-    borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth,
     paddingVertical: 10, marginBottom: 16,
   },
   likeBtn:   { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4 },
   likeCount: { fontSize: 14, fontWeight: '600' },
   commentsToggle: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
-    padding: 12, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, marginBottom: 12,
+    height: 42, paddingHorizontal: 14, borderRadius: 21, marginBottom: 12,
   },
-  commentsToggleText: { fontSize: 14, fontWeight: '500' },
+  commentsToggleText: { fontSize: 14, fontWeight: '700' },
   editBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    marginTop: 24, paddingVertical: 12, borderRadius: 10, borderWidth: 1,
+    marginTop: 24, height: 48, borderRadius: 24,
   },
-  editBtnText: { fontWeight: '600', fontSize: 14 },
+  editBtnText: { fontWeight: '700', fontSize: 15 },
   deleteBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    marginTop: 24, paddingVertical: 12, borderRadius: 10,
-    borderWidth: 1, borderColor: '#8B1A1A',
+    marginTop: 24, height: 48, borderRadius: 24,
   },
-  deleteBtnText: { color: '#8B1A1A', fontWeight: '600', fontSize: 14 },
+  deleteBtnText: { fontWeight: '700', fontSize: 15 },
   undoRelistenBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    marginTop: 24, paddingVertical: 12, borderRadius: 10,
-    borderWidth: 1, borderColor: '#8B1A1A',
+    marginTop: 24, height: 48, borderRadius: 24,
   },
-  undoRelistenBtnText: { color: '#8B1A1A', fontWeight: '600', fontSize: 14 },
+  undoRelistenBtnText: { fontWeight: '700', fontSize: 15 },
 });

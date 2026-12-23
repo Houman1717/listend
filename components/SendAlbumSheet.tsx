@@ -4,6 +4,7 @@ import Animated, { useSharedValue, useAnimatedStyle, withTiming, withSpring, run
 import { Image as ExpoImage } from 'expo-image';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { SearchToggle } from '@/components/ListChrome';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useAuth } from '@/context/AuthContext';
 import { useAlbums } from '@/context/AlbumsContext';
@@ -107,8 +108,7 @@ export function SendAlbumSheet({ visible, album, song, isDark, colors, onClose }
     setSendState(prev => ({ ...prev, [friend.id]: ok ? 'sent' : 'failed' }));
   }
 
-  const sheetBg = isDark ? '#141414' : '#fff';
-  const divider = isDark ? '#2a1e14' : '#f5e6c8';
+  const sheetBg = isDark ? '#1A110B' : '#F2EBE0';
 
   let body;
   if (friends === null && !loadFailed) {
@@ -138,7 +138,7 @@ export function SendAlbumSheet({ visible, album, song, isDark, colors, onClose }
           const state = sendState[item.id];
           const sent = state === 'sent';
           return (
-            <View style={[s.row, { borderBottomColor: divider }]}>
+            <View style={s.row}>
               {item.avatarUrl ? (
                 <ExpoImage source={{ uri: item.avatarUrl }} style={s.avatar} contentFit="cover" cachePolicy="disk" />
               ) : (
@@ -162,19 +162,19 @@ export function SendAlbumSheet({ visible, album, song, isDark, colors, onClose }
                 style={({ pressed }) => [
                   s.sendBtn,
                   sent
-                    ? { backgroundColor: 'transparent', borderColor: ACCENT }
-                    : { backgroundColor: ACCENT, borderColor: ACCENT },
+                    ? { backgroundColor: colors.surface }
+                    : { backgroundColor: ACCENT },
                   { opacity: pressed ? 0.7 : 1 },
                 ]}>
                 {state === 'sending' ? (
-                  <ActivityIndicator size="small" color="#fff" />
+                  <ActivityIndicator size="small" color="#1A0F0A" />
                 ) : sent ? (
                   <>
                     <FontAwesome name="check" size={11} color={ACCENT} />
                     <Text style={[s.sendText, { color: ACCENT }]}>Sent</Text>
                   </>
                 ) : (
-                  <Text style={[s.sendText, { color: '#fff' }]}>{state === 'failed' ? 'Retry' : 'Send'}</Text>
+                  <Text style={[s.sendText, { color: '#1A0F0A' }]}>{state === 'failed' ? 'Retry' : 'Send'}</Text>
                 )}
               </Pressable>
             </View>
@@ -201,16 +201,7 @@ export function SendAlbumSheet({ visible, album, song, isDark, colors, onClose }
                   </Text>
                 </View>
                 {friends && friends.length > 0 && (
-                  <Pressable
-                    onPress={toggleSearch}
-                    hitSlop={6}
-                    style={({ pressed }) => [s.searchBtn, {
-                      backgroundColor: searchOpen ? colors.tint : colors.surface,
-                      borderColor: colors.border,
-                      opacity: pressed ? 0.7 : 1,
-                    }]}>
-                    <Ionicons name="search-outline" size={13} color={searchOpen ? '#fff' : colors.tint} />
-                  </Pressable>
+                  <SearchToggle active={searchOpen} onPress={toggleSearch} colors={colors} />
                 )}
                 {/* Expanded for search the sheet covers the whole backdrop, so
                     tapping outside can't close it — this always can. */}
@@ -219,7 +210,7 @@ export function SendAlbumSheet({ visible, album, song, isDark, colors, onClose }
                 </Pressable>
               </View>
               {searchOpen && (
-                <View style={[s.searchBar, { borderBottomColor: divider }]}>
+                <View style={[s.searchBar, { backgroundColor: colors.surface }]}>
                   <FontAwesome name="search" size={14} color={colors.subtext} />
                   <TextInput
                     ref={searchInputRef}
@@ -261,18 +252,17 @@ const s = StyleSheet.create({
   title: { fontSize: 17, fontWeight: '700' },
   subtitle: { fontSize: 13, marginTop: 2 },
   closeBtn: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
-  searchBtn: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, borderWidth: 1 },
-  searchBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20, paddingVertical: 4, borderBottomWidth: StyleSheet.hairlineWidth },
+  searchBar: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 20, marginBottom: 6, paddingHorizontal: 14, height: 44, borderRadius: 18 },
   searchInput: { flex: 1, fontSize: 15, height: 36 },
   list: { flexGrow: 0, flexShrink: 1 },
   empty: { fontSize: 14, lineHeight: 20, paddingHorizontal: 20, paddingVertical: 24, textAlign: 'center' },
-  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 11, gap: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 11, gap: 12 },
   avatar: { width: 40, height: 40, borderRadius: 20 },
   avatarInitial: { fontSize: 16, fontWeight: '600' },
   rowText: { flex: 1, gap: 1 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   name: { fontSize: 15, fontWeight: '600', flexShrink: 1 },
   username: { fontSize: 12 },
-  sendBtn: { minWidth: 72, height: 32, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
+  sendBtn: { minWidth: 72, height: 34, paddingHorizontal: 14, borderRadius: 17, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
   sendText: { fontSize: 13, fontWeight: '600' },
 });

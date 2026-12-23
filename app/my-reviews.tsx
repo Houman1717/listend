@@ -17,9 +17,11 @@ import { useRouter, useLocalSearchParams, useFocusEffect, Stack } from 'expo-rou
 import { usePro } from '@/context/ProContext';
 import { getProTheme, themeToColors } from '@/lib/proThemes';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useCoverCard } from '@/hooks/useCoverColors';
 import { useState, useEffect, useMemo, useCallback, useRef, memo } from 'react';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors, { type ColorsShape, VOLUME_EMPTY_DARK, VOLUME_EMPTY_LIGHT } from '@/constants/Colors';
+import { FilterTabs, SearchToggle } from '@/components/ListChrome';
 import VolumeBars from '@/components/VolumeBars';
 import { useAlbums, LoggedAlbum } from '@/context/AlbumsContext';
 import { useAuth } from '@/context/AuthContext';
@@ -192,7 +194,7 @@ const ReviewRow = memo(function ReviewRow({
             Listend {new Date(album.dateLogged).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
           </Text>
         ) : null}
-        <Text style={[s.review, { color: isDark ? '#a07850' : '#7a5535' }]}>
+        <Text style={[s.review, { color: colors.text }]}>
           <MentionText text={album.lastReview ?? album.review ?? ''} onPress={(username) => navigateToProfile(username, router)} color={colors.tint} />
         </Text>
 
@@ -205,10 +207,10 @@ const ReviewRow = memo(function ReviewRow({
                 <FontAwesome
                   name={isLiked ? 'heart' : 'heart-o'}
                   size={13}
-                  color={isLiked ? colors.tint : '#7a5535'}
+                  color={isLiked ? colors.tint : colors.subtext}
                 />
                 {likeCount > 0 && (
-                  <Text style={[s.likeCount, { color: isLiked ? colors.tint : '#7a5535' }]}>
+                  <Text style={[s.likeCount, { color: isLiked ? colors.tint : colors.subtext }]}>
                     {likeCount}
                   </Text>
                 )}
@@ -277,7 +279,7 @@ function ReviewDetailModal({
   const shareColors = useOwnCardColors();
   const [commentsExpanded, setCommentsExpanded] = useState(false);
   const [localComments,    setLocalComments]    = useState<ReviewComment[]>([]);
-  const border = isDark ? '#2a1e14' : '#e5e5e5';
+  const c = useCoverCard(album.artworkUrl, isDark);
   const dateStr = album.dateLogged
     ? new Date(album.dateLogged).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
     : '';
@@ -337,7 +339,7 @@ function ReviewDetailModal({
         <SafeAreaView style={{ flex: 1 }}>
 
           {/* Header */}
-          <View style={[mrd.header, { borderBottomColor: border }]}>
+          <View style={mrd.header}>
             <Pressable onPress={onClose} hitSlop={12}>
               <FontAwesome name="chevron-down" size={16} color={isDark ? '#A08060' : '#6B4C35'} />
             </Pressable>
@@ -372,6 +374,7 @@ function ReviewDetailModal({
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}>
 
+            <View style={[mrd.block, { backgroundColor: c.bg }]}>
             {/* Album row — tappable */}
             <Pressable
               onPress={onAlbumPress}
@@ -384,12 +387,12 @@ function ReviewDetailModal({
                 </View>
               )}
               <View style={{ flex: 1, gap: 4 }}>
-                <Text style={[mrd.albumTitle, { color: isDark ? '#f5e6c8' : '#1A0F0A' }]} numberOfLines={2}>{album.title}</Text>
-                <Text style={[mrd.albumArtist, { color: isDark ? '#A08060' : '#6B4C35' }]} numberOfLines={1}>
+                <Text style={[mrd.albumTitle, { color: c.text }]} numberOfLines={2}>{album.title}</Text>
+                <Text style={[mrd.albumArtist, { color: c.subtext }]} numberOfLines={1}>
                   {album.artist} · {album.year}
                 </Text>
                 <View style={mrd.ratingRow}>
-                  <VolumeBadge rating={album.lastRating ?? album.rating} isDark={isDark} tint={colors.tint} />
+                  <VolumeBadge rating={album.lastRating ?? album.rating} isDark={c.isDark} tint={c.text} />
                 </View>
               </View>
             </Pressable>
@@ -402,17 +405,17 @@ function ReviewDetailModal({
               {reviewerAvatarUrl ? (
                 <ExpoImage source={{ uri: reviewerAvatarUrl }} style={mrd.avatar} contentFit="cover" cachePolicy="disk" />
               ) : (
-                <View style={[mrd.avatar, { backgroundColor: reviewerUsername === 'you' ? colors.tint : avatarColor(reviewerUsername) }]}>
+                <View style={[mrd.avatar, { backgroundColor: reviewerUsername === 'you' ? c.text : avatarColor(reviewerUsername) }]}>
                   <Text style={mrd.avatarLetter}>{(reviewerHandle ?? reviewerUsername).replace(/^@/, '')[0]?.toUpperCase() ?? '?'}</Text>
                 </View>
               )}
               <View style={{ gap: 2 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                  <Text style={mrd.username}>{reviewerHandle ?? `@${reviewerUsername}`}</Text>
-                  {reviewerIsPro && <ProBadge size="xs" />}
+                  <Text style={[mrd.username, { color: c.text }]}>{reviewerHandle ?? `@${reviewerUsername}`}</Text>
+                  {reviewerIsPro && <ProBadge size="xs" color={c.text} />}
                 </View>
                 {dateStr ? (
-                  <Text style={[mrd.listenedDate, { color: isDark ? '#A08060' : '#6B4C35' }]}>
+                  <Text style={[mrd.listenedDate, { color: c.subtext }]}>
                     Listend {dateStr}
                   </Text>
                 ) : null}
@@ -421,14 +424,15 @@ function ReviewDetailModal({
 
             {/* Review text */}
             {(album.lastReview ?? album.review) ? (
-              <Text style={[mrd.reviewText, { color: isDark ? '#A08060' : '#6B4C35' }]}>
-                "<MentionText text={(album.lastReview ?? album.review)!} onPress={(username) => { onClose(); navigateToProfile(username, router); }} />"
+              <Text style={[mrd.reviewText, { color: c.text }]}>
+                <MentionText text={(album.lastReview ?? album.review)!} onPress={(username) => { onClose(); navigateToProfile(username, router); }} color={c.text} />
               </Text>
             ) : (
-              <Text style={[mrd.reviewText, { color: isDark ? '#4a3020' : '#C8B89A', fontStyle: 'italic' }]}>
+              <Text style={[mrd.reviewText, { color: c.subtext }]}>
                 No written review.
               </Text>
             )}
+            </View>
 
             <ReviewTrackRatings
               userId={parseReviewTargetId(reviewId)?.userId}
@@ -439,7 +443,7 @@ function ReviewDetailModal({
             />
 
             {/* Like + comments row */}
-            <View style={[mrd.likeCommentRow, { borderColor: border }]}>
+            <View style={mrd.likeCommentRow}>
               {onLike ? (
                 <Pressable onPress={onLike} hitSlop={8} style={mrd.likeBtn}>
                   <FontAwesome
@@ -453,8 +457,8 @@ function ReviewDetailModal({
                 </Pressable>
               ) : (
                 <View style={mrd.likeBtn}>
-                  <FontAwesome name="heart" size={15} color={likeState.count > 0 ? colors.tint : (isDark ? '#3a2818' : '#ddd')} />
-                  <Text style={[mrd.likeCount, { color: likeState.count > 0 ? colors.tint : (isDark ? '#3a2818' : '#bbb') }]}>
+                  <FontAwesome name="heart" size={15} color={likeState.count > 0 ? colors.tint : colors.subtext} />
+                  <Text style={[mrd.likeCount, { color: likeState.count > 0 ? colors.tint : colors.subtext }]}>
                     {likeState.count}
                   </Text>
                 </View>
@@ -462,13 +466,13 @@ function ReviewDetailModal({
               <Pressable
                 onPress={() => setCommentsExpanded(p => !p)}
                 hitSlop={8}
-                style={[mrd.commentsToggle, { borderColor: border, flex: 1 }]}>
+                style={[mrd.commentsToggle, { backgroundColor: colors.surface, flex: 1 }]}>
                 <FontAwesome
                   name="comment-o"
                   size={13}
-                  color={commentsExpanded ? '#D4A017' : (isDark ? '#6B4C35' : '#A08060')}
+                  color={colors.text}
                 />
-                <Text style={[mrd.commentsToggleText, { color: commentsExpanded ? '#D4A017' : (isDark ? '#6B4C35' : '#A08060') }]}>
+                <Text style={[mrd.commentsToggleText, { color: colors.text }]}>
                   {localComments.length === 0
                     ? 'No comments yet'
                     : `${localComments.length} comment${localComments.length !== 1 ? 's' : ''}`}
@@ -476,7 +480,7 @@ function ReviewDetailModal({
                 <FontAwesome
                   name={commentsExpanded ? 'chevron-up' : 'chevron-down'}
                   size={10}
-                  color={isDark ? '#6B4C35' : '#A08060'}
+                  color={colors.subtext}
                   style={{ marginLeft: 'auto' }}
                 />
               </Pressable>
@@ -1098,8 +1102,6 @@ export default function MyReviewsScreen() {
     );
   }, [likedLikesMap, colors, isDark, viewingOther, handleUnlikeLikedReview, handleToggleLikedReviewLike, openLikedReview]);
 
-  const isDarkBorder = isDark ? '#2e2018' : '#e8e8e8';
-
   return (
     <View style={[s.container, { backgroundColor: colors.background }]}>
       <Stack.Screen options={{
@@ -1109,30 +1111,24 @@ export default function MyReviewsScreen() {
       }} />
 
       {/* ── Tab bar ──────────────────────────────────────────────────────── */}
-      <View style={[s.tabRow, { borderBottomColor: isDarkBorder }]}>
-        <Pressable onPress={() => setActiveTab('reviews')} style={[s.tab, activeTab === 'reviews' && [s.tabActive, { borderBottomColor: colors.tint }]]}>
-          <Text style={[s.tabText, { color: activeTab === 'reviews' ? colors.tint : '#a07850' }]}>Albums</Text>
-        </Pressable>
-        <Pressable onPress={() => setActiveTab('songs')} style={[s.tab, activeTab === 'songs' && [s.tabActive, { borderBottomColor: colors.tint }]]}>
-          <Text style={[s.tabText, { color: activeTab === 'songs' ? colors.tint : '#a07850' }]}>Songs</Text>
-        </Pressable>
-        <Pressable onPress={() => setActiveTab('liked')} style={[s.tab, activeTab === 'liked' && [s.tabActive, { borderBottomColor: colors.tint }]]}>
-          <Text style={[s.tabText, { color: activeTab === 'liked' ? colors.tint : '#a07850' }]}>Liked</Text>
-        </Pressable>
+      <FilterTabs
+        tabs={[{ key: 'reviews', label: 'Albums' }, { key: 'songs', label: 'Songs' }, { key: 'liked', label: 'Liked' }]}
+        active={activeTab}
+        onChange={setActiveTab}
+        colors={colors}>
         {activeTab === 'liked' && (
-          <Pressable
+          <SearchToggle
+            active={searchOpenLiked}
+            colors={colors}
             onPress={() => {
               const next = !searchOpenLiked;
               setSearchOpenLiked(next);
               if (!next) setQueryLiked('');
               else setTimeout(() => searchInputLikedRef.current?.focus(), 50);
             }}
-            hitSlop={8}
-            style={[s.searchToggleTab, searchOpenLiked && { backgroundColor: colors.tint, borderRadius: 6 }]}>
-            <FontAwesome name="search" size={13} color={searchOpenLiked ? '#fff' : colors.tint} />
-          </Pressable>
+          />
         )}
-      </View>
+      </FilterTabs>
 
       {/* ── Reviews tab ──────────────────────────────────────────────────── */}
       {activeTab === 'reviews' && (
@@ -1154,12 +1150,11 @@ export default function MyReviewsScreen() {
             tint={colors.tint}
             bg={colors.background}
             surface={colors.surface}
-            border={colors.border}
             subtext={colors.subtext}
             labelColor={colors.text}
           />
           {searchOpen && (
-            <View style={[s.searchBar, { borderBottomColor: isDark ? '#2e2018' : '#e8e8e8' }]}>
+            <View style={[s.searchBar, { backgroundColor: colors.surface }]}>
               <FontAwesome name="search" size={14} color={colors.subtext} />
               <TextInput
                 ref={searchInputRef}
@@ -1181,9 +1176,6 @@ export default function MyReviewsScreen() {
             style={{ flex: 1 }}
             contentContainerStyle={s.listContent}
             showsVerticalScrollIndicator={false}
-            ItemSeparatorComponent={() => (
-              <View style={[s.separator, { backgroundColor: isDark ? '#2e2018' : '#ebebeb' }]} />
-            )}
             ListEmptyComponent={() => (
               <View style={s.empty}>
                 <Text style={[s.emptyTitle, { color: colors.text }]}>
@@ -1239,7 +1231,7 @@ export default function MyReviewsScreen() {
 
       {/* ── Liked Reviews tab ────────────────────────────────────────────── */}
       {activeTab === 'liked' && searchOpenLiked && (
-        <View style={[s.searchBar, { borderBottomColor: isDarkBorder }]}>
+        <View style={[s.searchBar, { backgroundColor: colors.surface }]}>
           <FontAwesome name="search" size={14} color={colors.subtext} />
           <TextInput
             ref={searchInputLikedRef}
@@ -1267,9 +1259,6 @@ export default function MyReviewsScreen() {
             style={{ flex: 1 }}
             contentContainerStyle={s.listContent}
             showsVerticalScrollIndicator={false}
-            ItemSeparatorComponent={() => (
-              <View style={[s.separator, { backgroundColor: isDark ? '#2e2018' : '#ebebeb' }]} />
-            )}
             ListEmptyComponent={() => (
               <View style={s.empty}>
                 <Text style={[s.emptyTitle, { color: colors.text }]}>
@@ -1366,47 +1355,23 @@ const s = StyleSheet.create({
   container:   { flex: 1 },
   listContent: { paddingVertical: 8, paddingBottom: 48 },
 
-  // Tab bar
-  tabRow: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth },
-  tab: {
-    flex: 1, paddingVertical: 12, alignItems: 'center',
-    borderBottomWidth: 2, borderBottomColor: 'transparent',
-  },
-  tabActive:   { borderBottomColor: '#D4A017' },
-  tabText:     { fontSize: 14, fontWeight: '600' },
-  searchToggleTab: {
-    flex: 0, paddingHorizontal: 14, paddingVertical: 12,
-    alignItems: 'center', justifyContent: 'center',
-    borderBottomWidth: 2, borderBottomColor: 'transparent',
-  },
-  likedLoading:{ flex: 1, alignItems: 'center', justifyContent: 'center' },
-
-  // Tab bar
-  tabRow: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth },
-  tab: {
-    flex: 1, paddingVertical: 12, alignItems: 'center',
-    borderBottomWidth: 2, borderBottomColor: 'transparent',
-  },
-  tabActive:   { borderBottomColor: '#D4A017' },
-  tabText:     { fontSize: 14, fontWeight: '600' },
   likedLoading:{ flex: 1, alignItems: 'center', justifyContent: 'center' },
 
   // Row
   row:       { flexDirection: 'row', paddingHorizontal: 16, paddingVertical: 16, gap: 14 },
-  separator: { height: StyleSheet.hairlineWidth, marginLeft: 94 },
 
   // Thumbnail
-  thumb:         { width: 64, height: 64, borderRadius: 6, flexShrink: 0 },
+  thumb:         { width: 64, height: 64, borderRadius: 10, flexShrink: 0 },
   thumbFallback: { justifyContent: 'center', alignItems: 'center' },
   thumbInitial:  { color: 'rgba(255,255,255,0.5)', fontSize: 22, fontWeight: '700' },
 
   // Text block
   info:   { flex: 1, gap: 4 },
-  title:  { fontSize: 15, fontWeight: '700', letterSpacing: -0.2 },
+  title:  { fontSize: 16, fontWeight: '700', letterSpacing: -0.2 },
   artist: { fontSize: 13 },
   byUser:      { fontSize: 12, fontWeight: '600' },
-  review:      { fontSize: 13, lineHeight: 20, fontStyle: 'italic', marginTop: 2 },
-  dateListend: { fontSize: 11, marginTop: 3 },
+  review:      { fontSize: 14, lineHeight: 20, marginTop: 2 },
+  dateListend: { fontSize: 12, marginTop: 3 },
 
   // Volume badge
   badge:     { flexDirection: 'row', alignItems: 'flex-end', gap: 4 },
@@ -1419,37 +1384,38 @@ const s = StyleSheet.create({
 
   // Empty state
   empty:        { alignItems: 'center', marginTop: 80, paddingHorizontal: 32 },
-  emptyTitle:   { fontSize: 17, fontWeight: '600', marginBottom: 8 },
+  emptyTitle:   { fontSize: 18, fontWeight: '800', marginBottom: 8 },
   emptySubtext: { fontSize: 14, textAlign: 'center', lineHeight: 20 },
 
   searchBar: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
-    paddingHorizontal: 16, paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 14,
+    borderRadius: 18,
   },
-  searchInput: { flex: 1, fontSize: 15, height: 36 },
+  searchInput: { flex: 1, fontSize: 16, height: 44 },
 });
 
 // ─── Modal styles ──────────────────────────────────────────────────────────────
 
 const mrd = StyleSheet.create({
-  header:       { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth },
-  headerTitle:  { fontSize: 16, fontWeight: '700' },
+  header:       { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 14 },
+  headerTitle:  { fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 18 },
-  albumRow:     { flexDirection: 'row', gap: 14, padding: 20, paddingBottom: 12 },
-  art:          { width: 80, height: 80, borderRadius: 8, flexShrink: 0 },
-  albumTitle:   { fontSize: 16, fontWeight: '700', letterSpacing: -0.3 },
+  albumRow:     { flexDirection: 'row', gap: 14, alignItems: 'center' },
+  block:        { margin: 16, marginTop: 4, padding: 16, borderRadius: 20, gap: 14 },
+  art:          { width: 92, height: 92, borderRadius: 10, flexShrink: 0 },
+  albumTitle:   { fontSize: 18, fontWeight: '800', letterSpacing: -0.4, lineHeight: 22 },
   albumArtist:  { fontSize: 13 },
   ratingRow:    { flexDirection: 'row', alignItems: 'center', marginTop: 2 },
-  authorRow:    { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20, paddingVertical: 10 },
+  authorRow:    { flexDirection: 'row', alignItems: 'center', gap: 10 },
   avatar:       { width: 30, height: 30, borderRadius: 15, justifyContent: 'center', alignItems: 'center' },
   avatarLetter: { color: '#fff', fontSize: 12, fontWeight: '700' },
-  username:     { color: '#D4A017', fontWeight: '600', fontSize: 14 },
+  username:     { fontWeight: '700', fontSize: 14 },
   listenedDate: { fontSize: 12 },
-  reviewText:   { fontSize: 14, lineHeight: 22, fontStyle: 'italic', paddingHorizontal: 20, paddingVertical: 6 },
-  likeCommentRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, marginTop: 6 },
+  reviewText:   { fontSize: 16, lineHeight: 23, fontWeight: '500' },
+  likeCommentRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 10, marginTop: 6 },
   likeBtn:        { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, paddingVertical: 6 },
   likeCount:      { fontSize: 13, fontWeight: '600' },
-  commentsToggle:     { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 6, borderWidth: StyleSheet.hairlineWidth },
-  commentsToggleText: { fontSize: 12 },
+  commentsToggle:     { flexDirection: 'row', alignItems: 'center', gap: 7, height: 42, paddingHorizontal: 14, borderRadius: 21 },
+  commentsToggleText: { fontSize: 14, fontWeight: '700' },
 });

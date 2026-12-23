@@ -32,7 +32,7 @@ import { SONG_MIN_RATINGS, fetchSongCommunityRatings, fetchUserSongReviews, type
 const EXCLUDED_SORTS: SortKey[] = ['release_new', 'release_old'];
 
 // Fixed row height so the list can lay out a big library arithmetically.
-const ROW_H = Math.ceil(68 * PixelRatio.getFontScale());
+const ROW_H = Math.ceil(72 * PixelRatio.getFontScale());
 
 type SortableSong = SongReview & {
   year: number;
@@ -50,7 +50,7 @@ const SongRow = memo(function SongRow({ song, colors, isDark, onPress }: {
   return (
     <Pressable
       onPress={() => onPress(song)}
-      style={({ pressed }) => [s.row, { height: ROW_H, borderBottomColor: colors.border, opacity: pressed ? 0.7 : 1 }]}>
+      style={({ pressed }) => [s.row, { height: ROW_H, opacity: pressed ? 0.7 : 1 }]}>
       {song.artworkUrl ? (
         <ExpoImage source={{ uri: song.artworkUrl }} style={s.art} contentFit="cover" cachePolicy="disk" transition={200} />
       ) : (
@@ -201,12 +201,11 @@ export default function MySongsScreen() {
         tint={colors.tint}
         bg={colors.background}
         surface={colors.surface}
-        border={colors.border}
         subtext={colors.subtext}
         labelColor={colors.text}
       />
       {searchOpen && (
-        <View style={[s.searchBar, { borderBottomColor: colors.border }]}>
+        <View style={[s.searchBar, { backgroundColor: colors.surface }]}>
           <FontAwesome name="search" size={14} color={colors.subtext} />
           <TextInput
             ref={searchInputRef}
@@ -260,19 +259,19 @@ export default function MySongsScreen() {
 const s = StyleSheet.create({
   root: { flex: 1 },
   list: { paddingHorizontal: 16, paddingBottom: 48 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: StyleSheet.hairlineWidth },
-  art: { width: 48, height: 48, borderRadius: 6 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  art: { width: 56, height: 56, borderRadius: 10 },
   text: { flex: 1, gap: 2 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  title: { fontSize: 15, fontWeight: '600', flexShrink: 1 },
-  sub: { fontSize: 12 },
+  title: { fontSize: 16, fontWeight: '700', letterSpacing: -0.2, flexShrink: 1 },
+  sub: { fontSize: 13 },
   right: { alignItems: 'flex-end', gap: 5 },
-  listened: { fontSize: 11 },
+  listened: { fontSize: 12 },
   emptyText: { textAlign: 'center', marginTop: 80, fontSize: 15, paddingHorizontal: 32, lineHeight: 21 },
   searchBar: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
-    paddingHorizontal: 16, paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 14,
+    borderRadius: 18,
   },
-  searchInput: { flex: 1, fontSize: 15, height: 36 },
+  searchInput: { flex: 1, fontSize: 16, height: 44 },
 });

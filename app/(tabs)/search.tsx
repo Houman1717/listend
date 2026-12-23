@@ -7,9 +7,12 @@ import {
   ScrollView,
   Pressable,
   ActivityIndicator,
+  Alert,
+  useWindowDimensions,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { getHomeTopAlbums } from './index';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useState, useRef, useCallback, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -448,81 +451,55 @@ function PlaylistRow({
   );
 }
 
-// ─── Recent item row ──────────────────────────────────────────────────────────
+// ─── Recent searches ──────────────────────────────────────────────────────────
 
-function RecentRow({
-  item,
-  isDark,
-  colors,
-  onPress,
-  onRemove,
-  isPro = false,
-}: {
-  isPro?: boolean;
+const RECENT_TILE = 72;
+
+// Tap to open it again, hold to take it off the row.
+function RecentTile({ item, isDark, colors, onPress, onRemove, isPro = false }: {
   item: RecentItem;
   isDark: boolean;
   colors: typeof Colors.light;
   onPress: () => void;
   onRemove: () => void;
+  isPro?: boolean;
 }) {
-  const imgRadius   = item.circular ? 26 : 4;
-  const emptyColor  = isDark ? '#2e2018' : '#d4c4a8';
-  const pillLabel   = item.kind === 'album' ? 'Album'
-    : item.kind === 'song'     ? 'Song'
-    : item.kind === 'artist'   ? 'Artist'
-    : item.kind === 'playlist' ? 'Playlist'
-    : 'Member';
+  const empty = isDark ? '#241811' : '#FFFFFF';
+  const shape = { width: RECENT_TILE, height: RECENT_TILE, borderRadius: item.circular ? RECENT_TILE / 2 : 8 };
+
+  function confirmRemove() {
+    Alert.alert('Remove from recent searches?', item.title, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Remove', style: 'destructive', onPress: onRemove },
+    ]);
+  }
 
   return (
-    <View style={[s.recentRow, { borderBottomColor: isDark ? '#2a1e14' : '#eee' }]}>
-      <Pressable
-        style={({ pressed }) => [s.recentMain, { backgroundColor: pressed ? (isDark ? '#2e2018' : '#f5f5f5') : 'transparent' }]}
-        onPress={onPress}>
-        {/* artwork — mosaic for playlists, circular for users, square otherwise */}
-        {item.kind === 'playlist' ? (
-          <View style={[s.recentArt, { borderRadius: 4, overflow: 'hidden', flexDirection: 'row', flexWrap: 'wrap' }]}>
-            {[0, 1, 2, 3].map(i => {
-              const url = (item.artworkUrls ?? [])[i];
-              return url ? (
-                <ExpoImage key={i} source={{ uri: url }} style={{ width: 24, height: 24 }} contentFit="cover" cachePolicy="disk" />
-              ) : (
-                <View key={i} style={{ width: 24, height: 24, backgroundColor: emptyColor }} />
-              );
-            })}
-          </View>
-        ) : item.artworkUrl ? (
-          <ExpoImage source={{ uri: item.artworkUrl }} style={[s.recentArt, { borderRadius: imgRadius }]}
-            contentFit="cover" cachePolicy="disk"
-          />
-        ) : (
-          <View style={[s.recentArt, { borderRadius: imgRadius, backgroundColor: isDark ? '#2a1e14' : '#EDE8E0', justifyContent: 'center', alignItems: 'center' }]}>
-            <Text style={[s.recentInitial, { color: colors.subtext }]}>{item.title.charAt(0).toUpperCase()}</Text>
-          </View>
-        )}
-        {/* text */}
-        <View style={s.recentText}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-            <Text style={[s.recentTitle, { color: colors.text, flexShrink: 1 }]} numberOfLines={1}>{item.title}</Text>
-            {isPro && <ProBadge size="xs" />}
-            {item.kind === 'playlist' && item.isFeatured && (
-              <View style={{ backgroundColor: '#D4A017', borderRadius: 4, paddingHorizontal: 5, paddingVertical: 1 }}>
-                <Text style={{ color: '#0F0A07', fontSize: 9, fontWeight: '700' }}>by Listend</Text>
-              </View>
-            )}
-          </View>
-          {item.subtitle ? (
-            <Text style={[s.recentSub, { color: colors.subtext }]} numberOfLines={1}>{item.subtitle}</Text>
-          ) : null}
+    <Pressable
+      onPress={onPress}
+      onLongPress={confirmRemove}
+      accessibilityRole="button"
+      accessibilityLabel={`${item.title}, ${item.kind === 'user' ? 'member' : item.kind}`}
+      accessibilityHint="Hold to remove"
+      style={({ pressed }) => [s.recentTile, { opacity: pressed ? 0.7 : 1 }]}>
+      {item.kind === 'playlist' ? (
+        <View style={[shape, { overflow: 'hidden', flexDirection: 'row', flexWrap: 'wrap', backgroundColor: empty }]}>
+          {(item.artworkUrls ?? []).slice(0, 4).map((url, i) => (
+            <ExpoImage key={i} source={{ uri: url }} style={{ width: RECENT_TILE / 2, height: RECENT_TILE / 2 }} contentFit="cover" cachePolicy="disk" />
+          ))}
         </View>
-        {/* kind pill */}
-        <View style={[s.kindPill, { backgroundColor: isDark ? '#2a1e14' : '#e8e8e8' }]}>
-          <Text style={[s.kindLabel, { color: colors.subtext }]}>{pillLabel}</Text>
+      ) : item.artworkUrl ? (
+        <ExpoImage source={{ uri: item.artworkUrl }} style={shape} contentFit="cover" cachePolicy="disk" />
+      ) : (
+        <View style={[shape, { backgroundColor: empty, justifyContent: 'center', alignItems: 'center' }]}>
+          <Text style={[s.recentInitial, { color: colors.subtext }]}>{item.title.charAt(0).toUpperCase()}</Text>
         </View>
-      </Pressable>
-      <Pressable onPress={onRemove} hitSlop={12} style={s.recentRemove}>
-        <FontAwesome name="times" size={13} color={colors.subtext} />
-      </Pressable>
-    </View>
+      )}
+      <View style={s.recentName}>
+        <Text style={[s.recentTitle, { color: colors.text }]} numberOfLines={1}>{item.title}</Text>
+        {isPro && <ProBadge size="xs" />}
+      </View>
+    </Pressable>
   );
 }
 
@@ -597,6 +574,9 @@ export default function SearchScreen() {
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
   const [recentItems, setRecentItems] = useState<RecentItem[]>([]);
+  const [trending, setTrending] = useState<CatalogAlbum[]>([]);
+  const { width } = useWindowDimensions();
+  const trendSize = (width - 32 - 16) / 3;   // 16 each side, two 8pt gaps
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -604,6 +584,15 @@ export default function SearchScreen() {
       .then((v) => { if (v) setRecentItems(JSON.parse(v)); })
       .catch(() => {});
   }, []);
+
+  useFocusEffect(useCallback(() => {
+    let cancelled = false;
+    getHomeTopAlbums(user?.id)
+      // Whole rows only, so the grid never ends on a gap.
+      .then(list => { if (!cancelled && list.length) setTrending(list.slice(0, Math.min(18, list.length - (list.length % 3)))); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [user?.id]));
 
   // Gold tick for recently searched members. Looked up fresh rather than
   // saved with the recent entry — Pro can lapse, and a stored flag would
@@ -856,9 +845,7 @@ export default function SearchScreen() {
 
       {/* Search bar */}
       <View style={[s.searchBar, {
-        backgroundColor: isDark ? '#2e2018' : '#E8E0D0',
-        borderWidth: isDark ? 0 : 1,
-        borderColor: isDark ? undefined : '#D4C9B5',
+        backgroundColor: isDark ? '#241811' : '#FFFFFF',
       }]}>
         <FontAwesome name="search" size={15} color={colors.subtext} style={s.searchIcon} />
         <TextInput
@@ -885,12 +872,12 @@ export default function SearchScreen() {
       </View>
 
       {/* Filter tabs */}
-      <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }}>
+      <View style={{ paddingTop: 4, paddingBottom: 12 }}>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: 8, paddingRight: 8 }}
-          style={{ overflow: 'visible' }}>
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>
           {TABS.map(({ key, label }) => {
             const active = activeTab === key;
             return (
@@ -899,13 +886,12 @@ export default function SearchScreen() {
                 onPress={() => handleTabChange(key)}
                 style={{
                   paddingHorizontal: 16,
-                  paddingVertical: 8,
-                  borderRadius: 20,
-                  backgroundColor: active ? '#D4A017' : 'transparent',
-                  borderWidth: active ? 0 : 1.5,
-                  borderColor: active ? undefined : '#6B4C35',
+                  height: 36,
+                  justifyContent: 'center',
+                  borderRadius: 18,
+                  backgroundColor: active ? '#D4A017' : (isDark ? '#241811' : '#FFFFFF'),
                 }}>
-                <Text style={{ color: active ? '#fff' : '#A08060', fontSize: 13, fontWeight: '600' }} numberOfLines={1}>
+                <Text style={{ color: active ? '#1A0F0A' : colors.text, fontSize: 14, fontWeight: '700' }} numberOfLines={1}>
                   {label}
                 </Text>
               </Pressable>
@@ -916,25 +902,60 @@ export default function SearchScreen() {
 
       {/* Body */}
       {isEmpty ? (
-        recentItems.length > 0 ? (
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.recentContainer}>
-            <View style={s.recentHeader}>
-              <Text style={[s.recentHeading, { color: colors.text }]}>Recent Searches</Text>
-              <Pressable onPress={clearRecentItems} hitSlop={8}>
-                <Text style={s.clearAll}>Clear All</Text>
-              </Pressable>
-            </View>
-            {recentItems.map((item) => (
-              <RecentRow
-                key={item.kind + item.id}
-                item={item}
-                isDark={isDark}
-                colors={colors}
-                onPress={() => handleRecentTap(item)}
-                onRemove={() => removeRecentItem(item.kind, item.id)}
-                isPro={item.kind === 'user' && recentProIds.has(item.id)}
-              />
-            ))}
+        recentItems.length > 0 || trending.length > 0 ? (
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={s.recentContainer}>
+            {recentItems.length > 0 && (
+              <>
+                <View style={s.recentHeader}>
+                  <Text style={[s.recentHeading, { color: colors.text }]}>Recent searches</Text>
+                  <Pressable onPress={clearRecentItems} hitSlop={8}>
+                    <Text style={[s.clearAll, { color: isDark ? '#D4A017' : '#805E00' }]}>Clear</Text>
+                  </Pressable>
+                </View>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={s.recentStrip}>
+                  {recentItems.map((item) => (
+                    <RecentTile
+                      key={item.kind + item.id}
+                      item={item}
+                      isDark={isDark}
+                      colors={colors}
+                      onPress={() => handleRecentTap(item)}
+                      onRemove={() => removeRecentItem(item.kind, item.id)}
+                      isPro={item.kind === 'user' && recentProIds.has(item.id)}
+                    />
+                  ))}
+                </ScrollView>
+              </>
+            )}
+            {trending.length > 0 && (
+              <>
+                <View style={s.recentHeader}>
+                  <Text style={[s.recentHeading, { color: colors.text }]}>Trending on Listend</Text>
+                </View>
+                <View style={s.trendGrid}>
+                  {trending.map((album) => (
+                    <Pressable
+                      key={album.id}
+                      onPress={() => handleLogAlbum(album)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${album.title} by ${album.artist}`}
+                      style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+                      {album.artworkUrl ? (
+                        <ExpoImage source={{ uri: album.artworkUrl }} style={{ width: trendSize, height: trendSize, borderRadius: 10 }} contentFit="cover" cachePolicy="disk" transition={200} />
+                      ) : (
+                        <View style={{ width: trendSize, height: trendSize, borderRadius: 10, padding: 8, justifyContent: 'center', backgroundColor: isDark ? '#241811' : '#FFFFFF' }}>
+                          <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700', textAlign: 'center' }} numberOfLines={3}>{album.title}</Text>
+                        </View>
+                      )}
+                    </Pressable>
+                  ))}
+                </View>
+              </>
+            )}
           </ScrollView>
         ) : (
           <View style={s.emptyState}>
@@ -969,9 +990,6 @@ export default function SearchScreen() {
           keyExtractor={(item) => item.id}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingBottom: 40 }}
-          ItemSeparatorComponent={() => (
-            <View style={[s.separator, { backgroundColor: isDark ? '#2a1e14' : '#eee' }]} />
-          )}
           renderItem={({ item }) => (
             <UserRow
               item={item}
@@ -1002,9 +1020,6 @@ export default function SearchScreen() {
           keyExtractor={(item) => item.id}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingBottom: 40 }}
-          ItemSeparatorComponent={() => (
-            <View style={[s.separator, { backgroundColor: isDark ? '#2a1e14' : '#eee' }]} />
-          )}
           renderItem={({ item }) => (
             <PlaylistRow
               item={item}
@@ -1041,9 +1056,6 @@ export default function SearchScreen() {
           keyExtractor={(item) => item.kind + item.id}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingBottom: 40 }}
-          ItemSeparatorComponent={() => (
-            <View style={[s.separator, { backgroundColor: isDark ? '#2a1e14' : '#eee' }]} />
-          )}
           renderItem={({ item }) => {
             if (item.kind === 'album') {
               return (
@@ -1091,21 +1103,21 @@ export default function SearchScreen() {
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const s = StyleSheet.create({
-  container: { flex: 1, paddingTop: 48 },
+  container: { flex: 1 },
 
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginHorizontal: 12,
-    marginTop: 14,
+    marginHorizontal: 16,
+    marginTop: 4,
     marginBottom: 8,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    height: 44,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    height: 48,
     gap: 8,
   },
   searchIcon: { marginTop: 1 },
-  input: { flex: 1, fontSize: 15, height: '100%' },
+  input: { flex: 1, fontSize: 16, height: '100%' },
   songRating: { flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: 8 },
 
 
@@ -1116,37 +1128,18 @@ const s = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingTop: 20,
-    paddingBottom: 10,
+    paddingTop: 14,
+    paddingBottom: 12,
   },
-  recentHeading: { fontSize: 17, fontWeight: '700' },
-  clearAll: { fontSize: 13, color: '#D4A017' },
+  recentHeading: { fontSize: 18, fontWeight: '800', letterSpacing: -0.4 },
+  clearAll: { fontSize: 14, fontWeight: '700' },
+  recentStrip: { paddingHorizontal: 16, gap: 12, paddingBottom: 10 },
+  recentTile: { width: RECENT_TILE, gap: 6 },
+  recentName: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3 },
+  recentTitle: { fontSize: 12, fontWeight: '700', flexShrink: 1 },
+  trendGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16 },
 
-  recentRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  recentMain: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    gap: 12,
-  },
-  recentArt: { width: 48, height: 48, flexShrink: 0 },
   recentInitial: { fontSize: 18, fontWeight: '700' },
-  recentText: { flex: 1, gap: 2 },
-  recentTitle: { fontSize: 15, fontWeight: '600' },
-  recentSub: { fontSize: 13 },
-  kindPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10,
-  },
-  kindLabel: { fontSize: 11, fontWeight: '600' },
-  recentRemove: { paddingHorizontal: 16, paddingVertical: 14 },
 
   // ── Empty state ──────────────────────────────────────────────────────────────
   emptyState: {
@@ -1171,16 +1164,15 @@ const s = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
   },
-  artwork: { width: 52, height: 52, borderRadius: 4, flexShrink: 0 },
+  artwork: { width: 52, height: 52, borderRadius: 8, flexShrink: 0 },
   artPlaceholder: { justifyContent: 'center', alignItems: 'center' },
   artistInitial: { fontSize: 20, fontWeight: '700' },
   loggedLabel: { fontSize: 11, fontWeight: '600', color: '#D4A017' },
   resultText: { flex: 1, marginLeft: 12, gap: 3 },
-  resultTitle: { fontSize: 15, fontWeight: '600' },
+  resultTitle: { fontSize: 15, fontWeight: '700' },
   resultSub: { fontSize: 13 },
   actionBtn: { paddingHorizontal: 8 },
   plusIcon: { fontSize: 24, fontWeight: '300' },
-  separator: { height: StyleSheet.hairlineWidth, marginLeft: 80 },
 
   playlistIcon: {
     width: 52,

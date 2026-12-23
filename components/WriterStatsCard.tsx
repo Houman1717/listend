@@ -159,9 +159,9 @@ export function WriterStatsCard({
   const suffix   = period ? ` ${period}` : '';
 
   return (
-    <View style={[st.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+    <View style={[st.card, { backgroundColor: colors.surface }]}>
       <View style={st.titleRow}>
-        <Text style={[st.title, { color: colors.textMuted }]}>WRITING</Text>
+        <Text style={[st.title, { color: colors.text }]}>Writing</Text>
         <Text style={[st.titleValue, { color: colors.text }]}>
           {stats.written.length} review{stats.written.length !== 1 ? 's' : ''}
         </Text>
@@ -277,9 +277,9 @@ function Thumb({ uri, bg }: { uri?: string; bg: string }) {
 }
 
 const st = StyleSheet.create({
-  card:         { borderRadius: 14, padding: 18, borderWidth: StyleSheet.hairlineWidth },
+  card:         { borderRadius: 18, padding: 18 },
   titleRow:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
-  title:        { fontSize: 11, fontWeight: '700', letterSpacing: 1.5 },
+  title:        { fontSize: 17, fontWeight: '800', letterSpacing: -0.4 },
   titleValue:   { fontSize: 15, fontWeight: '700' },
   tileRow:      { flexDirection: 'row', gap: 8 },
   section:      { paddingTop: 22, gap: 10 },
@@ -294,5 +294,5 @@ const st = StyleSheet.create({
   rowSub:       { fontSize: 12, marginTop: 2 },
   chip:         { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 7, alignItems: 'center' },
   chipText:     { fontSize: 12, fontWeight: '800' },
-  quote:        { fontSize: 13, lineHeight: 19, fontStyle: 'italic', borderLeftWidth: 2, paddingLeft: 10 },
+  quote:        { fontSize: 13, lineHeight: 19, borderLeftWidth: 2, paddingLeft: 10 },
 });

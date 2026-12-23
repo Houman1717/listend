@@ -3,6 +3,7 @@ import { Modal, View, Text, Pressable, ScrollView, StyleSheet, KeyboardAvoidingV
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image as ExpoImage } from 'expo-image';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useCoverCard } from '@/hooks/useCoverColors';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Colors, { VOLUME_EMPTY_DARK, VOLUME_EMPTY_LIGHT } from '@/constants/Colors';
 import VolumeBars from '@/components/VolumeBars';
@@ -67,14 +68,13 @@ export function SongReviewDetailModal({
   const [commentsOpen, setCommentsOpen] = useState(openComments);
   useEffect(() => { setCommentsOpen(openComments); }, [targetId, openComments]);
   useEffect(() => { if (targetId && commentsOpen) engagement.loadComments(targetId); }, [targetId, commentsOpen]);
+  const c = useCoverCard(song.artworkUrl, isDark);
   if (!entry) return null;
 
   const isOwn    = entry.userId === user?.id;
   // All from the theme so pro themes recolour the card, not just its background.
   const accent   = colors.tint;
   const muted    = colors.subtext;
-  const border   = colors.border;
-  const inactive = isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT;
   // Same as the album review card: always the @handle (display name for
   // accounts that never picked one), yours included. '…' while the profile loads.
   const handle   = entry.username || entry.displayName
@@ -94,7 +94,7 @@ export function SongReviewDetailModal({
         style={{ flex: 1, backgroundColor: colors.background, paddingBottom: keyboardHeight }}>
       {/* Insets on an inner view: on iOS the KeyboardAvoidingView owns its paddingBottom. */}
       <View style={{ flex: 1, paddingTop: insets.top, paddingBottom: insets.bottom }}>
-        <View style={[s.header, { borderBottomColor: border }]}>
+        <View style={s.header}>
           <Pressable onPress={onClose} hitSlop={12}>
             <FontAwesome name="chevron-down" size={16} color={muted} />
           </Pressable>
@@ -120,6 +120,7 @@ export function SongReviewDetailModal({
         </View>
 
         <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          <View style={[s.block, { backgroundColor: c.bg }]}>
           {/* Song */}
           <Pressable
             style={({ pressed }) => [s.songRow, { opacity: pressed && onSongPress ? 0.7 : 1 }]}
@@ -128,16 +129,16 @@ export function SongReviewDetailModal({
             {song.artworkUrl ? (
               <ExpoImage source={{ uri: song.artworkUrl }} style={s.art} contentFit="cover" cachePolicy="disk" />
             ) : (
-              <View style={[s.art, { backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' }]}>
-                <FontAwesome name="music" size={20} color={muted} />
+              <View style={[s.art, { backgroundColor: c.chip, alignItems: 'center', justifyContent: 'center' }]}>
+                <FontAwesome name="music" size={20} color={c.subtext} />
               </View>
             )}
             <View style={{ flex: 1, gap: 3 }}>
-              <Text style={[s.songTitle, { color: colors.text }]} numberOfLines={2}>{song.title}</Text>
-              <Text style={[s.songSub, { color: muted }]} numberOfLines={1}>{song.artist}</Text>
-              {!!song.albumTitle && <Text style={[s.songSub, { color: muted }]} numberOfLines={1}>{song.albumTitle}</Text>}
+              <Text style={[s.songTitle, { color: c.text }]} numberOfLines={2}>{song.title}</Text>
+              <Text style={[s.songSub, { color: c.subtext }]} numberOfLines={1}>{song.artist}</Text>
+              {!!song.albumTitle && <Text style={[s.songSub, { color: c.subtext }]} numberOfLines={1}>{song.albumTitle}</Text>}
             </View>
-            {onSongPress && <FontAwesome name="chevron-right" size={13} color={muted} />}
+            {onSongPress && <FontAwesome name="chevron-right" size={13} color={c.subtext} />}
           </Pressable>
 
           {/* Author */}
@@ -153,24 +154,24 @@ export function SongReviewDetailModal({
               </View>
             )}
             <View style={{ gap: 1 }}>
-              <Text style={[s.handle, { color: accent }]}>{handle}</Text>
-              {dateStr ? <Text style={[s.date, { color: muted }]}>Listend {dateStr}</Text> : null}
+              <Text style={[s.handle, { color: c.text }]}>{handle}</Text>
+              {dateStr ? <Text style={[s.date, { color: c.subtext }]}>Listend {dateStr}</Text> : null}
             </View>
           </Pressable>
 
           {/* Rating */}
           {entry.rating > 0 && (
             <View style={s.ratingRow}>
-              <FontAwesome name="volume-up" size={14} color={accent} />
-              <VolumeBars rating={entry.rating} activeColor={accent} inactiveColor={inactive} heights={[4, 5, 7, 8, 10, 11, 13, 14, 16, 18]} barWidth={3} gap={1.5} />
-              <Text style={[s.ratingNum, { color: accent }]}>{entry.rating}</Text>
-              <Text style={[s.ratingLabel, { color: muted }]}>{RATING_LABELS[entry.rating]}</Text>
+              <FontAwesome name="volume-up" size={14} color={c.text} />
+              <VolumeBars rating={entry.rating} activeColor={c.text} inactiveColor={c.off} heights={[4, 5, 7, 8, 10, 11, 13, 14, 16, 18]} barWidth={3} gap={1.5} />
+              <Text style={[s.ratingNum, { color: c.text }]}>{entry.rating}</Text>
+              <Text style={[s.ratingLabel, { color: c.subtext }]}>{RATING_LABELS[entry.rating]}</Text>
             </View>
           )}
           {entry.isFavorite && (
             <View style={s.favRow}>
-              <Ionicons name="trophy" size={13} color={accent} />
-              <Text style={[s.favText, { color: muted }]}>
+              <Ionicons name="trophy" size={13} color={c.text} />
+              <Text style={[s.favText, { color: c.subtext }]}>
                 Favourite track{song.albumTitle ? ` on ${song.albumTitle}` : ''}
               </Text>
             </View>
@@ -178,13 +179,14 @@ export function SongReviewDetailModal({
 
           {/* Review */}
           {entry.review ? (
-            <Text style={[s.review, { color: colors.text }]}>"<MentionText text={entry.review} onPress={(username) => onUsernamePress?.(username)} color={accent} />"</Text>
+            <Text style={[s.review, { color: c.text }]}><MentionText text={entry.review} onPress={(username) => onUsernamePress?.(username)} color={c.text} /></Text>
           ) : (
-            <Text style={[s.review, { color: muted, fontStyle: 'italic' }]}>No written review.</Text>
+            <Text style={[s.review, { color: c.subtext }]}>No written review.</Text>
           )}
+          </View>
 
           {/* Like + comments — same row as the album review modal */}
-          <View style={[s.likeCommentRow, { borderColor: border }]}>
+          <View style={s.likeCommentRow}>
             {isOwn ? (
               <View style={s.likeBtn}>
                 <FontAwesome name={likes.count > 0 ? 'heart' : 'heart-o'} size={15} color={muted} />
@@ -203,7 +205,7 @@ export function SongReviewDetailModal({
             <Pressable
               onPress={() => setCommentsOpen(o => !o)}
               hitSlop={8}
-              style={[s.commentsToggle, { borderColor: border }]}>
+              style={[s.commentsToggle, { backgroundColor: colors.surface }]}>
               <FontAwesome name="comment-o" size={13} color={commentsOpen ? accent : muted} />
               <Text style={[s.commentsToggleText, { color: commentsOpen ? accent : muted }]}>
                 {commentCount === 0 ? 'No comments yet' : `${commentCount} comment${commentCount !== 1 ? 's' : ''}`}
@@ -229,13 +231,14 @@ export function SongReviewDetailModal({
 }
 
 const s = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth },
-  headerTitle: { fontSize: 16, fontWeight: '700' },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 14 },
+  headerTitle: { fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
   editText: { fontSize: 15, fontWeight: '600' },
-  body: { padding: 20, paddingBottom: 48 },
-  songRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 20 },
-  art: { width: 72, height: 72, borderRadius: 8 },
-  songTitle: { fontSize: 17, fontWeight: '700' },
+  body: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 48 },
+  block: { borderRadius: 20, padding: 16 },
+  songRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 14 },
+  art: { width: 84, height: 84, borderRadius: 10 },
+  songTitle: { fontSize: 18, fontWeight: '800', letterSpacing: -0.4 },
   songSub: { fontSize: 13 },
   authorRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 },
   avatar: { width: 36, height: 36, borderRadius: 18 },
@@ -247,10 +250,10 @@ const s = StyleSheet.create({
   ratingLabel: { fontSize: 13, marginLeft: 4 },
   favRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 },
   favText: { fontSize: 13 },
-  review: { fontSize: 16, lineHeight: 24, marginTop: 10 },
-  likeCommentRow: { flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12, marginTop: 20 },
+  review: { fontSize: 16, lineHeight: 23, fontWeight: '500', marginTop: 6 },
+  likeCommentRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 14 },
   likeBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, paddingRight: 4 },
   likeCount: { fontSize: 14, fontWeight: '600' },
-  commentsToggle: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 8, borderWidth: StyleSheet.hairlineWidth },
-  commentsToggleText: { fontSize: 13, fontWeight: '500' },
+  commentsToggle: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, height: 42, paddingHorizontal: 14, borderRadius: 21 },
+  commentsToggleText: { fontSize: 14, fontWeight: '700' },
 });

@@ -3,6 +3,7 @@ import { StyleSheet, FlatList, useWindowDimensions } from 'react-native';
 import { Stack, useRouter, useLocalSearchParams } from 'expo-router';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
+import { ChartHero } from '@/components/ListChrome';
 import { AlbumGridCard, AlbumGridCardPlaceholder, cardWidth, COLS, GAP, PADDING } from '@/components/AlbumGridCard';
 import { CatalogTrack } from '@/context/CatalogService';
 import { openSongPage } from '@/lib/openSong';
@@ -48,7 +49,7 @@ export default function DiscoverTopSongsScreen() {
       <FlatList
         data={loading
           ? Array.from({ length: PLACEHOLDER_COUNT }, (_, i) => ({ id: `placeholder-${i}` } as CatalogTrack))
-          : songs}
+          : songs.slice(1)}
         keyExtractor={(item) => item.id}
         numColumns={COLS}
         style={{ flex: 1, backgroundColor: colors.background }}
@@ -59,16 +60,26 @@ export default function DiscoverTopSongsScreen() {
         maxToRenderPerBatch={12}
         windowSize={7}
         removeClippedSubviews
-        renderItem={({ item: song }) => (
+        ListHeaderComponent={!loading && songs[0] ? (
+          <ChartHero
+            title={songs[0].title}
+            subtitle={songs[0].artist}
+            artworkUrl={songs[0].artworkUrl}
+            isDark={isDark}
+            onPress={() => openSongPage(router, { id: songs[0].id, title: songs[0].title, artist: songs[0].artist, artworkUrl: songs[0].artworkUrl, releaseDate: songs[0].releaseDate, albumId: songs[0].albumId, albumTitle: songs[0].albumTitle, durationMs: songs[0].durationMs })}
+          />
+        ) : null}
+        renderItem={({ item: song, index }) => (
           loading ? (
             <AlbumGridCardPlaceholder width={cw} isDark={isDark} />
           ) : (
             <AlbumGridCard
               album={song}
               width={cw}
+              rank={index + 2}
               isDark={isDark}
               textColor={colors.text}
-              subColor={isDark ? '#a07850' : '#7a5535'}
+              subColor={colors.subtext}
               onPress={() => openSongPage(router, { id: song.id, title: song.title, artist: song.artist, artworkUrl: song.artworkUrl, releaseDate: song.releaseDate, albumId: song.albumId, albumTitle: song.albumTitle, durationMs: song.durationMs })}
             />
           )

@@ -10,6 +10,7 @@ import {
 import { Image as ExpoImage } from 'expo-image';
 import { Stack, useRouter, useLocalSearchParams } from 'expo-router';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { textOn } from '@/lib/coverColor';
 import { useState, useEffect, useMemo } from 'react';
 import { Gesture, GestureDetector, ScrollView as GHScrollView } from 'react-native-gesture-handler';
 import Animated, {
@@ -99,7 +100,7 @@ function AlbumCard({
         {album.artworkUrl ? (
           <ExpoImage
             source={{ uri: album.artworkUrl }}
-            style={{ width: cardWidth, height: cardWidth, borderRadius: 8 }}
+            style={{ width: cardWidth, height: cardWidth, borderRadius: 10 }}
             contentFit="cover"
             cachePolicy="disk"
             transition={200}
@@ -192,7 +193,7 @@ function ReorderRow({
     <Animated.View
       style={[
         s.reorderRow,
-        { backgroundColor: colors.background, borderBottomColor: colors.border },
+        { backgroundColor: colors.background },
         { shadowColor: '#000', shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
         animStyle,
       ]}>
@@ -679,13 +680,13 @@ export default function PlaylistDetailScreen() {
               <Pressable
                 onPress={openAddAlbums}
                 style={({ pressed }) => [s.actionBtn, { backgroundColor: colors.tint, opacity: pressed ? 0.75 : 1 }]}>
-                <FontAwesome name="plus" size={13} color="#fff" />
-                <Text style={[s.actionBtnText, { color: '#fff' }]}>Add Albums</Text>
+                <FontAwesome name="plus" size={13} color={textOn(colors.tint)} />
+                <Text style={[s.actionBtnText, { color: textOn(colors.tint) }]}>Add Albums</Text>
               </Pressable>
               {albums.length > 1 && (
                 <Pressable
                   onPress={() => setEditing(true)}
-                  style={({ pressed }) => [s.actionBtn, { borderColor: colors.border, opacity: pressed ? 0.75 : 1 }]}>
+                  style={({ pressed }) => [s.actionBtn, { backgroundColor: colors.surface, opacity: pressed ? 0.75 : 1 }]}>
                   <FontAwesome name="sort" size={13} color={colors.text} />
                   <Text style={[s.actionBtnText, { color: colors.text }]}>Reorder</Text>
                 </Pressable>
@@ -704,8 +705,6 @@ export default function PlaylistDetailScreen() {
             </View>
           )
         )}
-
-        <View style={[s.divider, { backgroundColor: colors.border }]} />
 
         {/* Album grid / reorder list */}
         {albums.length === 0 ? (
@@ -789,7 +788,7 @@ const s = StyleSheet.create({
   headerText:    { flex: 1, gap: 4 },
   heartBtn:      { alignItems: 'center', gap: 2, paddingTop: 4 },
   heartCount:    { fontSize: 11, fontWeight: '700' },
-  playlistName: { fontSize: 22, fontWeight: '700', letterSpacing: -0.3 },
+  playlistName: { fontSize: 26, fontWeight: '800', letterSpacing: -0.7 },
   albumCount:   { fontSize: 13 },
   listenedWrap: { gap: 4, marginTop: 2 },
   listenedRow:  { flexDirection: 'row', alignItems: 'center', gap: 5 },
@@ -803,13 +802,11 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
-    height: 34,
-    paddingHorizontal: 14,
-    borderRadius: 17,
-    borderWidth: 1,
-    borderColor: 'transparent',
+    height: 40,
+    paddingHorizontal: 16,
+    borderRadius: 20,
   },
-  actionBtnText:    { fontSize: 14, fontWeight: '600' },
+  actionBtnText:    { fontSize: 14, fontWeight: '700' },
   editHint:         { fontSize: 13, paddingBottom: 14 },
 
   reorderRow: {
@@ -817,7 +814,6 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   reorderRank:   { width: 26, fontSize: 15, fontWeight: '700', textAlign: 'center', fontVariant: ['tabular-nums'] },
   reorderArt:    { width: 48, height: 48, borderRadius: 6 },
@@ -827,15 +823,14 @@ const s = StyleSheet.create({
   reorderRemove: { padding: 6 },
   dragHandle:    { width: 40, height: ROW_H, alignItems: 'center', justifyContent: 'center' },
 
-  divider: { height: StyleSheet.hairlineWidth, marginBottom: 16 },
 
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GAP },
 
   card: { gap: 0 },
   cardRank: { fontWeight: '800', fontVariant: ['tabular-nums'] },
-  fallback: { borderRadius: 8, justifyContent: 'center', alignItems: 'center' },
+  fallback: { borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
   fallbackText: { color: 'rgba(255,255,255,0.5)', fontWeight: '700' },
-  cardTitle:  { marginTop: 5, fontSize: 11, fontWeight: '600', lineHeight: 14 },
+  cardTitle:  { marginTop: 6, fontSize: 12, fontWeight: '700', lineHeight: 14 },
   cardArtist: { fontSize: 10, lineHeight: 13, marginTop: 1 },
 
   emptyWrap:  { alignItems: 'center', paddingTop: 60, gap: 10 },

@@ -83,7 +83,7 @@ export function PeopleToFollowSection({
           onPress={() => router.push('/find-people?mode=browse')}
           style={({ pressed }) => [
             s.more,
-            { backgroundColor: colors.card, borderColor: colors.border, opacity: pressed ? 0.7 : 1 },
+            { backgroundColor: colors.card, opacity: pressed ? 0.7 : 1 },
           ]}>
           <Text style={[s.moreText, { color: colors.text }]}>See{'\n'}All</Text>
         </Pressable>
@@ -95,8 +95,8 @@ export function PeopleToFollowSection({
 const s = StyleSheet.create({
   section:   { gap: 12 },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 },
-  label:     { fontSize: 18, fontWeight: '700', letterSpacing: -0.3 },
+  label:     { fontSize: 18, fontWeight: '800', letterSpacing: -0.4 },
   row:       { paddingHorizontal: 16, gap: 12, alignItems: 'stretch' },
-  more:      { width: 100, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
+  more:      { width: 100, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   moreText:  { fontSize: 13, fontWeight: '700', textAlign: 'center', letterSpacing: -0.2 },
 });

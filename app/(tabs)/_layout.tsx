@@ -53,7 +53,9 @@ export default function TabLayout() {
           backgroundColor: colors.background,
         },
         headerTintColor: colors.text,
-        headerTitleStyle: { fontWeight: '800' },
+        headerTitleAlign: 'left',
+        headerTitleStyle: { fontSize: 24, fontWeight: '800', letterSpacing: -0.8 },
+        headerShadowVisible: false,
         headerShown: useClientOnlyValue(false, true),
       }}>
 
@@ -70,7 +72,7 @@ export default function TabLayout() {
         options={{
           title: 'Search',
           tabBarIcon: ({ color }) => <TabBarIcon name="search" color={color} />,
-          headerShown: false,
+          headerTitle: 'Search',
         }}
       />
       <Tabs.Screen

@@ -13,6 +13,7 @@ import { Stack, useRouter } from 'expo-router';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { AlbumGridCard, cardWidth, GAP, PADDING } from '@/components/AlbumGridCard';
+import { ListendProgress } from '@/components/ListChrome';
 import { SortBar, SortSheet, applySort, SortKey, DURATION_SORTS } from '@/components/SortSheet';
 import { fetchAlbumDurations } from '@/lib/albumDurations';
 import { useAlbums } from '@/context/AlbumsContext';
@@ -140,7 +141,6 @@ export function ChartListGrid({ kind, label, title }: { kind: ChartKind; label: 
 
   // Listened share is of the whole list, whatever the filter.
   const loggedCount = source.filter((a) => a.logged).length;
-  const listenedPct = source.length > 0 ? Math.round((loggedCount / source.length) * 100) : 0;
 
   const renderItem = useCallback(({ item }: { item: Row }) => (
     <AlbumGridCard
@@ -181,12 +181,11 @@ export function ChartListGrid({ kind, label, title }: { kind: ChartKind; label: 
             tint={colors.tint}
             bg={colors.background}
             surface={colors.surface}
-            border={colors.border}
             subtext={colors.subtext}
             labelColor={colors.text}
           />
           {searchOpen && (
-            <View style={[s.searchBar, { borderBottomColor: colors.border }]}>
+            <View style={[s.searchBar, { backgroundColor: colors.surface }]}>
               <FontAwesome name="search" size={14} color={colors.subtext} />
               <TextInput
                 ref={searchInputRef}
@@ -213,14 +212,8 @@ export function ChartListGrid({ kind, label, title }: { kind: ChartKind; label: 
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
             ListHeaderComponent={
-              <View style={s.statsHeader}>
-                <View style={s.listenedRow}>
-                  <FontAwesome name="headphones" size={13} color="#D4A017" />
-                  <Text style={s.listenedPct}>{listenedPct}%</Text>
-                </View>
-                <Text style={[s.listenedSub, { color: colors.subtext }]}>
-                  {loggedCount} of {source.length} albums listend
-                </Text>
+              <View style={[s.statsHeader, { backgroundColor: colors.surface }]}>
+                <ListendProgress done={loggedCount} total={source.length} text={colors.text} subtext={colors.subtext} fill={colors.tint} track={colors.background} />
               </View>
             }
             ListEmptyComponent={
@@ -251,11 +244,12 @@ const s = StyleSheet.create({
   centered:    { flex: 1, justifyContent: 'center', alignItems: 'center' },
   gridWrap:    { padding: PADDING, paddingTop: 12, paddingBottom: 48 },
   row:         { gap: GAP, marginBottom: GAP },
-  statsHeader: { alignItems: 'center', paddingBottom: 16, gap: 4 },
-  listenedRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  listenedPct: { color: '#D4A017', fontSize: 15, fontWeight: '700' },
-  listenedSub: { fontSize: 13 },
-  searchBar:   { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
-  searchInput: { flex: 1, fontSize: 15, paddingVertical: 2 },
+  statsHeader: { borderRadius: 16, padding: 14, marginBottom: 16 },
+  searchBar: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 14,
+    borderRadius: 18,
+  },
+  searchInput: { flex: 1, fontSize: 16, height: 44 },
   emptyText:   { textAlign: 'center', marginTop: 40, fontSize: 14 },
 });

@@ -22,7 +22,7 @@ export function StatTile({
     <Pressable
       onPress={onPress}
       disabled={!onPress}
-      style={({ pressed }) => [st.tile, { backgroundColor: bg, borderColor: border, opacity: pressed ? 0.7 : 1 }]}>
+      style={({ pressed }) => [st.tile, { backgroundColor: bg, opacity: pressed ? 0.7 : 1 }]}>
       <View style={st.iconWrap}>
         <View style={[StyleSheet.absoluteFill, { backgroundColor: tint, opacity: 0.14, borderRadius: 14 }]} />
         <FontAwesome name={icon} size={13} color={tint} />
@@ -38,7 +38,7 @@ export function StatTile({
 }
 
 const st = StyleSheet.create({
-  tile:     { flex: 1, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, padding: 12, gap: 4 },
+  tile:     { flex: 1, borderRadius: 18, padding: 12, gap: 4 },
   iconWrap: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
   value:    { fontSize: 22, fontWeight: '800', letterSpacing: -0.5 },
   unit:     { fontSize: 13, fontWeight: '600', letterSpacing: 0 },

@@ -77,13 +77,13 @@ function FollowButton({
       style={({ pressed }) => [
         compact ? s.btnCompact : s.btn,
         done
-          ? { borderWidth: 1, borderColor: colors.border, backgroundColor: 'transparent' }
+          ? { backgroundColor: colors.border }
           : { backgroundColor: colors.tint },
         { opacity: pressed ? 0.75 : 1 },
       ]}>
       {status === 'busy'
-        ? <ActivityIndicator size="small" color={done ? colors.text : '#fff'} />
-        : <Text style={[s.btnText, { color: done ? colors.text : '#fff' }]}>{label}</Text>}
+        ? <ActivityIndicator size="small" color={done ? colors.text : '#1A0F0A'} />
+        : <Text style={[s.btnText, { color: done ? colors.text : '#1A0F0A' }]}>{label}</Text>}
     </Pressable>
   );
 }
@@ -95,7 +95,7 @@ export function SuggestionRow({
   user: SuggestedUser; status: FollowStatus; onFollow: () => void; onOpen: () => void; colors: SuggestionColors;
 }) {
   return (
-    <View style={[s.row, { borderBottomColor: colors.border }]}>
+    <View style={s.row}>
       <Pressable onPress={onOpen} style={s.rowMain} hitSlop={4}>
         <Avatar user={user} size={46} colors={colors} />
         <View style={{ flex: 1 }}>
@@ -122,7 +122,7 @@ export function SuggestionCard({
   user: SuggestedUser; status: FollowStatus; onFollow: () => void; onOpen: () => void; colors: SuggestionColors;
 }) {
   return (
-    <View style={[s.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+    <View style={[s.card, { backgroundColor: colors.card }]}>
       <Pressable onPress={onOpen} style={s.cardMain} hitSlop={4}>
         <Avatar user={user} size={64} colors={colors} />
         <View style={[s.nameLine, { marginTop: 8, justifyContent: 'center' }]}>
@@ -141,7 +141,7 @@ export function SuggestionCard({
 const s = StyleSheet.create({
   row: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
-    paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 16, paddingVertical: 12,
   },
   rowMain:  { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
   nameLine: { flexDirection: 'row', alignItems: 'center', gap: 5 },
@@ -151,7 +151,7 @@ const s = StyleSheet.create({
   btnCompact: { alignSelf: 'stretch', height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', marginTop: 10 },
   btnText:  { fontSize: 13, fontWeight: '700' },
   card: {
-    width: 140, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth,
+    width: 140, borderRadius: 18,
     padding: 12, alignItems: 'center',
   },
   cardMain: { alignItems: 'center', alignSelf: 'stretch' },

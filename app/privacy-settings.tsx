@@ -35,8 +35,8 @@ export default function PrivacySettingsScreen() {
   const [saving,     setSaving]     = useState<'private' | 'dms' | null>(null);
 
   const sepColor  = proColors ? proColors.border     : isDark ? '#2a1e14' : '#e8e8e8';
-  const rowBg     = proColors ? proColors.surface    : isDark ? '#1c1410' : '#fff';
-  const sectionBg = proColors ? proColors.background : isDark ? '#0F0A07' : '#f5f5f5';
+  const rowBg     = proColors ? proColors.surface    : isDark ? '#241811' : '#fff';
+  const sectionBg = proColors ? proColors.background : isDark ? '#0F0A07' : '#F2EBE0';
   const textColor = proColors ? proColors.text       : colors.text;
   const subColor  = proColors ? proColors.subtext    : colors.subtext;
   const accent    = proColors ? proColors.tint       : ACCENT;
@@ -108,8 +108,8 @@ export default function PrivacySettingsScreen() {
     <ScrollView style={[s.container, { backgroundColor: sectionBg }]} contentContainerStyle={s.content}>
 
       {/* Account Privacy */}
-      <Text style={[s.sectionLabel, { color: subColor }]}>ACCOUNT</Text>
-      <View style={[s.card, { backgroundColor: rowBg, borderColor: sepColor }]}>
+      <Text style={[s.sectionLabel, { color: textColor }]}>Account</Text>
+      <View style={[s.card, { backgroundColor: rowBg }]}>
 
         <View style={s.row}>
           <View style={s.rowLeft}>
@@ -129,8 +129,6 @@ export default function PrivacySettingsScreen() {
             thumbColor="#fff"
           />
         </View>
-
-        <View style={[s.sep, { backgroundColor: sepColor }]} />
 
         <View style={s.row}>
           <View style={s.rowLeft}>
@@ -154,8 +152,8 @@ export default function PrivacySettingsScreen() {
       </View>
 
       {/* Blocked Users */}
-      <Text style={[s.sectionLabel, { color: subColor }]}>BLOCKING</Text>
-      <View style={[s.card, { backgroundColor: rowBg, borderColor: sepColor }]}>
+      <Text style={[s.sectionLabel, { color: textColor }]}>Blocking</Text>
+      <View style={[s.card, { backgroundColor: rowBg }]}>
         <Pressable
           style={({ pressed }) => [s.row, s.rowTappable, { opacity: pressed ? 0.6 : 1 }]}
           onPress={() => router.push('/blocked-users')}>
@@ -178,12 +176,12 @@ const s = StyleSheet.create({
   center:    { flex: 1, justifyContent: 'center', alignItems: 'center' },
 
   sectionLabel: {
-    fontSize: 11, fontWeight: '700', textTransform: 'uppercase',
-    letterSpacing: 1.2, marginBottom: 8, marginLeft: 4,
+    fontSize: 17, fontWeight: '800', letterSpacing: -0.4,
+    marginBottom: 10, marginLeft: 4,
   },
 
   card: {
-    borderRadius: 14, borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 18,
     overflow: 'hidden', marginBottom: 28,
   },
 
@@ -199,5 +197,4 @@ const s = StyleSheet.create({
   rowTitle: { fontSize: 15, fontWeight: '500' },
   rowSub:   { fontSize: 12, marginTop: 2, lineHeight: 17 },
 
-  sep: { height: StyleSheet.hairlineWidth, marginLeft: 48 },
 });

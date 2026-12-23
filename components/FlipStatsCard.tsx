@@ -3,6 +3,7 @@ import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image as ExpoImage } from 'expo-image';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { textOn } from '@/lib/coverColor';
 import type { LoggedAlbum } from '@/context/AlbumsContext';
 import type { FlippedRecord } from '@/context/FlipContext';
 import { libraryFinder, artistKey } from '@/lib/albumMatch';
@@ -127,16 +128,16 @@ export function FlipStatsCard({
   if (history.length === 0) {
     if (!isOwn) return null;
     return (
-      <View style={[s.card, { backgroundColor: colors.cardBg, borderColor: colors.cardBorder }]}>
-        <Text style={[s.title, { color: colors.muted }]}>FLIP A RECORD</Text>
+      <View style={[s.card, { backgroundColor: colors.cardBg }]}>
+        <Text style={[s.title, { color: colors.text }]}>Flip a Record</Text>
         <Text style={[s.headline, { color: colors.text }]}>No flips yet</Text>
         <Text style={[s.sub, { color: colors.subtext }]}>
           Flip a record and log it to see how far it takes your taste.
         </Text>
         {onStartFlipping && (
           <Pressable onPress={onStartFlipping} style={({ pressed }) => [s.cta, { backgroundColor: colors.tint, opacity: pressed ? 0.7 : 1 }]}>
-            <FontAwesome name="random" size={13} color="#fff" />
-            <Text style={s.ctaText}>Flip a record</Text>
+            <FontAwesome name="random" size={13} color={textOn(colors.tint)} />
+            <Text style={[s.ctaText, { color: textOn(colors.tint) }]}>Flip a record</Text>
           </Pressable>
         )}
       </View>
@@ -149,9 +150,9 @@ export function FlipStatsCard({
   const widened = stats.newArtists.length + stats.newGenres.length + stats.newDecades.length > 0;
 
   return (
-    <View style={[s.card, { backgroundColor: colors.cardBg, borderColor: colors.cardBorder }]}>
+    <View style={[s.card, { backgroundColor: colors.cardBg }]}>
       <View style={s.titleRow}>
-        <Text style={[s.title, { color: colors.muted, marginBottom: 0 }]}>FLIP A RECORD</Text>
+        <Text style={[s.title, { color: colors.text, marginBottom: 0 }]}>Flip a Record</Text>
         <Text style={[s.titleValue, { color: colors.text }]}>{history.length} flipped</Text>
       </View>
 
@@ -209,7 +210,7 @@ export function FlipStatsCard({
           {(stats.newGenres.length > 0 || stats.newDecades.length > 0) && (
             <View style={s.chips}>
               {[...stats.newGenres, ...stats.newDecades].map(([label]) => (
-                <View key={label} style={[s.chip, { borderColor: colors.cardBorder }]}>
+                <View key={label} style={[s.chip, { backgroundColor: colors.cardBorder }]}>
                   <Text style={[s.chipText, { color: colors.text }]} numberOfLines={1}>{label}</Text>
                 </View>
               ))}
@@ -264,7 +265,7 @@ function StreakTile({ streak, caption, colors }: { streak: number; caption: stri
   const meta = STREAK_META[tier];
   const color = tier === 0 ? colors.subtext : readableTierColor(meta.color, isLightColor(colors.cardBg));
   return (
-    <View style={[s.streak, { backgroundColor: colors.cardBg, borderColor: tier === 0 ? colors.cardBorder : meta.color + '45' }]}>
+    <View style={[s.streak, { backgroundColor: `${meta.color}22` }]}>
       {tier > 0 && (
         <LinearGradient colors={[meta.color + '26', meta.color + '00']} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} style={StyleSheet.absoluteFill} />
       )}
@@ -301,9 +302,9 @@ function Meter({ label, value, highlight, colors }: { label: string; value: numb
 }
 
 const s = StyleSheet.create({
-  card:       { borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, padding: 18, gap: 14 },
+  card:       { borderRadius: 18, padding: 18, gap: 14 },
   titleRow:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  title:      { fontSize: 11, fontWeight: '700', letterSpacing: 1.5, textTransform: 'uppercase' },
+  title:      { fontSize: 17, fontWeight: '800', letterSpacing: -0.4 },
   titleValue: { fontSize: 15, fontWeight: '700' },
   headline:   { fontSize: 17, fontWeight: '700' },
   sub:        { fontSize: 13, lineHeight: 18 },
@@ -318,7 +319,7 @@ const s = StyleSheet.create({
   legendText: { fontSize: 12, fontWeight: '500' },
 
   tileRow:    { flexDirection: 'row', gap: 10 },
-  streak:     { flex: 1, borderRadius: 14, borderWidth: 1, paddingVertical: 14, paddingHorizontal: 10, alignItems: 'center', gap: 2, overflow: 'hidden' },
+  streak:     { flex: 1, borderRadius: 18, paddingVertical: 14, paddingHorizontal: 10, alignItems: 'center', gap: 2, overflow: 'hidden' },
   streakValue:   { fontSize: 22, fontWeight: '800', letterSpacing: -0.5 },
   streakUnit:    { fontSize: 13, fontWeight: '600', letterSpacing: 0 },
   streakTier:    { fontSize: 12, fontWeight: '700' },
@@ -327,7 +328,7 @@ const s = StyleSheet.create({
   sectionTitle: { fontSize: 15, fontWeight: '700' },
 
   chips:      { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip:       { borderWidth: StyleSheet.hairlineWidth, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6, maxWidth: '100%' },
+  chip:       { borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6, maxWidth: '100%' },
   chipText:   { fontSize: 12, fontWeight: '600', flexShrink: 1 },
 
   meterRow:   { flexDirection: 'row', alignItems: 'center', gap: 10 },

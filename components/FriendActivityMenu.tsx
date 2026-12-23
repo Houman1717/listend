@@ -40,7 +40,7 @@ export function FriendActivityMenu({
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
-      <View style={[m.card, { top, backgroundColor: colors.surface, borderColor: colors.border }]}>
+      <View style={[m.card, { top, backgroundColor: colors.surface }]}>
         <Text style={[m.title, { color: colors.subtext }]} numberOfLines={1}>
           Notifications from {name}
         </Text>
@@ -86,7 +86,6 @@ const m = StyleSheet.create({
     width: 300,
     maxWidth: '92%',
     borderRadius: 18,
-    borderWidth: StyleSheet.hairlineWidth,
     paddingVertical: 8,
     shadowColor: '#000',
     shadowOpacity: 0.25,

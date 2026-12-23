@@ -20,6 +20,7 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { Stack } from 'expo-router';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
+import { FilterTabs, SearchToggle } from '@/components/ListChrome';
 import { useAlbums, LoggedAlbum } from '@/context/AlbumsContext';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
@@ -56,7 +57,7 @@ function ReListenedAlbumRow({
   const totalListens = (album.reListenCount ?? 0) + 1;
   return (
     <Pressable
-      style={({ pressed }) => [s.albumRow, { borderBottomColor: isDark ? '#2a1e14' : '#e8e8e8', opacity: pressed ? 0.7 : 1 }]}
+      style={({ pressed }) => [s.albumRow, { opacity: pressed ? 0.7 : 1 }]}
       onPress={onPress}>
       {album.artworkUrl ? (
         <ExpoImage
@@ -99,7 +100,7 @@ function ReListenedSongRow({
   const totalListens = (song.reListenCount ?? 0) + 1;
   return (
     <Pressable
-      style={({ pressed }) => [s.albumRow, { borderBottomColor: isDark ? '#2a1e14' : '#e8e8e8', opacity: pressed ? 0.7 : 1 }]}
+      style={({ pressed }) => [s.albumRow, { opacity: pressed ? 0.7 : 1 }]}
       onPress={onPress}>
       {song.artworkUrl ? (
         <ExpoImage source={{ uri: song.artworkUrl }} style={s.albumArt} contentFit="cover" cachePolicy="disk" />
@@ -273,47 +274,31 @@ export default function ReListenedScreen() {
       }} />
       <View style={{ flex: 1, backgroundColor: colors.background }}>
         {/* Albums | Songs */}
-        <View style={[ss.countRow, { borderBottomColor: colors.border }]}>
-          <View style={[ss.tabToggle, { borderColor: colors.border }]}>
-            {(['albums', 'songs'] as const).map(k => {
-              const active = tab === k;
-              return (
-                <Pressable
-                  key={k}
-                  onPress={() => setTab(k)}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: active }}
-                  style={[ss.tabBtn, active && { backgroundColor: colors.tint }]}>
-                  <Text style={[ss.tabText, { color: active ? '#fff' : colors.subtext }]}>
-                    {k === 'albums' ? 'Albums' : 'Songs'}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          <View style={ss.countRight}>
-            <Text style={[ss.countText, { color: colors.subtext }]}>
-              {tab === 'albums'
-                ? `${reListenedAlbums.length} album${reListenedAlbums.length !== 1 ? 's' : ''}`
-                : `${reListenedSongs.length} song${reListenedSongs.length !== 1 ? 's' : ''}`}
-            </Text>
-            {(tab === 'albums' ? reListenedAlbums.length : reListenedSongs.length) > 0 && (
-              <Pressable
-                onPress={() => {
-                  const next = !searchOpen;
-                  setSearchOpen(next);
-                  if (!next) setQuery('');
-                  else setTimeout(() => searchRef.current?.focus(), 50);
-                }}
-                hitSlop={10}
-                style={[ss.searchToggle, searchOpen && { backgroundColor: colors.tint }]}>
-                <FontAwesome name="search" size={13} color={searchOpen ? '#fff' : colors.tint} />
-              </Pressable>
-            )}
-          </View>
-        </View>
+        <FilterTabs
+          tabs={[{ key: 'albums', label: 'Albums' }, { key: 'songs', label: 'Songs' }]}
+          active={tab}
+          onChange={setTab}
+          colors={colors}>
+          <Text style={[ss.countText, { color: colors.subtext }]}>
+            {tab === 'albums'
+              ? `${reListenedAlbums.length} album${reListenedAlbums.length !== 1 ? 's' : ''}`
+              : `${reListenedSongs.length} song${reListenedSongs.length !== 1 ? 's' : ''}`}
+          </Text>
+          {(tab === 'albums' ? reListenedAlbums.length : reListenedSongs.length) > 0 && (
+            <SearchToggle
+              active={searchOpen}
+              colors={colors}
+              onPress={() => {
+                const next = !searchOpen;
+                setSearchOpen(next);
+                if (!next) setQuery('');
+                else setTimeout(() => searchRef.current?.focus(), 50);
+              }}
+            />
+          )}
+        </FilterTabs>
         {searchOpen && (
-          <View style={[ss.searchBar, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
+          <View style={[ss.searchBar, { backgroundColor: colors.surface }]}>
             <FontAwesome name="search" size={14} color={colors.subtext} />
             <TextInput
               ref={searchRef}
@@ -462,22 +447,21 @@ const s = StyleSheet.create({
   albumRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
   },
   albumArt: {
-    width: 52,
-    height: 52,
-    borderRadius: 8,
+    width: 68,
+    height: 68,
+    borderRadius: 10,
     flexShrink: 0,
   },
   albumInfo: {
     flex: 1,
     gap: 3,
   },
-  albumTitle:  { fontSize: 15, fontWeight: '600' },
+  albumTitle:  { fontSize: 16, fontWeight: '700', letterSpacing: -0.2 },
   albumArtist: { fontSize: 13 },
   listenCountRow: {
     flexDirection: 'row',
@@ -487,8 +471,8 @@ const s = StyleSheet.create({
   },
   listenCountText: {
     color: '#D4A017',
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 13,
+    fontWeight: '700',
   },
 
   // Empty state
@@ -516,30 +500,11 @@ const s = StyleSheet.create({
 });
 
 const ss = StyleSheet.create({
-  countRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
   countText: { fontSize: 13, fontWeight: '600' },
-  countRight: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  tabToggle: { flexDirection: 'row', borderWidth: StyleSheet.hairlineWidth, borderRadius: 999, padding: 2 },
-  tabBtn: { paddingHorizontal: 14, paddingVertical: 5, borderRadius: 999 },
-  tabText: { fontSize: 12, fontWeight: '700' },
-  searchToggle: {
-    width: 28, height: 28, borderRadius: 6,
-    alignItems: 'center', justifyContent: 'center',
-  },
   searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 14,
+    borderRadius: 18,
   },
-  searchInput: { flex: 1, fontSize: 15, height: 36 },
+  searchInput: { flex: 1, fontSize: 16, height: 44 },
 });

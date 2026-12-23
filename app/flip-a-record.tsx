@@ -17,12 +17,12 @@ import {
   View,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter, useNavigation, Stack } from 'expo-router';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
+import { useCoverCard } from '@/hooks/useCoverColors';
 import { useFlip, FlipStatus, FlippedRecord } from '@/context/FlipContext';
 import { useAlbums } from '@/context/AlbumsContext';
 import { useAuth } from '@/context/AuthContext';
@@ -38,7 +38,7 @@ import { StreakMedal } from '@/components/StreakMedal';
 
 const API_URL   = process.env.EXPO_PUBLIC_API_URL ?? '';
 const { width: SCREEN_W } = Dimensions.get('window');
-const ART_SIZE  = SCREEN_W - 48;
+const ART_SIZE  = SCREEN_W - 32;
 
 // ─── Shared fetch helper ──────────────────────────────────────────────────────
 
@@ -106,19 +106,13 @@ function StreakCard({ streak, isDark }: { streak: number; isDark: boolean }) {
   const meta = STREAK_META[tier];
   const next = nextTierProgress(streak);
 
-  const cardBg  = isDark ? 'rgba(18,10,4,0.92)' : 'rgba(255,252,242,0.96)';
-  const dimText = isDark ? '#9a7550' : '#a07850';
+  const dimText = isDark ? '#A08060' : '#6B4C35';
   // The bright golds vanish on the light card — darken them for text.
   const ink     = readableTierColor(meta.color, !isDark);
   const nextInk = next ? readableTierColor(STREAK_META[next.next].color, !isDark) : ink;
 
   return (
-    <View style={[ssc.card, { backgroundColor: cardBg, borderColor: meta.color + '45' }]}>
-      <LinearGradient
-        colors={[meta.color + '2E', meta.color + '00']}
-        start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }}
-        style={StyleSheet.absoluteFill}
-      />
+    <View style={[ssc.card, { backgroundColor: isDark ? '#241811' : '#FFFFFF' }]}>
       <StreakMedal streak={streak} size={56} />
       <View style={{ flex: 1, gap: 4 }}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 7 }}>
@@ -146,20 +140,18 @@ function StreakCard({ streak, isDark }: { streak: number; isDark: boolean }) {
 const ssc = StyleSheet.create({
   card: {
     borderRadius: 18,
-    borderWidth: 1,
     paddingHorizontal: 14,
     paddingVertical: 14,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    marginTop: 20,
-    overflow: 'hidden',
+    marginTop: 16,
   },
   count:   { fontSize: 26, fontWeight: '800', letterSpacing: -0.8 },
   label:   { fontSize: 16, fontWeight: '700', letterSpacing: -0.2, flexShrink: 1 },
   caption: { fontSize: 12, letterSpacing: -0.1 },
-  track:   { height: 5, borderRadius: 3, overflow: 'hidden' },
-  fill:    { height: 5, borderRadius: 3 },
+  track:   { height: 8, borderRadius: 4, overflow: 'hidden' },
+  fill:    { height: 8, borderRadius: 4 },
   next:    { fontSize: 11, fontWeight: '500' },
 });
 
@@ -259,7 +251,7 @@ function requestPoolArtwork(id: string, title: string, artist: string, onReady: 
 type ListenedStatus = FlipStatus | 'library';
 
 function ListenedRow({
-  id, title, artist, year, coverColor, status, borderCol, colors, onClose,
+  id, title, artist, year, coverColor, status, colors, onClose,
 }: {
   id: string;
   title: string;
@@ -267,7 +259,6 @@ function ListenedRow({
   year: number;
   coverColor: string;
   status: ListenedStatus;
-  borderCol: string;
   colors: (typeof Colors)['light'] | (typeof Colors)['dark'];
   onClose?: () => void;
 }) {
@@ -293,7 +284,7 @@ function ListenedRow({
 
   return (
     <Pressable
-      style={({ pressed }) => [sfl.row, { borderBottomColor: borderCol, opacity: pressed ? 0.7 : 1 }]}
+      style={({ pressed }) => [sfl.row, { opacity: pressed ? 0.7 : 1 }]}
       onPress={handleAlbumPress}>
       <View style={[sfl.thumb, { backgroundColor: coverColor }]}>
         {artworkUrl ? (
@@ -306,30 +297,30 @@ function ListenedRow({
         <Text style={[sfl.itemTitle, { color: colors.text }]} numberOfLines={1}>{title}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}>
           <Pressable onPress={handleArtistPress} hitSlop={8}>
-            <Text style={[sfl.itemSub, { color: '#D4A017' }]} numberOfLines={1}>{artist}</Text>
+            <Text style={[sfl.itemSub, { color: colors.subtext }]} numberOfLines={1}>{artist}</Text>
           </Pressable>
           <Text style={[sfl.itemSub, { color: colors.subtext }]}> · {year}</Text>
         </View>
       </View>
       {status === 'logged' && (
         <View style={{ width: 28, height: 28 }}>
-          <View style={[sfl.statusDot, { backgroundColor: '#0f2e1a' }]}>
-            <Ionicons name="checkmark" size={14} color="#4ade80" />
+          <View style={[sfl.statusDot, { backgroundColor: '#D4A017' }]}>
+            <Ionicons name="checkmark" size={14} color="#1A0F0A" />
           </View>
           {/* Marks this as an album you actually flipped (not just a library match) */}
-          <View style={[sfl.flipBadge, { borderColor: colors.surface }]}>
-            <FontAwesome name="random" size={8} color="#1a1206" />
+          <View style={[sfl.flipBadge, { backgroundColor: colors.text, borderColor: colors.background }]}>
+            <FontAwesome name="random" size={8} color={colors.background} />
           </View>
         </View>
       )}
       {status === 'library' && (
-        <View style={[sfl.statusDot, { backgroundColor: '#0f2e1a' }]}>
-          <Ionicons name="checkmark" size={14} color="#4ade80" />
+        <View style={[sfl.statusDot, { backgroundColor: '#D4A017' }]}>
+          <Ionicons name="checkmark" size={14} color="#1A0F0A" />
         </View>
       )}
       {status === 'pending' && (
-        <View style={[sfl.statusDot, { backgroundColor: '#2e1f00' }]}>
-          <Ionicons name="time-outline" size={14} color="#f59e0b" />
+        <View style={[sfl.statusDot, { backgroundColor: colors.elevated }]}>
+          <Ionicons name="time-outline" size={14} color={colors.text} />
         </View>
       )}
       {status === 'didnt_listen' && (
@@ -345,11 +336,10 @@ function ListenedRow({
 
 type PoolItem = { id: string; title: string; artist: string; year: number; coverColor: string };
 
-function PoolRow({ item, status, libraryLogged, borderCol, colors, onClose }: {
+function PoolRow({ item, status, libraryLogged, colors, onClose }: {
   item: PoolItem;
   status: FlipStatus | null;
   libraryLogged: boolean;
-  borderCol: string;
   colors: (typeof Colors)['light'] | (typeof Colors)['dark'];
   onClose?: () => void;
 }) {
@@ -363,7 +353,6 @@ function PoolRow({ item, status, libraryLogged, borderCol, colors, onClose }: {
       year={item.year}
       coverColor={item.coverColor}
       status={resolvedStatus}
-      borderCol={borderCol}
       colors={colors}
       onClose={onClose}
     />
@@ -426,12 +415,11 @@ function FullPoolModal({
   const rows = [...dedupedHistory, ...libraryOnlyEntries];
 
   const bg        = colors.background;
-  const borderCol = colors.border;
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <SafeAreaView style={[sfl.container, { backgroundColor: bg }]}>
-        <View style={[sfl.header, { borderBottomColor: borderCol }]}>
+        <View style={sfl.header}>
           <Text style={[sfl.title, { color: colors.text }]}>My Flipped Records</Text>
           <TouchableOpacity onPress={onClose} hitSlop={12}>
             <Ionicons name="close" size={24} color={colors.text} />
@@ -440,12 +428,12 @@ function FullPoolModal({
 
         {rows.length > 0 ? (
           <>
-            <View style={[sfl.summary, { borderBottomColor: borderCol }]}>
+            <View style={sfl.summary}>
               <View style={sfl.summaryRow}>
                 <Text style={[sfl.summaryCount, { color: colors.subtext }]}>
-                  <Text style={{ color: '#D4A017', fontWeight: '700' }}>{flippedCount}</Text>
+                  <Text style={{ color: colors.text, fontWeight: '800' }}>{flippedCount}</Text>
                   {' flipped, '}
-                  <Text style={{ color: '#D4A017', fontWeight: '700' }}>{flipLoggedCount}</Text>
+                  <Text style={{ color: colors.text, fontWeight: '800' }}>{flipLoggedCount}</Text>
                   {' logged'}
                 </Text>
               </View>
@@ -455,7 +443,7 @@ function FullPoolModal({
                   {loggedCount}/{total} listened ({listenedPct}%)
                 </Text>
               </View>
-              <View style={[sfl.track, { backgroundColor: colors.border }]}>
+              <View style={[sfl.track, { backgroundColor: colors.surface }]}>
                 <View style={[sfl.fill, { width: `${Math.max(listenedPct, listenedPct > 0 ? 2 : 0)}%` as any }]} />
               </View>
             </View>
@@ -469,7 +457,6 @@ function FullPoolModal({
                   item={item}
                   status={seenIds.has(item.id) ? item.status : null}
                   libraryLogged={libraryLoggedIds.has(item.id)}
-                  borderCol={borderCol}
                   colors={colors}
                   onClose={onClose}
                 />
@@ -491,22 +478,22 @@ function FullPoolModal({
 
 const sfl = StyleSheet.create({
   container:   { flex: 1 },
-  header:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: StyleSheet.hairlineWidth },
-  title:       { fontSize: 20, fontWeight: '700', letterSpacing: -0.4 },
-  summary:     { paddingHorizontal: 20, paddingVertical: 14, gap: 10, borderBottomWidth: StyleSheet.hairlineWidth },
+  header:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 16 },
+  title:       { fontSize: 22, fontWeight: '800', letterSpacing: -0.6 },
+  summary:     { paddingHorizontal: 20, paddingVertical: 14, gap: 10 },
   summaryRow:  { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   summaryCount:{ fontSize: 13 },
   summarySubCount:{ fontSize: 11, opacity: 0.75 },
-  track:       { height: 5, borderRadius: 3, overflow: 'hidden' },
-  fill:        { height: 5, borderRadius: 3, backgroundColor: '#D4A017' },
-  row:         { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingVertical: 11, borderBottomWidth: StyleSheet.hairlineWidth },
-  thumb:       { width: 46, height: 46, borderRadius: 7, overflow: 'hidden', flexShrink: 0, justifyContent: 'center', alignItems: 'center' },
+  track:       { height: 8, borderRadius: 4, overflow: 'hidden' },
+  fill:        { height: 8, borderRadius: 4, backgroundColor: '#D4A017' },
+  row:         { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingVertical: 11 },
+  thumb:       { width: 52, height: 52, borderRadius: 10, overflow: 'hidden', flexShrink: 0, justifyContent: 'center', alignItems: 'center' },
   thumbLetter: { color: 'rgba(255,255,255,0.75)', fontSize: 18, fontWeight: '700' },
   info:        { flex: 1, gap: 3 },
-  itemTitle:   { fontSize: 14, fontWeight: '600' },
-  itemSub:     { fontSize: 12 },
+  itemTitle:   { fontSize: 15, fontWeight: '700' },
+  itemSub:     { fontSize: 13 },
   statusDot:   { width: 28, height: 28, borderRadius: 14, justifyContent: 'center', alignItems: 'center', flexShrink: 0 },
-  flipBadge:   { position: 'absolute', bottom: -2, right: -2, width: 14, height: 14, borderRadius: 7, backgroundColor: '#D4A017', justifyContent: 'center', alignItems: 'center', borderWidth: 1.5 },
+  flipBadge:   { position: 'absolute', bottom: -2, right: -2, width: 14, height: 14, borderRadius: 7, justifyContent: 'center', alignItems: 'center', borderWidth: 1.5 },
   emptyWrap:   { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, paddingHorizontal: 40 },
   emptyText:   { fontSize: 14, textAlign: 'center', lineHeight: 22 },
 });
@@ -514,10 +501,11 @@ const sfl = StyleSheet.create({
 // ─── Status badge ─────────────────────────────────────────────────────────────
 
 function StatusBadge({ status }: { status: FlipStatus }) {
+  const isDark = useColorScheme() === 'dark';
   const config: Record<FlipStatus, { label: string; bg: string; text: string }> = {
-    logged:       { label: 'Logged',        bg: '#0f2e1a', text: '#4ade80' },
-    didnt_listen: { label: "Didn't Listen", bg: '#2e2018', text: '#a07850' },
-    pending:      { label: 'Pending',        bg: '#2e1f00', text: '#f59e0b' },
+    logged:       { label: 'Logged',        bg: '#D4A017', text: '#1A0F0A' },
+    didnt_listen: { label: "Didn't Listen", bg: isDark ? '#3A2820' : '#EDE9E3', text: isDark ? '#C0A080' : '#6B4C35' },
+    pending:      { label: 'Pending',       bg: isDark ? '#4A3510' : '#EBDDB9', text: isDark ? '#F5ECD8' : '#1A0F0A' },
   };
   const { label, bg, text } = config[status];
   return (
@@ -528,7 +516,7 @@ function StatusBadge({ status }: { status: FlipStatus }) {
 }
 
 const st = StyleSheet.create({
-  badge:     { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3, alignSelf: 'flex-start' },
+  badge:     { borderRadius: 11, paddingHorizontal: 9, paddingVertical: 4, alignSelf: 'flex-start' },
   badgeText: { fontSize: 11, fontWeight: '700' },
 });
 
@@ -563,13 +551,12 @@ function FlipHistoryModal({ visible, onClose }: { visible: boolean; onClose: () 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, history.length]);
 
-  const borderCol = colors.border;
   const bg        = colors.background;
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <SafeAreaView style={[sm.container, { backgroundColor: bg }]}>
-        <View style={[sm.header, { borderBottomColor: borderCol }]}>
+        <View style={sm.header}>
           <Text style={[sm.title, { color: colors.text }]}>Flip History</Text>
           <TouchableOpacity onPress={onClose} hitSlop={12}>
             <Ionicons name="close" size={24} color={colors.text} />
@@ -577,12 +564,12 @@ function FlipHistoryModal({ visible, onClose }: { visible: boolean; onClose: () 
         </View>
 
         <ScrollView showsVerticalScrollIndicator={false}>
-          {history.map((record, i) => {
+          {history.map((record) => {
             const hit = cache[record.id];
             return (
               <TouchableOpacity
                 key={`${record.id}-${record.flippedAt}`}
-                style={[sm.row, { borderBottomColor: borderCol }, i === history.length - 1 && sm.rowLast]}
+                style={sm.row}
                 activeOpacity={0.7}
                 onPress={() => {
                   onClose();
@@ -615,14 +602,13 @@ function FlipHistoryModal({ visible, onClose }: { visible: boolean; onClose: () 
 
 const sm = StyleSheet.create({
   container:  { flex: 1 },
-  header:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: StyleSheet.hairlineWidth },
-  title:      { fontSize: 20, fontWeight: '700', letterSpacing: -0.4 },
-  row:        { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
-  rowLast:    { borderBottomWidth: 0 },
-  thumb:      { width: 52, height: 52, borderRadius: 8, overflow: 'hidden', flexShrink: 0, justifyContent: 'center', alignItems: 'center' },
+  header:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 16 },
+  title:      { fontSize: 22, fontWeight: '800', letterSpacing: -0.6 },
+  row:        { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingVertical: 12 },
+  thumb:      { width: 52, height: 52, borderRadius: 10, overflow: 'hidden', flexShrink: 0, justifyContent: 'center', alignItems: 'center' },
   thumbLetter:{ color: 'rgba(255,255,255,0.75)', fontSize: 20, fontWeight: '700' },
   info:       { flex: 1, gap: 3 },
-  itemTitle:  { fontSize: 15, fontWeight: '600' },
+  itemTitle:  { fontSize: 15, fontWeight: '700' },
   itemArtist: { fontSize: 13 },
 });
 
@@ -643,6 +629,7 @@ export default function FlipARecordScreen() {
   const [now, setNow]                          = useState(Date.now());
   const [fullListVisible, setFullListVisible]  = useState(false);
   const [artworkUrl, setArtworkUrl]            = useState('');
+  const c = useCoverCard(artworkUrl, isDark);
   const [spotifyId,  setSpotifyId]             = useState('');
   const [recentCache, setRecentCache]          = useState<Record<string, AlbumData>>({});
   const [streakShareOpen, setStreakShareOpen] = useState(false);
@@ -938,8 +925,6 @@ export default function FlipARecordScreen() {
   // Derive streak: consecutive logged flips — skip the pending one at the top
   const streak = currentFlipStreak(history);
 
-  const borderCol = colors.border;
-  const cardBg    = colors.background;
 
   return (
     <>
@@ -966,7 +951,7 @@ export default function FlipARecordScreen() {
       {/* ── Streaming sheet ────────────────────────────────────────────────── */}
       <Modal visible={showStreamSheet} transparent animationType="slide" onRequestClose={() => setShowStreamSheet(false)}>
         <Pressable style={sf.streamOverlay} onPress={() => setShowStreamSheet(false)}>
-          <Pressable style={[sf.streamSheet, { backgroundColor: isDark ? '#141414' : '#fff' }]} onPress={() => {}}>
+          <Pressable style={[sf.streamSheet, { backgroundColor: isDark ? '#1A110B' : '#F2EBE0' }]} onPress={() => {}}>
             <View style={sf.streamHandle} />
             <Text style={[sf.streamTitle, { color: colors.text }]}>Listen on…</Text>
             {flipStreamLinks && ([
@@ -980,7 +965,7 @@ export default function FlipARecordScreen() {
               return (
                 <Pressable
                   key={platform.key}
-                  style={({ pressed }) => [sf.streamRow, { borderBottomColor: isDark ? '#2a1e14' : '#f0f0f0', opacity: pressed ? 0.6 : 1 }]}
+                  style={({ pressed }) => [sf.streamRow, { opacity: pressed ? 0.6 : 1 }]}
                   onPress={isAmazon ? handleAmazonPressFlip : () => { Linking.openURL(flipStreamLinks[platform.key]!); setShowStreamSheet(false); }}>
                   <FontAwesome name={platform.icon} size={20} color={platform.color} />
                   <Text style={[sf.streamLabel, { color: colors.text }]}>{platform.label}</Text>
@@ -1000,14 +985,6 @@ export default function FlipARecordScreen() {
         history={history}
       />
 
-      {/* Subtle color tint from album cover */}
-      {hasAlbum && currentFlip && (
-        <View
-          pointerEvents="none"
-          style={[StyleSheet.absoluteFill, { backgroundColor: currentFlip.coverColor, opacity: 0.08 }]}
-        />
-      )}
-
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={sf.scrollContent}
@@ -1015,7 +992,7 @@ export default function FlipARecordScreen() {
 
         {/* ── Pool exhausted ──────────────────────────────────────────── */}
         {poolExhausted && (
-          <View style={[sf.emptyCard, { backgroundColor: cardBg, borderColor: borderCol }]}>
+          <View style={[sf.emptyCard, { backgroundColor: colors.surface }]}>
             <FontAwesome name="trophy" size={40} color="#D4A017" />
             <Text style={[sf.emptyTitle, { color: colors.text }]}>You've flipped every record!</Text>
             <Text style={[sf.emptySubtext, { color: colors.subtext }]}>
@@ -1027,25 +1004,18 @@ export default function FlipARecordScreen() {
         {/* ── Idle: spinning vinyl ────────────────────────────────────── */}
         {showFlipButton && (
           <View style={sf.idleSection}>
-            {/* Atmospheric glow */}
-            <View style={sf.idleGlow} />
-
             {/* Vinyl — tap or use button below */}
             <Pressable onPress={handleFlipPress}>
               <Animated.View
                 style={[sf.vinyl, { transform: [{ rotate: vinylIdleRotate }, { rotate: vinylFlipRotate }] }]}>
                 {/* Groove rings */}
-                {[256, 228, 200, 172, 144, 116].map((d) => (
+                {[220, 196, 172, 148, 124].map((d) => (
                   <View key={d} style={[sf.groove, { width: d, height: d, borderRadius: d / 2 }]} />
                 ))}
                 {/* Center label */}
-                <LinearGradient
-                  colors={['#D4A017', '#B8880F']}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={sf.vinylLabel}>
+                <View style={sf.vinylLabel}>
                   <Text style={sf.vinylLabelText}>LISTEND</Text>
-                </LinearGradient>
+                </View>
                 {/* Center hole */}
                 <View style={sf.vinylHole} />
               </Animated.View>
@@ -1053,15 +1023,15 @@ export default function FlipARecordScreen() {
 
             {/* Flip button */}
             <View style={sf.idleTextWrap}>
+              <Text style={sf.idleTitle}>Flip into something legendary</Text>
+              <Text style={sf.idleHint}>One of {FLIP_POOL.length.toLocaleString()} must hears</Text>
               <Pressable
-                style={({ pressed }) => [sf.flipBtn, { opacity: pressed ? 0.88 : 1 }]}
+                accessibilityRole="button"
+                style={({ pressed }) => [sf.flipBtn, { opacity: pressed ? 0.85 : 1 }]}
                 onPress={handleFlipPress}>
-                <FontAwesome name="random" size={22} color="#fff" />
+                <FontAwesome name="random" size={16} color="#F5ECD8" />
+                <Text style={sf.flipBtnText}>Flip a Record</Text>
               </Pressable>
-              <Text style={[sf.flipBtnText, { color: colors.text }]}>Flip a Record</Text>
-              <Text style={[sf.idleHint, { color: colors.subtext }]}>
-                Flip into something legendary
-              </Text>
             </View>
           </View>
         )}
@@ -1072,14 +1042,7 @@ export default function FlipARecordScreen() {
             opacity: revealOpacity,
             transform: [{ scale: revealScale }, { translateY: revealTranslateY }],
           }}>
-            <View style={[sf.albumCard, {
-              backgroundColor: cardBg,
-              borderColor: borderCol,
-              shadowColor: currentFlip.coverColor,
-              shadowOpacity: 0.55,
-              shadowRadius: 24,
-              shadowOffset: { width: 0, height: 8 },
-            }]}>
+            <View style={[sf.albumCard, { backgroundColor: c.bg }]}>
 
               {/* Hero art — full bleed */}
               <View>
@@ -1095,18 +1058,13 @@ export default function FlipARecordScreen() {
                     <Text style={sf.loggedBadgeText}>Listend</Text>
                   </View>
                 )}
-                {/* Bottom gradient fade */}
-                <LinearGradient
-                  colors={['transparent', isDark ? 'rgba(15,10,7,0.85)' : 'rgba(255,255,255,0.85)', cardBg]}
-                  style={sf.artGradient}
-                />
               </View>
 
               {/* Info */}
               <View style={sf.infoBlock}>
                 {currentFlip.genre && (
-                  <View style={[sf.genrePill, { backgroundColor: isDark ? colors.surface : colors.elevated }]}>
-                    <Text style={[sf.genreText, { color: colors.subtext }]}>{currentFlip.genre}</Text>
+                  <View style={[sf.genrePill, { backgroundColor: c.chip }]}>
+                    <Text style={[sf.genreText, { color: c.subtext }]}>{currentFlip.genre}</Text>
                   </View>
                 )}
                 <Pressable
@@ -1115,15 +1073,15 @@ export default function FlipARecordScreen() {
                     params: { id: detailId || currentFlip.id, title: currentFlip.title, artist: currentFlip.artist, year: String(currentFlip.year), artworkUrl },
                   } as any)}
                   style={({ pressed }) => ({ opacity: pressed ? 0.65 : 1 })}>
-                  <Text style={[sf.albumTitle, { color: colors.text }]} numberOfLines={3}>{currentFlip.title}</Text>
+                  <Text style={[sf.albumTitle, { color: c.text }]} numberOfLines={3}>{currentFlip.title}</Text>
                 </Pressable>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 0 }}>
                   <Pressable
                     onPress={() => router.push({ pathname: '/artist-detail', params: { name: currentFlip.artist } } as any)}
                     style={({ pressed }) => ({ opacity: pressed ? 0.65 : 1 })}>
-                    <Text style={[sf.albumArtist, sf.tappable, { color: colors.subtext }]}>{currentFlip.artist}</Text>
+                    <Text style={[sf.albumArtist, { color: c.subtext }]}>{currentFlip.artist}</Text>
                   </Pressable>
-                  <Text style={[sf.albumArtist, { color: colors.subtext }]}> · {currentFlip.year}</Text>
+                  <Text style={[sf.albumArtist, { color: c.subtext }]}> · {currentFlip.year}</Text>
                 </View>
               </View>
 
@@ -1131,7 +1089,7 @@ export default function FlipARecordScreen() {
               {showAlbumCard && (
                 <View style={sf.actionsBlock}>
                   <Pressable
-                    style={({ pressed }) => [sf.actionSavedOutline, { opacity: pressed ? 0.75 : 1 }]}
+                    style={({ pressed }) => [sf.actionPrimary, { backgroundColor: c.text, opacity: pressed ? 0.75 : 1 }]}
                     onPress={() => {
                       if (isWanted) {
                         const savedId = wantToListen.find(a => a.id === detailId || a.id === currentFlip.id)?.id ?? detailId;
@@ -1140,16 +1098,16 @@ export default function FlipARecordScreen() {
                         addToWantToListen({ id: detailId || currentFlip.id, title: currentFlip.title, artist: currentFlip.artist, year: currentFlip.year, artworkUrl });
                       }
                     }}>
-                    <FontAwesome name={isWanted ? 'bookmark' : 'bookmark-o'} size={14} color="#D4A017" />
-                    <Text style={sf.actionSavedText}>
+                    <FontAwesome name={isWanted ? 'bookmark' : 'bookmark-o'} size={14} color={c.bg} />
+                    <Text style={[sf.actionPrimaryText, { color: c.bg }]}>
                       {isWanted ? 'Saved' : 'Want to Listen'}
                     </Text>
                   </Pressable>
                   <Pressable
-                    style={({ pressed }) => [sf.actionSecondary, { borderColor: '#D4A017', opacity: pressed ? 0.8 : 1 }]}
+                    style={({ pressed }) => [sf.actionSecondary, { backgroundColor: c.chip, opacity: pressed ? 0.8 : 1 }]}
                     onPress={handleStream}>
-                    <FontAwesome name="music" size={14} color="#D4A017" />
-                    <Text style={[sf.actionSecondaryText, { color: '#D4A017' }]}>Listen on</Text>
+                    <FontAwesome name="music" size={14} color={c.text} />
+                    <Text style={[sf.actionSecondaryText, { color: c.text }]}>Listen on</Text>
                   </Pressable>
                 </View>
               )}
@@ -1159,10 +1117,10 @@ export default function FlipARecordScreen() {
                 <View style={sf.actionsBlock}>
                   {isAlreadyLogged ? (
                     <>
-                      <Text style={[sf.howWasHeading, { color: colors.text }]}>You already logged this one</Text>
+                      <Text style={[sf.howWasHeading, { color: c.text }]}>You already logged this one</Text>
                       <View style={sf.howWasRow}>
                         <Pressable
-                          style={({ pressed }) => [sf.actionPrimary, sf.flex1, { opacity: pressed ? 0.8 : 1 }]}
+                          style={({ pressed }) => [sf.actionPrimary, sf.flex1, { backgroundColor: c.text, opacity: pressed ? 0.8 : 1 }]}
                           onPress={() => {
                             markLogged(currentFlip.id);
                             router.push({
@@ -1170,26 +1128,26 @@ export default function FlipARecordScreen() {
                               params: { id: detailId || currentFlip.id, title: currentFlip.title, artist: currentFlip.artist, year: String(currentFlip.year), artworkUrl },
                             } as any);
                           }}>
-                          <FontAwesome name="headphones" size={14} color="#fff" />
-                          <Text style={sf.actionPrimaryText}>View Review</Text>
+                          <FontAwesome name="headphones" size={14} color={c.bg} />
+                          <Text style={[sf.actionPrimaryText, { color: c.bg }]}>View Review</Text>
                         </Pressable>
                         <Pressable
-                          style={({ pressed }) => [sf.actionSecondary, sf.flex1, { borderColor: '#D4A017', opacity: pressed ? 0.8 : 1 }]}
+                          style={({ pressed }) => [sf.actionSecondary, sf.flex1, { backgroundColor: c.chip, opacity: pressed ? 0.8 : 1 }]}
                           onPress={() => markLogged(currentFlip.id)}>
-                          <Text style={[sf.actionSecondaryText, { color: '#D4A017' }]}>Skip</Text>
+                          <Text style={[sf.actionSecondaryText, { color: c.text }]}>Skip</Text>
                         </Pressable>
                       </View>
                     </>
                   ) : (
                     <>
-                      <Text style={[sf.howWasHeading, { color: colors.text }]}>
+                      <Text style={[sf.howWasHeading, { color: c.text }]}>
                         {streak > 0
                           ? `Keep your ${STREAK_META[getStreakTier(streak)].label} going`
                           : 'How was it?'}
                       </Text>
                       <View style={sf.howWasRow}>
                         <Pressable
-                          style={({ pressed }) => [sf.actionPrimary, sf.flex1, { opacity: pressed ? 0.8 : 1 }]}
+                          style={({ pressed }) => [sf.actionPrimary, sf.flex1, { backgroundColor: c.text, opacity: pressed ? 0.8 : 1 }]}
                           onPress={async () => {
                             let amId = spotifyId;
                             let art  = artworkUrl;
@@ -1202,13 +1160,13 @@ export default function FlipARecordScreen() {
                             setPendingAlbum({ spotifyId: amId || currentFlip.id, title: currentFlip.title, artist: currentFlip.artist, year: currentFlip.year, artworkUrl: art, flipId: currentFlip.id });
                             router.push('/log-album');
                           }}>
-                          <FontAwesome name="plus" size={14} color="#fff" />
-                          <Text style={sf.actionPrimaryText}>Log It</Text>
+                          <FontAwesome name="plus" size={14} color={c.bg} />
+                          <Text style={[sf.actionPrimaryText, { color: c.bg }]}>Log It</Text>
                         </Pressable>
                         <Pressable
-                          style={({ pressed }) => [sf.actionSecondary, sf.flex1, { borderColor: '#D4A017', opacity: pressed ? 0.8 : 1 }]}
+                          style={({ pressed }) => [sf.actionSecondary, sf.flex1, { backgroundColor: c.chip, opacity: pressed ? 0.8 : 1 }]}
                           onPress={() => markDidntListen(currentFlip.id)}>
-                          <Text style={[sf.actionSecondaryText, { color: '#D4A017' }]}>Didn't Listen</Text>
+                          <Text style={[sf.actionSecondaryText, { color: c.text }]}>Didn't Listen</Text>
                         </Pressable>
                       </View>
                     </>
@@ -1219,8 +1177,8 @@ export default function FlipARecordScreen() {
               {/* Countdown — free users wait 12h, so say what Pro would do here */}
               {cooldownActive && (
                 <View style={sf.countdownWrap}>
-                  <Ionicons name="time-outline" size={14} color={colors.subtext} />
-                  <Text style={[sf.countdown, { color: colors.subtext }]}>
+                  <Ionicons name="time-outline" size={14} color={c.subtext} />
+                  <Text style={[sf.countdown, { color: c.subtext }]}>
                     {`Next flip in ${formatCountdown(remainingMs)}`}
                   </Text>
                 </View>
@@ -1228,10 +1186,10 @@ export default function FlipARecordScreen() {
               {cooldownActive && proLoaded && !isPro && (
                 <Pressable
                   onPress={() => showPaywall('flip_cooldown')}
-                  style={({ pressed }) => [sf.cooldownUpsell, { opacity: pressed ? 0.7 : 1, borderColor: '#D4A017' }]}>
-                  <Ionicons name="flash" size={13} color="#D4A017" />
-                  <Text style={sf.cooldownUpsellText}>Pro flips every hour</Text>
-                  <Ionicons name="chevron-forward" size={12} color="#D4A017" />
+                  style={({ pressed }) => [sf.cooldownUpsell, { opacity: pressed ? 0.7 : 1, backgroundColor: c.chip }]}>
+                  <Ionicons name="flash" size={13} color={c.text} />
+                  <Text style={[sf.cooldownUpsellText, { color: c.text }]}>Pro flips every hour</Text>
+                  <Ionicons name="chevron-forward" size={12} color={c.text} />
                 </Pressable>
               )}
             </View>
@@ -1259,13 +1217,13 @@ export default function FlipARecordScreen() {
                 </Pressable>
               )}
               <Pressable
-                style={({ pressed }) => [sf.statsBlock, { opacity: pressed ? 0.75 : 1 }]}
+                style={({ pressed }) => [sf.statsBlock, { backgroundColor: colors.surface, opacity: pressed ? 0.75 : 1 }]}
                 onPress={() => setFullListVisible(true)}>
                 <View style={sf.statsRow}>
                   <Text style={[sf.statsLabel, { color: colors.subtext, flex: 1 }]}>
-                    <Text style={{ color: '#D4A017', fontWeight: '700' }}>{flipped}</Text>
+                    <Text style={{ color: colors.text, fontWeight: '800' }}>{flipped}</Text>
                     {' flipped, '}
-                    <Text style={{ color: '#D4A017', fontWeight: '700' }}>{flipLoggedCount}</Text>
+                    <Text style={{ color: colors.text, fontWeight: '800' }}>{flipLoggedCount}</Text>
                     {' logged'}
                   </Text>
                   <Ionicons name="chevron-forward" size={14} color={colors.subtext} />
@@ -1276,7 +1234,7 @@ export default function FlipARecordScreen() {
                     {loggedCount}/{total} listened ({listenedPct}%)
                   </Text>
                 </View>
-                <View style={[sf.track, { backgroundColor: colors.border }]}>
+                <View style={[sf.track, { backgroundColor: colors.background }]}>
                   <View style={[sf.fill, { width: `${Math.max(flipPct * 100, flipPct > 0 ? 2 : 0)}%` as any }]} />
                 </View>
               </Pressable>
@@ -1295,7 +1253,7 @@ export default function FlipARecordScreen() {
                   key={`${record.id}-${record.flippedAt}`}
                   style={({ pressed }) => [
                     sf.recentRow,
-                    { backgroundColor: colors.surface, borderColor: borderCol, opacity: pressed ? 0.7 : 1 },
+                    { backgroundColor: colors.surface, opacity: pressed ? 0.7 : 1 },
                   ]}
                   onPress={() => router.push({
                     pathname: '/album-detail',
@@ -1324,11 +1282,11 @@ export default function FlipARecordScreen() {
         {/* ── Friends discovering today ───────────────────────────── */}
         {friendFlips.length > 0 && (
           <View style={sf.friendsBlock}>
-            <Text style={[sf.friendsHeading, { color: colors.subtext }]}>
-              {friendFlips.length === 1 ? '1 FRIEND DISCOVERED TODAY' : `${friendFlips.length} FRIENDS DISCOVERED TODAY`}
+            <Text style={[sf.friendsHeading, { color: colors.text }]}>
+              {friendFlips.length === 1 ? '1 friend discovered today' : `${friendFlips.length} friends discovered today`}
             </Text>
             {friendFlips.map(f => (
-              <View key={f.userId} style={[sf.friendRow, { borderBottomColor: borderCol }]}>
+              <View key={f.userId} style={[sf.friendRow, { backgroundColor: colors.surface }]}>
                 {f.avatarUrl ? (
                   <ExpoImage source={{ uri: f.avatarUrl }} style={sf.friendAvatar} contentFit="cover" cachePolicy="disk" />
                 ) : (
@@ -1361,65 +1319,56 @@ export default function FlipARecordScreen() {
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const sf = StyleSheet.create({
-  scrollContent: { padding: 20, paddingBottom: 60 },
+  scrollContent: { padding: 16, paddingBottom: 60 },
 
   // Idle state
-  idleSection:  { alignItems: 'center', gap: 36, paddingTop: 40, paddingBottom: 16 },
-  idleGlow:     { position: 'absolute', width: 340, height: 340, borderRadius: 170, backgroundColor: '#D4A017', opacity: 0.07, top: 0 },
-  idleTextWrap: { alignItems: 'center', gap: 14 },
-  idleHint:     { fontSize: 14, textAlign: 'center', letterSpacing: -0.2 },
+  idleSection:  { alignItems: 'center', gap: 20, paddingHorizontal: 20, paddingTop: 28, paddingBottom: 24, borderRadius: 24, backgroundColor: '#D4A017' },
+  idleTextWrap: { alignItems: 'center', alignSelf: 'stretch' },
+  idleTitle:    { fontSize: 22, lineHeight: 28, fontWeight: '800', letterSpacing: -0.6, textAlign: 'center', color: '#1A0F0A' },
+  idleHint:     { fontSize: 14, fontWeight: '500', marginTop: 2, color: '#1A0F0A' },
 
   // Vinyl
   vinyl: {
-    width: 268,
-    height: 268,
-    borderRadius: 134,
-    backgroundColor: '#0a0a0a',
+    width: 232,
+    height: 232,
+    borderRadius: 116,
+    backgroundColor: '#1A0F0A',
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.65,
-    shadowRadius: 28,
-    shadowOffset: { width: 0, height: 14 },
-    elevation: 14,
   },
-  groove:        { position: 'absolute', borderWidth: 1, borderColor: 'rgba(255,255,255,0.055)' },
-  vinylLabel:    { width: 98, height: 98, borderRadius: 49, justifyContent: 'center', alignItems: 'center' },
-  vinylLabelText:{ color: 'rgba(255,255,255,0.92)', fontSize: 10, fontWeight: '800', letterSpacing: 2.5 },
-  vinylHole:     { position: 'absolute', width: 10, height: 10, borderRadius: 5, backgroundColor: '#0a0a0a' },
+  groove:        { position: 'absolute', borderWidth: 1, borderColor: '#3A2820' },
+  vinylLabel:    { width: 92, height: 92, borderRadius: 46, backgroundColor: '#D4A017', justifyContent: 'center', alignItems: 'center' },
+  vinylLabelText:{ color: '#1A0F0A', fontSize: 10, fontWeight: '800', letterSpacing: 2.5 },
+  vinylHole:     { position: 'absolute', width: 10, height: 10, borderRadius: 5, backgroundColor: '#1A0F0A' },
 
-  // Flip button — circle
-  flipBtn:     { width: 86, height: 86, borderRadius: 43, backgroundColor: '#D4A017', alignItems: 'center', justifyContent: 'center', shadowColor: '#D4A017', shadowOpacity: 0.4, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
-  flipBtnText: { fontSize: 16, fontWeight: '700', letterSpacing: -0.3 },
+  // Flip button
+  flipBtn:     { flexDirection: 'row', alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', gap: 10, height: 52, borderRadius: 26, marginTop: 18, backgroundColor: '#1A0F0A' },
+  flipBtnText: { fontSize: 17, fontWeight: '800', letterSpacing: -0.3, color: '#F5ECD8' },
 
   // Pool exhausted
-  emptyCard:    { borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, padding: 40, alignItems: 'center', gap: 14 },
-  emptyTitle:   { fontSize: 18, fontWeight: '700', textAlign: 'center', letterSpacing: -0.3 },
+  emptyCard:    { borderRadius: 20, padding: 40, alignItems: 'center', gap: 14 },
+  emptyTitle:   { fontSize: 20, fontWeight: '800', textAlign: 'center', letterSpacing: -0.3 },
   emptySubtext: { fontSize: 14, textAlign: 'center', lineHeight: 20 },
 
-  albumCard:   { borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  albumCard:   { borderRadius: 20, overflow: 'hidden' },
   artWrap:     { position: 'relative' },
-  artGradient: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 80 },
   loggedBadge: { position: 'absolute', top: 14, right: 14, flexDirection: 'row', alignItems: 'center', gap: 5 },
   loggedBadgeText: { color: '#D4A017', fontSize: 12, fontWeight: '700' },
 
-  infoBlock:  { paddingHorizontal: 22, paddingTop: 14, paddingBottom: 4, gap: 6 },
+  infoBlock:  { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 4, gap: 6 },
   genrePill:  { alignSelf: 'flex-start', borderRadius: 100, paddingHorizontal: 12, paddingVertical: 4, marginBottom: 2 },
   genreText:  { fontSize: 12, fontWeight: '600', letterSpacing: 0.3 },
   albumTitle: { fontSize: 26, fontWeight: '800', letterSpacing: -0.6, lineHeight: 31 },
   albumArtist:{ fontSize: 15, lineHeight: 20 },
-  tappable:   { textDecorationLine: 'underline' },
 
-  actionsBlock:  { paddingHorizontal: 22, paddingTop: 16, paddingBottom: 4, gap: 10 },
-  howWasHeading: { fontSize: 18, fontWeight: '700', letterSpacing: -0.3 },
+  actionsBlock:  { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 20, gap: 10 },
+  howWasHeading: { fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
   howWasRow:     { flexDirection: 'row', gap: 10 },
 
-  actionPrimary:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#D4A017', borderRadius: 14, paddingVertical: 14, paddingHorizontal: 16 },
-  actionSavedOutline: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: 'transparent', borderRadius: 14, paddingVertical: 14, paddingHorizontal: 16, borderWidth: 1, borderColor: '#D4A017' },
-  actionPrimaryText:  { color: '#fff', fontSize: 15, fontWeight: '600' },
-  actionSavedText:    { color: '#D4A017', fontSize: 15, fontWeight: '600' },
-  actionSecondary:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 14, borderWidth: 1, paddingVertical: 14, paddingHorizontal: 16 },
-  actionSecondaryText:{ fontSize: 15, fontWeight: '500' },
+  actionPrimary:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 25, height: 50, paddingHorizontal: 16 },
+  actionPrimaryText:  { fontSize: 15, fontWeight: '800' },
+  actionSecondary:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 25, height: 50, paddingHorizontal: 16 },
+  actionSecondaryText:{ fontSize: 15, fontWeight: '700' },
   flex1: { flex: 1 },
 
   countdownWrap: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 20 },
@@ -1428,44 +1377,43 @@ const sf = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
     alignSelf: 'center', marginTop: -10, marginBottom: 18,
     paddingVertical: 8, paddingHorizontal: 14,
-    borderRadius: 999, borderWidth: StyleSheet.hairlineWidth,
-    backgroundColor: 'rgba(212,160,23,0.10)',
+    borderRadius: 999,
   },
-  cooldownUpsellText: { color: '#D4A017', fontSize: 12.5, fontWeight: '700', letterSpacing: -0.1 },
+  cooldownUpsellText: { fontSize: 12.5, fontWeight: '700', letterSpacing: -0.1 },
 
   // Stats
-  statsBlock:   { marginTop: 12, gap: 8 },
+  statsBlock:   { marginTop: 12, gap: 8, borderRadius: 18, padding: 16 },
   statsRow:     { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  statsLabel:   { fontSize: 13 },
-  statsSubLabel:{ fontSize: 11, opacity: 0.75 },
-  track:        { height: 4, borderRadius: 2, overflow: 'hidden' },
-  fill:         { height: 4, borderRadius: 2, backgroundColor: '#D4A017' },
+  statsLabel:   { fontSize: 15 },
+  statsSubLabel:{ fontSize: 13 },
+  track:        { height: 8, borderRadius: 4, overflow: 'hidden' },
+  fill:         { height: 8, borderRadius: 4, backgroundColor: '#D4A017' },
 
   // Friends section
-  friendsBlock:   { marginTop: 28, gap: 0 },
-  friendsHeading: { fontSize: 11, fontWeight: '700', letterSpacing: 1.5, marginBottom: 8 },
-  friendRow:      { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, borderBottomWidth: StyleSheet.hairlineWidth },
-  friendAvatar:   { width: 34, height: 34, borderRadius: 17, overflow: 'hidden', flexShrink: 0 },
-  friendName:     { fontSize: 13, fontWeight: '600' },
-  friendAlbum:    { fontSize: 12 },
+  friendsBlock:   { marginTop: 28, gap: 10 },
+  friendsHeading: { fontSize: 18, fontWeight: '800', letterSpacing: -0.4 },
+  friendRow:      { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18 },
+  friendAvatar:   { width: 40, height: 40, borderRadius: 20, overflow: 'hidden', flexShrink: 0 },
+  friendName:     { fontSize: 15, fontWeight: '700' },
+  friendAlbum:    { fontSize: 13 },
   friendStreak:   { flexDirection: 'row', alignItems: 'center', gap: 3, flexShrink: 0 },
   friendStreakNum:{ fontSize: 13, fontWeight: '700', color: '#D4A017' },
 
   // Recently flipped
   recentBlock:       { marginTop: 28, gap: 10 },
-  recentHeading:     { fontSize: 15, fontWeight: '700', letterSpacing: -0.2 },
-  recentRow:         { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth },
-  recentThumb:       { width: 48, height: 48, borderRadius: 8, overflow: 'hidden', flexShrink: 0, justifyContent: 'center', alignItems: 'center' },
+  recentHeading:     { fontSize: 18, fontWeight: '800', letterSpacing: -0.4 },
+  recentRow:         { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18 },
+  recentThumb:       { width: 56, height: 56, borderRadius: 10, overflow: 'hidden', flexShrink: 0, justifyContent: 'center', alignItems: 'center' },
   recentThumbLetter: { color: 'rgba(255,255,255,0.75)', fontSize: 18, fontWeight: '700' },
   recentInfo:        { flex: 1, gap: 2 },
-  recentTitle:       { fontSize: 14, fontWeight: '600' },
-  recentArtist:      { fontSize: 12 },
+  recentTitle:       { fontSize: 15, fontWeight: '700' },
+  recentArtist:      { fontSize: 13 },
 
   // Streaming sheet
   streamOverlay: { flex: 1, justifyContent: 'flex-end' },
   streamSheet:   { borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 12, paddingBottom: 40 },
   streamHandle:  { width: 36, height: 4, borderRadius: 2, backgroundColor: '#4a3020', alignSelf: 'center', marginBottom: 16 },
-  streamTitle:   { fontSize: 17, fontWeight: '700', paddingHorizontal: 20, marginBottom: 12 },
-  streamRow:     { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: StyleSheet.hairlineWidth },
-  streamLabel:   { flex: 1, fontSize: 16, fontWeight: '500' },
+  streamTitle:   { fontSize: 20, fontWeight: '800', letterSpacing: -0.5, paddingHorizontal: 20, marginBottom: 12 },
+  streamRow:     { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20, paddingVertical: 16 },
+  streamLabel:   { flex: 1, fontSize: 16, fontWeight: '700' },
 });

@@ -37,13 +37,13 @@ const GAP     = 12;
 const COLS    = 3;
 // Height of the title + artist + badge block under each cover. Fixed, so every
 // grid row is exactly as tall as the next and the list can lay 900 albums out
-// arithmetically instead of measuring them. Measured: title 5+14, artist 1+13,
-// badges 3+13 = 49, plus slack for Android's taller bold metrics.
+// arithmetically instead of measuring them. Measured: title 6+16, artist 1+15,
+// badges 3+13 = 54, plus slack for Android's taller bold metrics.
 //
 // Scaled by the device font scale, because Text scales with the OS text-size
 // setting by default — without this, a reader on large type overflows the row.
 // Read once at load, so a text-size change applies on next launch.
-const META_H = Math.ceil(54 * PixelRatio.getFontScale());
+const META_H = Math.ceil(58 * PixelRatio.getFontScale());
 
 // A library big enough to need more pages than this isn't one we can render.
 const MAX_LIBRARY_PAGES = 20;
@@ -88,7 +88,7 @@ const AlbumCard = memo(function AlbumCard({
       {album.artworkUrl ? (
         <ExpoImage
           source={{ uri: album.artworkUrl }}
-          style={{ width: cardWidth, height: cardWidth, borderRadius: 8 }}
+          style={{ width: cardWidth, height: cardWidth, borderRadius: 10 }}
           contentFit="cover"
           cachePolicy="disk"
           transition={200}
@@ -350,12 +350,11 @@ export default function MyListendScreen() {
         tint={colors.tint}
         bg={colors.background}
         surface={colors.surface}
-        border={colors.border}
         subtext={colors.subtext}
         labelColor={colors.text}
       />
       {searchOpen && (
-        <View style={[s.searchBar, { borderBottomColor: colors.border }]}>
+        <View style={[s.searchBar, { backgroundColor: colors.surface }]}>
           <FontAwesome name="search" size={14} color={colors.subtext} />
           <TextInput
             ref={searchInputRef}
@@ -468,16 +467,16 @@ const s = StyleSheet.create({
   gridWrap:{ padding: PADDING, paddingBottom: 48 },
   row:     { gap: GAP, marginBottom: GAP },
   card:    { gap: 0 },
-  fallback:     { borderRadius: 8, justifyContent: 'center', alignItems: 'center' },
+  fallback:     { borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
   fallbackText: { color: 'rgba(255,255,255,0.5)', fontWeight: '700' },
-  cardTitle:    { marginTop: 5, fontSize: 11, fontWeight: '600', lineHeight: 14 },
-  cardArtist:   { fontSize: 10, lineHeight: 13, marginTop: 1 },
+  cardTitle:    { marginTop: 6, fontSize: 13, fontWeight: '700', lineHeight: 16 },
+  cardArtist:   { fontSize: 12, lineHeight: 15, marginTop: 1 },
   emptyText:    { textAlign: 'center', marginTop: 80, fontSize: 15 },
 
   searchBar: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
-    paddingHorizontal: 16, paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 14,
+    borderRadius: 18,
   },
-  searchInput: { flex: 1, fontSize: 15, height: 36 },
+  searchInput: { flex: 1, fontSize: 16, height: 44 },
 });

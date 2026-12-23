@@ -1,6 +1,7 @@
 import { View, Text, Pressable, ScrollView, StyleSheet, ActivityIndicator, Alert } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { textOn } from '@/lib/coverColor';
 import { useEffect, useState } from 'react';
 import { usePro } from '@/context/ProContext';
 import { useSongPlaylists } from '@/context/SongPlaylistsContext';
@@ -100,14 +101,13 @@ export function SongPlaylistsTab({ viewingUserId, albumPlaylistCount, query, col
               onPress={() => showPaywall('song_playlist_counter')}
               hitSlop={8}
               style={({ pressed }) => [s.limitChip, {
-                borderColor: atLimit ? '#D4A017' : colors.border,
-                backgroundColor: atLimit ? 'rgba(212,160,23,0.12)' : 'transparent',
+                backgroundColor: atLimit ? colors.tint : colors.surface,
                 opacity: pressed ? 0.7 : 1,
               }]}>
-              <Text style={{ fontSize: 12, fontWeight: '600', color: atLimit ? '#D4A017' : colors.subtext }}>
+              <Text style={{ fontSize: 13, fontWeight: '700', color: atLimit ? textOn(colors.tint) : colors.subtext }}>
                 {atLimit ? 'Go unlimited' : `${total}/${FREE_PLAYLIST_LIMIT} free`}
               </Text>
-              <FontAwesome name="chevron-right" size={9} color={atLimit ? '#D4A017' : colors.subtext} />
+              <FontAwesome name="chevron-right" size={9} color={atLimit ? textOn(colors.tint) : colors.subtext} />
             </Pressable>
           )}
         </View>
@@ -133,8 +133,8 @@ export function SongPlaylistsTab({ viewingUserId, albumPlaylistCount, query, col
             <Pressable
               key={pl.id}
               onPress={() => onOpen(pl.id)}
-              style={({ pressed }) => [s.card, { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.7 : 1 }]}>
-              <SongPlaylistMosaic playlist={pl} size={64} fallbackColor={isDark ? '#3a2820' : '#EDE9E3'} />
+              style={({ pressed }) => [s.card, { backgroundColor: colors.surface, opacity: pressed ? 0.7 : 1 }]}>
+              <SongPlaylistMosaic playlist={pl} size={76} fallbackColor={isDark ? '#3a2820' : '#EDE9E3'} />
               <View style={s.info}>
                 <Text style={[s.name, { color: colors.text }]} numberOfLines={1}>{pl.name}</Text>
                 <Text style={[s.meta, { color: colors.subtext }]}>
@@ -167,14 +167,14 @@ export function SongPlaylistsTab({ viewingUserId, albumPlaylistCount, query, col
 const s = StyleSheet.create({
   newRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: 16, marginTop: 14, marginBottom: 4 },
   newBtn: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  newBtnText: { fontSize: 15, fontWeight: '600' },
-  limitChip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 5, paddingHorizontal: 10, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth },
+  newBtnText: { fontSize: 16, fontWeight: '800', letterSpacing: -0.2 },
+  limitChip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999 },
   list: { padding: 16, paddingBottom: 48, gap: 10 },
-  card: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 12, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth },
+  card: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 12, borderRadius: 18 },
   info: { flex: 1, gap: 3 },
-  name: { fontSize: 15, fontWeight: '600' },
-  meta: { fontSize: 12 },
+  name: { fontSize: 17, fontWeight: '800', letterSpacing: -0.3 },
+  meta: { fontSize: 13 },
   emptyWrap: { alignItems: 'center', paddingTop: 80, gap: 10 },
-  emptyTitle: { fontSize: 17, fontWeight: '600', marginTop: 8 },
+  emptyTitle: { fontSize: 18, fontWeight: '800', marginTop: 8 },
   emptySub: { fontSize: 14, textAlign: 'center', lineHeight: 20 },
 });

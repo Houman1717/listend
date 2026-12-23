@@ -6,6 +6,7 @@ import { useRouter } from 'expo-router';
 import { MentionText } from '@/components/MentionText';
 import { navigateToProfile } from '@/lib/navigateToProfile';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { textOn } from '@/lib/coverColor';
 import { supabase } from '@/lib/supabase';
 
 // Every listen of one album — the first log plus each re-listen — newest
@@ -155,7 +156,7 @@ function ExpandableReview({ review, color, toggleColor, onMentionPress }: { revi
         {text}
       </Text>
       <Text style={[hm.entryReview, { color }]} numberOfLines={expanded ? undefined : REVIEW_COLLAPSED_LINES}>
-        "<MentionText text={review} onPress={onMentionPress} color={toggleColor} />"
+        <MentionText text={review} onPress={onMentionPress} color={toggleColor} />
       </Text>
       {truncated && (
         <Text style={[hm.entryReviewToggle, { color: toggleColor }]}>{expanded ? 'Show less' : 'Read more'}</Text>
@@ -183,14 +184,13 @@ export function AlbumListenHistoryModal({
 }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const border = isDark ? '#2a1e14' : '#e5e5e5';
   const { album, entries } = data;
 
   return (
     <Modal visible animationType="slide" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top, paddingBottom: insets.bottom }}>
         {/* Header */}
-        <View style={[hm.header, { borderBottomColor: border }]}>
+        <View style={hm.header}>
           <Pressable onPress={onClose} hitSlop={12}>
             <FontAwesome name="chevron-down" size={16} color={isDark ? '#A08060' : '#6B4C35'} />
           </Pressable>
@@ -223,16 +223,16 @@ export function AlbumListenHistoryModal({
           </Pressable>
 
           {/* Session entries */}
-          <View style={[hm.entriesContainer, { borderColor: border }]}>
+          <View style={[hm.entriesContainer, { backgroundColor: colors.surface }]}>
             {entries.map((entry, idx) => (
               <View
                 key={idx}
-                style={[hm.entryRow, idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: border }]}>
-                <View style={[hm.entryIconWrap, { backgroundColor: entry.isOriginal ? colors.tint : (isDark ? '#2E2018' : '#f0ede8') }]}>
+                style={[hm.entryRow]}>
+                <View style={[hm.entryIconWrap, { backgroundColor: entry.isOriginal ? colors.tint : colors.background }]}>
                   <FontAwesome
                     name={entry.isOriginal ? 'headphones' : 'repeat'}
                     size={13}
-                    color={entry.isOriginal ? '#fff' : colors.tint}
+                    color={entry.isOriginal ? textOn(colors.tint) : colors.tint}
                   />
                 </View>
                 <View style={hm.entryInfo}>
@@ -245,15 +245,15 @@ export function AlbumListenHistoryModal({
                   {entry.review ? (
                     <ExpandableReview
                       review={entry.review}
-                      color={isDark ? '#a07850' : '#7a5535'}
+                      color={colors.text}
                       toggleColor={colors.tint}
                       onMentionPress={(username) => { onClose(); navigateToProfile(username, router); }}
                     />
                   ) : null}
                 </View>
                 {entry.rating > 0 && (
-                  <View style={[hm.entryRating, { borderColor: colors.tint }]}>
-                    <Text style={[hm.entryRatingText, { color: colors.tint }]}>{entry.rating}</Text>
+                  <View style={[hm.entryRating, { backgroundColor: colors.tint }]}>
+                    <Text style={[hm.entryRatingText, { color: textOn(colors.tint) }]}>{entry.rating}</Text>
                   </View>
                 )}
                 {!entry.isOriginal && onDeleteEntry && (
@@ -261,7 +261,7 @@ export function AlbumListenHistoryModal({
                     onPress={() => onDeleteEntry(entry)}
                     hitSlop={10}
                     style={({ pressed }) => [hm.trashBtn, { opacity: pressed ? 0.5 : 1 }]}>
-                    <FontAwesome name="trash" size={13} color="#8B1A1A" />
+                    <FontAwesome name="trash" size={13} color={isDark ? '#E07A6E' : '#8B1A1A'} />
                   </Pressable>
                 )}
               </View>
@@ -274,8 +274,8 @@ export function AlbumListenHistoryModal({
 }
 
 const hm = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth },
-  headerTitle: { fontSize: 16, fontWeight: '700' },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 14 },
+  headerTitle: { fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
   body: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 48, gap: 20 },
   albumRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 14 },
   art: { width: 80, height: 80, borderRadius: 10, flexShrink: 0 },
@@ -283,16 +283,16 @@ const hm = StyleSheet.create({
   albumArtist: { fontSize: 13 },
   listenCountBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 },
   listenCountBadgeText: { color: '#D4A017', fontSize: 12, fontWeight: '600' },
-  entriesContainer: { borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  entriesContainer: { borderRadius: 18, overflow: 'hidden' },
   entryRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 14 },
   entryIconWrap: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 2 },
   entryInfo: { flex: 1, gap: 3 },
-  entryLabel: { fontSize: 14, fontWeight: '600' },
+  entryLabel: { fontSize: 15, fontWeight: '700' },
   entryDate: { fontSize: 12 },
-  entryReview: { fontSize: 13, fontStyle: 'italic', marginTop: 4, lineHeight: 18 },
+  entryReview: { fontSize: 14, marginTop: 4, lineHeight: 20 },
   entryReviewMeasure: { position: 'absolute', left: 0, right: 0, opacity: 0 },
   entryReviewToggle: { fontSize: 13, fontWeight: '500', marginTop: 4 },
-  entryRating: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 3, alignSelf: 'flex-start', marginTop: 2 },
+  entryRating: { borderRadius: 8, paddingHorizontal: 7, paddingVertical: 3, alignSelf: 'flex-start', marginTop: 2 },
   entryRatingText: { color: '#D4A017', fontSize: 12, fontWeight: '700' },
   trashBtn: { padding: 4, alignSelf: 'flex-start', marginTop: 4 },
 });

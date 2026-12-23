@@ -34,9 +34,9 @@ function Avatar({ person, size, ring }: { person: Person; size: number; ring?: s
 
 function Card({ title, right, children, colors }: { title: string; right?: ReactNode; children: ReactNode; colors: CompareColors }) {
   return (
-    <View style={[s.card, { backgroundColor: colors.cardBg, borderColor: colors.cardBorder }]}>
+    <View style={[s.card, { backgroundColor: colors.cardBg }]}>
       <View style={s.titleRow}>
-        <Text style={[s.title, { color: colors.muted }]}>{title}</Text>
+        <Text style={[s.title, { color: colors.text }]}>{title}</Text>
         {right}
       </View>
       {children}
@@ -78,7 +78,7 @@ export function CompareHero({
   const fgSub = mosaic ? 'rgba(255,255,255,0.88)' : colors.subtext;
 
   return (
-    <View style={[s.hero, { backgroundColor: colors.cardBg, borderColor: colors.cardBorder }]}>
+    <View style={[s.hero, { backgroundColor: colors.cardBg }]}>
       {mosaic && <CoverMosaic covers={covers} dim={0.72} />}
       <View style={s.heroAvatars}>
         <Avatar person={me} size={44} ring={mosaic ? '#FFFFFF' : colors.cardBorder} />
@@ -133,7 +133,7 @@ export function HeadToHead({ me, them, rows, colors }: { me: Person; them: Perso
         const theirsWins = both && r.theirsN! > r.mineN!;
         const share = both ? r.mineN! / (r.mineN! + r.theirsN!) : 0.5;
         return (
-          <View key={r.label} style={[s.hhRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.cardBorder }]}>
+          <View key={r.label} style={[s.hhRow]}>
             <View style={s.hhLine}>
               <Text style={[s.hhValue, { color: mineWins ? colors.tint : colors.text }, !mineWins && both && s.hhValueLose]} numberOfLines={1}>{r.mine}</Text>
               <View style={s.hhLabelWrap}>
@@ -420,16 +420,16 @@ export function GenreCompare({ mine, theirs, theirName, colors }: {
 }
 
 const s = StyleSheet.create({
-  card:        { borderRadius: 14, padding: 18, borderWidth: StyleSheet.hairlineWidth },
+  card:        { borderRadius: 18, padding: 18 },
   titleRow:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14, gap: 10 },
-  title:       { fontSize: 11, fontWeight: '700', letterSpacing: 1.5 },
+  title:       { fontSize: 17, fontWeight: '800', letterSpacing: -0.4 },
   headline:    { fontSize: 16, fontWeight: '700' },
   sub:         { fontSize: 12, fontWeight: '500', marginTop: 2, marginBottom: 12 },
   legend:      { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1 },
   swatch:      { width: 9, height: 9, borderRadius: 2 },
   legendText:  { fontSize: 11, fontWeight: '600', flexShrink: 1 },
 
-  hero:        { height: 220, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  hero:        { height: 220, borderRadius: 18, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   heroAvatars: { flexDirection: 'row', marginBottom: 8 },
   heroLabel:   { fontSize: 11, fontWeight: '700', letterSpacing: 1.5, paddingHorizontal: 20 },
   heroValue:   { fontSize: 64, fontWeight: '800', letterSpacing: -2.5, lineHeight: 72 },

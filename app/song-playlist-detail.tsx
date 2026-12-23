@@ -10,6 +10,7 @@ import {
 import { Image as ExpoImage } from 'expo-image';
 import { useRouter, useLocalSearchParams, Stack } from 'expo-router';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { textOn } from '@/lib/coverColor';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
@@ -187,28 +188,28 @@ export default function SongPlaylistDetailScreen() {
           <Pressable
             onPress={() => router.push({ pathname: '/song-playlist-add', params: { id: playlist.id } })}
             style={({ pressed }) => [s.primaryBtn, { backgroundColor: colors.tint, opacity: pressed ? 0.8 : 1 }]}>
-            <FontAwesome name="plus" size={13} color="#fff" />
-            <Text style={s.primaryBtnText}>Add Songs</Text>
+            <FontAwesome name="plus" size={13} color={textOn(colors.tint)} />
+            <Text style={[s.primaryBtnText, { color: textOn(colors.tint) }]}>Add Songs</Text>
           </Pressable>
           {songs.length > 1 && (
             <Pressable
               onPress={() => setEditing(v => !v)}
-              style={({ pressed }) => [s.secondaryBtn, { borderColor: colors.border, backgroundColor: editing ? colors.tint : 'transparent', opacity: pressed ? 0.7 : 1 }]}>
-              <FontAwesome name="sort" size={13} color={editing ? '#fff' : colors.tint} />
-              <Text style={[s.secondaryBtnText, { color: editing ? '#fff' : colors.tint }]}>{editing ? 'Done' : 'Reorder'}</Text>
+              style={({ pressed }) => [s.secondaryBtn, { backgroundColor: editing ? colors.tint : colors.surface, opacity: pressed ? 0.7 : 1 }]}>
+              <FontAwesome name="sort" size={13} color={editing ? textOn(colors.tint) : colors.text} />
+              <Text style={[s.secondaryBtnText, { color: editing ? textOn(colors.tint) : colors.text }]}>{editing ? 'Done' : 'Reorder'}</Text>
             </Pressable>
           )}
           <Pressable
             onPress={() => setRenameOpen(true)}
             hitSlop={8}
-            style={({ pressed }) => [s.iconBtn, { borderColor: colors.border, opacity: pressed ? 0.7 : 1 }]}>
+            style={({ pressed }) => [s.iconBtn, { backgroundColor: colors.surface, opacity: pressed ? 0.7 : 1 }]}>
             <FontAwesome name="pencil" size={14} color={colors.tint} />
           </Pressable>
           <Pressable
             onPress={confirmDelete}
             hitSlop={8}
-            style={({ pressed }) => [s.iconBtn, { borderColor: colors.border, opacity: pressed ? 0.7 : 1 }]}>
-            <FontAwesome name="trash-o" size={14} color="#8B1A1A" />
+            style={({ pressed }) => [s.iconBtn, { backgroundColor: colors.surface, opacity: pressed ? 0.7 : 1 }]}>
+            <FontAwesome name="trash-o" size={14} color={isDark ? '#E07A6E' : '#8B1A1A'} />
           </Pressable>
         </View>
       )}
@@ -243,7 +244,7 @@ export default function SongPlaylistDetailScreen() {
                 albumId: item.albumId, albumTitle: item.albumTitle,
               })}
               onLongPress={isOwner && !editing ? () => confirmRemove(item) : undefined}
-              style={({ pressed }) => [s.row, { borderBottomColor: colors.border, opacity: pressed && !editing ? 0.7 : 1 }]}>
+              style={({ pressed }) => [s.row, { opacity: pressed && !editing ? 0.7 : 1 }]}>
               <Text style={[s.num, { color: colors.subtext }]}>{index + 1}</Text>
               {item.artworkUrl ? (
                 <ExpoImage source={{ uri: item.artworkUrl }} style={s.art} contentFit="cover" cachePolicy="disk" />
@@ -309,7 +310,7 @@ const s = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   list: { paddingHorizontal: 16, paddingBottom: 48 },
   header: { alignItems: 'center', paddingTop: 20, paddingBottom: 16, gap: 6 },
-  name: { fontSize: 22, fontWeight: '800', marginTop: 10, textAlign: 'center' },
+  name: { fontSize: 26, letterSpacing: -0.7, fontWeight: '800', marginTop: 10, textAlign: 'center' },
   by: { fontSize: 14, fontWeight: '600' },
   desc: { fontSize: 14, textAlign: 'center', lineHeight: 20, paddingHorizontal: 12 },
   count: { fontSize: 13 },
@@ -317,16 +318,16 @@ const s = StyleSheet.create({
   likeText: { fontSize: 14, fontWeight: '600' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
   primaryBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18, height: 40, borderRadius: 20 },
-  primaryBtnText: { color: '#fff', fontSize: 14, fontWeight: '700' },
-  secondaryBtn: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 14, height: 40, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth },
+  primaryBtnText: { fontSize: 14, fontWeight: '700' },
+  secondaryBtn: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 14, height: 40, borderRadius: 20 },
   secondaryBtnText: { fontSize: 14, fontWeight: '600' },
-  iconBtn: { width: 40, height: 40, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
+  iconBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   empty: { textAlign: 'center', marginTop: 30, fontSize: 15 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
   num: { width: 22, fontSize: 13, textAlign: 'right' },
-  art: { width: 44, height: 44, borderRadius: 5 },
+  art: { width: 52, height: 52, borderRadius: 8 },
   text: { flex: 1, gap: 2 },
-  title: { fontSize: 15, fontWeight: '600' },
+  title: { fontSize: 15, fontWeight: '700' },
   sub: { fontSize: 12 },
   right: { alignItems: 'flex-end', gap: 4 },
   dur: { fontSize: 12 },

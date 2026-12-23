@@ -94,7 +94,7 @@ export function ProHomeCard({
       onPress={onPress}
       style={({ pressed }) => [
         s.card,
-        { backgroundColor: colors.card, borderColor: ACCENT, opacity: pressed ? 0.85 : 1 },
+        { backgroundColor: colors.card, opacity: pressed ? 0.85 : 1 },
       ]}>
       <View style={s.iconWrap}>
         <FontAwesome name={copy.icon as any} size={16} color={ACCENT} />
@@ -121,7 +121,7 @@ const s = StyleSheet.create({
   card: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
     marginHorizontal: 16, marginTop: 14, marginBottom: 2,
-    padding: 14, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth,
+    padding: 14, borderRadius: 16,
   },
   iconWrap: {
     width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(212,160,23,0.14)',

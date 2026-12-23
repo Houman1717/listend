@@ -16,6 +16,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useLikedArtists, LikedArtist } from '@/context/LikedArtistsContext';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
+import { SearchToggle } from '@/components/ListChrome';
 import { supabase } from '@/lib/supabase';
 
 export default function LikedArtistsScreen() {
@@ -90,7 +91,6 @@ export default function LikedArtistsScreen() {
             </Pressable>
           )}
         </Pressable>
-        <View style={[s.separator, { backgroundColor: colors.border }]} />
       </>
     );
   }
@@ -112,23 +112,22 @@ export default function LikedArtistsScreen() {
       }} />
       {/* Count row with search toggle */}
       {artists.length > 0 && (
-        <View style={[s.countRow, { borderBottomColor: colors.border }]}>
-          <Text style={[s.countText, { color: colors.subtext }]}>{artists.length} artists</Text>
-          <Pressable
+        <View style={s.countRow}>
+          <Text style={[s.countText, { color: colors.text }]}>{artists.length} {artists.length === 1 ? 'artist' : 'artists'}</Text>
+          <SearchToggle
+            active={searchOpen}
+            colors={colors}
             onPress={() => {
               const next = !searchOpen;
               setSearchOpen(next);
               if (!next) setQuery('');
               else setTimeout(() => searchInputRef.current?.focus(), 50);
             }}
-            hitSlop={10}
-            style={[s.searchToggle, searchOpen && { backgroundColor: colors.tint }]}>
-            <FontAwesome name="search" size={13} color={searchOpen ? '#fff' : colors.tint} />
-          </Pressable>
+          />
         </View>
       )}
       {artists.length > 0 && searchOpen && (
-        <View style={[s.searchBar, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
+        <View style={[s.searchBar, { backgroundColor: colors.surface }]}>
           <FontAwesome name="search" size={14} color={colors.subtext} />
           <TextInput
             ref={searchInputRef}
@@ -179,40 +178,28 @@ const s = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  countText: { fontSize: 13, fontWeight: '600' },
-  searchToggle: {
-    width: 28, height: 28, borderRadius: 6,
-    alignItems: 'center', justifyContent: 'center',
-  },
+  countText: { fontSize: 17, fontWeight: '800', letterSpacing: -0.4 },
 
   searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 14,
+    borderRadius: 18,
   },
-  searchInput: { flex: 1, fontSize: 15, height: 36 },
+  searchInput: { flex: 1, fontSize: 16, height: 44 },
 
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
     gap: 14,
   },
-  separator: {
-    height: StyleSheet.hairlineWidth,
-    marginLeft: 84,
-  },
 
-  avatar: { width: 50, height: 50, borderRadius: 25 },
+  avatar: { width: 64, height: 64, borderRadius: 32 },
   avatarInitial: { fontSize: 20, fontWeight: '700' },
 
-  name: { flex: 1, fontSize: 16, fontWeight: '600' },
+  name: { flex: 1, fontSize: 17, fontWeight: '700', letterSpacing: -0.2 },
   heartBtn: { padding: 4 },
 
   emptyWrap: {

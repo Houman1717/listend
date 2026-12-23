@@ -21,6 +21,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAndroidKeyboardHeight } from '@/hooks/useAndroidKeyboardHeight';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { textOn } from '@/lib/coverColor';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
 import {
@@ -39,7 +40,7 @@ import { getProTheme, themeToColors } from '@/lib/proThemes';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const DARK_BG   = '#1c1410';
+const DARK_BG   = '#0F0A07';
 const CARD_BG   = '#2e2018';
 const BORDER    = '#2a1e14';
 const TEXT      = '#f5e6c8';
@@ -88,7 +89,6 @@ const t = StyleSheet.create({
     borderRadius: 20,
     paddingVertical: 10,
     paddingHorizontal: 18,
-    borderWidth: StyleSheet.hairlineWidth,
     borderColor: '#3a2818',
   },
   text: { color: TEXT, fontSize: 14, fontWeight: '600' },
@@ -156,8 +156,8 @@ export default function EditProfileScreen() {
     : isOnboarding ? Colors[isDark ? 'dark' : 'light'] : null;
 
   // Dynamic colors — pro theme overrides dark/light defaults
-  const bg      = proColors ? proColors.background : isDark ? DARK_BG  : '#FAF7F4';
-  const cardBg  = proColors ? proColors.surface    : isDark ? CARD_BG  : '#FFFFFF';
+  const bg      = proColors ? proColors.background : isDark ? DARK_BG  : '#F2EBE0';
+  const cardBg  = proColors ? proColors.surface    : isDark ? '#241811' : '#FFFFFF';
   const border  = proColors ? proColors.border     : isDark ? BORDER   : '#e8ddd0';
   const text    = proColors ? proColors.text       : isDark ? TEXT     : '#1A0F0A';
   const subtext = proColors ? proColors.subtext    : isDark ? SUBTEXT  : '#7a5c3a';
@@ -417,7 +417,7 @@ export default function EditProfileScreen() {
                 </View>
               )}
               <View style={[s.avatarEditBadge, { backgroundColor: accent, borderColor: bg }]}>
-                <FontAwesome name="camera" size={10} color="#fff" />
+                <FontAwesome name="camera" size={10} color={textOn(accent)} />
               </View>
             </Pressable>
           </View>
@@ -427,9 +427,9 @@ export default function EditProfileScreen() {
 
             {/* Display name */}
             <View style={s.fieldGroup}>
-              <Text style={[s.label, { color: subtext }]}>DISPLAY NAME</Text>
+              <Text style={[s.label, { color: subtext }]}>Display name</Text>
               <TextInput
-                style={[s.input, { backgroundColor: cardBg, borderColor: border, color: text }]}
+                style={[s.input, { backgroundColor: cardBg, color: text }]}
                 value={displayName}
                 onChangeText={setDisplayName}
                 placeholder="Your name"
@@ -440,7 +440,7 @@ export default function EditProfileScreen() {
 
             {/* Username */}
             <View style={s.fieldGroup}>
-              <Text style={[s.label, { color: subtext }]}>USERNAME</Text>
+              <Text style={[s.label, { color: subtext }]}>Username</Text>
               <TextInput
                 style={[s.input, { backgroundColor: cardBg, borderColor: usernameError ? '#c0392b' : border, color: text }]}
                 value={username}
@@ -463,13 +463,13 @@ export default function EditProfileScreen() {
             {/* Bio */}
             <View style={s.fieldGroup}>
               <View style={s.labelRow}>
-                <Text style={[s.label, { color: subtext }]}>BIO</Text>
+                <Text style={[s.label, { color: subtext }]}>Bio</Text>
                 <Text style={[s.charCount, { color: subtext }, bio.length > 140 && s.charCountWarn]}>
                   {bio.length}/150
                 </Text>
               </View>
               <TextInput
-                style={[s.input, s.inputMulti, { backgroundColor: cardBg, borderColor: border, color: text }]}
+                style={[s.input, s.inputMulti, { backgroundColor: cardBg, color: text }]}
                 value={bio}
                 onChangeText={v => v.length <= 150 && setBio(v)}
                 placeholder="Tell people about yourself…"
@@ -519,9 +519,9 @@ const s = StyleSheet.create({
   intro:        { paddingHorizontal: 20, paddingTop: 8, gap: 6 },
   introTitle:   { fontSize: 24, fontWeight: '800', letterSpacing: -0.5 },
   introLead:    { fontSize: 14, lineHeight: 20 },
-  footer:       { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
+  footer:       { paddingHorizontal: 16, paddingTop: 12 },
   continueBtn:  { height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
-  continueText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  continueText: { color: '#1A0F0A', fontSize: 16, fontWeight: '700' },
 
   // ── Photo block ──────────────────────────────────────────────────────────
   photoBlock: {
@@ -564,16 +564,13 @@ const s = StyleSheet.create({
   fieldGroup: { gap: 6 },
   labelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   label: {
-    fontSize: 11,
+    fontSize: 14,
     fontWeight: '700',
-    letterSpacing: 1.4,
-    textTransform: 'uppercase',
   },
   charCount: { fontSize: 12 },
   charCountWarn: { color: '#FF6B6B' },
   input: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 12,
+    borderRadius: 18,
     paddingHorizontal: 16,
     paddingVertical: 13,
     fontSize: 15,
@@ -583,8 +580,7 @@ const s = StyleSheet.create({
     paddingTop: 13,
   },
   linkGroup: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 12,
+    borderRadius: 18,
     overflow: 'hidden',
   },
   linkSep: {

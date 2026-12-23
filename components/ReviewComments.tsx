@@ -54,7 +54,7 @@ export function CommentBubble({
   isReply?: boolean;
   large?: boolean;
   isDark: boolean;
-  colors: { text: string; subtext: string; background: string };
+  colors: { text: string; subtext: string; background: string; surface?: string };
   onReply: () => void;
   onUsernamePress?: (username: string) => void;
 }) {
@@ -113,16 +113,16 @@ export function CommentBubble({
   }
 
   const avatarSize = large ? 32 : 22;
-  const usernameSz = large ? 13 : 11;
-  const dateSz     = large ? 12 : 10;
-  const bodyTextSz = large ? 14 : 12;
-  const bodyLineH  = large ? 21 : 17;
-  const actionSz   = large ? 13 : 11;
-  const heartSz    = large ? 13 : 11;
+  const usernameSz = large ? 13 : 12;
+  const dateSz     = large ? 12 : 11;
+  const bodyTextSz = 14;
+  const bodyLineH  = large ? 21 : 19;
+  const actionSz   = large ? 13 : 12;
+  const heartSz    = large ? 13 : 12;
   const replyIndent = large ? 32 : 22;
 
   return (
-    <View style={[cms.commentRow, isReply && [cms.replyRow, { marginLeft: replyIndent }], { borderBottomColor: isDark ? '#2a1e14' : '#f5e6c8', paddingVertical: large ? 12 : 8 }]}>
+    <View style={[cms.commentRow, isReply && [cms.replyRow, { marginLeft: replyIndent }], { paddingVertical: large ? 12 : 8 }]}>
       {comment.avatarUrl ? (
         <ExpoImage
           source={{ uri: comment.avatarUrl }}
@@ -152,7 +152,7 @@ export function CommentBubble({
         )}
         <Text style={[cms.commentText, { color: isDark ? '#a07850' : '#3a2818', fontSize: bodyTextSz, lineHeight: bodyLineH }]}>{comment.body}</Text>
         <View style={cms.commentActions}>
-          <Pressable onPress={onReply} hitSlop={8} style={[cms.replyBtn, { borderColor: isDark ? '#5a3e28' : '#D4A017' }]}>
+          <Pressable onPress={onReply} hitSlop={8} style={[cms.replyBtn, { backgroundColor: colors.surface ?? (isDark ? '#241811' : '#FFFFFF') }]}>
             <FontAwesome name="reply" size={large ? 11 : 9} color="#D4A017" />
             <Text style={[cms.replyBtnText, { fontSize: actionSz }]}>Reply</Text>
           </Pressable>
@@ -195,7 +195,7 @@ export function CommentsSection({
 }: {
   comments: ReviewComment[];
   isDark: boolean;
-  colors: { text: string; subtext: string; background: string };
+  colors: { text: string; subtext: string; background: string; surface?: string };
   onAddComment?: (body: string, parentId?: string | null, username?: string, replyToUsername?: string, avatarUrl?: string | null, handle?: string) => void;
   onUsernamePress?: (username: string) => void;
   large?: boolean;
@@ -230,7 +230,6 @@ export function CommentsSection({
       });
   }, [user?.id]);
 
-  const borderColor = isDark ? '#2a1e14' : '#f5e6c8';
 
   // Build parent → children map. All replies in a thread share the same
   // parentCommentId (the top-level comment id), so this map only has two
@@ -262,8 +261,8 @@ export function CommentsSection({
     setCommentText('');
   }
 
-  const inputFontSize = large ? 14 : 12;
-  const inputPadV     = large ? 9  : 6;
+  const inputFontSize = 14;
+  const inputPadV     = 9;
   const sendIconSize  = large ? 15 : 13;
 
   // topLevelId propagates down so replies-to-replies still store
@@ -310,9 +309,9 @@ export function CommentsSection({
           onUsernamePress={onUsernamePress}
         />
         {isReplyOpen && (
-          <View style={[cms.replyInputRow, { borderTopColor: borderColor, paddingLeft: replyIndent }]}>
+          <View style={[cms.replyInputRow, { paddingLeft: replyIndent }]}>
             <TextInput
-              style={[cms.replyInput, { color: colors.text, backgroundColor: isDark ? '#2e2018' : '#f5f5f5', borderColor: isDark ? '#2a1e14' : '#e0e0e0', fontSize: inputFontSize, paddingVertical: inputPadV }]}
+              style={[cms.replyInput, { color: colors.text, backgroundColor: colors.surface ?? (isDark ? '#241811' : '#FFFFFF'), fontSize: inputFontSize, paddingVertical: inputPadV }]}
               placeholder={`Reply to ${comment.handle ?? `@${comment.username}`}…`}
               placeholderTextColor={colors.subtext}
               value={replyText}
@@ -360,7 +359,7 @@ export function CommentsSection({
   }
 
   return (
-    <View style={[cms.section, { borderTopColor: borderColor }]}>
+    <View style={cms.section}>
       {topLevel.length === 0 ? (
         <Text style={[cms.emptyComments, { color: colors.subtext }]}>No comments yet. Be the first!</Text>
       ) : (
@@ -368,9 +367,9 @@ export function CommentsSection({
       )}
 
       {/* New top-level comment */}
-      <View style={[cms.newCommentRow, { borderTopColor: borderColor, marginTop: large ? 8 : 4, paddingTop: large ? 14 : 10 }]}>
+      <View style={[cms.newCommentRow, { marginTop: large ? 8 : 4, paddingTop: large ? 14 : 10 }]}>
         <TextInput
-          style={[cms.commentInput, { flex: 1, color: colors.text, backgroundColor: isDark ? '#2e2018' : '#f5f5f5', borderColor: isDark ? '#2a1e14' : '#e0e0e0', fontSize: inputFontSize, paddingVertical: inputPadV }]}
+          style={[cms.commentInput, { flex: 1, color: colors.text, backgroundColor: colors.surface ?? (isDark ? '#241811' : '#FFFFFF'), fontSize: inputFontSize, paddingVertical: inputPadV }]}
           placeholder="Add a comment…"
           placeholderTextColor={colors.subtext}
           value={commentText}
@@ -395,20 +394,17 @@ export function CommentsSection({
 
 const cms = StyleSheet.create({
   section: {
-    borderTopWidth: StyleSheet.hairlineWidth,
     paddingTop: 12,
     marginTop: 8,
   },
   emptyComments: {
     fontSize: 12,
-    fontStyle: 'italic',
     paddingBottom: 8,
   },
   commentRow: {
     flexDirection: 'row',
     gap: 8,
     paddingVertical: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   replyRow: {
     marginLeft: 22,
@@ -428,9 +424,9 @@ const cms = StyleSheet.create({
   commentAvatarLetter: { color: '#fff', fontSize: 10, fontWeight: '700' },
   commentBody: { flex: 1, gap: 3 },
   commentTopLine: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
-  commentUsername: { fontSize: 11, fontWeight: '700', color: '#D4A017' },
-  commentDate: { fontSize: 10 },
-  commentText: { fontSize: 12, lineHeight: 17 },
+  commentUsername: { fontSize: 13, fontWeight: '700', color: '#D4A017' },
+  commentDate: { fontSize: 11 },
+  commentText: { fontSize: 14, lineHeight: 19 },
   commentActions: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 2 },
   replyBtn: {
     flexDirection: 'row',
@@ -438,8 +434,7 @@ const cms = StyleSheet.create({
     gap: 4,
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 10,
-    borderWidth: 1,
+    borderRadius: 11,
   },
   replyBtnText: { fontSize: 11, fontWeight: '700', color: '#D4A017' },
   commentLikeBtn: { flexDirection: 'row', alignItems: 'center', gap: 3 },
@@ -451,15 +446,13 @@ const cms = StyleSheet.create({
     gap: 8,
     paddingTop: 8,
     paddingBottom: 4,
-    borderTopWidth: StyleSheet.hairlineWidth,
   },
   replyInput: {
     flex: 1,
-    borderRadius: 8,
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    fontSize: 12,
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    fontSize: 14,
   },
   newCommentRow: {
     flexDirection: 'row',
@@ -467,17 +460,15 @@ const cms = StyleSheet.create({
     gap: 8,
     paddingTop: 10,
     marginTop: 4,
-    borderTopWidth: StyleSheet.hairlineWidth,
   },
   commentInput: {
-    borderRadius: 8,
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    fontSize: 12,
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    fontSize: 14,
   },
   sendBtn: { padding: 4 },
-  replyingToLabel: { fontSize: 9, fontStyle: 'italic', marginBottom: 1 },
+  replyingToLabel: { fontSize: 9, marginBottom: 1 },
   showMoreReplies: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 6, paddingBottom: 8 },
   showMoreRepliesText: { fontSize: 10, fontWeight: '600' },
 });

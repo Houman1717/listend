@@ -145,7 +145,7 @@ function FeaturedPlaylistCard({ playlist, isDark, onPress }: { playlist: Feature
       style={({ pressed }) => [
         fp.card,
         {
-          backgroundColor: isDark ? '#2E2018' : '#FFFFFF',
+          backgroundColor: isDark ? '#241811' : '#FFFFFF',
           borderColor: isDark ? '#3A2818' : '#DDD5C8',
           opacity: pressed ? 0.85 : 1,
         },
@@ -254,7 +254,7 @@ function SeeMoreButton({ onPress, isDark, size = CARD_SIZE, circular = false }: 
           width: size,
           height: size,
           borderRadius: circular ? size / 2 : 6,
-          backgroundColor: isDark ? '#2e2018' : '#EDE8E0',
+          backgroundColor: isDark ? '#241811' : '#EDE8E0',
           opacity: pressed ? 0.7 : 1,
         },
       ]}
@@ -292,7 +292,7 @@ function RetryRow({ isDark, onRetry }: { isDark: boolean; onRetry: () => void })
     <Pressable
       onPress={onRetry}
       style={({ pressed }) => [s.retryRow, {
-        backgroundColor: isDark ? '#2e2018' : '#EDE8E0',
+        backgroundColor: isDark ? '#241811' : '#EDE8E0',
         opacity: pressed ? 0.7 : 1,
       }]}>
       <Text style={[s.retryText, { color: isDark ? '#a07850' : '#7a5535' }]}>Couldn't load this right now</Text>
@@ -333,15 +333,16 @@ function AlbumRow({
 
 // ─── Chip ────────────────────────────────────────────────────────────────────
 
-function Chip({ label, onPress, isDark }: { label: string; onPress: () => void; isDark: boolean }) {
+// `solid` = gold with dark text, so the decade row reads apart from the genres.
+function Chip({ label, onPress, isDark, solid }: { label: string; onPress: () => void; isDark: boolean; solid?: boolean }) {
   return (
     <Pressable
       style={({ pressed }) => [
         s.chip,
-        { backgroundColor: isDark ? '#2e2018' : '#FFFFFF', borderColor: isDark ? '#3a2818' : '#DDD5C8', opacity: pressed ? 0.7 : 1 },
+        { backgroundColor: solid ? '#D4A017' : isDark ? '#241811' : '#FFFFFF', opacity: pressed ? 0.7 : 1 },
       ]}
       onPress={onPress}>
-      <Text style={[s.chipText, { color: isDark ? '#f5e6c8' : '#1A0F0A' }]}>{label}</Text>
+      <Text style={[s.chipText, { color: !solid && isDark ? '#f5e6c8' : '#1A0F0A' }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -349,75 +350,58 @@ function Chip({ label, onPress, isDark }: { label: string; onPress: () => void; 
 // ─── Bird's-eye turntable icon ────────────────────────────────────────────────
 
 // White lines vanish on the light card, so light mode draws in warm brown.
-function TurntableIcon({ isDark }: { isDark: boolean }) {
-  const ink = isDark ? '255,255,255' : '107,76,53';
-  return (
-    <View style={{ width: 40, height: 40 }}>
-      <View style={{
-        position: 'absolute', top: 0, left: 0, width: 40, height: 40,
-        borderRadius: 20,
-        backgroundColor: `rgba(${ink},0.13)`,
-        borderWidth: 1.5, borderColor: `rgba(${ink},0.55)`,
-      }} />
-      <View style={{
-        position: 'absolute', top: 6, left: 6, width: 28, height: 28,
-        borderRadius: 14, borderWidth: 1,
-        borderColor: `rgba(${ink},0.25)`, backgroundColor: 'transparent',
-      }} />
-      <View style={{
-        position: 'absolute', top: 14, left: 14, width: 12, height: 12,
-        borderRadius: 6, backgroundColor: '#D4A017', opacity: 0.9,
-      }} />
-      <View style={{
-        position: 'absolute', top: 18.5, left: 18.5, width: 3, height: 3,
-        borderRadius: 1.5, backgroundColor: 'rgba(0,0,0,0.55)',
-      }} />
-      <View style={{
-        position: 'absolute', top: 2, left: 28, width: 2, height: 20,
-        borderRadius: 1, backgroundColor: `rgba(${ink},0.9)`,
-        transform: [{ rotate: '37deg' }],
-      }} />
-      <View style={{
-        position: 'absolute', top: 1, left: 32, width: 6, height: 6,
-        borderRadius: 3, backgroundColor: `rgba(${ink},0.85)`,
-      }} />
-    </View>
-  );
+// The record's label is one of the ten highest rated albums, a new one each day.
+function dailyLabel(topRated: CatalogAlbum[]): string | undefined {
+  // Not #1: it already heads the Highest Rated row just below.
+  const pool = topRated.slice(1, 15).filter(a => a.artworkUrl);
+  const now = new Date();
+  const day = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
+  return pool.length ? pool[day % pool.length].artworkUrl : undefined;
 }
 
-// ─── Flip entry card ─────────────────────────────────────────────────────────
-
-function FlipEntryCard({ onPress, isDark }: { onPress: () => void; isDark: boolean }) {
-  const cardBg    = isDark ? '#2E2018' : '#FFFFFF';
-  const titleCol  = isDark ? '#f5e6c8'           : '#1A0F0A';
-  const subtitleCol = isDark ? 'rgba(245,230,200,0.55)' : 'rgba(26,15,10,0.55)';
+// Gold in both themes. The record hangs off the right edge with a cover for its
+// label; gold label until there is one.
+function FlipEntryCard({ onPress, labelUrl }: { onPress: () => void; labelUrl?: string }) {
   return (
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => [se.card, { backgroundColor: cardBg, opacity: pressed ? 0.88 : 1 }]}>
-
-      <View style={se.accentBar} />
-
-      <View style={se.iconWrap}>
-        <View style={{ transform: [{ scale: 0.85 }] }}>
-          <TurntableIcon isDark={isDark} />
-        </View>
+      accessibilityRole="button"
+      accessibilityLabel="Flip a Record"
+      style={({ pressed }) => [se.card, { opacity: pressed ? 0.88 : 1 }]}>
+      <View style={se.record}>
+        <View style={[se.groove, { width: 118, height: 118 }]} />
+        <View style={[se.groove, { width: 98, height: 98 }]} />
+        <View style={[se.groove, { width: 78, height: 78 }]} />
+        {labelUrl
+          ? <ExpoImage source={{ uri: labelUrl }} style={se.label} contentFit="cover" cachePolicy="disk" transition={200} />
+          : <View style={se.label} />}
+        <View style={se.hole} />
       </View>
 
-      <View style={se.textBlock}>
-        <Text style={[se.title, { color: titleCol }]}>Flip a Record</Text>
-        <Text style={[se.subtitle, { color: subtitleCol }]} numberOfLines={2}>
-          Get a random album from {FLIP_POOL.length.toLocaleString()} must hears
-        </Text>
-      </View>
-
-      <View style={se.ctaPill}>
-        <FontAwesome name="random" size={12} color="#FFFFFF" />
-        <Text style={se.ctaText}>Flip</Text>
+      <Text style={se.title}>Flip a Record</Text>
+      <Text style={se.subtitle}>One of {FLIP_POOL.length.toLocaleString()} must hears</Text>
+      <View style={se.pill}>
+        <Text style={se.pillText}>Flip</Text>
       </View>
     </Pressable>
   );
 }
+
+const se = StyleSheet.create({
+  card: { backgroundColor: '#D4A017', borderRadius: 18, overflow: 'hidden', paddingHorizontal: 16, paddingVertical: 14, alignItems: 'flex-start' },
+  title:    { fontSize: 20, fontWeight: '800', letterSpacing: -0.5, color: '#1A0F0A' },
+  subtitle: { fontSize: 13, fontWeight: '500', color: '#1A0F0A', marginTop: 1 },
+  pill:     { marginTop: 10, backgroundColor: '#1A0F0A', borderRadius: 15, height: 30, paddingHorizontal: 18, justifyContent: 'center' },
+  pillText: { fontSize: 14, fontWeight: '700', color: '#F5ECD8' },
+  record: {
+    position: 'absolute', right: -28, top: '50%', marginTop: -56,
+    width: 138, height: 138, borderRadius: 69,
+    backgroundColor: '#1A0F0A', alignItems: 'center', justifyContent: 'center',
+  },
+  groove: { position: 'absolute', borderRadius: 60, borderWidth: 1, borderColor: '#3A2820' },
+  label:  { width: 54, height: 54, borderRadius: 27, backgroundColor: '#D4A017' },
+  hole:   { position: 'absolute', width: 6, height: 6, borderRadius: 3, backgroundColor: '#1A0F0A' },
+});
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
@@ -515,7 +499,7 @@ export default function DiscoverScreen() {
 
       {/* ── Flip a Record entry ── */}
       <View style={{ paddingHorizontal: 16 }}>
-        <FlipEntryCard onPress={() => router.push('/flip-a-record' as any)} isDark={isDark} />
+        <FlipEntryCard onPress={() => router.push('/flip-a-record' as any)} labelUrl={dailyLabel(topRated)} />
       </View>
 
       {/* ── New Releases ── */}
@@ -544,7 +528,7 @@ export default function DiscoverScreen() {
             keyExtractor={(item) => item}
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={s.chipRow}
-            ListHeaderComponent={<Text style={[s.chipRowLabel, { color: colors.subtext }]}>GENRE</Text>}
+            ListHeaderComponent={<Text style={[s.chipRowLabel, { color: colors.text }]}>Genre</Text>}
             renderItem={({ item }) => (
               <Chip label={GENRE_DISPLAY_NAMES[item] ?? item} isDark={isDark} onPress={() => router.push({ pathname: '/discover-genre-grid', params: { genre: item } } as any)} />
             )}
@@ -555,9 +539,9 @@ export default function DiscoverScreen() {
             keyExtractor={(item) => item}
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={s.chipRow}
-            ListHeaderComponent={<Text style={[s.chipRowLabel, { color: colors.subtext }]}>DECADE</Text>}
+            ListHeaderComponent={<Text style={[s.chipRowLabel, { color: colors.text }]}>Decade</Text>}
             renderItem={({ item }) => (
-              <Chip label={item} isDark={isDark} onPress={() => router.push({ pathname: '/discover-decade-grid', params: { decade: item } } as any)} />
+              <Chip label={item} isDark={isDark} solid onPress={() => router.push({ pathname: '/discover-decade-grid', params: { decade: item } } as any)} />
             )}
           />
         </View>
@@ -702,7 +686,7 @@ const s = StyleSheet.create({
   retryRow:     { marginHorizontal: 16, height: 88, borderRadius: 10, alignItems: 'center', justifyContent: 'center', gap: 4 },
   retryText:    { fontSize: 13 },
   retryAction:  { fontSize: 13, fontWeight: '700', color: '#D4A017' },
-  sectionLabel: { fontSize: 18, fontWeight: '700', letterSpacing: -0.3, paddingHorizontal: 16 },
+  sectionLabel: { fontSize: 18, fontWeight: '800', letterSpacing: -0.4, paddingHorizontal: 16 },
   loader:       { height: CARD_SIZE, justifyContent: 'center', alignItems: 'center' },
   row:          { paddingHorizontal: 16, gap: 12 },
 
@@ -723,11 +707,11 @@ const s = StyleSheet.create({
   seeMoreBtn:  { justifyContent: 'center', alignItems: 'center' },
   seeMoreText: { fontSize: 13, fontWeight: '700', textAlign: 'center', letterSpacing: -0.2 },
 
-  chip:         { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 100, borderWidth: StyleSheet.hairlineWidth },
-  chipText:     { fontSize: 13, fontWeight: '600' },
+  chip:         { paddingHorizontal: 16, height: 38, justifyContent: 'center', borderRadius: 19 },
+  chipText:     { fontSize: 14, fontWeight: '700' },
   chipRow:      { paddingHorizontal: 16, gap: 8, alignItems: 'center' },
-  // Fixed width so the GENRE / DECADE chips start on the same vertical line
-  chipRowLabel: { width: 58, fontSize: 10, fontWeight: '700', letterSpacing: 1.2 },
+  // Fixed width so the Genre / Decade chips start on the same vertical line
+  chipRowLabel: { width: 58, fontSize: 14, fontWeight: '700' },
 });
 
 // ─── Featured Playlist card styles ───────────────────────────────────────────
@@ -744,8 +728,7 @@ const fp = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     padding: 14,
-    borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 18,
     gap: 14,
     width: 272,
   },
@@ -754,65 +737,12 @@ const fp = StyleSheet.create({
   desc:       { fontSize: 13, lineHeight: 18, marginBottom: 6 },
   albumCount: { fontSize: 12 },
   badge: {
-    backgroundColor: 'rgba(212,160,23,0.12)',
-    borderWidth: 0.5,
-    borderColor: '#D4A017',
-    borderRadius: 4,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    backgroundColor: '#D4A017',
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
   },
-  badgeText: { color: '#D4A017', fontSize: 10, fontWeight: '700' },
+  badgeText: { color: '#1A0F0A', fontSize: 10, fontWeight: '700' },
 });
 
 // ─── Flip entry card styles ───────────────────────────────────────────────────
-
-const se = StyleSheet.create({
-  card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    borderRadius: 16,
-    overflow: 'hidden',
-    paddingLeft: 18,
-    paddingRight: 14,
-    paddingVertical: 14,
-    shadowColor: '#D4A017',
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 8,
-  },
-
-  accentBar: {
-    position: 'absolute',
-    left: 0, top: 0, bottom: 0,
-    width: 4,
-    backgroundColor: '#D4A017',
-  },
-
-  iconWrap: {
-    width: 46,
-    height: 46,
-    borderRadius: 12,
-    backgroundColor: 'rgba(232,150,58,0.15)',
-    borderWidth: 1,
-    borderColor: 'rgba(232,150,58,0.35)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-
-  textBlock: { flex: 1, gap: 2 },
-  title:     { fontSize: 17, fontWeight: '800', letterSpacing: -0.3 },
-  subtitle:  { fontSize: 13, lineHeight: 17 },
-
-  ctaPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#D4A017',
-    borderRadius: 100,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-  },
-  ctaText: { fontSize: 13, fontWeight: '700', color: '#FFFFFF', letterSpacing: 0.1 },
-});

@@ -101,7 +101,7 @@ export default function FindPeopleScreen() {
       </Text>
 
       {canClaimInvite && (
-        <View style={[s.inviteBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <View style={[s.inviteBox, { backgroundColor: colors.card }]}>
           <Text style={[s.inviteTitle, { color: colors.text }]}>Did a friend invite you?</Text>
           {!inviteDone && (
             <View style={s.inviteRow}>
@@ -124,7 +124,7 @@ export default function FindPeopleScreen() {
                   { backgroundColor: colors.tint, opacity: !inviteName.trim() ? 0.4 : pressed ? 0.75 : 1 },
                 ]}>
                 {inviteBusy
-                  ? <ActivityIndicator size="small" color="#fff" />
+                  ? <ActivityIndicator size="small" color="#1A0F0A" />
                   : <Text style={s.inviteBtnText}>Add</Text>}
               </Pressable>
             </View>
@@ -144,7 +144,7 @@ export default function FindPeopleScreen() {
         </View>
       )}
 
-      <Text style={[s.sectionLabel, { color: colors.subtext }]}>SUGGESTED FOR YOU</Text>
+      <Text style={[s.sectionLabel, { color: colors.text }]}>Suggested for you</Text>
     </View>
   );
 
@@ -191,10 +191,10 @@ export default function FindPeopleScreen() {
             s.doneBtn,
             browsing || followedCount > 0 || inviteDone
               ? { backgroundColor: colors.tint }
-              : { borderWidth: 1, borderColor: colors.border },
+              : { backgroundColor: colors.surface },
             { opacity: pressed ? 0.8 : 1 },
           ]}>
-          <Text style={[s.doneText, { color: browsing || followedCount > 0 || inviteDone ? '#fff' : colors.text }]}>
+          <Text style={[s.doneText, { color: browsing || followedCount > 0 || inviteDone ? '#1A0F0A' : colors.text }]}>
             {browsing ? 'Done' : followedCount > 0 || inviteDone ? 'Continue' : 'Skip for now'}
           </Text>
         </Pressable>
@@ -208,17 +208,17 @@ const s = StyleSheet.create({
   header:      { paddingHorizontal: 16, paddingTop: 8 },
   title:       { fontSize: 24, fontWeight: '800', letterSpacing: -0.4 },
   lead:        { fontSize: 14, lineHeight: 20, marginTop: 6 },
-  inviteBox:   { marginTop: 18, padding: 14, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth },
+  inviteBox:   { marginTop: 18, padding: 14, borderRadius: 18 },
   inviteTitle: { fontSize: 14.5, fontWeight: '700' },
   inviteRow:   { flexDirection: 'row', gap: 8, marginTop: 10 },
-  inviteInput: { flex: 1, height: 40, borderRadius: 10, borderWidth: 1, paddingHorizontal: 12, fontSize: 15 },
+  inviteInput: { flex: 1, height: 40, borderRadius: 18, paddingHorizontal: 14, fontSize: 15 },
   inviteBtn:   { width: 64, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  inviteBtnText: { color: '#fff', fontSize: 14, fontWeight: '700' },
+  inviteBtnText: { color: '#1A0F0A', fontSize: 14, fontWeight: '700' },
   inviteMsgRow:  { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 },
   inviteMsg:     { fontSize: 13, flex: 1, lineHeight: 18 },
-  sectionLabel: { fontSize: 11.5, fontWeight: '700', letterSpacing: 0.8, marginTop: 22, marginBottom: 4 },
+  sectionLabel: { fontSize: 17, fontWeight: '800', letterSpacing: -0.4, marginTop: 22, marginBottom: 4 },
   empty:       { textAlign: 'center', marginTop: 32, paddingHorizontal: 32, fontSize: 14, lineHeight: 20 },
-  footer:      { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
+  footer:      { paddingHorizontal: 16, paddingTop: 12 },
   doneBtn:     { height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   doneText:    { fontSize: 16, fontWeight: '700' },
 });

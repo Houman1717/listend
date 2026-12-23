@@ -66,7 +66,7 @@ export function ReviewHero({
       disabled={!onPress}
       style={({ pressed }) => [
         s.card,
-        { backgroundColor: cardBg, borderColor: cardBorder, opacity: pressed ? 0.85 : 1 },
+        { backgroundColor: cardBg, opacity: pressed ? 0.85 : 1 },
       ]}>
       {mosaic && <CoverMosaic covers={covers} />}
 
@@ -86,7 +86,6 @@ const s = StyleSheet.create({
   card: {
     height: HERO_H,
     borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',

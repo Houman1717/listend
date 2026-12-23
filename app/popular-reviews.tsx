@@ -12,7 +12,9 @@ import { Image as ExpoImage } from 'expo-image';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { Stack, useRouter } from 'expo-router';
 import { useColorScheme } from '@/components/useColorScheme';
-import Colors, { VOLUME_EMPTY_DARK, VOLUME_EMPTY_LIGHT } from '@/constants/Colors';
+import Colors from '@/constants/Colors';
+import { useCoverCard } from '@/hooks/useCoverColors';
+import type { CoverColors } from '@/lib/coverColor';
 import VolumeBars from '@/components/VolumeBars';
 import { PopularReview, fetchPopularReviews } from '@/lib/homeData';
 import { getHomePopularReviews } from './(tabs)/index';
@@ -32,13 +34,14 @@ const API_URL = process.env.EXPO_PUBLIC_API_URL ?? '';
 
 // ─── Volume badge ─────────────────────────────────────────────────────────────
 
-function VolumeBadge({ rating, isDark }: { rating: number; isDark?: boolean }) {
-  const inactive = isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT;
+const BAR_HEIGHTS = [4, 5, 6, 7, 8, 10, 11, 13, 14, 16];
+
+function VolumeBadge({ rating, cover: c }: { rating: number; cover: CoverColors }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-      <FontAwesome name="volume-up" size={10} color={rating > 0 ? '#D4A017' : inactive} />
-      <VolumeBars rating={rating} activeColor={'#D4A017'} inactiveColor={inactive} />
-      {rating > 0 && <Text style={{ color: '#D4A017', fontSize: 10, fontWeight: '700' }}>{rating}</Text>}
+      <FontAwesome name="volume-up" size={10} color={rating > 0 ? c.text : c.off} />
+      <VolumeBars rating={rating} activeColor={c.text} inactiveColor={c.off} heights={BAR_HEIGHTS} barWidth={3} />
+      {rating > 0 && <Text style={{ color: c.text, fontSize: 13, fontWeight: '800' }}>{rating}</Text>}
     </View>
   );
 }
@@ -73,18 +76,11 @@ function ReviewRow({
   const [commentsExpanded, setCommentsExpanded] = useState(false);
   const displayCount = item.likeCount + (liked ? 1 : 0);
   const displayCommentCount = comments.length > 0 ? comments.length : item.commentCount;
-  const border = isDark ? '#2a1e14' : '#e8e8e8';
-  const subtext = isDark ? '#7a5535' : '#a07850';
+  const c = useCoverCard(item.artworkUrl, isDark);
 
   return (
     <View
-      style={[
-        s.row,
-        {
-          backgroundColor: isDark ? '#2e2018' : '#fff',
-          borderColor: border,
-        },
-      ]}>
+      style={[s.row, { backgroundColor: c.bg }]}>
       {/* Top: art + album meta — tappable to open album profile */}
       <Pressable
         onPress={onAlbumPress}
@@ -93,21 +89,21 @@ function ReviewRow({
           contentFit="cover" cachePolicy="disk"
         />
         <View style={s.albumInfo}>
-          <Text style={[s.albumTitle, { color: isDark ? '#f5e6c8' : '#1c1410' }]}>
+          <Text style={[s.albumTitle, { color: c.text }]}>
             {item.albumTitle}
           </Text>
-          <Text style={[s.albumArtist, { color: isDark ? '#a07850' : '#7a5535' }]}>
+          <Text style={[s.albumArtist, { color: c.subtext }]}>
             {item.albumArtist} · {item.albumYear}
           </Text>
           <View style={s.ratingRow}>
-            <VolumeBadge rating={item.rating} isDark={isDark} />
+            <VolumeBadge rating={item.rating} cover={c} />
           </View>
         </View>
       </Pressable>
 
       {/* Full review text */}
-      <Text style={[s.reviewText, { color: isDark ? '#a07850' : '#3a2818' }]}>
-        "<MentionText text={item.review} onPress={onMentionPress} />"
+      <Text style={[s.reviewText, { color: c.text }]}>
+        <MentionText text={item.review} onPress={onMentionPress} color={c.text} />
       </Text>
 
       {/* Footer: avatar + username | comments + like */}
@@ -120,8 +116,8 @@ function ReviewRow({
             }
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <Text style={[s.username, { color: '#D4A017' }]}>{prHandle(item)}</Text>
-            {item.isPro && <ProBadge size="xs" />}
+            <Text style={[s.username, { color: c.text }]}>{prHandle(item)}</Text>
+            {item.isPro && <ProBadge size="xs" color={c.text} />}
           </View>
         </Pressable>
         <View style={s.footerActions}>
@@ -130,11 +126,11 @@ function ReviewRow({
             hitSlop={8}
             style={s.actionBtn}>
             <FontAwesome
-              name="comment-o"
+              name={commentsExpanded ? 'comment' : 'comment-o'}
               size={16}
-              color={commentsExpanded ? '#D4A017' : subtext}
+              color={c.text}
             />
-            <Text style={[s.actionCount, { color: commentsExpanded ? '#D4A017' : subtext }]}>
+            <Text style={[s.actionCount, { color: c.text }]}>
               {displayCommentCount}
             </Text>
           </Pressable>
@@ -142,9 +138,9 @@ function ReviewRow({
             <FontAwesome
               name={liked ? 'heart' : 'heart-o'}
               size={16}
-              color={liked ? '#D4A017' : subtext}
+              color={c.text}
             />
-            <Text style={[s.actionCount, { color: liked ? '#D4A017' : subtext }]}>
+            <Text style={[s.actionCount, { color: c.text }]}>
               {displayCount}
             </Text>
           </Pressable>
@@ -153,6 +149,7 @@ function ReviewRow({
 
       {/* Comments section */}
       {commentsExpanded && (
+        <View style={[s.comments, { backgroundColor: colors.background }]}>
         <CommentsSection
           comments={comments}
           isDark={isDark}
@@ -161,6 +158,7 @@ function ReviewRow({
           onUsernamePress={onUsernamePress}
           large
         />
+        </View>
       )}
     </View>
   );
@@ -354,9 +352,8 @@ const s = StyleSheet.create({
   list: { padding: 16, gap: 14 },
 
   row: {
-    borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 14,
+    borderRadius: 20,
+    padding: 16,
     gap: 12,
   },
 
@@ -368,14 +365,14 @@ const s = StyleSheet.create({
   art: {
     width: 84,
     height: 84,
-    borderRadius: 8,
+    borderRadius: 10,
   },
   albumInfo: {
     flex: 1,
     gap: 4,
     paddingTop: 2,
   },
-  albumTitle:  { fontSize: 15, fontWeight: '700', lineHeight: 20 },
+  albumTitle:  { fontSize: 18, fontWeight: '800', letterSpacing: -0.4, lineHeight: 22 },
   albumArtist: { fontSize: 13 },
   ratingRow: {
     flexDirection: 'row',
@@ -383,18 +380,11 @@ const s = StyleSheet.create({
     gap: 6,
     marginTop: 4,
   },
-  ratingBadge: {
-    backgroundColor: '#D4A017',
-    borderRadius: 6,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-  },
-  ratingNum: { color: '#fff', fontSize: 12, fontWeight: '700' },
 
   reviewText: {
-    fontSize: 14,
-    lineHeight: 21,
-    fontStyle: 'italic',
+    fontSize: 15,
+    lineHeight: 22,
+    fontWeight: '500',
   },
 
   footer: {
@@ -415,8 +405,9 @@ const s = StyleSheet.create({
     alignItems: 'center',
   },
   avatarLetter: { color: '#fff', fontSize: 11, fontWeight: '700' },
-  username:     { fontSize: 13, fontWeight: '600' },
+  username:     { fontSize: 14, fontWeight: '700' },
   footerActions: { flexDirection: 'row', alignItems: 'center', gap: 18 },
   actionBtn: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  actionCount: { fontSize: 14 },
+  actionCount: { fontSize: 14, fontWeight: '700' },
+  comments: { borderRadius: 14, overflow: 'hidden' },
 });

@@ -212,10 +212,9 @@ export default function DMsScreen() {
       data={conversations}
       keyExtractor={item => item.partnerId}
       contentContainerStyle={conversations.length === 0 ? s.centerContent : { paddingBottom: 40 }}
-      ItemSeparatorComponent={() => <View style={[s.separator, { backgroundColor: colors.border }]} />}
       ListEmptyComponent={() => (
         <View style={s.emptyWrap}>
-          <View style={[s.emptyIconRing, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View style={[s.emptyIconRing, { backgroundColor: colors.surface }]}>
             <FontAwesome name="comments" size={36} color={colors.tint} />
           </View>
           <Text style={[s.emptyTitle, { color: colors.text }]}>No conversations yet</Text>
@@ -271,10 +270,10 @@ export default function DMsScreen() {
               </Text>
             </View>
             <View style={s.meta}>
-              <Text style={[s.time, { color: unread ? '#D4A017' : colors.subtext }, unread && { fontWeight: '600' }]}>
+              <Text style={[s.time, { color: unread ? colors.tint : colors.subtext }, unread && { fontWeight: '600' }]}>
                 {formatTime(likeIsLatest ? likeAt! : item.lastMessage.created_at)}
               </Text>
-              {unread && <View style={s.unreadDot} />}
+              {unread && <View style={[s.unreadDot, { backgroundColor: colors.tint }]} />}
             </View>
           </Pressable>
         );
@@ -307,34 +306,32 @@ const s = StyleSheet.create({
   center:       { flex: 1, alignItems: 'center', justifyContent: 'center' },
   centerContent:{ flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
 
-  separator: { height: StyleSheet.hairlineWidth, marginLeft: 82 },
 
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingVertical: 13,
+    paddingVertical: 10,
     gap: 14,
   },
 
-  avatar: { width: 50, height: 50, borderRadius: 25, flexShrink: 0 },
+  avatar: { width: 60, height: 60, borderRadius: 30, flexShrink: 0 },
   avatarInitial: { fontSize: 20, fontWeight: '700' },
 
   textWrap: { flex: 1, gap: 3 },
-  name:     { fontSize: 15, fontWeight: '600' },
-  preview:  { fontSize: 13 },
+  name:     { fontSize: 16, fontWeight: '700', letterSpacing: -0.2 },
+  preview:  { fontSize: 14 },
 
   meta:      { alignSelf: 'stretch', alignItems: 'flex-end', justifyContent: 'space-between', paddingVertical: 2 },
   time:      { fontSize: 12 },
-  unreadDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#D4A017', marginBottom: 4 },
+  unreadDot: { width: 10, height: 10, borderRadius: 5, marginBottom: 4 },
 
   emptyWrap: { alignItems: 'center', paddingTop: 80, paddingHorizontal: 40 },
   emptyIconRing: {
     width: 84, height: 84, borderRadius: 42,
-    borderWidth: 1,
     justifyContent: 'center', alignItems: 'center',
     marginBottom: 20,
   },
-  emptyTitle: { fontSize: 18, fontWeight: '700', marginBottom: 10 },
+  emptyTitle: { fontSize: 18, fontWeight: '800', marginBottom: 10 },
   emptySub:   { fontSize: 14, lineHeight: 21, textAlign: 'center' },
 });

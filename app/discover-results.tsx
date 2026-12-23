@@ -105,9 +105,6 @@ export default function DiscoverResultsScreen() {
           data={albums}
           keyExtractor={(item) => item.id}
           contentContainerStyle={s.list}
-          ItemSeparatorComponent={() => (
-            <View style={[s.separator, { backgroundColor: isDark ? '#2a1e14' : '#eee' }]} />
-          )}
           ListEmptyComponent={() => (
             <View style={s.center}>
               <Text style={[s.errorText, { color: colors.subtext }]}>No results found.</Text>
@@ -119,7 +116,7 @@ export default function DiscoverResultsScreen() {
               <Pressable
                 style={({ pressed }) => [
                   s.row,
-                  { backgroundColor: pressed ? (isDark ? '#2e2018' : '#f5f5f5') : 'transparent' },
+                  { backgroundColor: pressed ? (colors.surface) : 'transparent' },
                 ]}
                 onPress={() => handleLog(item)}>
                 {showRank && (
@@ -131,7 +128,7 @@ export default function DiscoverResultsScreen() {
             contentFit="cover" cachePolicy="disk"
           />
                   ) : (
-                    <View style={[s.artwork, { backgroundColor: isDark ? '#2a1e14' : '#e0e0e0' }]} />
+                    <View style={[s.artwork, { backgroundColor: colors.elevated }]} />
                   )}
                 </View>
                 <View style={s.info}>
@@ -157,7 +154,6 @@ const s = StyleSheet.create({
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   errorText: { fontSize: 15 },
   list: { paddingBottom: 40 },
-  separator: { height: StyleSheet.hairlineWidth, marginLeft: 80 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -165,11 +161,11 @@ const s = StyleSheet.create({
     paddingVertical: 10,
     gap: 12,
   },
-  rank: { width: 22, fontSize: 13, fontWeight: '700', textAlign: 'right' },
-  artwork: { width: 52, height: 52, borderRadius: 4, flexShrink: 0 },
+  rank: { width: 24, fontSize: 16, fontWeight: '800', textAlign: 'right' },
+  artwork: { width: 60, height: 60, borderRadius: 10, flexShrink: 0 },
   loggedLabel: { fontSize: 11, fontWeight: '600', color: '#D4A017' },
   info: { flex: 1, gap: 2 },
-  title: { fontSize: 15, fontWeight: '600' },
+  title: { fontSize: 16, fontWeight: '700', letterSpacing: -0.2 },
   artist: { fontSize: 13 },
   logHint: { color: '#D4A017', fontSize: 13, fontWeight: '600' },
 });

@@ -39,7 +39,7 @@ export function StreakSheet({
       <SafeAreaProvider>
         <View style={s.overlay}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-          <SafeAreaView edges={['bottom']} style={[s.sheet, { backgroundColor: c.background, borderTopColor: c.border }]}>
+          <SafeAreaView edges={['bottom']} style={[s.sheet, { backgroundColor: c.background }]}>
             <View style={[s.handle, { backgroundColor: c.border }]} />
 
             {/* The medal, big */}
@@ -55,7 +55,7 @@ export function StreakSheet({
             </View>
 
             {/* Progress to the next level */}
-            <View style={[s.card, { backgroundColor: c.surface, borderColor: c.border }]}>
+            <View style={[s.card, { backgroundColor: c.surface }]}>
               {next && nextMeta ? (
                 <>
                   <View style={s.cardRow}>
@@ -101,7 +101,6 @@ const s = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.6)' },
   sheet: {
     borderTopLeftRadius: 22, borderTopRightRadius: 22,
-    borderTopWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 20, paddingBottom: 12,
   },
   handle: { width: 38, height: 4, borderRadius: 2, alignSelf: 'center', marginTop: 10 },
@@ -110,7 +109,7 @@ const s = StyleSheet.create({
   title:    { fontSize: 19, fontWeight: '800', letterSpacing: -0.3, textAlign: 'center', marginTop: 4 },
   subtitle: { fontSize: 13.5, lineHeight: 20, textAlign: 'center', marginTop: 6 },
 
-  card:      { marginTop: 18, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, padding: 14, gap: 10 },
+  card:      { marginTop: 18, borderRadius: 18, padding: 14, gap: 10 },
   cardRow:   { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   cardLabel: { fontSize: 14, fontWeight: '700' },
   cardValue: { fontSize: 12.5, fontWeight: '600' },
@@ -120,7 +119,7 @@ const s = StyleSheet.create({
 
   explain: { fontSize: 13, lineHeight: 19, textAlign: 'center', marginTop: 16, paddingHorizontal: 8 },
 
-  cta:     { borderRadius: 14, paddingVertical: 16, alignItems: 'center', marginTop: 20 },
+  cta:     { borderRadius: 26, paddingVertical: 16, alignItems: 'center', marginTop: 20 },
   ctaText: { fontSize: 16, fontWeight: '800', letterSpacing: 0.2 },
 
   dismiss:     { alignItems: 'center', paddingVertical: 14 },

@@ -54,8 +54,8 @@ export default function NotificationSettingsScreen() {
   const [releaseFriday, setReleaseFriday] = useState<boolean | null>(null);
 
   const sepColor  = proColors ? proColors.border     : isDark ? '#2a1e14' : '#e8e8e8';
-  const rowBg     = proColors ? proColors.surface    : isDark ? '#1c1410' : '#fff';
-  const sectionBg = proColors ? proColors.background : isDark ? '#0F0A07' : '#f5f5f5';
+  const rowBg     = proColors ? proColors.surface    : isDark ? '#241811' : '#fff';
+  const sectionBg = proColors ? proColors.background : isDark ? '#0F0A07' : '#F2EBE0';
   const textColor = proColors ? proColors.text       : colors.text;
   const subColor  = proColors ? proColors.subtext    : colors.subtext;
   const accent    = proColors ? proColors.tint       : ACCENT;
@@ -156,8 +156,8 @@ export default function NotificationSettingsScreen() {
 
       {reminders !== null && (
         <>
-          <Text style={[s.sectionLabel, { color: subColor }]}>REMINDERS</Text>
-          <View style={[s.card, { backgroundColor: rowBg, borderColor: sepColor }]}>
+          <Text style={[s.sectionLabel, { color: textColor }]}>Reminders</Text>
+          <View style={[s.card, { backgroundColor: rowBg }]}>
             <View style={s.row}>
               <View style={{ flex: 1 }}>
                 <Text style={[s.rowTitle, { color: textColor }]}>Listening reminders</Text>
@@ -173,7 +173,7 @@ export default function NotificationSettingsScreen() {
               />
             </View>
             {releaseFriday !== null && (
-              <View style={[s.row, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: sepColor }]}>
+              <View style={s.row}>
                 <View style={{ flex: 1 }}>
                   <Text style={[s.rowTitle, { color: textColor }]}>Release Friday</Text>
                   <Text style={[s.rowSub, { color: subColor }]}>
@@ -193,11 +193,11 @@ export default function NotificationSettingsScreen() {
         </>
       )}
 
-      <Text style={[s.sectionLabel, { color: subColor }]}>FRIEND ACTIVITY</Text>
+      <Text style={[s.sectionLabel, { color: textColor }]}>Friend activity</Text>
       <Text style={[s.intro, { color: subColor }]}>
         Tap the bell on a friend's profile to choose what you hear about: reviews, ratings or every album they log. Tap a bell here to turn it off.
       </Text>
-      <View style={[s.card, { backgroundColor: rowBg, borderColor: sepColor }]}>
+      <View style={[s.card, { backgroundColor: rowBg }]}>
         {friends.length === 0 ? (
           <View style={s.row}>
             <Text style={[s.rowSub, { color: subColor, marginTop: 0 }]}>
@@ -208,7 +208,6 @@ export default function NotificationSettingsScreen() {
           const name = nameOrHandle(f.display_name, f.username, f.id, 'Unknown');
           return (
             <View key={f.id}>
-              {i > 0 && <View style={[s.sep, { backgroundColor: sepColor, marginLeft: 64 }]} />}
               <Pressable
                 style={({ pressed }) => [s.row, { opacity: pressed ? 0.6 : 1 }]}
                 onPress={() => router.push({ pathname: '/user-profile', params: { userId: f.id } })}>
@@ -249,13 +248,13 @@ const s = StyleSheet.create({
   center:    { flex: 1, justifyContent: 'center', alignItems: 'center' },
 
   sectionLabel: {
-    fontSize: 11, fontWeight: '700', textTransform: 'uppercase',
-    letterSpacing: 1.2, marginBottom: 8, marginLeft: 4,
+    fontSize: 17, fontWeight: '800', letterSpacing: -0.4,
+    marginBottom: 10, marginLeft: 4,
   },
   intro: { fontSize: 13, lineHeight: 18, marginBottom: 12, marginLeft: 4, marginRight: 4 },
 
   card: {
-    borderRadius: 14, borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 18,
     overflow: 'hidden', marginBottom: 28,
   },
 
@@ -278,5 +277,4 @@ const s = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
 
-  sep: { height: StyleSheet.hairlineWidth, marginLeft: 48 },
 });

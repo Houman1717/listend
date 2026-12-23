@@ -14,6 +14,8 @@ import { useHeaderHeight } from '@react-navigation/elements';
 import { Image as ExpoImage } from 'expo-image';
 import { useRouter, useLocalSearchParams, Stack } from 'expo-router';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { textOn } from '@/lib/coverColor';
+import { FilterTabs } from '@/components/ListChrome';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColorScheme } from '@/components/useColorScheme';
@@ -135,15 +137,13 @@ export default function SongPlaylistAddScreen() {
         headerShadowVisible: false,
       }} />
 
-      <View style={[s.tabs, { borderBottomColor: colors.border }]}>
-        {(['mine', 'search'] as const).map(k => (
-          <Pressable key={k} onPress={() => setTab(k)} style={[s.tab, tab === k && { borderBottomColor: colors.tint }]}>
-            <Text style={[s.tabText, { color: tab === k ? colors.tint : '#a07850' }]}>{k === 'mine' ? 'My Songs' : 'Search'}</Text>
-          </Pressable>
-        ))}
-      </View>
+      <FilterTabs
+        tabs={[{ key: 'mine', label: 'My Songs' }, { key: 'search', label: 'Search' }]}
+        active={tab}
+        onChange={(k) => setTab(k as 'mine' | 'search')}
+        colors={colors} />
 
-      <View style={[s.searchBar, { borderBottomColor: colors.border }]}>
+      <View style={[s.searchBar, { backgroundColor: colors.surface }]}>
         <FontAwesome name="search" size={14} color={colors.subtext} />
         <TextInput
           style={[s.searchInput, { color: colors.text }]}
@@ -175,7 +175,7 @@ export default function SongPlaylistAddScreen() {
             <Pressable
               onPress={() => toggle(item)}
               disabled={inPlaylist}
-              style={({ pressed }) => [s.row, { borderBottomColor: colors.border, opacity: inPlaylist ? 0.45 : pressed ? 0.7 : 1 }]}>
+              style={({ pressed }) => [s.row, { opacity: inPlaylist ? 0.45 : pressed ? 0.7 : 1 }]}>
               {item.artworkUrl ? (
                 <ExpoImage source={{ uri: item.artworkUrl }} style={s.art} contentFit="cover" cachePolicy="disk" />
               ) : (
@@ -193,7 +193,7 @@ export default function SongPlaylistAddScreen() {
                 <Text style={[s.added, { color: colors.subtext }]}>Added</Text>
               ) : (
                 <View style={[s.check, { borderColor: picked ? colors.tint : colors.border, backgroundColor: picked ? colors.tint : 'transparent' }]}>
-                  {picked && <FontAwesome name="check" size={11} color="#fff" />}
+                  {picked && <FontAwesome name="check" size={11} color={textOn(colors.tint)} />}
                 </View>
               )}
             </Pressable>
@@ -202,14 +202,14 @@ export default function SongPlaylistAddScreen() {
       />
 
       {selected.length > 0 && (
-        <View style={[s.footer, { backgroundColor: colors.background, borderTopColor: colors.border, paddingBottom: 12 + (keyboardHeight > 0 ? 0 : insets.bottom) }]}>
+        <View style={[s.footer, { backgroundColor: colors.background, paddingBottom: 12 + (keyboardHeight > 0 ? 0 : insets.bottom) }]}>
           <Pressable
             onPress={handleAdd}
             disabled={saving}
             style={({ pressed }) => [s.addBtn, { backgroundColor: colors.tint, opacity: saving ? 0.6 : pressed ? 0.85 : 1 }]}>
             {saving
-              ? <ActivityIndicator color="#fff" />
-              : <Text style={s.addBtnText}>Add {selected.length} song{selected.length === 1 ? '' : 's'}</Text>}
+              ? <ActivityIndicator color={textOn(colors.tint)} />
+              : <Text style={[s.addBtnText, { color: textOn(colors.tint) }]}>Add {selected.length} song{selected.length === 1 ? '' : 's'}</Text>}
           </Pressable>
         </View>
       )}
@@ -219,21 +219,18 @@ export default function SongPlaylistAddScreen() {
 
 const s = StyleSheet.create({
   root: { flex: 1 },
-  tabs: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth },
-  tab: { flex: 1, alignItems: 'center', paddingVertical: 12, borderBottomWidth: 2, borderBottomColor: 'transparent' },
-  tabText: { fontSize: 14, fontWeight: '600' },
-  searchBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
+  searchBar: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 16, marginBottom: 6, paddingHorizontal: 14, height: 44, borderRadius: 18 },
   searchInput: { flex: 1, fontSize: 15, height: 38 },
   list: { paddingHorizontal: 16, paddingBottom: 24 },
   empty: { textAlign: 'center', marginTop: 50, fontSize: 15, paddingHorizontal: 24, lineHeight: 21 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
   art: { width: 46, height: 46, borderRadius: 5 },
   text: { flex: 1, gap: 2 },
   title: { fontSize: 15, fontWeight: '600' },
   sub: { fontSize: 12 },
   added: { fontSize: 12 },
   check: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  footer: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
+  footer: { paddingHorizontal: 16, paddingTop: 12 },
   addBtn: { height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' },
-  addBtnText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  addBtnText: { fontSize: 16, fontWeight: '700' },
 });

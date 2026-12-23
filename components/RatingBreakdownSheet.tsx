@@ -47,7 +47,7 @@ function Sheet({ onClose, avgRating, albums, whose, onAlbumPress, colors }: Para
   return (
     <View style={s.backdrop}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-      <View style={[s.sheet, { backgroundColor: colors.surface, borderTopColor: colors.border, paddingBottom: insets.bottom + 20 }]}>
+      <View style={[s.sheet, { backgroundColor: colors.surface, paddingBottom: insets.bottom + 20 }]}>
         <View style={[s.handle, { backgroundColor: colors.border }]} />
 
         <View style={s.header}>
@@ -86,7 +86,7 @@ function Sheet({ onClose, avgRating, albums, whose, onAlbumPress, colors }: Para
 
 const s = StyleSheet.create({
   backdrop:    { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.6)' },
-  sheet:       { borderTopLeftRadius: 20, borderTopRightRadius: 20, borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 20 },
+  sheet:       { borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 20 },
   handle:      { width: 36, height: 4, borderRadius: 2, alignSelf: 'center', marginTop: 10 },
   header:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 10, paddingBottom: 14 },
   headerSide:  { width: 32 },

@@ -16,6 +16,8 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useState, useEffect, useRef } from 'react';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
+import { textOn } from '@/lib/coverColor';
+import { FilterTabs, SearchToggle } from '@/components/ListChrome';
 import { useAlbums, LoggedAlbum, Playlist } from '@/context/AlbumsContext';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
@@ -54,7 +56,7 @@ function PlaylistMosaic({
   const slots = Array.from({ length: 4 }, (_, i) => albumIds[i] ?? null);
 
   return (
-    <View style={{ width: size, height: size, borderRadius: 8, overflow: 'hidden', flexDirection: 'row', flexWrap: 'wrap' }}>
+    <View style={{ width: size, height: size, borderRadius: 10, overflow: 'hidden', flexDirection: 'row', flexWrap: 'wrap' }}>
       {slots.map((id, i) => {
         const url = id ? albumMap.get(id) : undefined;
         return (
@@ -106,14 +108,13 @@ function PlaylistCard({
         s.playlistCard,
         {
           backgroundColor: colors.surface,
-          borderColor:     colors.border,
           opacity:         pressed ? 0.7 : 1,
         },
       ]}>
       <PlaylistMosaic
         albumIds={playlist.albumIds}
         albumMap={albumMap}
-        size={64}
+        size={76}
         fallbackColor={isDark ? '#3a2820' : '#EDE9E3'}
       />
       <View style={s.playlistInfo}>
@@ -140,10 +141,10 @@ function PlaylistCard({
             <FontAwesome
               name={isLiked ? 'heart' : 'heart-o'}
               size={hideChevron ? 18 : 16}
-              color={isLiked ? colors.tint : '#7a5535'}
+              color={isLiked ? colors.tint : colors.subtext}
             />
             {!hideChevron && (likeCount ?? 0) > 0 && (
-              <Text style={[s.likeCount, { color: isLiked ? colors.tint : '#7a5535' }]}>
+              <Text style={[s.likeCount, { color: isLiked ? colors.tint : colors.subtext }]}>
                 {likeCount}
               </Text>
             )}
@@ -556,55 +557,35 @@ export default function MyPlaylistsScreen() {
       }} />
 
       {/* Tab bar — always shown */}
-      <View style={[s.tabRow, { borderBottomColor: isDark ? '#2e2018' : '#e8e8e8' }]}>
-        <Pressable
-          onPress={() => setActiveTab('mine')}
-          style={[s.tab, activeTab === 'mine' && [s.tabActive, { borderBottomColor: colors.tint }]]}>
-          <Text style={[s.tabText, { color: activeTab === 'mine' ? colors.tint : '#a07850' }]}>
-            Albums
-          </Text>
-        </Pressable>
-        <Pressable
-          onPress={() => setActiveTab('songs')}
-          style={[s.tab, activeTab === 'songs' && [s.tabActive, { borderBottomColor: colors.tint }]]}>
-          <Text style={[s.tabText, { color: activeTab === 'songs' ? colors.tint : '#a07850' }]}>
-            Songs
-          </Text>
-        </Pressable>
-        <Pressable
-          onPress={() => setActiveTab('liked')}
-          style={[s.tab, activeTab === 'liked' && [s.tabActive, { borderBottomColor: colors.tint }]]}>
-          <Text style={[s.tabText, { color: activeTab === 'liked' ? colors.tint : '#a07850' }]}>
-            Liked
-          </Text>
-        </Pressable>
-        {(activeTab === 'mine' || activeTab === 'songs') && (
-          <Pressable
-            onPress={() => {
-              const next = !searchOpen;
-              setSearchOpen(next);
-              if (!next) setQuery('');
-              else setTimeout(() => searchInputRef.current?.focus(), 50);
-            }}
-            hitSlop={8}
-            style={[s.tab, s.searchTab, searchOpen && { backgroundColor: colors.tint, borderRadius: 6 }]}>
-            <FontAwesome name="search" size={13} color={searchOpen ? '#fff' : colors.tint} />
-          </Pressable>
-        )}
-        {activeTab === 'liked' && (
-          <Pressable
+      <FilterTabs
+        tabs={[{ key: 'mine', label: 'Albums' }, { key: 'songs', label: 'Songs' }, { key: 'liked', label: 'Liked' }]}
+        active={activeTab}
+        onChange={setActiveTab}
+        colors={colors}>
+        {activeTab === 'liked' ? (
+          <SearchToggle
+            active={searchOpenLiked}
+            colors={colors}
             onPress={() => {
               const next = !searchOpenLiked;
               setSearchOpenLiked(next);
               if (!next) setQueryLiked('');
               else setTimeout(() => searchInputLikedRef.current?.focus(), 50);
             }}
-            hitSlop={8}
-            style={[s.tab, s.searchTab, searchOpenLiked && { backgroundColor: colors.tint, borderRadius: 6 }]}>
-            <FontAwesome name="search" size={13} color={searchOpenLiked ? '#fff' : colors.tint} />
-          </Pressable>
+          />
+        ) : (
+          <SearchToggle
+            active={searchOpen}
+            colors={colors}
+            onPress={() => {
+              const next = !searchOpen;
+              setSearchOpen(next);
+              if (!next) setQuery('');
+              else setTimeout(() => searchInputRef.current?.focus(), 50);
+            }}
+          />
         )}
-      </View>
+      </FilterTabs>
 
       {/* New Playlist button — own user, My Playlists tab only */}
       {!viewingOther && activeTab === 'mine' && (
@@ -628,16 +609,14 @@ export default function MyPlaylistsScreen() {
                 hitSlop={8}
                 style={({ pressed }) => ({
                   flexDirection: 'row', alignItems: 'center', gap: 5,
-                  paddingVertical: 5, paddingHorizontal: 10, borderRadius: 999,
-                  borderWidth: StyleSheet.hairlineWidth,
-                  borderColor: atLimit ? '#D4A017' : colors.border,
-                  backgroundColor: atLimit ? 'rgba(212,160,23,0.12)' : 'transparent',
+                  paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999,
+                  backgroundColor: atLimit ? colors.tint : colors.surface,
                   opacity: pressed ? 0.7 : 1,
                 })}>
-                <Text style={{ fontSize: 12, fontWeight: '600', color: atLimit ? '#D4A017' : colors.subtext }}>
+                <Text style={{ fontSize: 13, fontWeight: '700', color: atLimit ? textOn(colors.tint) : colors.subtext }}>
                   {atLimit ? 'Go unlimited' : `${totalPlaylists}/3 free`}
                 </Text>
-                <FontAwesome name="chevron-right" size={9} color={atLimit ? '#D4A017' : colors.subtext} />
+                <FontAwesome name="chevron-right" size={9} color={atLimit ? textOn(colors.tint) : colors.subtext} />
               </Pressable>
             );
           })()}
@@ -646,7 +625,7 @@ export default function MyPlaylistsScreen() {
 
       {/* Search bar — toggled by magnifying glass */}
       {(activeTab === 'mine' || activeTab === 'songs') && searchOpen && (
-        <View style={[s.searchBar, { borderBottomColor: isDark ? '#2e2018' : '#e8e8e8' }]}>
+        <View style={[s.searchBar, { backgroundColor: colors.surface }]}>
           <FontAwesome name="search" size={14} color={colors.subtext} />
           <TextInput
             ref={searchInputRef}
@@ -742,7 +721,7 @@ export default function MyPlaylistsScreen() {
 
       {/* ── Liked playlists tab (own + other user) ──────────────────────── */}
       {activeTab === 'liked' && searchOpenLiked && (
-        <View style={[s.searchBar, { borderBottomColor: isDark ? '#2e2018' : '#e8e8e8' }]}>
+        <View style={[s.searchBar, { backgroundColor: colors.surface }]}>
           <FontAwesome name="search" size={14} color={colors.subtext} />
           <TextInput
             ref={searchInputLikedRef}
@@ -794,7 +773,7 @@ export default function MyPlaylistsScreen() {
                     key={`song-${entry.playlist.id}`}
                     onPress={() => router.push({ pathname: '/song-playlist-detail', params: { id: entry.playlist.id } })}
                     style={({ pressed }) => [s.playlistCard, { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.7 : 1 }]}>
-                    <SongPlaylistMosaic playlist={entry.playlist} size={64} fallbackColor={isDark ? '#3a2820' : '#EDE9E3'} />
+                    <SongPlaylistMosaic playlist={entry.playlist} size={76} fallbackColor={isDark ? '#3a2820' : '#EDE9E3'} />
                     <View style={s.playlistInfo}>
                       <Text style={[s.playlistName, { color: colors.text }]} numberOfLines={1}>{entry.playlist.name}</Text>
                       {entry.username ? <Text style={[s.playlistMeta, { color: colors.tint }]} numberOfLines={1}>by {entry.username}</Text> : null}
@@ -813,7 +792,7 @@ export default function MyPlaylistsScreen() {
                     key={`featured-${entry.pl.id}`}
                     onPress={() => router.push({ pathname: '/discover-featured-playlist', params: { id: entry.pl.id, name: entry.pl.name, emoji: entry.pl.emoji, description: entry.pl.description, artworkUrlsJson: JSON.stringify(entry.pl.artworkUrls ?? []) } } as any)}
                     style={({ pressed }) => [s.playlistCard, { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.7 : 1 }]}>
-                    <View style={{ width: 64, height: 64, borderRadius: 8, overflow: 'hidden', flexDirection: 'row', flexWrap: 'wrap' }}>
+                    <View style={{ width: 64, height: 64, borderRadius: 10, overflow: 'hidden', flexDirection: 'row', flexWrap: 'wrap' }}>
                       {[...(entry.pl.artworkUrls ?? []), '', '', '', ''].slice(0, 4).map((url: string, i: number) =>
                         url
                           ? <ExpoImage key={i} source={{ uri: url }} style={{ width: 32, height: 32 }} contentFit="cover" cachePolicy="disk" />
@@ -893,31 +872,6 @@ export default function MyPlaylistsScreen() {
 const s = StyleSheet.create({
   root: { flex: 1 },
 
-  // ── Tab bar ──────────────────────────────────────────────────────────────────
-  tabRow: {
-    flexDirection: 'row',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  tab: {
-    flex: 1,
-    paddingVertical: 12,
-    alignItems: 'center',
-    borderBottomWidth: 2,
-    borderBottomColor: 'transparent',
-  },
-  tabActive: {
-    borderBottomColor: '#D4A017',
-  },
-  searchTab: {
-    flex: 0,
-    paddingHorizontal: 14,
-    borderBottomColor: 'transparent',
-  },
-  tabText: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-
   // ── New button ───────────────────────────────────────────────────────────────
   newBtn: {
     flexDirection: 'row',
@@ -927,7 +881,7 @@ const s = StyleSheet.create({
     marginTop: 14,
     marginBottom: 4,
   },
-  newBtnText: { color: '#D4A017', fontSize: 15, fontWeight: '600' },
+  newBtnText: { fontSize: 16, fontWeight: '800', letterSpacing: -0.2 },
 
   // ── List ─────────────────────────────────────────────────────────────────────
   listWrap: { padding: 16, paddingBottom: 48, gap: 10 },
@@ -937,13 +891,12 @@ const s = StyleSheet.create({
     alignItems: 'center',
     gap: 14,
     padding: 12,
-    borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 18,
   },
   playlistInfo: { flex: 1, gap: 3 },
-  playlistName: { fontSize: 15, fontWeight: '600' },
-  playlistMeta: { fontSize: 12 },
-  playlistDesc: { fontSize: 12 },
+  playlistName: { fontSize: 17, fontWeight: '800', letterSpacing: -0.3 },
+  playlistMeta: { fontSize: 13 },
+  playlistDesc: { fontSize: 13 },
 
   // Like button inside playlist card
   likeBtn: {
@@ -959,14 +912,14 @@ const s = StyleSheet.create({
 
   // ── Empty state ──────────────────────────────────────────────────────────────
   emptyWrap:  { alignItems: 'center', paddingTop: 80, gap: 10 },
-  emptyTitle: { fontSize: 17, fontWeight: '600', marginTop: 8 },
+  emptyTitle: { fontSize: 18, fontWeight: '800', marginTop: 8 },
   emptySub:   { fontSize: 14, textAlign: 'center', lineHeight: 20 },
 
   searchBar: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
-    paddingHorizontal: 16, paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 14,
+    borderRadius: 18,
   },
-  searchInput: { flex: 1, fontSize: 15, height: 36 },
+  searchInput: { flex: 1, fontSize: 16, height: 44 },
 
 });

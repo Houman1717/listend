@@ -206,8 +206,8 @@ export default function FirstAlbumsScreen() {
           </Pressable>
         )}
       </View>
-      <Text style={[s.sectionLabel, { color: colors.subtext }]}>
-        {results ? 'RESULTS' : 'MOST LISTEND'}
+      <Text style={[s.sectionLabel, { color: colors.text }]}>
+        {results ? 'Results' : 'Most Listend'}
       </Text>
     </View>
   );
@@ -290,10 +290,10 @@ export default function FirstAlbumsScreen() {
             s.doneBtn,
             loggedCount > 0
               ? { backgroundColor: colors.tint }
-              : { borderWidth: 1, borderColor: colors.border },
+              : { backgroundColor: colors.surface },
             { opacity: pressed ? 0.8 : 1 },
           ]}>
-          <Text style={[s.doneText, { color: loggedCount > 0 ? '#fff' : colors.text }]}>
+          <Text style={[s.doneText, { color: loggedCount > 0 ? '#1A0F0A' : colors.text }]}>
             {loggedCount > 0
               ? `${onboarding ? 'Continue' : 'Done'} (${loggedCount} logged)`
               : onboarding ? 'Skip for now' : 'Not now'}
@@ -309,16 +309,16 @@ const s = StyleSheet.create({
   header:       { paddingHorizontal: SIDE, paddingTop: 8 },
   title:        { fontSize: 24, fontWeight: '800', letterSpacing: -0.4 },
   lead:         { fontSize: 14, lineHeight: 20, marginTop: 6 },
-  searchBox:    { flexDirection: 'row', alignItems: 'center', gap: 8, height: 42, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 12, marginTop: 16 },
+  searchBox:    { flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, borderRadius: 18, paddingHorizontal: 12, marginTop: 16 },
   searchInput:  { flex: 1, fontSize: 15, height: 42 },
-  sectionLabel: { fontSize: 11.5, fontWeight: '700', letterSpacing: 0.8, marginTop: 20, marginBottom: 2 },
-  cover:        { borderRadius: 6, borderWidth: 2 },
+  sectionLabel: { fontSize: 17, fontWeight: '800', letterSpacing: -0.4, marginTop: 20, marginBottom: 2 },
+  cover:        { borderRadius: 10, borderWidth: 2 },
   tick:         { position: 'absolute', top: 6, right: 6, width: 24, height: 24, borderRadius: 12, backgroundColor: ACCENT, alignItems: 'center', justifyContent: 'center' },
-  busy:         { ...StyleSheet.absoluteFillObject, borderRadius: 6, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center' },
+  busy:         { ...StyleSheet.absoluteFillObject, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center' },
   albumTitle:   { fontSize: 12.5, fontWeight: '600', marginTop: 6 },
   albumArtist:  { fontSize: 11.5, marginTop: 1 },
   empty:        { textAlign: 'center', marginTop: 32, paddingHorizontal: 32, fontSize: 14, lineHeight: 20 },
-  footer:       { paddingHorizontal: SIDE, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
+  footer:       { paddingHorizontal: SIDE, paddingTop: 12 },
   doneBtn:      { height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   doneText:     { fontSize: 16, fontWeight: '700' },
 });

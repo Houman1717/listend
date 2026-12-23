@@ -253,6 +253,6 @@ const s = StyleSheet.create({
   bar:          { borderRadius: 4 },
   decLabel:     { fontSize: 10, fontWeight: '500', textAlign: 'center' },
   hint:         { fontSize: 12, marginTop: 6 },
-  seeAll:       { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
+  seeAll:       { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14, paddingTop: 12 },
   seeAllText:   { fontSize: 13, fontWeight: '600' },
 });

@@ -69,8 +69,6 @@ export function SongReviewsTab({ viewingUserId, colors, isDark, onOpen }: {
       (x.review ?? '').toLowerCase().includes(q));
   }, [sorted, query]);
 
-  const divider  = isDark ? '#2e2018' : '#ebebeb';
-
   return (
     <>
       <SortBar
@@ -89,12 +87,11 @@ export function SongReviewsTab({ viewingUserId, colors, isDark, onOpen }: {
         tint={colors.tint}
         bg={colors.background}
         surface={colors.surface}
-        border={colors.border}
         subtext={colors.subtext}
         labelColor={colors.text}
       />
       {searchOpen && (
-        <View style={[s.searchBar, { borderBottomColor: divider }]}>
+        <View style={[s.searchBar, { backgroundColor: colors.surface }]}>
           <FontAwesome name="search" size={14} color={colors.subtext} />
           <TextInput
             ref={searchRef}
@@ -117,7 +114,6 @@ export function SongReviewsTab({ viewingUserId, colors, isDark, onOpen }: {
         contentContainerStyle={s.list}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        ItemSeparatorComponent={() => <View style={[s.separator, { backgroundColor: divider }]} />}
         ListEmptyComponent={() => (
           <View style={s.empty}>
             <Text style={[s.emptyTitle, { color: colors.text }]}>
@@ -155,7 +151,7 @@ export function SongReviewsTab({ viewingUserId, colors, isDark, onOpen }: {
                 )}
                 <Text style={[s.date, { color: colors.subtext }]}>{formatDate(item.listenedAt)}</Text>
               </View>
-              <Text style={[s.review, { color: colors.text }]} numberOfLines={3}>"{item.review}"</Text>
+              <Text style={[s.review, { color: colors.text }]} numberOfLines={3}>{item.review}</Text>
             </View>
           </Pressable>
         )}
@@ -178,23 +174,22 @@ export function SongReviewsTab({ viewingUserId, colors, isDark, onOpen }: {
 
 const s = StyleSheet.create({
   list: { paddingHorizontal: 16, paddingBottom: 48 },
-  separator: { height: StyleSheet.hairlineWidth },
   row: { flexDirection: 'row', gap: 12, paddingVertical: 14 },
-  art: { width: 56, height: 56, borderRadius: 6 },
+  art: { width: 64, height: 64, borderRadius: 10 },
   body: { flex: 1, gap: 3 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  title: { fontSize: 15, fontWeight: '600', flexShrink: 1 },
-  sub: { fontSize: 12 },
+  title: { fontSize: 16, fontWeight: '700', letterSpacing: -0.2, flexShrink: 1 },
+  sub: { fontSize: 13 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 1 },
-  date: { fontSize: 11 },
-  review: { fontSize: 14, lineHeight: 20, fontStyle: 'italic', marginTop: 3 },
+  date: { fontSize: 12 },
+  review: { fontSize: 14, lineHeight: 20, marginTop: 3 },
   empty: { alignItems: 'center', marginTop: 80, paddingHorizontal: 32, gap: 8 },
-  emptyTitle: { fontSize: 16, fontWeight: '600', textAlign: 'center' },
+  emptyTitle: { fontSize: 18, fontWeight: '800', textAlign: 'center' },
   emptySub: { fontSize: 14, textAlign: 'center', lineHeight: 20 },
   searchBar: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
-    paddingHorizontal: 16, paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 14,
+    borderRadius: 18,
   },
-  searchInput: { flex: 1, fontSize: 15, height: 36 },
+  searchInput: { flex: 1, fontSize: 16, height: 44 },
 });
