@@ -1825,6 +1825,7 @@ export default function AlbumDetailScreen() {
   // Until the cover's colour is known (or if it isn't an Apple cover) the top
   // of the page is just the normal background.
   const coverColors = useCoverColors(albumArtwork);
+  const aboutCard = useCoverCard(albumArtwork, isDark);
   const hero = coverColors ?? {
     bg: colors.background, text: colors.text, subtext: colors.subtext,
     chip: isDark ? '#2a1e14' : '#E6DDCF', off: isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT, isDark,
@@ -2164,20 +2165,20 @@ export default function AlbumDetailScreen() {
 
         {/* ── 3d. About this album — hidden when no source has anything ─────── */}
         {about ? (
-          <View style={[s.section, { backgroundColor: sectionBg }]}>
-            <Text style={[s.sectionLabel, { color: colors.text, marginTop: 0 }]}>About this album</Text>
-            <Text style={[s.aboutText, { color: colors.text }]} numberOfLines={aboutOpen ? undefined : 3}>
+          <View style={[s.section, { backgroundColor: aboutCard.bg }]}>
+            <Text style={[s.sectionLabel, { color: aboutCard.text, marginTop: 0 }]}>About this album</Text>
+            <Text style={[s.aboutText, { color: aboutCard.text }]} numberOfLines={aboutOpen ? undefined : 3}>
               {about.text}
             </Text>
             <View style={s.aboutFoot}>
               {about.text.length > 130 && (
                 <Pressable onPress={() => setAboutOpen(v => !v)} hitSlop={8}>
-                  <Text style={[s.aboutToggle, { color: isDark ? '#D4A017' : '#805E00' }]}>{aboutOpen ? 'Show less' : 'Read more'}</Text>
+                  <Text style={[s.aboutToggle, { color: aboutCard.text }]}>{aboutOpen ? 'Show less' : 'Read more'}</Text>
                 </Pressable>
               )}
               {aboutOpen && about.source && (
                 <Pressable disabled={!about.url} onPress={() => about.url && Linking.openURL(about.url)} hitSlop={8}>
-                  <Text style={[s.aboutSource, { color: colors.subtext }]}>From {about.source}</Text>
+                  <Text style={[s.aboutSource, { color: aboutCard.subtext }]}>From {about.source}</Text>
                 </Pressable>
               )}
             </View>

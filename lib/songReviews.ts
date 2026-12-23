@@ -452,7 +452,7 @@ export type ArtistTopSong = {
 export type ArtistTopSongs = {
   /** Most-logged first. */
   mostListend: ArtistTopSong[];
-  /** Highest average first — only songs with at least SONG_MIN_RATINGS ratings. */
+  /** Best rated first, weighted by how many rated them — only songs with at least SONG_MIN_RATINGS ratings. */
   topRated:    ArtistTopSong[];
 };
 
@@ -558,9 +558,11 @@ export async function fetchArtistTopSongs(artist: string, limit = 5): Promise<Ar
   const mostListend = [...songs]
     .sort((a, b) => b.listenCount - a.listenCount || b.avg - a.avg)
     .slice(0, limit);
+  // Pulled toward the site-wide mean by 5 ratings' worth, as the server does.
+  const weighted = (s: ArtistTopSong) => (s.avg * s.ratingCount + 8.2 * 5) / (s.ratingCount + 5);
   const topRated = songs
     .filter(s => s.ratingCount >= SONG_MIN_RATINGS)
-    .sort((a, b) => b.avg - a.avg || b.ratingCount - a.ratingCount)
+    .sort((a, b) => weighted(b) - weighted(a) || b.ratingCount - a.ratingCount)
     .slice(0, limit);
   return { mostListend, topRated };
 }

@@ -4262,6 +4262,17 @@ async function fetchSongLogs(filter) {
     .range(from, to));
 }
 
+// The site-wide song mean the rating chart leans on, kept so an artist's Top
+// Rated list can lean on the same one. 8.2 is what it was in Dec 2026.
+const SONG_MEAN_KEY = 'discover:song-rating-mean';
+const SONG_MEAN_FALLBACK = 8.2;
+let songRatingMean = null;
+
+async function getSongRatingMean() {
+  songRatingMean ??= (await getCached(SONG_MEAN_KEY, TTL_7D))?.mean ?? null;
+  return songRatingMean ?? SONG_MEAN_FALLBACK;
+}
+
 function rankSongs(rows, by, limit) {
   const songs = new Map();
   for (const r of rows ?? []) {
@@ -4308,6 +4319,7 @@ function rankSongs(rows, by, limit) {
     const qualifying = entries.filter(e => e.rated >= SONG_CHART_MIN_RATINGS);
     const n = qualifying.reduce((a, e) => a + e.rated, 0);
     const mean = n > 0 ? qualifying.reduce((a, e) => a + e.sum, 0) / n : 0;
+    if (mean > 0) songRatingMean = mean;
     const weighted = e => (e.sum + mean * SONG_PRIOR_WEIGHT) / (e.rated + SONG_PRIOR_WEIGHT);
     ranked = qualifying.sort((a, b) => weighted(b) - weighted(a) || b.rated - a.rated);
   } else {
@@ -4349,6 +4361,7 @@ function refreshSongCharts() {
         cacheSet(key, charts[by], TTL_1H);
         await setCache(key, charts[by]);
       }
+      if (songRatingMean) await setCache(SONG_MEAN_KEY, { mean: songRatingMean });
       return charts;
     })().finally(() => { songChartsInflight = null; });
   }
@@ -7944,6 +7957,7 @@ async function buildArtistTopSongs(name) {
     if (!prev || (r.listened_at ?? '') > prev.at) e.latest.set(r.user_id, { rating, at: r.listened_at ?? '' });
   }
 
+  const mean = await getSongRatingMean();
   const songs = [];
   for (const { versions, latest } of bySong.values()) {
     let row = null, most = -1;
@@ -7961,17 +7975,22 @@ async function buildArtistTopSongs(name) {
       avg:         rated > 0 ? Math.round((sum / rated) * 10) / 10 : 0,
       ratingCount: rated,
       listenCount: latest.size,
+      weighted:    (sum + mean * SONG_PRIOR_WEIGHT) / (rated + SONG_PRIOR_WEIGHT),
     });
   }
+  const strip = ({ weighted, ...song }) => song;
 
   return {
     mostListend: [...songs]
       .sort((a, b) => b.listenCount - a.listenCount || b.avg - a.avg)
-      .slice(0, ARTIST_SONGS_LIMIT),
+      .slice(0, ARTIST_SONGS_LIMIT).map(strip),
     topRated: songs
       .filter(s => s.ratingCount >= ARTIST_SONG_MIN_RATINGS)
-      .sort((a, b) => b.avg - a.avg || b.ratingCount - a.ratingCount)
-      .slice(0, ARTIST_SONGS_LIMIT),
+      // Weighted like Discover's Highest Rated Songs, so three 10s can't outrank
+      // two hundred ratings at 9.6. The minimum stays lower than Discover's 5,
+      // which would leave 200+ smaller artists without a Top Rated list.
+      .sort((a, b) => b.weighted - a.weighted || b.ratingCount - a.ratingCount)
+      .slice(0, ARTIST_SONGS_LIMIT).map(strip),
   };
 }
 
@@ -7980,7 +7999,7 @@ app.get('/api/artist/top-songs', [
   validate,
 ], async (req, res) => {
   const name = req.query.name;
-  const CACHE_KEY = `artist_top_songs_${name.toLowerCase()}`;
+  const CACHE_KEY = `artist_top_songs2_${name.toLowerCase()}`;
   try {
     let entry = cacheGet(CACHE_KEY) ?? await getCached(CACHE_KEY, TTL_24H);
     if (!entry) {
