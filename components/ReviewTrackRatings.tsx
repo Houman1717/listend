@@ -46,11 +46,13 @@ function songsAlbumId(songs: SongReview[], fallback?: string): string | undefine
  * called out on top. Renders nothing when they haven't rated any — so review
  * cards without song ratings look as before.
  */
-export function ReviewTrackRatings({ userId, album, isDark, colors }: {
+export function ReviewTrackRatings({ userId, album, isDark, colors, onUsernamePress }: {
   userId: string | null | undefined;
   album:  { id?: string; title: string; artist: string };
   isDark: boolean;
   colors: { text: string; subtext: string; background?: string; tint?: string; border?: string };
+  /** An @mention or commenter tapped in an opened song review. Closes the parent modal and navigates. */
+  onUsernamePress?: (username: string) => void;
 }) {
   const { user } = useAuth();
   const { songReviews, songsLoaded } = useSongReviews();
@@ -192,6 +194,7 @@ export function ReviewTrackRatings({ userId, album, isDark, colors }: {
           // Full theme when the caller passed one, otherwise the default palette.
           colors={colors.background ? colors : undefined}
           onClose={() => setOpenSong(null)}
+          onUsernamePress={onUsernamePress && (username => { setOpenSong(null); onUsernamePress(username); })}
         />
       )}
     </View>

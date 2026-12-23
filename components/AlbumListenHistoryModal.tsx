@@ -2,6 +2,9 @@ import { StyleSheet, View, Text, Pressable, Modal, ScrollView } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image as ExpoImage } from 'expo-image';
 import { useState } from 'react';
+import { useRouter } from 'expo-router';
+import { MentionText } from '@/components/MentionText';
+import { navigateToProfile } from '@/lib/navigateToProfile';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { supabase } from '@/lib/supabase';
 
@@ -138,7 +141,7 @@ const REVIEW_COLLAPSED_LINES = 3;
 // A long review was cut at three lines with nothing to tap. Tapping the text
 // or "Read more" now shows all of it. An invisible uncapped copy measures the
 // real line count, so the toggle only appears when something is actually cut.
-function ExpandableReview({ review, color, toggleColor }: { review: string; color: string; toggleColor: string }) {
+function ExpandableReview({ review, color, toggleColor, onMentionPress }: { review: string; color: string; toggleColor: string; onMentionPress: (username: string) => void }) {
   const [expanded, setExpanded] = useState(false);
   const [truncated, setTruncated] = useState(false);
   const text = `"${review}"`;
@@ -152,7 +155,7 @@ function ExpandableReview({ review, color, toggleColor }: { review: string; colo
         {text}
       </Text>
       <Text style={[hm.entryReview, { color }]} numberOfLines={expanded ? undefined : REVIEW_COLLAPSED_LINES}>
-        {text}
+        "<MentionText text={review} onPress={onMentionPress} color={toggleColor} />"
       </Text>
       {truncated && (
         <Text style={[hm.entryReviewToggle, { color: toggleColor }]}>{expanded ? 'Show less' : 'Read more'}</Text>
@@ -178,6 +181,7 @@ export function AlbumListenHistoryModal({
   onAlbumPress: () => void;
   onDeleteEntry?: (entry: SessionEntry) => void;
 }) {
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const border = isDark ? '#2a1e14' : '#e5e5e5';
   const { album, entries } = data;
@@ -243,6 +247,7 @@ export function AlbumListenHistoryModal({
                       review={entry.review}
                       color={isDark ? '#a07850' : '#7a5535'}
                       toggleColor={colors.tint}
+                      onMentionPress={(username) => { onClose(); navigateToProfile(username, router); }}
                     />
                   ) : null}
                 </View>

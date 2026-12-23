@@ -2,6 +2,9 @@ import { Modal, View, Text, Pressable, ScrollView, StyleSheet, Alert } from 'rea
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image as ExpoImage } from 'expo-image';
 import { useState } from 'react';
+import { useRouter } from 'expo-router';
+import { MentionText } from '@/components/MentionText';
+import { navigateToProfile } from '@/lib/navigateToProfile';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useSongReviews } from '@/context/SongReviewsContext';
 import { firstListenView, type SongReview, type SongReListen } from '@/lib/songReviews';
@@ -23,12 +26,12 @@ function formatDate(raw: string): string {
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-function Review({ text, color, toggleColor }: { text: string; color: string; toggleColor: string }) {
+function Review({ text, color, toggleColor, onMentionPress }: { text: string; color: string; toggleColor: string; onMentionPress: (username: string) => void }) {
   const [expanded, setExpanded] = useState(false);
   const long = text.length > 160;
   return (
     <Pressable onPress={() => long && setExpanded(v => !v)} disabled={!long}>
-      <Text style={[st.entryReview, { color }]} numberOfLines={expanded || !long ? undefined : 3}>"{text}"</Text>
+      <Text style={[st.entryReview, { color }]} numberOfLines={expanded || !long ? undefined : 3}>"<MentionText text={text} onPress={onMentionPress} color={toggleColor} />"</Text>
       {long && <Text style={[st.entryReviewToggle, { color: toggleColor }]}>{expanded ? 'Show less' : 'Read more'}</Text>}
     </Pressable>
   );
@@ -56,6 +59,7 @@ export function SongListenHistoryModal({
   onSongPress?: () => void;
 }) {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const { reListensFor, removeSongReListen } = useSongReviews();
   const isOwn = !reListensProp;
   const reListens = (reListensProp ?? reListensFor(song))
@@ -149,7 +153,7 @@ export function SongListenHistoryModal({
                   <Text style={[st.entryLabel, { color: colors.text }]}>{entry.label}</Text>
                   <Text style={[st.entryDate, { color: muted }]}>{formatDate(entry.listenedAt)}</Text>
                   {entry.review ? (
-                    <Review text={entry.review} color={isDark ? '#a07850' : '#7a5535'} toggleColor={colors.tint} />
+                    <Review text={entry.review} color={isDark ? '#a07850' : '#7a5535'} toggleColor={colors.tint} onMentionPress={(username) => { onClose(); navigateToProfile(username, router); }} />
                   ) : null}
                 </View>
                 {entry.rating > 0 && (

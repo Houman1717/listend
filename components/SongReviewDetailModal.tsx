@@ -6,6 +6,7 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Colors, { VOLUME_EMPTY_DARK, VOLUME_EMPTY_LIGHT } from '@/constants/Colors';
 import VolumeBars from '@/components/VolumeBars';
+import { MentionText } from '@/components/MentionText';
 import { avatarColor, CommentsSection } from '@/components/ReviewComments';
 import { RATING_LABELS } from '@/components/VolumeRatingPicker';
 import { useAuth } from '@/context/AuthContext';
@@ -42,7 +43,7 @@ export function SongReviewDetailModal({
   entry:        SongReviewEntry | null;
   onClose:      () => void;
   onUserPress?: (userId: string) => void;
-  /** An @mention / commenter tapped in the comments. */
+  /** An @mention in the review, or a commenter, was tapped. */
   onUsernamePress?: (username: string) => void;
   /** Tapping the song row — e.g. to open its Song page (average + everyone's reviews). */
   onSongPress?: () => void;
@@ -177,7 +178,7 @@ export function SongReviewDetailModal({
 
           {/* Review */}
           {entry.review ? (
-            <Text style={[s.review, { color: colors.text }]}>"{entry.review}"</Text>
+            <Text style={[s.review, { color: colors.text }]}>"<MentionText text={entry.review} onPress={(username) => onUsernamePress?.(username)} color={accent} />"</Text>
           ) : (
             <Text style={[s.review, { color: muted, fontStyle: 'italic' }]}>No written review.</Text>
           )}

@@ -9647,6 +9647,7 @@ const PUSH_TITLES = {
   like_message:  'Someone liked your message',
   comment:       'New comment',
   comment_reply: 'New reply',
+  mention:       'You were mentioned',
 };
 
 const PUSH_BODIES = {
@@ -9661,6 +9662,7 @@ const PUSH_BODIES = {
   like_message:  name => `${name} liked your message`,
   comment:       name => `${name} commented on your review`,
   comment_reply: name => `${name} replied to your comment`,
+  mention:       (name, detail) => `${name} ${detail ?? 'mentioned you in a review'}`,
 };
 
 app.post('/api/webhook/notification', async (req, res) => {
@@ -9691,7 +9693,7 @@ app.post('/api/webhook/notification', async (req, res) => {
     // wording in `detail` — say that rather than a plain "new follower".
     const fromInvite = (type === 'follow' || type === 'follow_request') && row.detail?.includes('your invite');
     const title = fromInvite ? 'Your invite worked' : (PUSH_TITLES[type] ?? 'New notification');
-    const body  = fromInvite ? `${name} ${row.detail}` : (PUSH_BODIES[type] ?? (() => name))(name);
+    const body  = fromInvite ? `${name} ${row.detail}` : (PUSH_BODIES[type] ?? (() => name))(name, row.detail);
 
     await sendPush(user_id, title, body, { type, actorId: actor_id, targetId: target_id, commentId: comment_id });
     res.json({ ok: true });

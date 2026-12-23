@@ -37,6 +37,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAndroidKeyboardHeight } from '@/hooks/useAndroidKeyboardHeight';
 import { fetchReviewComments, insertReviewComment } from '@/lib/reviewComments';
 import { navigateToProfile } from '@/lib/navigateToProfile';
+import { MentionText } from '@/components/MentionText';
 import { reportContent } from '@/lib/reports';
 import { ProBadge } from '@/components/ProBadge';
 import { ReviewTrackRatings } from '@/components/ReviewTrackRatings';
@@ -153,6 +154,7 @@ const ReviewRow = memo(function ReviewRow({
   /** A song review (Liked tab): "Song" in place of the album year. */
   isSong?: boolean;
 }) {
+  const router = useRouter();
   return (
     <Pressable
       onPress={() => onPress(album)}
@@ -191,7 +193,7 @@ const ReviewRow = memo(function ReviewRow({
           </Text>
         ) : null}
         <Text style={[s.review, { color: isDark ? '#a07850' : '#7a5535' }]}>
-          {album.lastReview ?? album.review}
+          <MentionText text={album.lastReview ?? album.review ?? ''} onPress={(username) => navigateToProfile(username, router)} color={colors.tint} />
         </Text>
 
         {/* Like button (other's reviews) or read-only count (own reviews) */}
@@ -420,7 +422,7 @@ function ReviewDetailModal({
             {/* Review text */}
             {(album.lastReview ?? album.review) ? (
               <Text style={[mrd.reviewText, { color: isDark ? '#A08060' : '#6B4C35' }]}>
-                "{album.lastReview ?? album.review}"
+                "<MentionText text={(album.lastReview ?? album.review)!} onPress={(username) => { onClose(); navigateToProfile(username, router); }} />"
               </Text>
             ) : (
               <Text style={[mrd.reviewText, { color: isDark ? '#4a3020' : '#C8B89A', fontStyle: 'italic' }]}>
@@ -433,6 +435,7 @@ function ReviewDetailModal({
               album={{ id: album.id, title: album.title, artist: album.artist }}
               isDark={isDark}
               colors={colors}
+              onUsernamePress={(username) => { onClose(); navigateToProfile(username, router); }}
             />
 
             {/* Like + comments row */}

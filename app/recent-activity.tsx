@@ -30,6 +30,7 @@ import { ReviewComment, CommentsSection, avatarColor } from '@/components/Review
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAndroidKeyboardHeight } from '@/hooks/useAndroidKeyboardHeight';
 import { navigateToProfile } from '@/lib/navigateToProfile';
+import { MentionText } from '@/components/MentionText';
 import { useLikedFeaturedPlaylists } from '@/context/LikedFeaturedPlaylistsContext';
 import { ProBadge } from '@/components/ProBadge';
 import { ReviewTrackRatings } from '@/components/ReviewTrackRatings';
@@ -645,7 +646,7 @@ function ReviewCardModal({
             {/* Review text */}
             {item.review ? (
               <Text style={[rm.reviewText, { color: isDark ? '#A08060' : '#6B4C35' }]}>
-                "{item.review}"
+                "<MentionText text={item.review} onPress={(username) => { onClose(); navigateToProfile(username, router); }} />"
               </Text>
             ) : (
               <Text style={[rm.reviewText, { color: isDark ? '#4a3020' : '#C8B89A', fontStyle: 'italic' }]}>
@@ -658,6 +659,7 @@ function ReviewCardModal({
               album={{ id: item.id, title: item.title, artist: item.artist }}
               isDark={isDark}
               colors={colors}
+              onUsernamePress={(username) => { onClose(); navigateToProfile(username, router); }}
             />
 
             {/* Like + comments row */}

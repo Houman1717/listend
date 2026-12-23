@@ -3,7 +3,6 @@ import {
   View,
   Text,
   Pressable,
-  TextInput,
   ScrollView,
   FlatList,
   Keyboard,
@@ -36,6 +35,8 @@ import { handleOrName } from '@/lib/userHandle';
 import { ReviewComment, CommentsSection, avatarColor } from '@/components/ReviewComments';
 import { useAndroidKeyboardHeight } from '@/hooks/useAndroidKeyboardHeight';
 import { navigateToProfile } from '@/lib/navigateToProfile';
+import { MentionText } from '@/components/MentionText';
+import { MentionInput } from '@/components/MentionInput';
 import { fetchReviewComments, insertReviewComment, countReviewComments } from '@/lib/reviewComments';
 import { ProBadge } from '@/components/ProBadge';
 import { EditListenDateModal } from '@/components/EditListenDateModal';
@@ -512,7 +513,7 @@ function AlbumReviewCard({
       {/* Review text */}
       {review.text ? (
         <Text style={[arc.reviewText, { color: isDark ? '#a07850' : '#4a3020' }]} numberOfLines={fullWidth ? 0 : 3}>
-          "{review.text}"
+          "<MentionText text={review.text} onPress={(username) => onUsernamePress?.(username)} />"
         </Text>
       ) : (
         <Text style={[arc.reviewText, { color: isDark ? '#4a3020' : '#C8B89A', fontStyle: 'italic' }]}>
@@ -731,7 +732,7 @@ function AlbumSingleReviewModal({
             {/* Review text */}
             {review.text ? (
               <Text style={[arm.reviewText, { color: isDark ? '#A08060' : '#6B4C35' }]}>
-                "{review.text}"
+                "<MentionText text={review.text} onPress={(username) => { onClose(); onUsernamePress?.(username); }} />"
               </Text>
             ) : (
               <Text style={[arm.reviewText, { color: isDark ? '#4a3020' : '#C8B89A', fontStyle: 'italic' }]}>
@@ -744,6 +745,7 @@ function AlbumSingleReviewModal({
               album={{ id: parseReviewTargetId(review.id)?.spotifyId, title: albumTitle, artist: albumArtist }}
               isDark={isDark}
               colors={colors}
+              onUsernamePress={(username) => { onClose(); onUsernamePress?.(username); }}
             />
 
             {/* Like + comments row */}
@@ -1979,7 +1981,8 @@ export default function AlbumDetailScreen() {
               <Text style={[s.sectionLabel, { color: colors.subtext, marginTop: 20 }]}>
                 Review <Text style={{ fontWeight: '400' }}>(optional)</Text>
               </Text>
-              <TextInput
+              <MentionInput
+                colors={colors}
                 style={[s.reviewInput, { color: colors.text, backgroundColor: isDark ? '#2e2018' : '#f2f2f2', borderColor: isDark ? '#3a2818' : '#e0e0e0' }]}
                 placeholder="What did you think?"
                 placeholderTextColor={colors.subtext}
@@ -2604,7 +2607,7 @@ export default function AlbumDetailScreen() {
                 review={r}
                 liked={reviewLikesMap.get(r.id)?.liked ?? false}
                 onLike={() => handleToggleLike(r)}
-                onUsernamePress={() => { setShowAllReviews(false); navigateToProfile(r.username, router); }}
+                onUsernamePress={(username) => { setShowAllReviews(false); navigateToProfile(username, router); }}
                 onAuthorPress={(userId) => { setShowAllReviews(false); router.push({ pathname: '/user-profile', params: { userId } } as any); }}
                 onCommentCountPress={() => handleToggleComments(r.id)}
                 commentCount={commentsMap.has(r.id) ? (commentsMap.get(r.id)?.length ?? 0) : r.commentCount}

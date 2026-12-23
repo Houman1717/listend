@@ -30,6 +30,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useSongReviews } from '@/context/SongReviewsContext';
 import { handleOrName } from '@/lib/userHandle';
 import { navigateToProfile } from '@/lib/navigateToProfile';
+import { MentionText } from '@/components/MentionText';
 import { songReviewTargetId } from '@/lib/reviewTargets';
 import { useReviewEngagement, type ReviewEngagement } from '@/hooks/useReviewEngagement';
 import { useAndroidKeyboardHeight } from '@/hooks/useAndroidKeyboardHeight';
@@ -108,7 +109,7 @@ function SongReviewTile({
           {review.rating > 0 && <CompactRating value={review.rating} />}
         </View>
       </View>
-      <Text style={[s.tileText, { color: textColor }]} numberOfLines={fullWidth ? 0 : 3}>"{review.review}"</Text>
+      <Text style={[s.tileText, { color: textColor }]} numberOfLines={fullWidth ? 0 : 3}>"<MentionText text={review.review ?? ''} onPress={(username) => onUsernamePress?.(username)} />"</Text>
     </Pressable>
 
       {/* Footer: date | comments | like — as on the album page's cards */}
@@ -496,7 +497,7 @@ export default function SongDetailScreen() {
               </View>
               {mine.review ? (
                 <Pressable onPress={() => ownEntry && openReview(ownEntry)} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
-                  <Text style={[s.yourReviewText, { color: colors.text }]} numberOfLines={3}>"{mine.review}"</Text>
+                  <Text style={[s.yourReviewText, { color: colors.text }]} numberOfLines={3}>"<MentionText text={mine.review} onPress={goToUsername} />"</Text>
                 </Pressable>
               ) : null}
               {mine.review && ownTarget && (engagement.likeState(ownTarget).count > 0 || engagement.commentCount(ownTarget) > 0) ? (
@@ -574,6 +575,7 @@ export default function SongDetailScreen() {
                   review={r}
                   onPress={() => openReview(r)}
                   onCommentPress={() => openReview(r, true)}
+                  onUsernamePress={goToUsername}
                   engagement={engagement}
                   canLike={!!user}
                   colors={colors}

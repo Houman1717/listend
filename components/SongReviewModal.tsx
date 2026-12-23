@@ -4,7 +4,6 @@ import {
   Text,
   Pressable,
   ScrollView,
-  TextInput,
   StyleSheet,
   KeyboardAvoidingView,
   Platform,
@@ -20,6 +19,7 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Colors from '@/constants/Colors';
 import { VolumeRatingPicker } from '@/components/VolumeRatingPicker';
+import { MentionInput } from '@/components/MentionInput';
 import { useSongReviews } from '@/context/SongReviewsContext';
 import { useAndroidKeyboardHeight } from '@/hooks/useAndroidKeyboardHeight';
 import type { SongMeta } from '@/lib/songReviews';
@@ -176,7 +176,8 @@ export function SongReviewModal({
 
               {/* Your review */}
               <Text style={[s.label, { color: muted, marginTop: 18 }]}>YOUR REVIEW</Text>
-              <TextInput
+              <MentionInput
+                colors={colors}
                 style={[s.input, { backgroundColor: fieldBg, color: colors.text, borderColor: border }]}
                 value={reviewText}
                 onChangeText={setReviewText}

@@ -2,7 +2,6 @@ import {
   View,
   Text,
   Pressable,
-  TextInput,
   ScrollView,
   Modal,
   StyleSheet,
@@ -15,6 +14,7 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSongReviews } from '@/context/SongReviewsContext';
 import { CompactVolumePicker } from '@/components/VolumeRatingPicker';
+import { MentionInput } from '@/components/MentionInput';
 import type { SongMeta } from '@/lib/songReviews';
 
 // The optional "Rate the tracks" section — per-track rating, review and a
@@ -247,7 +247,8 @@ export function TrackRatingsEditor({ draft, isDark, colors }: {
                       />
                     </View>
                     {reviewOpen && (
-                      <TextInput
+                      <MentionInput
+                        colors={colors}
                         style={[s.reviewInput, {
                           color: colors.text,
                           backgroundColor: isDark ? '#2e2018' : '#f2f2f2',

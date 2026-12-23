@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { supabase } from '@/lib/supabase';
 import { openSongPage } from '@/lib/openSong';
+import { navigateToProfile } from '@/lib/navigateToProfile';
 import { SongReviewDetailModal, type SongReviewAuthor } from '@/components/SongReviewDetailModal';
 import type { SongReview } from '@/lib/songReviews';
 
@@ -62,6 +63,7 @@ export function SongReviewCard({ userId, review, onClose, isDark, colors }: {
       onClose={onClose}
       onSongPress={() => { onClose(); openSongPage(router, song); }}
       onUserPress={(id) => { onClose(); router.push({ pathname: '/user-profile', params: { userId: id } }); }}
+      onUsernamePress={(username) => { onClose(); navigateToProfile(username, router); }}
       onEdit={() => { onClose(); openSongPage(router, song, { edit: true }); }}
     />
   );

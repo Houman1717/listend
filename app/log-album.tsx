@@ -3,7 +3,6 @@ import {
   View,
   Text,
   Pressable,
-  TextInput,
   ScrollView,
   Platform,
   Alert,
@@ -16,6 +15,7 @@ import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { MentionInput } from '@/components/MentionInput';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors, { VOLUME_EMPTY_DARK, VOLUME_EMPTY_LIGHT } from '@/constants/Colors';
 import { useAlbums } from '@/context/AlbumsContext';
@@ -276,7 +276,8 @@ export default function LogAlbumScreen() {
       <Text style={[styles.sectionLabel, { color: colors.subtext, marginTop: 28 }]}>
         Review <Text style={{ fontWeight: '400' }}>(optional)</Text>
       </Text>
-      <TextInput
+      <MentionInput
+        colors={colors}
         style={[
           styles.reviewInput,
           {

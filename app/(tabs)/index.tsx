@@ -44,6 +44,7 @@ import {
 } from '@/lib/homeData';
 import { fetchReviewComments, insertReviewComment } from '@/lib/reviewComments';
 import { ProBadge } from '@/components/ProBadge';
+import { MentionText } from '@/components/MentionText';
 import { ProHomeCard } from '@/components/ProHomeCard';
 import { UpdateHomeCard } from '@/components/UpdateHomeCard';
 import { PeopleToFollowSection } from '@/components/PeopleToFollowSection';
@@ -257,6 +258,7 @@ function PopularReviewCard({
   onAlbumPress,
   onCommentCountPress,
   onUsernamePress,
+  onMentionPress,
   commentCount = 0,
   isDark,
   colors,
@@ -268,6 +270,7 @@ function PopularReviewCard({
   onAlbumPress: () => void;
   onCommentCountPress: () => void;
   onUsernamePress?: () => void;
+  onMentionPress: (username: string) => void;
   commentCount?: number;
   isDark: boolean;
   colors: any;
@@ -308,7 +311,7 @@ function PopularReviewCard({
 
       {/* Review snippet */}
       <Text style={[pr.reviewText, { color: isDark ? '#A08060' : '#6B4C35' }]} numberOfLines={3}>
-        "{item.review}"
+        "<MentionText text={item.review} onPress={onMentionPress} />"
       </Text>
 
       {/* Footer: avatar + username | comments + like */}
@@ -470,7 +473,7 @@ function PopularReviewModal({
 
             {/* Full review */}
             <Text style={[rm.reviewText, { color: isDark ? '#A08060' : '#6B4C35' }]}>
-              "{review.review}"
+              "<MentionText text={review.review} onPress={(username) => { onClose(); onUsernamePress?.(username); }} />"
             </Text>
 
             <ReviewTrackRatings
@@ -478,6 +481,7 @@ function PopularReviewModal({
               album={{ id: parseReviewTargetId(review.id)?.spotifyId, title: review.albumTitle, artist: review.albumArtist }}
               isDark={isDark}
               colors={colors}
+              onUsernamePress={(username) => { onClose(); onUsernamePress?.(username); }}
             />
 
             {/* Like + comment toggle row */}
@@ -541,6 +545,7 @@ function FriendFullRow({
   colors,
   onAlbumPress,
   onUsernamePress,
+  onMentionPress,
   liked: likedProp,
   onLike,
 }: {
@@ -549,6 +554,7 @@ function FriendFullRow({
   colors: any;
   onAlbumPress: () => void;
   onUsernamePress?: () => void;
+  onMentionPress: (username: string) => void;
   liked?: boolean;
   onLike?: () => void;
 }) {
@@ -594,7 +600,7 @@ function FriendFullRow({
       {/* Review text */}
       {friend.review ? (
         <Text style={[flr.reviewText, { color: isDark ? '#a07850' : '#3a2818' }]}>
-          "{friend.review}"
+          "<MentionText text={friend.review} onPress={onMentionPress} />"
         </Text>
       ) : (
         <Text style={[flr.reviewText, { color: isDark ? '#4a3020' : '#C8B89A', fontStyle: 'italic' }]}>
@@ -822,7 +828,7 @@ function FriendReviewModal({
             {/* Review text */}
             {friend.review ? (
               <Text style={[rm.reviewText, { color: isDark ? '#A08060' : '#6B4C35' }]}>
-                "{friend.review}"
+                "<MentionText text={friend.review} onPress={(username) => { onClose(); onUsernamePress?.(username); }} />"
               </Text>
             ) : (
               <Text style={[rm.reviewText, { color: isDark ? '#4a3020' : '#C8B89A', fontStyle: 'italic' }]}>
@@ -835,6 +841,7 @@ function FriendReviewModal({
               album={{ id: friend.albumId || undefined, title: friend.album, artist: friend.artist }}
               isDark={isDark}
               colors={colors}
+              onUsernamePress={(username) => { onClose(); onUsernamePress?.(username); }}
             />
 
             {/* Like + comment toggle row */}
@@ -1564,6 +1571,7 @@ export default function HomeScreen() {
               isDark={isDark}
               colors={colors}
               onUsernamePress={() => router.push({ pathname: '/user-profile', params: { userId: item.userId } } as any)}
+              onMentionPress={(username) => navigateToProfile(username, router)}
             />
           )}
           ListFooterComponent={
@@ -1762,6 +1770,7 @@ export default function HomeScreen() {
                     navigateToAlbum(router, { id: item.albumId, title: item.album, artist: item.artist, year: item.year, artworkUrl: item.artworkUrl });
                   }}
                   onUsernamePress={() => { setShowAllFriends(false); navigateToProfile(item.user, router); }}
+                  onMentionPress={(username) => { setShowAllFriends(false); navigateToProfile(username, router); }}
                 />
               )}
             />

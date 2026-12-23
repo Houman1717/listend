@@ -5,6 +5,9 @@ import {
 import { Image as ExpoImage } from 'expo-image';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'expo-router';
+import { MentionText } from '@/components/MentionText';
+import { navigateToProfile } from '@/lib/navigateToProfile';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ReviewComment, CommentsSection, avatarColor } from '@/components/ReviewComments';
 import { useAndroidKeyboardHeight } from '@/hooks/useAndroidKeyboardHeight';
@@ -70,6 +73,9 @@ export function AlbumReviewModal({
   // setting instead, which put near-black text on a dark pro theme.
   const isDark: boolean = colors?.isDark ?? isDarkProp;
   const { user } = useAuth();
+  const router = useRouter();
+  // Close first: router pushes don't land from inside a Modal.
+  const openMention = (name: string) => { onClose(); navigateToProfile(name, router); };
   const targetId = `${reviewUserId}_${album.id}`;
   // Accounts that signed in with Apple/Google never picked a username, so show
   // their display name rather than the auto-generated placeholder handle.
@@ -250,7 +256,7 @@ export function AlbumReviewModal({
             {/* Review text */}
             {(album.lastReview ?? album.review) ? (
               <Text style={[s.reviewText, { color: isDark ? '#A08060' : '#6B4C35' }]}>
-                "{album.lastReview ?? album.review}"
+                "<MentionText text={(album.lastReview ?? album.review)!} onPress={openMention} color={colors.tint} />"
               </Text>
             ) : (
               <Text style={[s.reviewText, { color: isDark ? '#4a3020' : '#C8B89A', fontStyle: 'italic' }]}>
@@ -263,6 +269,7 @@ export function AlbumReviewModal({
               album={{ id: album.id, title: album.title, artist: album.artist }}
               isDark={isDark}
               colors={colors}
+              onUsernamePress={openMention}
             />
 
             {/* Like + comment row */}

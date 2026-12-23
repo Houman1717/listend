@@ -277,7 +277,7 @@ function AuthGate() {
         router.push('/notifications');
       } else if ((data.type === 'like_review' || data.type === 'like_comment' || data.type === 'like_reply' || data.type === 'comment' || data.type === 'comment_reply') && data.targetId) {
         navigateToReviewNotification(router, data.targetId, data.type !== 'like_review', data.commentId ?? undefined);
-      } else if (data.type === 'friend_activity' && data.targetId) {
+      } else if ((data.type === 'friend_activity' || data.type === 'mention') && data.targetId) {
         navigateToReviewNotification(router, data.targetId, false);
       } else if (data.type === 'like_playlist' && data.targetId) {
         if ((data.targetId as string).startsWith('featured:')) {

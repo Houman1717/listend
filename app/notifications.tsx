@@ -26,7 +26,7 @@ import { DM_NOTIFICATION_TYPES_FILTER } from '@/lib/directMessages';
 
 type NotificationItem = {
   id: string;
-  type: 'follow' | 'follow_request' | 'follow_accepted' | 'message' | 'like_review' | 'like_playlist' | 'like_comment' | 'like_reply' | 'like_message' | 'comment' | 'comment_reply' | 'friend_activity';
+  type: 'follow' | 'follow_request' | 'follow_accepted' | 'message' | 'like_review' | 'like_playlist' | 'like_comment' | 'like_reply' | 'like_message' | 'comment' | 'comment_reply' | 'mention' | 'friend_activity';
   read: boolean;
   createdAt: string;
   actorId: string;
@@ -53,6 +53,7 @@ const NOTIF_META: Record<NotificationItem['type'], { body: string; iconName: str
   like_message:  { body: 'liked your message',       iconName: 'heart',     iconColor: '#D4A017' },
   comment:       { body: 'commented on your review', iconName: 'comment',  iconColor: '#D4A017' },
   comment_reply: { body: 'replied to your comment',  iconName: 'comment',  iconColor: '#D4A017' },
+  mention:       { body: 'mentioned you in a review', iconName: 'at',     iconColor: '#D4A017' },
   friend_activity: { body: 'logged an album',          iconName: 'music',    iconColor: '#D4A017' },
 };
 
@@ -272,7 +273,7 @@ export default function NotificationsScreen() {
             onPress={() => {
               if (item.type === 'message' || item.type === 'like_message') {
                 router.push({ pathname: '/dm-conversation', params: { userId: item.actorId } });
-              } else if (item.type === 'friend_activity' && item.targetId) {
+              } else if ((item.type === 'friend_activity' || item.type === 'mention') && item.targetId) {
                 navigateToReviewNotification(router, item.targetId, false);
               } else if ((item.type === 'like_review' || item.type === 'like_comment' || item.type === 'like_reply' || item.type === 'comment' || item.type === 'comment_reply') && item.targetId) {
                 navigateToReviewNotification(router, item.targetId, item.type !== 'like_review', item.commentId ?? undefined);

@@ -26,6 +26,7 @@ import { reviewOwnerId } from '@/lib/reviewTargets';
 import { CatalogAlbum } from '@/context/CatalogService';
 import { navigateToProfile } from '@/lib/navigateToProfile';
 import { ProBadge } from '@/components/ProBadge';
+import { MentionText } from '@/components/MentionText';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? '';
 
@@ -50,6 +51,7 @@ function ReviewRow({
   onLike,
   onAlbumPress,
   onUsernamePress,
+  onMentionPress,
   comments,
   onAddComment,
   onCommentsToggle,
@@ -61,6 +63,7 @@ function ReviewRow({
   onLike: () => void;
   onAlbumPress: () => void;
   onUsernamePress?: () => void;
+  onMentionPress: (username: string) => void;
   comments: ReviewComment[];
   onAddComment: (body: string, parentId?: string | null, username?: string, replyToUsername?: string, avatarUrl?: string | null) => void;
   onCommentsToggle?: () => void;
@@ -104,7 +107,7 @@ function ReviewRow({
 
       {/* Full review text */}
       <Text style={[s.reviewText, { color: isDark ? '#a07850' : '#3a2818' }]}>
-        "{item.review}"
+        "<MentionText text={item.review} onPress={onMentionPress} />"
       </Text>
 
       {/* Footer: avatar + username | comments + like */}
@@ -332,6 +335,7 @@ export default function PopularReviewsScreen() {
             onLike={() => handleLike(item.id)}
             onAlbumPress={() => navigateToAlbum(item.albumTitle, item.albumArtist, item.artworkUrl, item.albumYear)}
             onUsernamePress={() => navigateToProfile(item.username, router)}
+            onMentionPress={(username) => navigateToProfile(username, router)}
             comments={commentsMap.get(item.id) ?? []}
             onAddComment={(body, parentId, u, rtu, av) => handleAddComment(item.id, body, parentId, u, rtu, av)}
             onCommentsToggle={() => ensureCommentsLoaded(item.id)}
