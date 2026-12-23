@@ -1827,6 +1827,10 @@ const CANONICAL_ALBUM_OVERRIDES = {
     id: '1453151715', title: 'Vamo Batê Lata: Paralamas Ao Vivo (Live)', artist: 'Os Paralamas do Sucesso', year: 1995,
     artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/30/3a/8b/303a8bf1-667a-4125-9c40-61b725e839e4/15UMGIM07917.rgb.jpg/500x500bb.jpg',
   },
+  'osparalamasdosucesso::vamobatlata': {
+    id: '1453151715', title: 'Vamo Batê Lata: Paralamas Ao Vivo (Live)', artist: 'Os Paralamas do Sucesso', year: 1995,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/30/3a/8b/303a8bf1-667a-4125-9c40-61b725e839e4/15UMGIM07917.rgb.jpg/500x500bb.jpg',
+  },
   'cro::trip': {
     id: '1579322186', title: 'trip', artist: 'Cro', year: 2021,
     artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/89/44/47/894447b8-a219-b329-37ec-d44003f2e946/20UMGIM88246.rgb.jpg/500x500bb.jpg',
