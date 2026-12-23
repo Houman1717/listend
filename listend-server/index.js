@@ -2345,7 +2345,7 @@ app.use((req, res, next) => {
 });
 
 // ── Startup env check ─────────────────────────────────────────────────────────
-const REQUIRED_VARS = ['SPOTIFY_CLIENT_ID', 'SPOTIFY_CLIENT_SECRET', 'SUPABASE_URL', 'SUPABASE_SERVICE_KEY', 'LASTFM_API_KEY', 'GENIUS_ACCESS_TOKEN'];
+const REQUIRED_VARS = ['SPOTIFY_CLIENT_ID', 'SPOTIFY_CLIENT_SECRET', 'SUPABASE_URL', 'SUPABASE_SERVICE_KEY', 'GENIUS_ACCESS_TOKEN'];
 for (const v of REQUIRED_VARS) {
   if (!process.env[v]) console.warn(`[startup] WARNING: env var ${v} is not set`);
   else console.log(`[startup] ${v}: set ✓`);
@@ -5276,93 +5276,171 @@ app.get('/discover/top-songs', async (req, res) => {
   }
 });
 
-// ── GET /lastfm/artist — ?artist=<name> ───────────────────────────────────────
-// Switched from path params to query params to safely handle names with /&?# etc.
+// ── About text sources ────────────────────────────────────────────────────────
+// These used to come from Last.fm, which closed its API to anyone without a paid
+// account on 2026-12-01 (and to commercial apps without written permission).
+// Text now comes from Wikipedia, with Genius behind it for albums, and similar
+// artists from Apple Music. The /lastfm/ route names stay because app versions
+// already on people's phones call them.
+
+const WIKI_ALBUM_RE  = /\b(album|ep|extended play|mixtape|soundtrack|compilation|record)\b/i;
+const WIKI_ARTIST_RE = /\b(band|singer|rapper|musician|songwriter|producer|dj|duo|trio|group|composer|artist|vocalist|guitarist|pianist|orchestra|ensemble|musical project|supergroup)\b/i;
+// Things that share a name with an artist and mention music: "Ride", the Lana
+// Del Rey short film, came back as the bio of Ride the band.
+const WIKI_NOT_ARTIST_RE = /\b(film(?! (?:score|composer|producer|director|actor|actress|and))|movie|song|single|album|ep|series|episode|novel|book|video game|magazine|festival|tour|stage musical|city(?! pop)|town|village)\b/i;
+const WIKI_ARTIST_TITLES = ['band', 'musician', 'singer', 'rapper', 'group', 'musical group', 'duo', 'DJ', 'producer', 'record producer', 'composer'];
+
+// The intro of an album's or artist's Wikipedia page, null if it has none, or
+// undefined if Wikipedia couldn't be asked (don't cache that). Search happily
+// returns the wrong page (the song, the tour, a film of the same name), and a
+// confident description of something else is worse than none, so the page title
+// has to match and an album's intro has to name the artist.
+async function fetchWikipediaAbout(artistName, albumName = null) {
+  try {
+    const plain = t => foldDiacritics(t).replace(/&/g, 'and').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    const wanted = albumName ? baseTitle(albumName).replace(/\s*-\s*(ep|single)$/i, '') : artistName;
+    const ask = async extra => {
+      const qs = new URLSearchParams({
+        action: 'query', format: 'json', prop: 'extracts|description|info|pageprops', inprop: 'url', ppprop: 'disambiguation',
+        exintro: '1', explaintext: '1', exlimit: '20', redirects: '1', ...extra,
+      });
+      const go = () => fetch(`https://en.wikipedia.org/w/api.php?${qs}`, { headers: MB_HEADERS, signal: AbortSignal.timeout(6000) });
+      let resp = await go();
+      if (resp.status === 429) { // too many at once; one more go
+        await new Promise(r => setTimeout(r, 1500));
+        resp = await go();
+      }
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const query = (await resp.json()).query ?? {};
+      const pages = Object.values(query.pages ?? {}).sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
+      // "Air (band)" leading to a list of Airs means there are several.
+      const lists = new Set(pages.filter(p => p.pageprops && 'disambiguation' in p.pageprops).map(p => p.title));
+      pages.ambiguous = (query.redirects ?? []).some(r => /\)$/.test(r.from) && !/\(disambiguation\)$/.test(r.from) && lists.has(r.to))
+        || [...lists].some(t => /\)$/.test(t) && !/\(disambiguation\)$/.test(t));
+      return pages;
+    };
+    const fits = p => {
+      const text = (p.extract ?? '').trim();
+      if (text.length < 60 || /\bmay (also )?refer to\b/i.test(text.slice(0, 200))) return false;
+      if (plain(p.title.replace(/\s*\([^()]*\)$/, '')) !== plain(wanted) && plain(p.title) !== plain(wanted)) return false;
+      const desc = p.description ?? '';
+      if (albumName) {
+        return WIKI_ALBUM_RE.test(`${desc} ${text.slice(0, 250)}`) &&
+          ` ${plain(`${desc} ${text.slice(0, 500)}`)} `.includes(` ${plain(artistName)} `);
+      }
+      // Wikipedia's one-line description says what the page is about. Without
+      // one, go by what follows the first "is a" / "were an".
+      const what = desc || (text.match(/\b(?:is|are|was|were) (?:an?|the) ([^.]{0,90})/i)?.[1] ?? '');
+      return WIKI_ARTIST_RE.test(what) && !WIKI_NOT_ARTIST_RE.test(what);
+    };
+
+    let page;
+    if (albumName) {
+      const named = [`${wanted} (${artistName} album)`, `${wanted} (album)`, `${wanted} (${artistName} EP)`, `${wanted} (EP)`, `${wanted} (mixtape)`, wanted];
+      page = (await ask({ titles: named.join('|') })).find(fits)
+        ?? (await ask({ generator: 'search', gsrlimit: '6', gsrsearch: `${wanted} ${artistName} album` })).find(fits);
+    } else {
+      // "Ride (band)" and friends by name first: a search for a one-word act
+      // can miss it altogether. Two acts of the same name means we can't tell
+      // which one this is, so say nothing.
+      const found = await ask({ titles: [artistName, ...WIKI_ARTIST_TITLES.map(t => `${artistName} (${t})`)].join('|') });
+      const named = found.filter(fits);
+      // The exact name being a music act settles it (Drake, Nas).
+      const exact = named.find(p => plain(p.title) === plain(artistName));
+      if (!exact && (named.length > 1 || found.ambiguous)) return null;
+      page = exact ?? named[0] ?? (await ask({ generator: 'search', gsrlimit: '6', gsrsearch: `${artistName} music` })).find(fits);
+    }
+    if (!page) return null;
+    // First paragraphs up to ~700 characters, never cut mid-sentence.
+    // The plain-text extract leaves holes where pronunciations were: "(; born".
+    let text = page.extract.trim().replace(/\n{2,}/g, '\n').replace(/\(\s*[;,]?\s*/g, '(').replace(/\s*\(\)/g, '').replace(/ {2,}/g, ' ');
+    if (text.length > 700) {
+      const end = text.slice(0, 700).search(/[.!?]["”]?\s(?!.*[.!?]["”]?\s)/s);
+      text = end > 200 ? text.slice(0, end + 1) : `${text.slice(0, 700).replace(/\s+\S*$/, '')}…`;
+    }
+    return { text, url: page.fullurl ?? null };
+  } catch (err) {
+    console.warn('[wikipedia] failed:', err.message ?? err);
+    return undefined;
+  }
+}
+
+// Apple Music's similar artists for an artist, [] if it lists none, or undefined
+// if Apple couldn't be asked (don't cache that). `id` is optional: older app
+// versions only send the name, which then has to match exactly, since the first
+// search hit for a small act is often somebody else.
+async function fetchSimilarArtists(name, id) {
+  try {
+    if (!id) {
+      const found = await amFetch(`/catalog/us/search?term=${encodeURIComponent(name)}&types=artists&limit=5`);
+      id = (found.results?.artists?.data ?? []).find(a => foldDiacritics(a.attributes?.name) === foldDiacritics(name))?.id;
+      if (!id) return [];
+    }
+    const data = await amFetch(`/catalog/us/artists/${id}?views=similar-artists`);
+    let artists = data.data?.[0]?.views?.['similar-artists']?.data ?? [];
+    // Apple sometimes lists related resources as bare ids.
+    if (artists.length && !artists.some(a => a.attributes?.name)) {
+      artists = (await amFetch(`/catalog/us/artists?ids=${artists.slice(0, 10).map(a => a.id).join(',')}`)).data ?? [];
+    }
+    return artists.filter(a => a.attributes?.name).slice(0, 10).map(a => ({
+      id: a.id,
+      name: a.attributes.name,
+      url: a.attributes.url ?? '',
+      imageUrl: artistImageFor(a.id, a.attributes.name, amArtwork(a.attributes.artwork) || null),
+    }));
+  } catch (err) {
+    console.warn(`[similar-artists] failed for "${name}":`, err.message ?? err);
+    return undefined;
+  }
+}
+
+// ── GET /lastfm/artist — ?artist=<name>&id=<Apple Music artist id, optional> ──
+// Bio and similar artists for the artist page.
 
 app.get('/lastfm/artist', [
   query('artist').trim().customSanitizer(stripHtml).isLength({ max: 200 }).withMessage('artist must be 200 characters or fewer'),
+  query('id').optional().trim().matches(/^\d{1,20}$/).withMessage('invalid id'),
   validate,
 ], async (req, res) => {
   const artistName = (req.query.artist ?? '').trim();
-  const bust = req.query.bust === '1';
+  const artistId = req.query.id;
   if (!artistName) return res.status(400).json({ error: 'artist query param required' });
 
-  console.log(`[/lastfm/artist] artist="${artistName}" bust=${bust} LASTFM_API_KEY=${process.env.LASTFM_API_KEY ? 'set' : 'MISSING'}`);
-
-  const CACHE_KEY = `lastfm_artist_${artistName.toLowerCase()}`;
-
-  if (!bust) {
+  const CACHE_KEY = `about_artist_${artistId ?? artistName.toLowerCase()}`;
+  if (req.query.bust !== '1') {
     const mem = cacheGet(CACHE_KEY);
-    if (mem) { console.log(`[/lastfm/artist] cache hit (memory)`); return res.json(mem); }
-
+    if (mem) return res.json(mem);
     const db = await getCached(CACHE_KEY, TTL_7D);
-    if (db) { console.log(`[/lastfm/artist] cache hit (db)`); cacheSet(CACHE_KEY, db, TTL_6H); return res.json(db); }
+    if (db) { cacheSet(CACHE_KEY, db, TTL_6H); return res.json(db); }
   }
 
   try {
-    const url =
-      `http://ws.audioscrobbler.com/2.0/?method=artist.getinfo` +
-      `&artist=${encodeURIComponent(artistName)}` +
-      `&api_key=${process.env.LASTFM_API_KEY}` +
-      `&format=json`;
-
-    console.log(`[/lastfm/artist] fetching Last.fm for "${artistName}"`);
-    const resp = await fetch(url);
-    console.log(`[/lastfm/artist] Last.fm HTTP status: ${resp.status}`);
-    if (!resp.ok) throw new Error(`Last.fm artist.getinfo → ${resp.status}`);
-    const json = await resp.json();
-    console.log(`[/lastfm/artist] Last.fm response keys:`, Object.keys(json));
-
-    // Error 6 is "artist not found", an ordinary outcome for a band too small
-    // for Last.fm (Prozac+, Genuflexión) rather than a failure. Answer with an
-    // empty payload so the page simply has no bio, instead of a 500 the artist
-    // screen prints in red across the artwork.
-    if (json.error === 6) {
-      console.log(`[/lastfm/artist] not on Last.fm — "${artistName}"`);
-      const empty = { name: artistName, listeners: 0, bio: '', tags: [], similar: [] };
-      cacheSet(CACHE_KEY, empty, TTL_6H);
-      return res.json(empty);
-    }
-    if (json.error) throw new Error(`Last.fm error ${json.error}: ${json.message}`);
-
-    const a = json.artist;
-
-    // Fetch Apple Music images for each similar artist — allSettled so one failure doesn't break the list
-    const similarRaw = a.similar?.artist ?? [];
-    const imageResults = await Promise.allSettled(
-      similarRaw.map(async (s, i) => {
-        const q = encodeURIComponent(s.name);
-        const sr = await amFetch(`/catalog/us/search?term=${q}&types=artists&limit=1`);
-        const hit = sr.results?.artists?.data?.[0];
-        if (i === 0) {
-          console.log(`[/lastfm/artist] first similar artist Apple Music result (${s.name}):`, JSON.stringify(hit));
-        }
-        const imageUrl = artistImageFor(hit?.id, s.name, amArtwork(hit?.attributes?.artwork) || null);
-        console.log(`[/lastfm/artist] similar artist "${s.name}" imageUrl: ${imageUrl}`);
-        return { name: s.name, url: s.url, imageUrl };
-      })
-    );
-    const similarWithImages = imageResults.map((r, i) => {
-      if (r.status === 'fulfilled') return r.value;
-      console.warn(`[/lastfm/artist] Apple Music image lookup failed for "${similarRaw[i]?.name}":`, r.reason?.message);
-      return { name: similarRaw[i].name, url: similarRaw[i].url, imageUrl: null };
-    });
-
+    // Neither throws, so one being down only costs its own part.
+    const [wiki, similar] = await Promise.all([
+      fetchWikipediaAbout(artistName),
+      fetchSimilarArtists(artistName, artistId),
+    ]);
     const payload = {
-      name: a.name,
-      listeners: parseInt(a.stats?.listeners ?? '0', 10),
-      bio: a.bio?.summary ?? '',
-      tags: (a.tags?.tag ?? []).map(t => t.name),
-      similar: similarWithImages,
+      name: artistName,
+      bio: wiki?.text ?? '',
+      source: wiki ? 'Wikipedia' : null,
+      sourceUrl: wiki?.url ?? null,
+      similar: similar ?? [],
+      // Still read by app versions from before the switch.
+      listeners: 0,
+      tags: [],
     };
-
-    console.log(`[/lastfm/artist] success — ${payload.listeners} listeners, ${payload.tags.length} tags, ${payload.similar.length} similar`);
-    cacheSet(CACHE_KEY, payload, TTL_6H);
-    await setCache(CACHE_KEY, payload);
+    console.log(`[/lastfm/artist] "${artistName}" bio=${payload.bio.length} similar=${payload.similar.length}`);
+    if (wiki === undefined || similar === undefined) {
+      cacheSet(CACHE_KEY, payload, TTL_10M);
+    } else {
+      cacheSet(CACHE_KEY, payload, TTL_6H);
+      await setCache(CACHE_KEY, payload);
+    }
     res.json(payload);
   } catch (err) {
     console.error('[/lastfm/artist] ERROR:', err.message ?? err);
-    res.status(500).json({ error: err.message ?? 'Internal server error' });
+    res.status(500).json({ error: 'Internal server error' });
   }
 });
 
@@ -5377,54 +5455,34 @@ app.get('/lastfm/album', [
   const albumName  = (req.query.album  ?? '').trim();
   if (!artistName || !albumName) return res.status(400).json({ error: 'artist and album query params required' });
 
-  console.log(`[/lastfm/album] artist="${artistName}" album="${albumName}" LASTFM_API_KEY=${process.env.LASTFM_API_KEY ? 'set' : 'MISSING'}`);
-
-  const CACHE_KEY = `lastfm_album_${artistName.toLowerCase()}_${albumName.toLowerCase()}`;
-
+  const CACHE_KEY = `about_album_${artistName.toLowerCase()}_${albumName.toLowerCase()}`;
   const mem = cacheGet(CACHE_KEY);
-  if (mem) { console.log(`[/lastfm/album] cache hit (memory)`); return res.json(mem); }
-
+  if (mem) return res.json(mem);
   const db = await getCached(CACHE_KEY, TTL_7D);
-  if (db) { console.log(`[/lastfm/album] cache hit (db)`); cacheSet(CACHE_KEY, db, TTL_6H); return res.json(db); }
+  if (db) { cacheSet(CACHE_KEY, db, TTL_6H); return res.json(db); }
 
   try {
-    const lfmUrl =
-      `http://ws.audioscrobbler.com/2.0/?method=album.getinfo` +
-      `&artist=${encodeURIComponent(artistName)}` +
-      `&album=${encodeURIComponent(albumName)}` +
-      `&api_key=${process.env.LASTFM_API_KEY}` +
-      `&format=json`;
-
-    // Fire Last.fm and Genius in parallel — no need to wait for Last.fm to
-    // discover it has no wiki before starting the Genius request.
-    console.log(`[/lastfm/album] fetching Last.fm + Genius in parallel for "${artistName} - ${albumName}"`);
-    const [lfmResp, geniusDesc] = await Promise.all([
-      fetch(lfmUrl),
+    // Neither throws, so one being down only costs its own text.
+    const [wiki, geniusDesc] = await Promise.all([
+      fetchWikipediaAbout(artistName, albumName),
       fetchGeniusAlbumDescription(artistName, albumName),
     ]);
-
-    console.log(`[/lastfm/album] Last.fm HTTP status: ${lfmResp.status}`);
-    if (!lfmResp.ok) throw new Error(`Last.fm album.getinfo → ${lfmResp.status}`);
-    const json = await lfmResp.json();
-    if (json.error === 6) {
-      console.log(`[/lastfm/album] not on Last.fm — "${artistName} - ${albumName}"`);
-      const empty = { name: albumName, artist: artistName, listeners: 0, description: geniusDesc || '', tags: [] };
-      cacheSet(CACHE_KEY, empty, TTL_6H);
-      return res.json(empty);
-    }
-    if (json.error) throw new Error(`Last.fm error ${json.error}: ${json.message}`);
-
-    const al = json.album;
-    const lfmDesc = al.wiki?.summary ?? al.wiki?.content ?? '';
     const payload = {
-      name: al.name,
-      artist: al.artist,
-      listeners: parseInt(al.listeners ?? '0', 10),
-      description: lfmDesc || geniusDesc || '',
-      tags: (al.tags?.tag ?? []).map(t => t.name),
+      name: albumName,
+      artist: artistName,
+      description: wiki?.text || geniusDesc || '',
+      source: wiki ? 'Wikipedia' : geniusDesc ? 'Genius' : null,
+      sourceUrl: wiki?.url ?? null,
+      // Still read by app versions from before Last.fm was dropped.
+      listeners: 0,
+      tags: [],
     };
-
-    console.log(`[/lastfm/album] desc source=${lfmDesc ? 'lastfm' : geniusDesc ? 'genius' : 'none'} len=${payload.description.length} listeners=${payload.listeners} tags=${payload.tags.length}`);
+    console.log(`[/lastfm/album] "${artistName} - ${albumName}" source=${payload.source ?? 'none'} len=${payload.description.length}`);
+    // Wikipedia was unreachable, so this isn't its real answer. Ask again soon.
+    if (wiki === undefined) {
+      cacheSet(CACHE_KEY, payload, TTL_10M);
+      return res.json(payload);
+    }
     cacheSet(CACHE_KEY, payload, TTL_6H);
     await setCache(CACHE_KEY, payload);
     res.json(payload);
@@ -7642,6 +7700,8 @@ const ARTIST_RATING_PRIOR = 10;
 // user base a handful of new ratings visibly moves an average.
 const ALBUM_RATING_INDEX_KEY = 'community:album-rating-index';
 
+let albumRatingIndexInflight = null;
+
 async function getAlbumRatingIndex() {
   const mem = cacheGet(ALBUM_RATING_INDEX_KEY);
   if (mem) return mem;
@@ -7649,15 +7709,33 @@ async function getAlbumRatingIndex() {
   const cached = await getCached(ALBUM_RATING_INDEX_KEY, TTL_30M);
   if (cached) { cacheSet(ALBUM_RATING_INDEX_KEY, cached, TTL_30M); return cached; }
 
-  // maxPages is raised well above fetchAllRows' default of 20: that caps at
-  // 20k rows, and there are already 27k+ rated rows, so the default silently
-  // dropped about a quarter of every artist's ratings.
-  const rows = await fetchAllRows((from, to) => supabase
-    .from('user_albums')
-    .select('title, artist, rating')
-    .not('rating', 'is', null)
-    .gt('rating', 0)
-    .range(from, to), 1000, 200);
+  // Rebuilding reads every rating in the app (150k+ rows, 150+ round trips), and
+  // it used to happen while whoever opened an artist first after the half hour
+  // sat waiting, along with everyone behind them doing the same rebuild. Now one
+  // rebuild runs at a time and people get the slightly older numbers meanwhile.
+  if (!albumRatingIndexInflight) {
+    albumRatingIndexInflight = buildAlbumRatingIndex()
+      .finally(() => { albumRatingIndexInflight = null; });
+    albumRatingIndexInflight.catch(err => console.error('[artist-rating] index rebuild failed:', err.message ?? err));
+  }
+  const stale = await getCached(ALBUM_RATING_INDEX_KEY, TTL_7D);
+  if (stale) { cacheSet(ALBUM_RATING_INDEX_KEY, stale, 60 * 1000); return stale; }
+  return albumRatingIndexInflight;
+}
+
+async function buildAlbumRatingIndex() {
+  // Walked by id rather than by page number: page 100 of an offset read makes the
+  // database step over the 100,000 rows before it, about a second a page.
+  const rows = [];
+  for (let last = null; ;) {
+    let q = supabase.from('user_albums').select('id, title, artist, rating').gt('rating', 0).order('id').limit(1000);
+    if (last) q = q.gt('id', last);
+    const { data, error } = await q;
+    if (error) throw error;
+    rows.push(...(data ?? []));
+    if (!data || data.length < 1000) break;
+    last = data[data.length - 1].id;
+  }
 
   // Null prototype so an album literally titled "__proto__" can't collide with
   // Object.prototype. Survives the JSON round-trip through api_cache as a plain
@@ -7690,6 +7768,17 @@ async function getAlbumRatingIndex() {
 // Only memory-cached per artist: the expensive part is the shared rating index,
 // which is db-cached, and writing one api_cache row per artist would bloat it.
 
+// The score only needs to know which albums are the artist's, so a discography up
+// to a week old does. Past a day the normal build (Apple plus MusicBrainz, up to
+// several seconds) runs in the background instead of holding the score up.
+async function discographyForRating(id) {
+  const key = `catalog_artist_albums_${id}`;
+  const recent = cacheGet(key) ?? await getCached(key, TTL_7D);
+  if (!recent) return buildArtistDiscography(id);
+  buildArtistDiscography(id).catch(err => console.warn('[artist-rating] discography refresh failed:', err.message ?? err));
+  return recent;
+}
+
 app.get('/api/artist/:id/rating', [
   param('id').trim().matches(/^[a-zA-Z0-9_-]+$/).withMessage('invalid id').isLength({ max: 50 }),
   query('name').trim().notEmpty().withMessage('name is required').isLength({ max: 200 }),
@@ -7705,7 +7794,7 @@ app.get('/api/artist/:id/rating', [
 
   try {
     const [disc, index] = await Promise.all([
-      buildArtistDiscography(id),
+      discographyForRating(id),
       getAlbumRatingIndex(),
     ]);
 
@@ -7767,6 +7856,146 @@ app.get('/api/artist/:id/rating', [
   } catch (err) {
     console.error('[/api/artist/rating]', err.message ?? err);
     res.status(err.status ?? 500).json({ error: 'Internal server error' });
+  }
+});
+
+// ── GET /api/artist/top-songs?name=<artist name> ──────────────────────────────
+// An artist's most-logged and highest-rated songs, for the artist page. The app
+// used to work this out itself by downloading every log of the artist's songs
+// (6,800 for Radiohead) through the private-account check: 5 s a page, and over
+// a third of those requests hit the database's 8 s limit, so the lists came late or
+// not at all. Same rules as fetchArtistTopSongs in lib/songReviews.ts.
+// Kept a day, but anything older than 30 min is refreshed behind the answer.
+
+const ARTIST_SONG_MIN_RATINGS = 3; // SONG_MIN_RATINGS in lib/songReviews.ts
+const ARTIST_SONGS_LIMIT = 5;
+const artistSongsInflight = new Map();
+
+function refreshArtistTopSongs(name, cacheKey) {
+  let run = artistSongsInflight.get(cacheKey);
+  if (!run) {
+    run = buildArtistTopSongs(name)
+      .then(async songs => {
+        const entry = { songs, builtAt: Date.now() };
+        cacheSet(cacheKey, entry, TTL_24H);
+        await setCache(cacheKey, entry);
+        return entry;
+      })
+      .finally(() => artistSongsInflight.delete(cacheKey));
+    artistSongsInflight.set(cacheKey, run);
+  }
+  return run;
+}
+
+async function buildArtistTopSongs(name) {
+  // ilike without wildcards is a case-insensitive equals.
+  const pattern = name.replace(/[\\%_]/g, c => `\\${c}`);
+  // Three pages at a time: each one scans the table, so a big artist's eight
+  // would otherwise run back to back.
+  const readAll = async build => {
+    const rows = [];
+    for (let page = 0; ; page += 3) {
+      const results = await Promise.all([0, 1, 2].map(n => {
+        const from = (page + n) * 1000;
+        // Most artists fit in the first page, so don't ask for two empty ones.
+        return page === 0 && n > 0 ? null : build(from, from + 999);
+      }));
+      if (page === 0) page = -2;
+      for (const r of results) {
+        if (!r) continue;
+        if (r.error) throw r.error;
+        rows.push(...(r.data ?? []));
+        if ((r.data ?? []).length < 1000) return rows;
+      }
+    }
+  };
+  const [rows, reRows] = await Promise.all([
+    readAll((from, to) => supabase
+      .from('song_reviews')
+      .select('user_id, song_id, song_key, title, artist, album_id, album_title, artwork_url, duration_ms, rating, listened_at')
+      .ilike('artist', pattern).order('id').range(from, to)),
+    readAll((from, to) => supabase
+      .from('song_re_listens')
+      .select('user_id, song_key, rating, listened_at')
+      .ilike('artist', pattern).gt('rating', 0).order('id').range(from, to)),
+  ]);
+
+  // Each person's newest re-listen rating replaces their first one.
+  const reRating = new Map();
+  for (const r of reRows) {
+    const k = `${r.user_id}|${r.song_key}`;
+    const prev = reRating.get(k);
+    if (!prev || (r.listened_at ?? '') > (prev.listened_at ?? '')) reRating.set(k, r);
+  }
+
+  const bySong = new Map();
+  for (const r of rows) {
+    if (!r.song_key || !r.user_id) continue;
+    const key = songChartKey(r.title, r.artist);
+    let e = bySong.get(key);
+    if (!e) { e = { versions: new Map(), latest: new Map() }; bySong.set(key, e); }
+    let v = e.versions.get(r.song_key);
+    if (!v) { v = { row: r, users: new Set() }; e.versions.set(r.song_key, v); }
+    v.users.add(r.user_id);
+    // Show the album version when there is one, not the single.
+    if (!v.row.album_id && r.album_id) v.row = r;
+    const prev = e.latest.get(r.user_id);
+    const rating = reRating.get(`${r.user_id}|${r.song_key}`)?.rating ?? r.rating ?? 0;
+    if (!prev || (r.listened_at ?? '') > prev.at) e.latest.set(r.user_id, { rating, at: r.listened_at ?? '' });
+  }
+
+  const songs = [];
+  for (const { versions, latest } of bySong.values()) {
+    let row = null, most = -1;
+    for (const v of versions.values()) if (v.users.size > most) { most = v.users.size; row = v.row; }
+    let sum = 0, rated = 0;
+    for (const l of latest.values()) if (l.rating > 0) { sum += l.rating; rated++; }
+    songs.push({
+      songId:      row.song_id,
+      title:       row.title,
+      artist:      row.artist,
+      albumId:     row.album_id ?? undefined,
+      albumTitle:  row.album_title ?? undefined,
+      artworkUrl:  row.artwork_url ?? undefined,
+      durationMs:  row.duration_ms ?? undefined,
+      avg:         rated > 0 ? Math.round((sum / rated) * 10) / 10 : 0,
+      ratingCount: rated,
+      listenCount: latest.size,
+    });
+  }
+
+  return {
+    mostListend: [...songs]
+      .sort((a, b) => b.listenCount - a.listenCount || b.avg - a.avg)
+      .slice(0, ARTIST_SONGS_LIMIT),
+    topRated: songs
+      .filter(s => s.ratingCount >= ARTIST_SONG_MIN_RATINGS)
+      .sort((a, b) => b.avg - a.avg || b.ratingCount - a.ratingCount)
+      .slice(0, ARTIST_SONGS_LIMIT),
+  };
+}
+
+app.get('/api/artist/top-songs', [
+  query('name').trim().notEmpty().withMessage('name is required').isLength({ max: 200 }),
+  validate,
+], async (req, res) => {
+  const name = req.query.name;
+  const CACHE_KEY = `artist_top_songs_${name.toLowerCase()}`;
+  try {
+    let entry = cacheGet(CACHE_KEY) ?? await getCached(CACHE_KEY, TTL_24H);
+    if (!entry) {
+      entry = await refreshArtistTopSongs(name, CACHE_KEY);
+    } else {
+      cacheSet(CACHE_KEY, entry, TTL_24H);
+      if (Date.now() - entry.builtAt > TTL_30M) {
+        refreshArtistTopSongs(name, CACHE_KEY)
+          .catch(err => console.warn('[/api/artist/top-songs] refresh failed:', err.message ?? err));
+      }
+    }
+    res.json(entry.songs);
+  } catch (err) {
+    console.error('[/api/artist/top-songs]', err.message ?? err);
+    res.status(500).json({ error: 'Internal server error' });
   }
 });
 
@@ -8395,12 +8624,13 @@ app.get('/api/admin/purge-album-tags-cache', requireAdmin, async (req, res) => {
 
 app.get('/api/admin/purge-lastfm-cache', requireAdmin, async (req, res) => {
   try {
-    // Clear all lastfm_artist_* keys from in-memory cache
+    // Artist bios and album descriptions alike
     for (const key of memCache.keys()) {
-      if (key.startsWith('lastfm_artist_')) memCache.delete(key);
+      if (key.startsWith('about_')) memCache.delete(key);
     }
     // Clear from Supabase api_cache
-    await deleteCachePrefix('lastfm_artist_');
+    await deleteCachePrefix('about_');
+    await deleteCachePrefix('lastfm_'); // rows from before Last.fm was dropped
     console.log('[/api/admin/purge-lastfm-cache] done.');
     res.json({ success: true });
   } catch (err) {
