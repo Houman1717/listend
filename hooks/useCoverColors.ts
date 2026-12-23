@@ -65,6 +65,11 @@ function loadCoverColors(url: string): Promise<CoverColors | null> {
   return p;
 }
 
+/** Resolves once these covers' colours are known (or can't be) — for share images, which are captured once. */
+export function preloadCoverColors(urls: (string | undefined)[]): Promise<unknown> {
+  return Promise.all(urls.map(u => tinyCoverUrl(u)).filter((u): u is string => !!u).map(loadCoverColors));
+}
+
 /**
  * Flat colours taken from a cover or artist photo. Null until they're known,
  * and for good when the image isn't Apple's — callers fall back to the theme.

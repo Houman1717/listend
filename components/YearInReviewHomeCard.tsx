@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { textOn } from '@/lib/coverColor';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { Image as ExpoImage } from 'expo-image';
@@ -77,6 +78,9 @@ export function YearInReviewHomeCard({
 
   if (!visible || !year) return null;
 
+  // On a dark Home the near-black card would sink into the page.
+  const isDark = textOn(colors.text) === '#1A0F0A';
+
   const seen = new Set<string>();
   const covers = [...yearAlbums]
     .sort((a, b) => effectiveRating(b) - effectiveRating(a))
@@ -99,10 +103,9 @@ export function YearInReviewHomeCard({
   return (
     <Pressable
       onPress={() => onPress(year)}
-      style={({ pressed }) => [s.card, { opacity: pressed ? 0.9 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] }]}>
-      <View style={s.glowDot} />
+      style={({ pressed }) => [s.card, { backgroundColor: isDark ? colors.card : DARK, opacity: pressed ? 0.9 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] }]}>
       <View style={{ flex: 1, zIndex: 3 }}>
-        <Text style={s.eyebrow}>YOUR YEAR IN MUSIC</Text>
+        <Text style={s.eyebrow}>Your year in music</Text>
         <Text style={s.year}>{year}</Text>
         <Text style={s.sub} numberOfLines={2}>
           {yearAlbums.length} albums, wrapped into stories to share
@@ -131,7 +134,7 @@ export function YearInReviewHomeCard({
   );
 }
 
-const DARK = '#140D08';
+const DARK = '#1A0F0A';
 const COVER = 74;
 
 const s = StyleSheet.create({
@@ -141,14 +144,8 @@ const s = StyleSheet.create({
     marginHorizontal: 16, marginTop: 14, marginBottom: 2,
     paddingVertical: 18, paddingLeft: 18, paddingRight: 12,
     borderRadius: 20, backgroundColor: DARK, overflow: 'hidden',
-    borderWidth: 1, borderColor: 'rgba(212,160,23,0.45)',
   },
-  // A soft gold disc behind the covers, like stage light.
-  glowDot: {
-    position: 'absolute', right: -40, top: -30, width: 190, height: 190, borderRadius: 95,
-    backgroundColor: ACCENT, opacity: 0.16,
-  },
-  eyebrow: { color: ACCENT, fontSize: 11, fontWeight: '800', letterSpacing: 1.6 },
+  eyebrow: { color: ACCENT, fontSize: 14, fontWeight: '800', letterSpacing: -0.2 },
   year:    { color: '#F5E6C8', fontSize: 46, fontWeight: '900', letterSpacing: -2, lineHeight: 50, marginTop: 2 },
   sub:     { color: 'rgba(245,230,200,0.75)', fontSize: 13, lineHeight: 18, marginTop: 2, paddingRight: 6 },
   cta: {
@@ -158,9 +155,8 @@ const s = StyleSheet.create({
   ctaText: { color: DARK, fontSize: 13.5, fontWeight: '800' },
   fan:      { width: 140, height: 110, marginRight: 4 },
   fanCover: {
-    position: 'absolute', width: COVER, height: COVER, borderRadius: 6, overflow: 'hidden',
-    backgroundColor: '#2E2018', borderWidth: 1.5, borderColor: DARK,
-    shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 6,
+    position: 'absolute', width: COVER, height: COVER, borderRadius: 8, overflow: 'hidden',
+    backgroundColor: '#241811', borderWidth: 2, borderColor: DARK,
   },
   fanImg: { width: '100%', height: '100%' },
   close:  { position: 'absolute', top: 10, right: 10, width: 24, height: 24, alignItems: 'center', justifyContent: 'center', zIndex: 4 },

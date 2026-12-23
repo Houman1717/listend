@@ -7,6 +7,7 @@ import * as Sharing from 'expo-sharing';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { capture } from '@/lib/analytics';
+import { preloadCoverColors } from '@/hooks/useCoverColors';
 import { CARD_W, CARD_H } from '@/components/share/ShareCards';
 
 // Full-screen preview of a share card with one Share button. The card renders
@@ -92,8 +93,12 @@ export function ShareCardSheet({ visible, onClose, kind, images, renderCard, sli
     let done = false;
     const finish = () => { if (!done) { done = true; setReady(true); } };
     const giveUp = setTimeout(finish, 4000);
-    (allImages.length ? ExpoImage.prefetch(allImages, 'memory-disk') : Promise.resolve(true))
-      .catch(() => false)
+    // Each card's first image is the one it takes its colour from.
+    const leads = slides ? slides.map(sl => sl.images[0]) : [images?.[0]];
+    Promise.allSettled([
+      allImages.length ? ExpoImage.prefetch(allImages, 'memory-disk') : true,
+      preloadCoverColors(leads),
+    ])
       .then(() => setTimeout(finish, 250));   // a beat for the views to paint
     capture('share_card_opened', { kind });
     return () => { done = true; clearTimeout(giveUp); };

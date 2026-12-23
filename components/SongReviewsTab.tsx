@@ -2,7 +2,8 @@ import { View, Text, Pressable, FlatList, TextInput, StyleSheet } from 'react-na
 import { Image as ExpoImage } from 'expo-image';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCoverCard } from '@/hooks/useCoverColors';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { CompactRating } from '@/components/CompactRating';
 import { SortBar, SortSheet, applySort, SortKey } from '@/components/SortSheet';
 import { useSongReviews } from '@/context/SongReviewsContext';
@@ -20,6 +21,40 @@ function formatDate(iso: string): string {
   const d = new Date(iso);
   return isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
+
+/** Painted from the cover, like every other review in the app. */
+const SongReviewRow = memo(function SongReviewRow({ item, isDark, onOpen }: {
+  item: SongReview; isDark: boolean; onOpen: (r: SongReview) => void;
+}) {
+  const c = useCoverCard(item.artworkUrl, isDark);
+  return (
+    <Pressable onPress={() => onOpen(item)} style={({ pressed }) => [s.row, { backgroundColor: c.bg, opacity: pressed ? 0.8 : 1 }]}>
+      {item.artworkUrl ? (
+        <ExpoImage source={{ uri: item.artworkUrl }} style={s.art} contentFit="cover" cachePolicy="disk" />
+      ) : (
+        <View style={[s.art, { backgroundColor: c.chip, alignItems: 'center', justifyContent: 'center' }]}>
+          <FontAwesome name="music" size={16} color={c.subtext} />
+        </View>
+      )}
+      <View style={s.body}>
+        <View style={s.titleRow}>
+          <Text style={[s.title, { color: c.text }]} numberOfLines={1}>{item.title}</Text>
+          {item.isFavorite && <Ionicons name="trophy" size={11} color={c.text} />}
+        </View>
+        <Text style={[s.sub, { color: c.subtext }]} numberOfLines={1}>
+          {item.artist}{item.albumTitle ? ` · ${item.albumTitle}` : ''}
+        </Text>
+        <View style={s.metaRow}>
+          {item.rating > 0 && (
+            <CompactRating value={item.rating} color={c.text} size={11} />
+          )}
+          <Text style={[s.date, { color: c.subtext }]}>{formatDate(item.listenedAt)}</Text>
+        </View>
+        <Text style={[s.review, { color: c.text }]} numberOfLines={3}>{item.review}</Text>
+      </View>
+    </Pressable>
+  );
+});
 
 export function SongReviewsTab({ viewingUserId, colors, isDark, onOpen }: {
   /** Another user's id, or null for your own. */
@@ -74,7 +109,7 @@ export function SongReviewsTab({ viewingUserId, colors, isDark, onOpen }: {
       <SortBar
         sortKey={sortKey}
         count={display.length}
-        noun="song reviews"
+        noun="reviews"
         isDark={isDark}
         onPress={() => setSheetOpen(true)}
         onSearchPress={() => {
@@ -129,31 +164,7 @@ export function SongReviewsTab({ viewingUserId, colors, isDark, onOpen }: {
           </View>
         )}
         renderItem={({ item }) => (
-          <Pressable onPress={() => onOpen(item)} style={({ pressed }) => [s.row, { opacity: pressed ? 0.7 : 1 }]}>
-            {item.artworkUrl ? (
-              <ExpoImage source={{ uri: item.artworkUrl }} style={s.art} contentFit="cover" cachePolicy="disk" />
-            ) : (
-              <View style={[s.art, { backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' }]}>
-                <FontAwesome name="music" size={16} color={colors.subtext} />
-              </View>
-            )}
-            <View style={s.body}>
-              <View style={s.titleRow}>
-                <Text style={[s.title, { color: colors.text }]} numberOfLines={1}>{item.title}</Text>
-                {item.isFavorite && <Ionicons name="trophy" size={11} color={colors.tint} />}
-              </View>
-              <Text style={[s.sub, { color: colors.subtext }]} numberOfLines={1}>
-                {item.artist}{item.albumTitle ? ` · ${item.albumTitle}` : ''}
-              </Text>
-              <View style={s.metaRow}>
-                {item.rating > 0 && (
-                  <CompactRating value={item.rating} color={colors.tint} size={11} />
-                )}
-                <Text style={[s.date, { color: colors.subtext }]}>{formatDate(item.listenedAt)}</Text>
-              </View>
-              <Text style={[s.review, { color: colors.text }]} numberOfLines={3}>{item.review}</Text>
-            </View>
-          </Pressable>
+          <SongReviewRow item={item} isDark={isDark} onOpen={onOpen} />
         )}
       />
       <SortSheet
@@ -173,8 +184,8 @@ export function SongReviewsTab({ viewingUserId, colors, isDark, onOpen }: {
 }
 
 const s = StyleSheet.create({
-  list: { paddingHorizontal: 16, paddingBottom: 48 },
-  row: { flexDirection: 'row', gap: 12, paddingVertical: 14 },
+  list: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 48 },
+  row: { flexDirection: 'row', gap: 14, padding: 14, marginBottom: 10, borderRadius: 18 },
   art: { width: 64, height: 64, borderRadius: 10 },
   body: { flex: 1, gap: 3 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },

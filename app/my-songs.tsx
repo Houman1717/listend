@@ -21,6 +21,8 @@ import { useSongReviews } from '@/context/SongReviewsContext';
 import { SongReviewCard } from '@/components/SongReviewCard';
 import { SortBar, SortSheet, applySort, SortKey, COMMUNITY_SORTS } from '@/components/SortSheet';
 import { useAuth } from '@/context/AuthContext';
+import { LibraryHero, LIBRARY_HERO_H, LIBRARY_HERO_GAP } from '@/components/LibraryHero';
+import { RATING_LABELS } from '@/components/VolumeRatingPicker';
 import { SONG_MIN_RATINGS, fetchSongCommunityRatings, fetchUserSongReviews, type SongReview, type SongRatingStats } from '@/lib/songReviews';
 
 // My Songs — every song the user has logged (rated, reviewed or just marked
@@ -33,6 +35,37 @@ const EXCLUDED_SORTS: SortKey[] = ['release_new', 'release_old'];
 
 // Fixed row height so the list can lay out a big library arithmetically.
 const ROW_H = Math.ceil(72 * PixelRatio.getFontScale());
+const HEAD_H = Math.ceil(46 * PixelRatio.getFontScale());
+const LIST_TOP = 4;
+
+type Row =
+  | { kind: 'hero'; key: string; song: SongReview }
+  | { kind: 'head'; key: string; title: string; count: number }
+  | { kind: 'song'; key: string; song: SongReview };
+
+const songRow = (song: SongReview): Row => ({ kind: 'song', key: song.songId, song });
+const ROW_HEIGHTS: Record<Row['kind'], number> = { hero: LIBRARY_HERO_H + LIBRARY_HERO_GAP, head: HEAD_H, song: ROW_H };
+
+/** Same shape as My Listend: newest first leads with your latest listen, "My
+ * Rating" is a section per rating, anything else a plain list. `songs` arrive
+ * already sorted. */
+function buildRows(songs: SongReview[], sortKey: SortKey): Row[] {
+  if (sortKey === 'date_new' && songs.length > 0) {
+    const [latest, ...rest] = songs;
+    return [{ kind: 'hero', key: `hero-${latest.songId}`, song: latest }, ...rest.map(songRow)];
+  }
+  if (sortKey !== 'my_rating_high' && sortKey !== 'my_rating_low') return songs.map(songRow);
+
+  const groups = new Map<number, SongReview[]>();
+  for (const x of songs) {
+    const group = groups.get(x.rating);
+    if (group) group.push(x); else groups.set(x.rating, [x]);
+  }
+  return [...groups].flatMap(([rating, group]) => [
+    { kind: 'head' as const, key: `head-${rating}`, title: rating > 0 ? `${rating} · ${RATING_LABELS[rating]}` : 'Not rated', count: group.length },
+    ...group.map(songRow),
+  ]);
+}
 
 type SortableSong = SongReview & {
   year: number;
@@ -159,6 +192,20 @@ export default function MySongsScreen() {
       (x.albumTitle ?? '').toLowerCase().includes(q));
   }, [sorted, query]);
 
+  const rows = useMemo(
+    () => (query.trim() ? display.map(songRow) : buildRows(display, sortKey)),
+    [display, sortKey, query],
+  );
+  const layout = useMemo(() => {
+    let offset = LIST_TOP;
+    return rows.map((r, index) => {
+      const length = ROW_HEIGHTS[r.kind];
+      const at = { length, offset, index };
+      offset += length;
+      return at;
+    });
+  }, [rows]);
+
   function handleSelectSort(key: SortKey) {
     setShuffled(key === 'shuffle' ? [...source].sort(() => Math.random() - 0.5) : null);
     setSortKey(key);
@@ -166,9 +213,34 @@ export default function MySongsScreen() {
 
   // Like My Listend: a song opens its review card; the card links to the Song page.
   const handlePress = useCallback((song: SongReview) => setCardSong(song), []);
-  const renderItem = useCallback(({ item }: { item: SongReview }) => (
-    <SongRow song={item} colors={colors} isDark={isDark} onPress={handlePress} />
-  ), [colors, isDark, handlePress]);
+  const renderItem = useCallback(({ item }: { item: Row }) => {
+    if (item.kind === 'head') return (
+      <View style={[s.head, { height: HEAD_H }]}>
+        <Text style={[s.headTitle, { color: colors.text }]} numberOfLines={1}>{item.title}</Text>
+        <Text style={[s.headCount, { color: colors.subtext }]}>{item.count}</Text>
+      </View>
+    );
+    const { song } = item;
+    if (item.kind === 'hero') return (
+      <LibraryHero
+        artworkUrl={song.artworkUrl}
+        label="Latest listen"
+        title={song.title}
+        subtitle={song.artist}
+        isDark={isDark}
+        onPress={() => handlePress(song)}
+        footer={c => (
+          <View style={s.heroMeta}>
+            {song.rating > 0
+              ? <CompactRating value={song.rating} color={c.text} />
+              : <Text style={[s.listened, { color: c.subtext }]}>Listened</Text>}
+            {!!song.review && <FontAwesome name="quote-left" size={9} color={c.text} />}
+          </View>
+        )}
+      />
+    );
+    return <SongRow song={song} colors={colors} isDark={isDark} onPress={handlePress} />;
+  }, [colors, isDark, handlePress]);
 
   let empty: string;
   if (!loaded) empty = otherFailed ? "Couldn't load songs. Try again in a moment." : 'Loading…';
@@ -222,10 +294,10 @@ export default function MySongsScreen() {
         </View>
       )}
       <FlatList
-        data={display}
+        data={rows}
         renderItem={renderItem}
-        keyExtractor={item => item.songId}
-        getItemLayout={(_, index) => ({ length: ROW_H, offset: ROW_H * index, index })}
+        keyExtractor={item => item.key}
+        getItemLayout={(_, index) => layout[index]}
         contentContainerStyle={s.list}
         initialNumToRender={14}
         maxToRenderPerBatch={14}
@@ -258,7 +330,11 @@ export default function MySongsScreen() {
 
 const s = StyleSheet.create({
   root: { flex: 1 },
-  list: { paddingHorizontal: 16, paddingBottom: 48 },
+  list: { paddingHorizontal: 16, paddingTop: LIST_TOP, paddingBottom: 48 },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  headTitle: { fontSize: 18, fontWeight: '800', letterSpacing: -0.4, flexShrink: 1 },
+  headCount: { fontSize: 14, fontWeight: '600' },
+  heroMeta: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 3 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   art: { width: 56, height: 56, borderRadius: 10 },
   text: { flex: 1, gap: 2 },

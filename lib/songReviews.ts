@@ -6,6 +6,8 @@ import { supabase } from '@/lib/supabase';
 import { fetchAllRows, fetchAllRowsIn, rowsOrNull } from '@/lib/supabaseQuery';
 import { fetchBlockedIds } from '@/lib/blocks';
 
+const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080';
+
 /**
  * Groups versions of the same song (the single and the album track have
  * different Apple Music ids): title without "(feat. …)" credits + artist,
@@ -480,6 +482,18 @@ const ARTIST_SONG_PAGES = 10;
 export async function fetchArtistTopSongs(artist: string, limit = 5): Promise<ArtistTopSongs | null> {
   const name = artist.trim();
   if (!name) return { mostListend: [], topRated: [] };
+  // The server keeps these ready. Working them out here means downloading every
+  // log of the artist's songs, slow enough on a big artist to time out, so
+  // that's only for when the server can't answer.
+  try {
+    const res = await fetch(`${API_URL}/api/artist/top-songs?name=${encodeURIComponent(name)}`);
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data?.mostListend) && Array.isArray(data?.topRated)) {
+        return { mostListend: data.mostListend.slice(0, limit), topRated: data.topRated.slice(0, limit) };
+      }
+    }
+  } catch { /* fall through */ }
   // ilike without wildcards is a case-insensitive equals — escape any the name contains.
   const pattern = name.replace(/[\\%_]/g, c => `\\${c}`);
   const [rows, rlRows] = await Promise.all([

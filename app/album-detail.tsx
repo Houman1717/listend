@@ -62,6 +62,16 @@ const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
+function stripHtml(html: string): string {
+  return html
+    .replace(/<a[^>]*>.*?<\/a>/gi, '')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .trim();
+}
+
 function formatDuration(ms: number): string {
   const s = Math.floor(ms / 1000);
   return `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`;
@@ -985,6 +995,8 @@ export default function AlbumDetailScreen() {
     tracks,
   );
   const [albumTags, setAlbumTags]         = useState<string[]>([]);
+  const [about, setAbout]                 = useState<{ text: string; source: string | null; url: string | null } | null>(null);
+  const [aboutOpen, setAboutOpen]         = useState(false);
   const [genius, setGenius]               = useState<GeniusCredits | null>(null);
   const [similar, setSimilar]             = useState<SimilarAlbum[] | null>(null);
   const [creditsExpanded, setCreditsExpanded] = useState(false);
@@ -1152,7 +1164,7 @@ export default function AlbumDetailScreen() {
     return sortReviews(allReviews, reviewSort);
   }, [reviewTab, reviewSort, ownReview, communityReviews, allReviews, friendIds]);
 
-  // ── Fetch tracklist + Last.fm ──────────────────────────────────────────────
+  // ── Fetch tracklist, genres + about text ──────────────────────────────────────────────
   // The album's own artist id, looked up ahead of a tap on the artist name.
   const [albumArtistId, setAlbumArtistId] = useState<string | null>(null);
   useEffect(() => {
@@ -1198,6 +1210,16 @@ export default function AlbumDetailScreen() {
         .then(r => r.ok ? r.json() : Promise.reject(`HTTP ${r.status}`))
         .then(data => { if (!cancelled) setAlbumTags(data.tags ?? []); })
         .catch(err => console.warn('[album-detail] album-tags error:', err));
+
+      setAbout(null);
+      setAboutOpen(false);
+      fetch(`${API_URL}/lastfm/album?artist=${encodeURIComponent(albumArtist)}&album=${encodeURIComponent(albumTitle)}`)
+        .then(r => r.ok ? r.json() : Promise.reject(`HTTP ${r.status}`))
+        .then(data => {
+          const text = stripHtml(data.description ?? '');
+          if (!cancelled && text) setAbout({ text, source: data.source ?? null, url: data.sourceUrl ?? null });
+        })
+        .catch(err => console.warn('[album-detail] about error:', err));
     }
 
     return () => { cancelled = true; };
@@ -2140,6 +2162,28 @@ export default function AlbumDetailScreen() {
           </Pressable>
         )}
 
+        {/* ── 3d. About this album — hidden when no source has anything ─────── */}
+        {about ? (
+          <View style={[s.section, { backgroundColor: sectionBg }]}>
+            <Text style={[s.sectionLabel, { color: colors.text, marginTop: 0 }]}>About this album</Text>
+            <Text style={[s.aboutText, { color: colors.text }]} numberOfLines={aboutOpen ? undefined : 3}>
+              {about.text}
+            </Text>
+            <View style={s.aboutFoot}>
+              {about.text.length > 130 && (
+                <Pressable onPress={() => setAboutOpen(v => !v)} hitSlop={8}>
+                  <Text style={[s.aboutToggle, { color: isDark ? '#D4A017' : '#805E00' }]}>{aboutOpen ? 'Show less' : 'Read more'}</Text>
+                </Pressable>
+              )}
+              {aboutOpen && about.source && (
+                <Pressable disabled={!about.url} onPress={() => about.url && Linking.openURL(about.url)} hitSlop={8}>
+                  <Text style={[s.aboutSource, { color: colors.subtext }]}>From {about.source}</Text>
+                </Pressable>
+              )}
+            </View>
+          </View>
+        ) : null}
+
         {/* ── 4. Community Rating — right above Reviews ──────────────────────── */}
         <CommunityRatingSection
           isDark={isDark}
@@ -2696,6 +2740,10 @@ const s = StyleSheet.create({
   sectionLabel: { marginTop: 24, alignSelf: 'flex-start', fontSize: 17, fontWeight: '800', letterSpacing: -0.3, marginBottom: 10 },
 
   // Content sections
+  aboutText: { fontSize: 14, lineHeight: 21 },
+  aboutFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
+  aboutToggle: { fontSize: 13, fontWeight: '700' },
+  aboutSource: { fontSize: 12 },
   section: { width: '100%', marginTop: 14, borderRadius: 14, padding: 16 },
 
   // Log / Edit buttons

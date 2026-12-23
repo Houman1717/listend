@@ -62,8 +62,8 @@ import { ReviewShareButton } from '@/components/share/ReviewShareButton';
 
 const BAR_HEIGHTS = [3, 4, 5, 6, 7, 9, 11, 13, 15, 17];
 
-function VolumeBadge({ rating, isDark, tint = '#D4A017' }: { rating: number; isDark?: boolean; tint?: string }) {
-  const inactive = isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT;
+function VolumeBadge({ rating, isDark, tint = '#D4A017', off }: { rating: number; isDark?: boolean; tint?: string; off?: string }) {
+  const inactive = off ? off : isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT;
   return (
     <View style={s.badge}>
       <FontAwesome name="volume-up" size={10} color={rating > 0 ? tint : inactive} />
@@ -132,7 +132,6 @@ async function fetchLikedSongReviews(likes: LikedSongTarget[]): Promise<{ like: 
 
 const ReviewRow = memo(function ReviewRow({
   album,
-  colors,
   isDark,
   onPress,
   likeCount = 0,
@@ -144,7 +143,6 @@ const ReviewRow = memo(function ReviewRow({
   isSong = false,
 }: {
   album: LoggedAlbum;
-  colors: ColorsShape;
   isDark: boolean;
   onPress: (album: any) => void;
   likeCount?: number;
@@ -157,10 +155,11 @@ const ReviewRow = memo(function ReviewRow({
   isSong?: boolean;
 }) {
   const router = useRouter();
+  const c = useCoverCard(album.artworkUrl, isDark);
   return (
     <Pressable
       onPress={() => onPress(album)}
-      style={({ pressed }) => [s.row, { opacity: pressed ? 0.7 : 1 }]}>
+      style={({ pressed }) => [s.row, { backgroundColor: c.bg, opacity: pressed ? 0.8 : 1 }]}>
       {/* Thumbnail */}
       {album.artworkUrl ? (
         <ExpoImage source={{ uri: album.artworkUrl }} style={s.thumb} contentFit="cover" cachePolicy="disk" />
@@ -172,30 +171,30 @@ const ReviewRow = memo(function ReviewRow({
 
       {/* Text block */}
       <View style={s.info}>
-        <Text style={[s.title, { color: colors.text }]} numberOfLines={1}>
+        <Text style={[s.title, { color: c.text }]} numberOfLines={1}>
           {album.title}
         </Text>
-        <Text style={[s.artist, { color: colors.subtext }]} numberOfLines={1}>
-          {isSong ? <FontAwesome name="music" size={10} color={colors.subtext} /> : null}
+        <Text style={[s.artist, { color: c.subtext }]} numberOfLines={1}>
+          {isSong ? <FontAwesome name="music" size={10} color={c.subtext} /> : null}
           {isSong ? ` ${album.artist} · Song` : `${album.artist} · ${album.year}`}
         </Text>
         {byUsername ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <Text style={[s.byUser, { color: colors.tint }]} numberOfLines={1}>by {byHandle ?? `@${byUsername}`}</Text>
-            {byUserIsPro && <ProBadge size="xs" />}
+            <Text style={[s.byUser, { color: c.text }]} numberOfLines={1}>by {byHandle ?? `@${byUsername}`}</Text>
+            {byUserIsPro && <ProBadge size="xs" color={c.text} />}
           </View>
         ) : null}
-        <VolumeBadge rating={album.lastRating ?? album.rating} isDark={isDark} tint={colors.tint} />
+        <VolumeBadge rating={album.lastRating ?? album.rating} isDark={isDark} tint={c.text} off={c.off} />
         {album.isRelistened && (
-          <FontAwesome name="repeat" size={9} color={colors.tint} style={{ marginTop: 2 }} />
+          <FontAwesome name="repeat" size={9} color={c.text} style={{ marginTop: 2 }} />
         )}
         {album.dateLogged ? (
-          <Text style={[s.dateListend, { color: colors.subtext }]}>
+          <Text style={[s.dateListend, { color: c.subtext }]}>
             Listend {new Date(album.dateLogged).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
           </Text>
         ) : null}
-        <Text style={[s.review, { color: colors.text }]}>
-          <MentionText text={album.lastReview ?? album.review ?? ''} onPress={(username) => navigateToProfile(username, router)} color={colors.tint} />
+        <Text style={[s.review, { color: c.text }]}>
+          <MentionText text={album.lastReview ?? album.review ?? ''} onPress={(username) => navigateToProfile(username, router)} color={c.text} />
         </Text>
 
         {/* Like button (other's reviews) or read-only count (own reviews) */}
@@ -207,10 +206,10 @@ const ReviewRow = memo(function ReviewRow({
                 <FontAwesome
                   name={isLiked ? 'heart' : 'heart-o'}
                   size={13}
-                  color={isLiked ? colors.tint : colors.subtext}
+                  color={isLiked ? c.text : c.subtext}
                 />
                 {likeCount > 0 && (
-                  <Text style={[s.likeCount, { color: isLiked ? colors.tint : colors.subtext }]}>
+                  <Text style={[s.likeCount, { color: isLiked ? c.text : c.subtext }]}>
                     {likeCount}
                   </Text>
                 )}
@@ -218,8 +217,8 @@ const ReviewRow = memo(function ReviewRow({
             ) : likeCount > 0 ? (
               // Read-only — own review, just show how many people liked it
               <View style={s.likeBtn}>
-                <FontAwesome name="heart" size={13} color={colors.tint} />
-                <Text style={[s.likeCount, { color: colors.tint }]}>{likeCount}</Text>
+                <FontAwesome name="heart" size={13} color={c.text} />
+                <Text style={[s.likeCount, { color: c.text }]}>{likeCount}</Text>
               </View>
             ) : null}
           </View>
@@ -1043,7 +1042,6 @@ export default function MyReviewsScreen() {
     return (
       <ReviewRow
         album={item}
-        colors={colors}
         isDark={isDark}
         onPress={setSelectedReview}
         likeCount={likeState.count}
@@ -1051,7 +1049,7 @@ export default function MyReviewsScreen() {
         onLike={viewingOther ? handleToggleLike : undefined}
       />
     );
-  }, [likesMap, ownerId, colors, isDark, viewingOther, handleToggleLike]);
+  }, [likesMap, ownerId, isDark, viewingOther, handleToggleLike]);
 
   // Song reviews open their own card (likes + comments live there); albums
   // keep the album review modal.
@@ -1088,7 +1086,6 @@ export default function MyReviewsScreen() {
     return (
       <ReviewRow
         album={item}
-        colors={colors}
         isDark={isDark}
         byUsername={item.username}
         byHandle={item.handle}
@@ -1100,7 +1097,7 @@ export default function MyReviewsScreen() {
         onLike={!viewingOther ? handleUnlikeLikedReview : handleToggleLikedReviewLike}
       />
     );
-  }, [likedLikesMap, colors, isDark, viewingOther, handleUnlikeLikedReview, handleToggleLikedReviewLike, openLikedReview]);
+  }, [likedLikesMap, isDark, viewingOther, handleUnlikeLikedReview, handleToggleLikedReviewLike, openLikedReview]);
 
   return (
     <View style={[s.container, { backgroundColor: colors.background }]}>
@@ -1358,7 +1355,7 @@ const s = StyleSheet.create({
   likedLoading:{ flex: 1, alignItems: 'center', justifyContent: 'center' },
 
   // Row
-  row:       { flexDirection: 'row', paddingHorizontal: 16, paddingVertical: 16, gap: 14 },
+  row:       { flexDirection: 'row', marginHorizontal: 16, marginBottom: 10, padding: 14, borderRadius: 18, gap: 14 },
 
   // Thumbnail
   thumb:         { width: 64, height: 64, borderRadius: 10, flexShrink: 0 },

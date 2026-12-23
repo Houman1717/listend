@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react';
-import { View, Text, Image } from 'react-native';
+import { View, Text, Image, type ViewStyle } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import type { LoggedAlbum, TopAlbum, TopArtist, TopSong } from '@/context/AlbumsContext';
+import { readableTierColor } from '@/lib/flipStreak';
 import { effectiveRating } from '@/lib/effectiveRating';
 import { RATING_LABELS } from '@/components/VolumeRatingPicker';
 import VolumeBars from '@/components/VolumeBars';
+import { ListendProgress } from '@/components/ListChrome';
+import { useCoverColors } from '@/hooks/useCoverColors';
+import { accentHero, textOn } from '@/lib/coverColor';
 
 const APP_ICON = require('@/assets/images/icon.png');
 import Colors, { PALETTE } from '@/constants/Colors';
@@ -23,6 +27,8 @@ import { getProTheme, themeToColors } from '@/lib/proThemes';
 
 export const CARD_W = 360;
 export const CARD_H = 640;
+/** The number one's cover on chart cards. */
+export const HERO_COVER = 120;
 
 export type CardColors = {
   background: string;
@@ -71,28 +77,97 @@ export function cardTitle(title: string): string {
 
 // ─── Shared pieces ────────────────────────────────────────────────────────────
 
-export function Frame({ colors, handle, children, footer }: {
-  colors: CardColors; handle: string; children: React.ReactNode; footer?: string;
+/**
+ * With a title: the solid accent block from the top of the Listend page, then
+ * the content. Without: one flat colour edge to edge (reviews).
+ */
+export function Frame({ colors, handle, children, footer, title, eyebrow }: {
+  colors: CardColors; handle: string; children: React.ReactNode; footer?: string; title?: string; eyebrow?: string;
 }) {
+  const hero = accentHero(colors);
+  const brand = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <Image source={APP_ICON} style={{ width: 26, height: 26, borderRadius: 7 }} />
+      <Text style={{ color: title ? hero.text : colors.text, fontSize: 17, fontWeight: '800', letterSpacing: -0.4 }}>Listend</Text>
+    </View>
+  );
   return (
-    <View style={{ width: CARD_W, height: CARD_H, backgroundColor: colors.background, padding: 26, paddingTop: 30 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Image source={APP_ICON} style={{ width: 26, height: 26, borderRadius: 6 }} />
-        <Text style={{ color: colors.tint, fontSize: 17, fontWeight: '800', letterSpacing: -0.3 }}>Listend</Text>
-      </View>
-      <View style={{ flex: 1, marginTop: 18 }}>{children}</View>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 14 }}>
-        <Text style={{ color: colors.subtext, fontSize: 12.5, fontWeight: '600', flexShrink: 1 }} numberOfLines={1}>
-          {handle ? `@${handle}` : ''}
-        </Text>
-        <Text style={{ color: colors.subtext, fontSize: 12.5, fontWeight: '600' }}>{footer ?? 'listend.uk'}</Text>
+    <View style={{ width: CARD_W, height: CARD_H, backgroundColor: colors.background }}>
+      {title ? (
+        <View style={{ backgroundColor: hero.bg, paddingHorizontal: 26, paddingTop: 26, paddingBottom: 18, borderBottomLeftRadius: 26, borderBottomRightRadius: 26 }}>
+          {brand}
+          {!!eyebrow && <Text style={{ color: hero.subtext, fontSize: 14, fontWeight: '700', marginTop: 12 }}>{eyebrow}</Text>}
+          <Text style={{ color: hero.text, fontSize: 29, fontWeight: '800', letterSpacing: -0.9, lineHeight: 35, marginTop: eyebrow ? 0 : 12 }} numberOfLines={1} adjustsFontSizeToFit>
+            {title}
+          </Text>
+        </View>
+      ) : <View style={{ paddingHorizontal: 26, paddingTop: 30 }}>{brand}</View>}
+      <View style={{ flex: 1, paddingHorizontal: 26, paddingTop: 18, paddingBottom: 24 }}>
+        <View style={{ flex: 1 }}>{children}</View>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 14 }}>
+          <Text style={{ color: colors.subtext, fontSize: 12.5, fontWeight: '600', flexShrink: 1 }} numberOfLines={1}>
+            {handle ? `@${handle}` : ''}
+          </Text>
+          <Text style={{ color: colors.subtext, fontSize: 12.5, fontWeight: '600' }}>{footer ?? 'listend.uk'}</Text>
+        </View>
       </View>
     </View>
   );
 }
 
+/** The colours a cover gives a card, else the theme's own surface. */
+function useCardCover(url: string | undefined, colors: CardColors) {
+  return useCoverColors(url) ?? {
+    bg: colors.surface, text: colors.text, subtext: colors.subtext, chip: colors.background, off: colors.subtext + '40', isDark: textOn(colors.background) === '#FFFFFF',
+  };
+}
+
+/** Chart position, tucked into a cover's corner as it is in the app. */
+export function Rank({ n, colors, size = 22, radius = 8, round }: { n: number; colors: CardColors; size?: number; radius?: number; round?: boolean }) {
+  return (
+    <View style={{
+      position: 'absolute', left: 0, bottom: 0, width: size, height: size, backgroundColor: colors.tint,
+      alignItems: 'center', justifyContent: 'center',
+      ...(round ? { borderRadius: size / 2 } : { borderBottomLeftRadius: radius, borderTopRightRadius: radius }),
+    }}>
+      <Text style={{ color: textOn(colors.tint), fontSize: size * 0.56, fontWeight: '800' }}>{n}</Text>
+    </View>
+  );
+}
+
+/** Number one: a wide block in the colour of its own cover. */
+export function NumberOne({ url, title, sub, rating, round, colors }: {
+  url?: string; title: string; sub?: string; rating?: number; round?: boolean; colors: CardColors;
+}) {
+  const c = useCardCover(coverAt(url, HERO_COVER), colors);
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 12, borderRadius: 18, backgroundColor: c.bg }}>
+      <View>
+        <Cover url={url} size={HERO_COVER} colors={colors} radius={round ? HERO_COVER / 2 : 10} />
+        <Rank n={1} colors={colors} size={28} radius={10} round={round} />
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={{ color: c.text, fontSize: 19, lineHeight: 23, fontWeight: '800', letterSpacing: -0.5 }} numberOfLines={3}>{title}</Text>
+        {!!sub && <Text style={{ color: c.subtext, fontSize: 13.5, fontWeight: '500', marginTop: 3 }} numberOfLines={1}>{sub}</Text>}
+        {!!rating && (
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6, marginTop: 9 }}>
+            <FontAwesome name="volume-up" size={12} color={c.text} />
+            <VolumeBars rating={rating} activeColor={c.text} inactiveColor={c.off} heights={[3, 4, 5, 6, 7, 9, 11, 13, 15, 17]} barWidth={2.5} gap={1.5} />
+            <Text style={{ color: c.text, fontSize: 16, fontWeight: '800', lineHeight: 17, marginBottom: -1 }}>{rating}</Text>
+          </View>
+        )}
+      </View>
+    </View>
+  );
+}
+
+/** Solid rounded panel, the app's stat cards. */
+export function Panel({ colors, children, style }: { colors: CardColors; children: React.ReactNode; style?: ViewStyle }) {
+  return <View style={[{ backgroundColor: colors.surface, borderRadius: 16, padding: 13 }, style]}>{children}</View>;
+}
+
 /** fetchSize: the size whose URL the sheet preloaded, when drawn smaller than that. */
-export function Cover({ url, size, colors, radius = 6, fetchSize }: { url?: string; size: number; colors: CardColors; radius?: number; fetchSize?: number }) {
+export function Cover({ url, size, colors, radius = 8, fetchSize }: { url?: string; size: number; colors: CardColors; radius?: number; fetchSize?: number }) {
   const src = coverAt(url, fetchSize ?? size);
   return (
     <View style={{ width: size, height: size, borderRadius: radius, overflow: 'hidden', backgroundColor: colors.surface }}>
@@ -101,18 +176,16 @@ export function Cover({ url, size, colors, radius = 6, fetchSize }: { url?: stri
   );
 }
 
-export function Stat({ value, label, colors, small, inRow = true }: {
-  value: string | number; label: string; colors: CardColors; small?: boolean;
-  /** flex:1 shares a row; in a column it would collapse the stat to nothing. */
-  inRow?: boolean;
+export function Stat({ value, label, colors, small, flex = 1 }: {
+  value: string | number; label: string; colors: CardColors; small?: boolean; flex?: number;
 }) {
   return (
-    <View style={inRow ? { flex: 1, minWidth: 0 } : undefined}>
-      <Text style={{ color: colors.text, fontSize: small ? 17 : 30, fontWeight: '800', letterSpacing: -0.5 }} numberOfLines={1}>
+    <Panel colors={colors} style={{ flex, minWidth: 0, paddingVertical: 11 }}>
+      <Text style={{ color: colors.text, fontSize: small ? 16 : 24, lineHeight: small ? 21 : 29, fontWeight: '800', letterSpacing: -0.5 }} numberOfLines={1}>
         {value}
       </Text>
-      <Text style={{ color: colors.subtext, fontSize: 12, marginTop: small ? 3 : 1 }}>{label}</Text>
-    </View>
+      <Text style={{ color: colors.subtext, fontSize: 12, marginTop: 1 }} numberOfLines={1}>{label}</Text>
+    </Panel>
   );
 }
 
@@ -161,43 +234,36 @@ export function PeriodCard({ title, albums, full, colors, handle }: {
   const covers = s.covers.slice(0, full ? 6 : 9);
 
   return (
-    <Frame colors={colors} handle={handle}>
-      <Text style={{ color: colors.text, fontSize: 30, fontWeight: '800', letterSpacing: -0.8, lineHeight: 34 }}>{title}</Text>
-
+    <Frame colors={colors} handle={handle} title={title}>
       {covers.length > 0 && (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: GAP, marginTop: 18 }}>
-          {covers.map((u, i) => <Cover key={i} url={u} size={tile} colors={colors} radius={5} />)}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: GAP }}>
+          {covers.map((u, i) => <Cover key={i} url={u} size={tile} colors={colors} radius={10} />)}
         </View>
       )}
 
       {full ? (
-        <View style={{ marginTop: 20, gap: 16 }}>
-          <View style={{ flexDirection: 'row', gap: 12 }}>
-            <Stat value={s.count} label={s.count === 1 ? 'album logged' : 'albums logged'} colors={colors} />
+        <View style={{ marginTop: 14, gap: 8 }}>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Stat value={s.count} label={s.count === 1 ? 'album' : 'albums'} colors={colors} />
             <Stat value={s.hours ? `${s.hours}h` : '—'} label="listened" colors={colors} />
             <Stat value={s.avg || '—'} label="avg rating" colors={colors} />
           </View>
-          <View style={{ flexDirection: 'row', gap: 12 }}>
-            <Stat value={s.topArtist || '—'} label="top artist" colors={colors} small />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Stat value={s.topArtist || '—'} label="top artist" colors={colors} small flex={2.1} />
             <Stat value={s.artists} label="artists" colors={colors} small />
           </View>
           {s.topRated && (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Panel colors={colors} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <FontAwesome name="trophy" size={14} color={colors.tint} />
-              <Text style={{ color: colors.text, fontSize: 13.5, fontWeight: '700', flex: 1 }} numberOfLines={1}>
-                {cardTitle(s.topRated.title)}
-                <Text style={{ color: colors.subtext, fontWeight: '500' }}>{`  ${effectiveRating(s.topRated)}/10`}</Text>
-              </Text>
-            </View>
+              <Text style={{ color: colors.text, fontSize: 14, fontWeight: '700', flex: 1 }} numberOfLines={1}>{cardTitle(s.topRated.title)}</Text>
+              <Text style={{ color: colors.subtext, fontSize: 13, fontWeight: '700' }}>{effectiveRating(s.topRated)}/10</Text>
+            </Panel>
           )}
         </View>
       ) : (
-        <View style={{ marginTop: 22, gap: 14 }}>
-          <View>
-            <Text style={{ color: colors.tint, fontSize: 56, fontWeight: '800', letterSpacing: -2, lineHeight: 60 }}>{s.count}</Text>
-            <Text style={{ color: colors.subtext, fontSize: 14 }}>{s.count === 1 ? 'album logged' : 'albums logged'}</Text>
-          </View>
-          {!!s.topArtist && <Stat value={s.topArtist} label="top artist" colors={colors} small inRow={false} />}
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
+          <Stat value={s.count} label={s.count === 1 ? 'album' : 'albums'} colors={colors} />
+          {!!s.topArtist && <Stat value={s.topArtist} label="top artist" colors={colors} flex={2.1} />}
         </View>
       )}
     </Frame>
@@ -231,9 +297,12 @@ const REVIEW_LAYOUTS: ReviewLayout[] = [
   { cover: 72, row: true, font: 11, line: 15.5 },
 ];
 
-export function ReviewCard({ album, rating, review, colors, handle }: {
+/** One flat block in the cover's colour, the same as opening the review in the app. */
+export function ReviewCard({ album, rating, review, colors: theme, handle }: {
   album: ReviewCardAlbum; rating: number; review?: string; colors: CardColors; handle: string;
 }) {
+  const c = useCardCover(coverAt(album.artworkUrl, REVIEW_COVER), theme);
+  const colors: CardColors = { background: c.bg, surface: c.chip, text: c.text, subtext: c.subtext, tint: c.text };
   const text = (review ?? '').trim();
   const [step, setStep] = useState(0);
   const [space, setSpace] = useState(0);
@@ -267,7 +336,7 @@ export function ReviewCard({ album, rating, review, colors, handle }: {
           <VolumeBars
             rating={rating}
             activeColor={colors.tint}
-            inactiveColor={colors.subtext + '40'}
+            inactiveColor={c.off}
             heights={[4, 5, 6.5, 8, 9.5, 11, 12.5, 14, 15.5, 17]}
             barWidth={3}
             gap={2}
@@ -286,22 +355,22 @@ export function ReviewCard({ album, rating, review, colors, handle }: {
       <View onLayout={e => setContent(e.nativeEvent.layout.height)}>
       {L.row ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-          <Cover url={album.artworkUrl} size={L.cover} fetchSize={REVIEW_COVER} colors={colors} radius={6} />
+          <Cover url={album.artworkUrl} size={L.cover} fetchSize={REVIEW_COVER} colors={colors} radius={10} />
           <View style={{ flex: 1 }}>{titleBlock}</View>
         </View>
       ) : (
         <>
           <View style={{ alignItems: 'center' }}>
-            <Cover url={album.artworkUrl} size={L.cover} fetchSize={REVIEW_COVER} colors={colors} radius={8} />
+            <Cover url={album.artworkUrl} size={L.cover} fetchSize={REVIEW_COVER} colors={colors} radius={12} />
           </View>
           {titleBlock}
         </>
       )}
       {text.length > 0 && (
-        <Text style={{ color: colors.text, fontSize: L.font, lineHeight: L.line, marginTop: L.row ? 16 : 12, fontStyle: 'italic' }}
+        <Text style={{ color: colors.text, fontSize: L.font, lineHeight: L.line, marginTop: L.row ? 16 : 12, fontWeight: '500' }}
           onLayout={e => setTextH(e.nativeEvent.layout.height)}
           numberOfLines={clamp}>
-          {`\u201C${text}\u201D`}
+          {text}
         </Text>
       )}
       </View>
@@ -325,8 +394,9 @@ export const TOP5_MODES: { key: Top5Mode; label: string }[] = [
 
 type Top5Data = { albums: (TopAlbum | null)[]; artists: (TopArtist | null)[]; songs: (TopSong | null)[] };
 
-const TOP5_COVER = 72;
-const ALL_TILE = 54;
+const TOP5_COVER = 60;
+const ALL_TILE = 56;
+const ALL_SONG = 30;
 
 const filled = <T,>(xs: (T | null)[]) => xs.filter((x): x is T => !!x).slice(0, 5);
 
@@ -343,11 +413,13 @@ function RankRow({ n, url, round, title, sub, colors }: {
   n: number; url?: string; round?: boolean; title: string; sub?: string; colors: CardColors;
 }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-      <Text style={{ color: colors.tint, fontSize: 20, fontWeight: '800', width: 18 }}>{n}</Text>
-      <Cover url={url} size={TOP5_COVER} colors={colors} radius={round ? TOP5_COVER / 2 : 6} />
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+      <View>
+        <Cover url={url} size={TOP5_COVER} colors={colors} radius={round ? TOP5_COVER / 2 : 8} />
+        <Rank n={n} colors={colors} round={round} />
+      </View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={{ color: colors.text, fontSize: 15, fontWeight: '700' }} numberOfLines={2}>{title}</Text>
+        <Text style={{ color: colors.text, fontSize: 15.5, fontWeight: '700', letterSpacing: -0.2 }} numberOfLines={1}>{title}</Text>
         {!!sub && <Text style={{ color: colors.subtext, fontSize: 13, marginTop: 2 }} numberOfLines={1}>{sub}</Text>}
       </View>
     </View>
@@ -355,7 +427,7 @@ function RankRow({ n, url, round, title, sub, colors }: {
 }
 
 export function SectionLabel({ children, colors }: { children: string; colors: CardColors }) {
-  return <Text style={{ color: colors.subtext, fontSize: 11, fontWeight: '800', letterSpacing: 1.6, marginBottom: 8 }}>{children}</Text>;
+  return <Text style={{ color: colors.text, fontSize: 16, fontWeight: '800', letterSpacing: -0.4, marginBottom: 8 }}>{children}</Text>;
 }
 
 export function Top5Card({ mode, data, colors, handle }: {
@@ -364,41 +436,34 @@ export function Top5Card({ mode, data, colors, handle }: {
   const albums = filled(data.albums);
   const artists = filled(data.artists);
   const songs = filled(data.songs);
-  const heading = mode === 'all' ? 'My top 5s' : `My top 5\n${mode}`;
+  const list = mode === 'albums' ? albums.map(a => ({ id: a.id, url: a.artworkUrl, title: cardTitle(a.title), sub: a.artist }))
+    : mode === 'artists' ? artists.map(a => ({ id: a.id, url: a.artworkUrl, title: a.name, sub: undefined }))
+    : mode === 'songs' ? songs.map(a => ({ id: a.id, url: a.artworkUrl, title: a.title, sub: a.artist }))
+    : [];
+  const round = mode === 'artists';
 
   return (
-    <Frame colors={colors} handle={handle}>
-      <Text style={{ color: colors.text, fontSize: 30, fontWeight: '800', letterSpacing: -0.8, lineHeight: 34 }}>{heading}</Text>
-
-      {mode === 'albums' && (
-        <View style={{ marginTop: 18, gap: 10 }}>
-          {albums.map((a, i) => <RankRow key={a.id} n={i + 1} url={a.artworkUrl} title={cardTitle(a.title)} sub={a.artist} colors={colors} />)}
-        </View>
-      )}
-      {mode === 'artists' && (
-        <View style={{ marginTop: 18, gap: 10 }}>
-          {artists.map((a, i) => <RankRow key={a.id} n={i + 1} url={a.artworkUrl} round title={a.name} colors={colors} />)}
-        </View>
-      )}
-      {mode === 'songs' && (
-        <View style={{ marginTop: 18, gap: 10 }}>
-          {songs.map((a, i) => <RankRow key={a.id} n={i + 1} url={a.artworkUrl} title={a.title} sub={a.artist} colors={colors} />)}
+    <Frame colors={colors} handle={handle} title={mode === 'all' ? 'My Top 5s' : `My Top 5 ${mode.charAt(0).toUpperCase()}${mode.slice(1)}`}>
+      {list.length > 0 && (
+        <View style={{ gap: 10 }}>
+          <NumberOne url={list[0].url} title={list[0].title} sub={list[0].sub} round={round} colors={colors} />
+          {list.slice(1).map((x, i) => <RankRow key={x.id} n={i + 2} url={x.url} round={round} title={x.title} sub={x.sub} colors={colors} />)}
         </View>
       )}
 
       {mode === 'all' && (
-        <View style={{ marginTop: 18, gap: 16 }}>
+        <View style={{ gap: 18 }}>
           {albums.length > 0 && (
             <View>
-              <SectionLabel colors={colors}>ALBUMS</SectionLabel>
+              <SectionLabel colors={colors}>Albums</SectionLabel>
               <View style={{ flexDirection: 'row', gap: 7 }}>
-                {albums.map(a => <Cover key={a.id} url={a.artworkUrl} size={ALL_TILE} colors={colors} radius={4} />)}
+                {albums.map(a => <Cover key={a.id} url={a.artworkUrl} size={ALL_TILE} colors={colors} radius={8} />)}
               </View>
             </View>
           )}
           {artists.length > 0 && (
             <View>
-              <SectionLabel colors={colors}>ARTISTS</SectionLabel>
+              <SectionLabel colors={colors}>Artists</SectionLabel>
               <View style={{ flexDirection: 'row', gap: 7 }}>
                 {artists.map(a => (
                   <View key={a.id} style={{ width: ALL_TILE, alignItems: 'center' }}>
@@ -411,12 +476,11 @@ export function Top5Card({ mode, data, colors, handle }: {
           )}
           {songs.length > 0 && (
             <View>
-              <SectionLabel colors={colors}>SONGS</SectionLabel>
+              <SectionLabel colors={colors}>Songs</SectionLabel>
               <View style={{ gap: 7 }}>
-                {songs.map((a, i) => (
+                {songs.map(a => (
                   <View key={a.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
-                    <Text style={{ color: colors.tint, fontSize: 13, fontWeight: '800', width: 12 }}>{i + 1}</Text>
-                    <Cover url={a.artworkUrl} size={26} colors={colors} radius={3} />
+                    <Cover url={a.artworkUrl} size={ALL_SONG} colors={colors} radius={6} />
                     <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700', flex: 1 }} numberOfLines={1}>
                       {a.title}<Text style={{ color: colors.subtext, fontWeight: '500' }}>{`  ${a.artist}`}</Text>
                     </Text>
@@ -432,15 +496,17 @@ export function Top5Card({ mode, data, colors, handle }: {
 }
 
 export function top5CardImages(mode: Top5Mode, d: Top5Data): string[] {
-  const urls: (string | undefined)[] = [];
-  if (mode === 'albums' || mode === 'all') urls.push(...filled(d.albums).map(a => coverAt(a.artworkUrl, mode === 'all' ? ALL_TILE : TOP5_COVER)));
-  if (mode === 'artists' || mode === 'all') urls.push(...filled(d.artists).map(a => coverAt(a.artworkUrl, mode === 'all' ? ALL_TILE : TOP5_COVER)));
-  if (mode === 'songs') urls.push(...filled(d.songs).map(a => coverAt(a.artworkUrl, TOP5_COVER)));
-  if (mode === 'all') urls.push(...filled(d.songs).map(a => coverAt(a.artworkUrl, 26)));
+  const covers = (xs: ({ artworkUrl?: string } | null)[], pt: number, first = pt) =>
+    filled(xs).map((x, i) => coverAt(x.artworkUrl, i === 0 ? first : pt));
+  const urls = mode === 'all'
+    ? [...covers(d.albums, ALL_TILE), ...covers(d.artists, ALL_TILE), ...covers(d.songs, ALL_SONG)]
+    : covers(d[mode], TOP5_COVER, HERO_COVER);
   return urls.filter((u): u is string => !!u);
 }
 
 // ─── Flip a Record streak ─────────────────────────────────────────────────────
+
+const DISC = 216;
 
 export function StreakCard({ streak, tierLabel, caption, tierColor, icon, listened, poolSize, colors, handle }: {
   streak: number;
@@ -454,26 +520,32 @@ export function StreakCard({ streak, tierLabel, caption, tierColor, icon, listen
   colors: CardColors;
   handle: string;
 }) {
+  // The bright golds vanish on a light card.
+  const onDark = textOn(colors.background) === '#FFFFFF';
+  const ink = readableTierColor(tierColor, !onDark);
   return (
-    <Frame colors={colors} handle={handle}>
-      <Text style={{ color: colors.text, fontSize: 30, fontWeight: '800', letterSpacing: -0.8, lineHeight: 34 }}>
-        Flip a{'\n'}Record
-      </Text>
+    <Frame colors={colors} handle={handle} title="Flip a Record">
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <View style={{
-          width: 150, height: 150, borderRadius: 75, borderWidth: 2, borderColor: tierColor + '66',
-          alignItems: 'center', justifyContent: 'center', backgroundColor: tierColor + '18',
-        }}>
-          <FontAwesome name={icon as any} size={30} color={tierColor} />
-          <Text style={{ color: tierColor, fontSize: 46, fontWeight: '800', letterSpacing: -1.5, lineHeight: 50, marginTop: 2 }}>{streak}</Text>
+        <View style={{ width: DISC, height: DISC, borderRadius: DISC / 2, backgroundColor: onDark ? '#38281D' : '#1A0F0A', alignItems: 'center', justifyContent: 'center' }}>
+          {[0.9, 0.78, 0.66].map(r => (
+            <View key={r} style={{ position: 'absolute', width: DISC * r, height: DISC * r, borderRadius: DISC, borderWidth: 1, borderColor: onDark ? '#54402F' : '#3A2820' }} />
+          ))}
+          <View style={{ width: DISC * 0.5, height: DISC * 0.5, borderRadius: DISC, backgroundColor: tierColor, alignItems: 'center', justifyContent: 'center' }}>
+            <FontAwesome name={icon as any} size={20} color={textOn(tierColor)} />
+            <Text style={{ color: textOn(tierColor), fontSize: 44, fontWeight: '800', letterSpacing: -1.5, lineHeight: 48 }}>{streak}</Text>
+          </View>
         </View>
-        <Text style={{ color: tierColor, fontSize: 24, fontWeight: '800', letterSpacing: -0.5, marginTop: 20 }}>{tierLabel}</Text>
-        <Text style={{ color: colors.subtext, fontSize: 14.5, marginTop: 4 }}>{caption}</Text>
-        <Text style={{ color: colors.subtext, fontSize: 13, marginTop: 24, textAlign: 'center', lineHeight: 19 }}>
+        <Text style={{ color: ink, fontSize: 26, fontWeight: '800', letterSpacing: -0.7, marginTop: 18 }}>{tierLabel}</Text>
+        <Text style={{ color: colors.text, fontSize: 15, fontWeight: '600', marginTop: 3 }}>
           {streak} {streak === 1 ? 'flip' : 'flips'} in a row
-          {poolSize > 0 ? `\n${listened} of ${poolSize} classic albums listened` : ''}
         </Text>
+        <Text style={{ color: colors.subtext, fontSize: 13.5, marginTop: 3, textAlign: 'center' }}>{caption}</Text>
       </View>
+      {poolSize > 0 && (
+        <Panel colors={colors} style={{ marginTop: 14 }}>
+          <ListendProgress done={listened} total={poolSize} text={colors.text} subtext={colors.subtext} fill={colors.tint} track={colors.background} />
+        </Panel>
+      )}
     </Frame>
   );
 }

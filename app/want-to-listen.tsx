@@ -27,10 +27,14 @@ import { fetchAllRows } from '@/lib/supabaseQuery';
 import { fetchAlbumGenres } from '@/lib/albumGenres';
 import { primaryGenre } from '@/lib/genres';
 import { useLibraryFilters } from '@/hooks/useLibraryFilters';
+import { LibraryHero, LIBRARY_HERO_H, LIBRARY_HERO_GAP } from '@/components/LibraryHero';
 
 const PADDING = 16;
 const GAP     = 12;
 const COLS    = 3;
+const LIST_TOP = 4;
+// Under this many there's nothing to be undecided about.
+const PICK_MIN = 4;
 // Height of the title + artist block under each cover. Fixed, so every grid row
 // is the same height and the list can place them arithmetically rather than
 // mounting and measuring the lot. Measured: card gap 4+4, title 2+~15,
@@ -226,6 +230,21 @@ export default function WantToListenScreen() {
     );
   }, [filteredList, query]);
 
+  // The list is for deciding what to play, so the top card decides for you: a
+  // random album from it, and another on request. Your own list only, in the
+  // default order, and it follows whatever filter is on.
+  const [pickAt, setPickAt] = useState(Math.random);
+  const pick = !viewingOther && sortKey === 'date_new' && !query.trim() && filteredList.length >= PICK_MIN
+    ? filteredList[Math.floor(pickAt * filteredList.length)]
+    : null;
+  const pickAnother = () => {
+    const n = filteredList.length;
+    const now = Math.floor(pickAt * n);
+    // Any album but the one showing.
+    setPickAt(((now + 1 + Math.floor(Math.random() * (n - 1))) % n + 0.5) / n);
+  };
+  const gridTop = LIST_TOP + (pick ? LIBRARY_HERO_H + LIBRARY_HERO_GAP : 0);
+
   function handleSelectSort(key: SortKey) {
     if (key === 'shuffle') {
       setShuffled([...sourceList].sort(() => Math.random() - 0.5));
@@ -324,7 +343,26 @@ export default function WantToListenScreen() {
         contentContainerStyle={s.gridWrap}
         // Every row is exactly rowHeight tall (see META_H), so the list can
         // place the whole list without mounting or measuring a single card.
-        getItemLayout={(_, index) => ({ length: rowHeight, offset: rowHeight * index, index })}
+        getItemLayout={(_, index) => ({ length: rowHeight, offset: gridTop + rowHeight * index, index })}
+        ListHeaderComponent={pick ? (
+          <LibraryHero
+            artworkUrl={pick.artworkUrl}
+            label="Can't decide? Play this"
+            title={pick.title}
+            subtitle={pick.artist}
+            isDark={isDark}
+            onPress={() => handleTap(pick)}
+            footer={c => (
+              <Pressable
+                onPress={pickAnother}
+                hitSlop={8}
+                style={({ pressed }) => [s.pickBtn, { backgroundColor: c.chip, opacity: pressed ? 0.7 : 1 }]}>
+                <FontAwesome name="random" size={11} color={c.text} />
+                <Text style={[s.pickText, { color: c.text }]}>Pick another</Text>
+              </Pressable>
+            )}
+          />
+        ) : null}
         initialNumToRender={6}
         maxToRenderPerBatch={6}
         windowSize={5}
@@ -362,7 +400,9 @@ export default function WantToListenScreen() {
 
 const s = StyleSheet.create({
   container: { flex: 1 },
-  gridWrap:  { padding: PADDING, paddingBottom: 48 },
+  gridWrap:  { paddingHorizontal: PADDING, paddingTop: LIST_TOP, paddingBottom: 48 },
+  pickBtn:   { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, marginTop: 5, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14 },
+  pickText:  { fontSize: 12, fontWeight: '700' },
   row:       { gap: GAP, marginBottom: GAP },
 
   albumCard:   { gap: 2 },

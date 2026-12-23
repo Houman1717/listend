@@ -30,11 +30,14 @@ import { navigateToProfile } from '@/lib/navigateToProfile';
 import { reportContent } from '@/lib/reports';
 import { navigateToAlbum } from '@/lib/navigateToAlbum';
 import { primaryGenre } from '@/lib/genres';
+import { LibraryHero, LIBRARY_HERO_H as HERO_H } from '@/components/LibraryHero';
+import { RATING_LABELS } from '@/components/VolumeRatingPicker';
 import { useLibraryFilters } from '@/hooks/useLibraryFilters';
 
 const PADDING = 16;
 const GAP     = 12;
 const COLS    = 3;
+const LIST_TOP = 4;
 // Height of the title + artist + badge block under each cover. Fixed, so every
 // grid row is exactly as tall as the next and the list can lay 900 albums out
 // arithmetically instead of measuring them. Measured: title 6+16, artist 1+15,
@@ -45,6 +48,8 @@ const COLS    = 3;
 // Read once at load, so a text-size change applies on next launch.
 const META_H = Math.ceil(58 * PixelRatio.getFontScale());
 
+const HEAD_H = Math.ceil(46 * PixelRatio.getFontScale());
+
 // A library big enough to need more pages than this isn't one we can render.
 const MAX_LIBRARY_PAGES = 20;
 
@@ -52,8 +57,8 @@ const COVER_COLORS = ['#2d5a27','#7a4a2e','#1a3018','#d4a017','#7a3a1a','#8b1a1a
 
 // ─── Volume + bars badge ──────────────────────────────────────────────────────
 
-function VolumeBadge({ rating, showNumber, isDark, tint = '#D4A017' }: { rating: number; showNumber?: boolean; isDark?: boolean; tint?: string }) {
-  const inactive = isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT;
+function VolumeBadge({ rating, showNumber, isDark, tint = '#D4A017', off }: { rating: number; showNumber?: boolean; isDark?: boolean; tint?: string; off?: string }) {
+  const inactive = off ? off : isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
       <FontAwesome name="volume-up" size={9} color={tint} />
@@ -114,6 +119,67 @@ const AlbumCard = memo(function AlbumCard({
         </View>
       )}
     </Pressable>
+  );
+});
+
+// ─── Rows ─────────────────────────────────────────────────────────────────────
+
+type Row =
+  | { kind: 'head'; key: string; title: string; count: number }
+  | { kind: 'hero'; key: string; album: LoggedAlbum; label: string }
+  | { kind: 'albums'; key: string; albums: LoggedAlbum[] };
+
+const ratingOf = (a: LoggedAlbum) => a.lastRating ?? a.rating;
+
+function gridRows(albums: LoggedAlbum[]): Row[] {
+  const rows: Row[] = [];
+  for (let i = 0; i < albums.length; i += COLS) {
+    const slice = albums.slice(i, i + COLS);
+    rows.push({ kind: 'albums', key: slice.map(a => a.id).join('|'), albums: slice });
+  }
+  return rows;
+}
+
+/**
+ * Newest first leads with your latest listen as a wide card; "My Rating" is a
+ * shelf per rating. Every other sort is one plain grid — months belong to
+ * Sessions. Expects `albums` already sorted.
+ */
+function buildRows(albums: LoggedAlbum[], sortKey: SortKey): Row[] {
+  if (sortKey === 'date_new' && albums.length > 0) {
+    const [latest, ...rest] = albums;
+    return [{ kind: 'hero', key: `hero-${latest.id}`, album: latest, label: 'Latest listen' }, ...gridRows(rest)];
+  }
+  if (sortKey !== 'my_rating_high' && sortKey !== 'my_rating_low') return gridRows(albums);
+
+  const groups = new Map<number, LoggedAlbum[]>();
+  for (const a of albums) groups.set(ratingOf(a), [...(groups.get(ratingOf(a)) ?? []), a]);
+  return [...groups].flatMap(([rating, group]) => [
+    { kind: 'head' as const, key: `head-${rating}`, title: rating > 0 ? `${rating} · ${RATING_LABELS[rating]}` : 'Not rated', count: group.length },
+    ...gridRows(group),
+  ]);
+}
+
+const HeroCard = memo(function HeroCard({ album, label, isDark, onPress }: {
+  album: LoggedAlbum; label: string; isDark: boolean; onPress: (album: LoggedAlbum) => void;
+}) {
+  const rating = ratingOf(album);
+  return (
+    <LibraryHero
+      artworkUrl={album.artworkUrl}
+      label={label}
+      title={album.title}
+      subtitle={album.artist}
+      isDark={isDark}
+      onPress={() => onPress(album)}
+      footer={c => (
+        <View style={s.heroMeta}>
+          {rating > 0 && <VolumeBadge rating={rating} showNumber tint={c.text} off={c.off} />}
+          {!!(album.lastReview ?? album.review) && <FontAwesome name="quote-left" size={9} color={c.text} />}
+          {!!album.isRelistened && <FontAwesome name="repeat" size={9} color={c.text} />}
+        </View>
+      )}
+    />
   );
 });
 
@@ -316,15 +382,44 @@ export default function MyListendScreen() {
   // Stable so the memoised cards don't all re-render when anything else moves.
   const handleAlbumPress = useCallback((album: LoggedAlbum) => setSelectedAlbum(album), []);
 
-  const renderItem = useCallback(({ item }: { item: LoggedAlbum }) => (
-    <AlbumCard
-      album={item}
-      cardWidth={cardWidth}
-      colors={colors}
-      isDark={isDark}
-      onPress={handleAlbumPress}
-    />
-  ), [cardWidth, colors, isDark, handleAlbumPress]);
+  // Search results are a plain grid: headings around one or two matches are noise.
+  const searching = !!query.trim();
+  const rows = useMemo(
+    () => (searching ? gridRows(displayAlbums) : buildRows(displayAlbums, sortKey)),
+    [displayAlbums, searching, sortKey],
+  );
+  // Every row's height is known up front (see META_H), so the list can place a
+  // 900-album library without mounting or measuring any of it.
+  const layout = useMemo(() => {
+    let offset = LIST_TOP;
+    return rows.map((r, index) => {
+      const length = r.kind === 'head' ? HEAD_H : r.kind === 'hero' ? HERO_H + GAP : rowHeight;
+      const at = { length, offset, index };
+      offset += length;
+      return at;
+    });
+  }, [rows, rowHeight]);
+
+  const renderItem = useCallback(({ item }: { item: Row }) => {
+    if (item.kind === 'head') {
+      return (
+        <View style={[s.head, { height: HEAD_H }]}>
+          <Text style={[s.headTitle, { color: colors.text }]} numberOfLines={1}>{item.title}</Text>
+          <Text style={[s.headCount, { color: colors.subtext }]}>{item.count}</Text>
+        </View>
+      );
+    }
+    if (item.kind === 'hero') {
+      return <HeroCard album={item.album} label={item.label} isDark={isDark} onPress={handleAlbumPress} />;
+    }
+    return (
+      <View style={s.row}>
+        {item.albums.map(a => (
+          <AlbumCard key={a.id} album={a} cardWidth={cardWidth} colors={colors} isDark={isDark} onPress={handleAlbumPress} />
+        ))}
+      </View>
+    );
+  }, [cardWidth, colors, isDark, handleAlbumPress]);
 
   return (
     <View style={[s.root, { backgroundColor: colors.background }]}>
@@ -371,18 +466,11 @@ export default function MyListendScreen() {
         </View>
       )}
       <FlatList
-        data={displayAlbums}
+        data={rows}
         renderItem={renderItem}
-        // Keyed on the album, not its position (user_albums is unique per
-        // user+spotify_id), so filtering the list as you type reuses the cards
-        // that survive the filter instead of remounting every visible cover.
-        keyExtractor={(item) => item.id}
-        numColumns={COLS}
-        columnWrapperStyle={s.row}
+        keyExtractor={(item) => item.key}
         contentContainerStyle={s.gridWrap}
-        // Every row is exactly rowHeight tall (see META_H), so the list can
-        // place all 900 albums without mounting or measuring a single one.
-        getItemLayout={(_, index) => ({ length: rowHeight, offset: rowHeight * index, index })}
+        getItemLayout={(_, index) => layout[index]}
         initialNumToRender={6}
         maxToRenderPerBatch={6}
         windowSize={5}
@@ -464,8 +552,12 @@ export default function MyListendScreen() {
 
 const s = StyleSheet.create({
   root:    { flex: 1 },
-  gridWrap:{ padding: PADDING, paddingBottom: 48 },
-  row:     { gap: GAP, marginBottom: GAP },
+  gridWrap:{ paddingHorizontal: PADDING, paddingTop: LIST_TOP, paddingBottom: 48 },
+  row:     { flexDirection: 'row', gap: GAP, marginBottom: GAP },
+  head:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  headTitle: { fontSize: 18, fontWeight: '800', letterSpacing: -0.4, flexShrink: 1 },
+  headCount: { fontSize: 14, fontWeight: '600' },
+  heroMeta:  { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3 },
   card:    { gap: 0 },
   fallback:     { borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
   fallbackText: { color: 'rgba(255,255,255,0.5)', fontWeight: '700' },

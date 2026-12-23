@@ -1,38 +1,40 @@
 import React from 'react';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Tabs } from 'expo-router';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import Colors from '@/constants/Colors';
 import { useColorScheme } from '@/components/useColorScheme';
 import { useClientOnlyValue } from '@/components/useClientOnlyValue';
 import { useNotifications } from '@/context/NotificationsContext';
 
-function TabBarIcon(props: {
-  name: React.ComponentProps<typeof FontAwesome>['name'];
-  color: string;
-}) {
-  return <FontAwesome size={22} style={{ marginBottom: -3 }} {...props} />;
-}
+type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 
-// Listend tab icon with a gold dot when anything is unread (bell or DMs) —
-// the profile header's own dots then say which.
-function ListendTabIcon({ color, hasUnread, background }: { color: string; hasUnread: boolean; background: string }) {
+// The tab you're on sits in a solid gold pill, like the active chips everywhere
+// else in the app; the rest are outlines. The dot (Listend only) means something
+// is unread, and the profile header's own dots then say what.
+function TabIcon({ icon, activeIcon = icon, focused, color, dot }: {
+  icon: IconName;
+  activeIcon?: IconName;
+  focused: boolean;
+  color: string;
+  /** Page background, drawn round the dot to lift it off the icon. */
+  dot?: string | null;
+}) {
   return (
-    <View>
-      <TabBarIcon name="headphones" color={color} />
-      {hasUnread && (
-        <View style={{
-          position: 'absolute',
-          top: -2, right: -5,
-          width: 10, height: 10, borderRadius: 5,
-          backgroundColor: '#D4A017',
-          borderWidth: 1.5, borderColor: background,
-        }} />
-      )}
+    <View style={[s.pill, focused && s.pillOn]}>
+      <MaterialCommunityIcons name={focused ? activeIcon : icon} size={25} color={focused ? '#1A0F0A' : color} />
+      {!!dot && <View style={[s.dot, focused ? s.dotOn : { borderColor: dot }]} />}
     </View>
   );
 }
+
+const s = StyleSheet.create({
+  pill:   { width: 56, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  pillOn: { backgroundColor: '#D4A017' },
+  dot:    { position: 'absolute', top: 1, right: 12, width: 11, height: 11, borderRadius: 6, backgroundColor: '#D4A017', borderWidth: 2 },
+  dotOn:  { backgroundColor: '#1A0F0A', borderColor: '#D4A017' },
+});
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
@@ -43,12 +45,15 @@ export default function TabLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: colors.tint,
-        tabBarInactiveTintColor: colors.tabIconDefault,
+        tabBarActiveTintColor: colors.text,
+        tabBarInactiveTintColor: colors.subtext,
         tabBarStyle: {
           backgroundColor: colors.background,
-          borderTopColor: colors.border,
+          borderTopWidth: 0,
+          elevation: 0,
         },
+        tabBarItemStyle: { paddingTop: 6 },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '600', marginTop: 3 },
         headerStyle: {
           backgroundColor: colors.background,
         },
@@ -63,7 +68,7 @@ export default function TabLayout() {
         name="index"
         options={{
           title: 'Home',
-          tabBarIcon: ({ color }) => <TabBarIcon name="home" color={color} />,
+          tabBarIcon: ({ color, focused }) => <TabIcon icon="home-variant-outline" activeIcon="home-variant" focused={focused} color={color} />,
           headerTitle: 'Listend',
         }}
       />
@@ -71,7 +76,7 @@ export default function TabLayout() {
         name="search"
         options={{
           title: 'Search',
-          tabBarIcon: ({ color }) => <TabBarIcon name="search" color={color} />,
+          tabBarIcon: ({ color, focused }) => <TabIcon icon="magnify" focused={focused} color={color} />,
           headerTitle: 'Search',
         }}
       />
@@ -79,7 +84,7 @@ export default function TabLayout() {
         name="discover"
         options={{
           title: 'Discover',
-          tabBarIcon: ({ color }) => <TabBarIcon name="compass" color={color} />,
+          tabBarIcon: ({ color, focused }) => <TabIcon icon="compass-outline" activeIcon="compass" focused={focused} color={color} />,
           headerTitle: 'Discover',
         }}
       />
@@ -87,7 +92,7 @@ export default function TabLayout() {
         name="listend"
         options={{
           title: 'Listend',
-          tabBarIcon: ({ color }) => <ListendTabIcon color={color} hasUnread={hasUnread} background={colors.background} />,
+          tabBarIcon: ({ color, focused }) => <TabIcon icon="headphones" focused={focused} color={color} dot={hasUnread ? colors.background : null} />,
           headerTitle: 'Listend',
           // headerRight is injected dynamically from listend.tsx via useNavigation().setOptions
         }}

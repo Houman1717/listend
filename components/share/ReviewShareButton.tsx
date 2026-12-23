@@ -11,8 +11,9 @@ import { ShareIcon } from '@/components/share/ShareIcon';
 
 // Share icon + card sheet for any review, yours or someone else's.
 //
-// Someone else's review is credited to them: their @handle and their Pro theme
-// (else the default Listend look) go on the card, never the sharer's. Private
+// Someone else's review is credited to them: their @handle goes on the card, never
+// the sharer's. The card takes the album's colour; their Pro theme (else the
+// default Listend look) only shows when the cover has none. Private
 // accounts and blocked users (either direction) get no button — a private
 // account chose who sees its reviews, so we don't hand out images of them.
 // Until that check has loaded (or if it fails) the button stays hidden.

@@ -8,6 +8,7 @@ import { usePro } from '@/context/ProContext';
 import { useAuth } from '@/context/AuthContext';
 import { getProTheme, themeToColors } from '@/lib/proThemes';
 import { isAutoUsername } from '@/lib/userHandle';
+import { textOn } from '@/lib/coverColor';
 import { QRCode } from '@/components/QRCode';
 
 // Instagram-style "Share profile": a QR card plus the share sheet. Built only
@@ -69,8 +70,8 @@ export default function ShareProfileScreen() {
         </Text>
         <Pressable
           onPress={() => router.replace('/choose-username?mode=settings')}
-          style={({ pressed }) => [s.primaryBtn, { opacity: pressed ? 0.8 : 1 }]}>
-          <Text style={s.primaryBtnText}>Choose username</Text>
+          style={({ pressed }) => [s.primaryBtn, { backgroundColor: colors.tint, opacity: pressed ? 0.8 : 1 }]}>
+          <Text style={[s.primaryBtnText, { color: textOn(colors.tint) }]}>Choose username</Text>
         </Pressable>
       </View>
     );
@@ -97,8 +98,8 @@ export default function ShareProfileScreen() {
           : null}
 
         <View style={s.brandRow}>
-          <FontAwesome name="music" size={11} color="#A08060" />
-          <Text style={s.brand}>LISTEND</Text>
+          <FontAwesome name="music" size={12} color="#6B4C35" />
+          <Text style={s.brand}>Listend</Text>
         </View>
       </View>
 
@@ -108,9 +109,9 @@ export default function ShareProfileScreen() {
 
       <Pressable
         onPress={handleShare}
-        style={({ pressed }) => [s.primaryBtn, { opacity: pressed ? 0.8 : 1 }]}>
-        <FontAwesome name="share" size={15} color="#fff" />
-        <Text style={s.primaryBtnText}>Share profile</Text>
+        style={({ pressed }) => [s.primaryBtn, { backgroundColor: colors.tint, opacity: pressed ? 0.8 : 1 }]}>
+        <FontAwesome name="share" size={15} color={textOn(colors.tint)} />
+        <Text style={[s.primaryBtnText, { color: textOn(colors.tint) }]}>Share profile</Text>
       </Pressable>
 
       <Text style={[s.link, { color: colors.textMuted }]} selectable>
@@ -134,11 +135,6 @@ const s = StyleSheet.create({
     paddingTop: AVATAR / 2 + 20,
     paddingBottom: 20,
     paddingHorizontal: 24,
-    shadowColor: '#000',
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 6,
   },
   avatarWrap: {
     position: 'absolute',
@@ -155,10 +151,10 @@ const s = StyleSheet.create({
   avatarFallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   avatarInitial: { color: ACCENT, fontSize: 26, fontWeight: '700' },
 
-  handle: { color: ACCENT, fontSize: 20, fontWeight: '800', marginTop: 16, letterSpacing: -0.2 },
+  handle: { color: CARD_INK, fontSize: 22, fontWeight: '800', marginTop: 16, letterSpacing: -0.2 },
   name:   { color: '#6B4C35', fontSize: 14, marginTop: 2 },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 14 },
-  brand:  { color: '#A08060', fontSize: 11, fontWeight: '800', letterSpacing: 2 },
+  brand:  { color: '#6B4C35', fontSize: 14, fontWeight: '800', letterSpacing: -0.3 },
 
   hint: { fontSize: 13, textAlign: 'center', marginTop: 24, marginBottom: 20, maxWidth: 280 },
 

@@ -6,6 +6,7 @@ import {
   ScrollView,
   ActivityIndicator,
   Animated,
+  Linking,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { Stack, useRouter, useLocalSearchParams } from 'expo-router';
@@ -69,12 +70,14 @@ function formatListeners(n: number): string {
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type LastfmArtist = {
+type ArtistAbout = {
   name: string;
   listeners: number;
   bio: string;
   tags: string[];
-  similar: { name: string; url: string; imageUrl: string | null }[];
+  source: string | null;
+  sourceUrl: string | null;
+  similar: { id?: string; name: string; url: string; imageUrl: string | null }[];
 };
 
 type CatalogTrack = {
@@ -192,10 +195,9 @@ export default function ArtistDetailScreen() {
   const [artworkUrl, setArtworkUrl]     = useState(paramArtworkUrl);
   const [resolvedId, setResolvedId]     = useState(paramId);
 
-  // Last.fm state
-  const [lastfm, setLastfm]               = useState<LastfmArtist | null>(null);
-  const [lastfmLoading, setLastfmLoading] = useState(true);
-  const [lastfmError, setLastfmError]     = useState('');
+  // Bio + similar artists
+  const [about, setAbout]               = useState<ArtistAbout | null>(null);
+  const [aboutLoading, setAboutLoading] = useState(true);
 
   // Catalog state
   const [topTracks, setTopTracks]         = useState<CatalogTrack[] | null>(null);
@@ -211,7 +213,9 @@ export default function ArtistDetailScreen() {
   // Top songs from Listend logs. Apple Music's top songs are only the
   // fallback, for an artist with too few songs logged on Listend.
   const [listendTopSongs, setListendTopSongs] = useState<ArtistTopSongs | null>(null);
-  const [tracksView, setTracksView]           = useState<'listend' | 'rated'>('listend');
+  const [tracksView, setTracksView]           = useState<'listend' | 'rated'>('rated');
+
+  const [songsWaited, setSongsWaited]         = useState(false);
 
   const [bioExpanded, setBioExpanded]     = useState(false);
   const [activeDiscTab, setActiveDiscTab] = useState<DiscTab>('albums');
@@ -351,47 +355,48 @@ export default function ArtistDetailScreen() {
     if (!artistName) return;
     let cancelled = false;
     setListendTopSongs(null);
-    setTracksView('listend');
+    setTracksView('rated');
+    setSongsWaited(false);
+    // Hold Apple Music's list back briefly so it doesn't swap under a finger.
+    const wait = setTimeout(() => { if (!cancelled) setSongsWaited(true); }, 3000);
     fetchArtistTopSongs(artistName).then(songs => {
       if (!cancelled) setListendTopSongs(songs ?? { mostListend: [], topRated: [] });
     });
-    return () => { cancelled = true; };
+    return () => { cancelled = true; clearTimeout(wait); };
   }, [artistName]);
 
   // Three ranked songs is the least that reads as a "top" list.
   const trackTabs = ([
-    ['listend', 'Most Listend', listendTopSongs?.mostListend ?? []],
     ['rated',   'Top Rated',    listendTopSongs?.topRated ?? []],
+    ['listend', 'Most Listend', listendTopSongs?.mostListend ?? []],
   ] as const).filter(([, , songs]) => songs.length >= 3);
   const activeTrackTab = trackTabs.find(([key]) => key === tracksView) ?? trackTabs[0];
   const listendSongs = activeTrackTab?.[2] ?? null;
 
-  // ── Fetch Last.fm (independent — only needs artistName) ────────────────────
+  // ── Bio + similar artists (independent — only needs artistName) ────────────────────
   useEffect(() => {
     if (!artistName) return;
     let cancelled = false;
-    setLastfmLoading(true);
-    setLastfmError('');
-    const url = `${API_URL}/lastfm/artist?artist=${encodeURIComponent(artistName)}`;
-    console.log('[artist-detail] Last.fm fetch:', url);
+    setAboutLoading(true);
+    const url = `${API_URL}/lastfm/artist?artist=${encodeURIComponent(artistName)}${paramId ? `&id=${paramId}` : ''}`;
     fetch(url)
       .then(r => {
-        console.log('[artist-detail] Last.fm status:', r.status);
         return r.ok ? r.json() : r.json().then(b => Promise.reject(`HTTP ${r.status}: ${JSON.stringify(b)}`));
       })
       .then(data => {
         if (cancelled) return;
-        console.log('[artist-detail] first similar artist:', JSON.stringify(data.similar?.[0]));
-        setLastfm({
+        setAbout({
           name:     data.name ?? artistName,
           listeners: data.listeners ?? 0,
           bio:      stripHtml(data.bio ?? ''),
           tags:     data.tags ?? [],
+          source:   data.source ?? null,
+          sourceUrl: data.sourceUrl ?? null,
           similar:  data.similar ?? [],
         });
       })
-      .catch(err => { if (!cancelled) setLastfmError(String(err)); })
-      .finally(() => { if (!cancelled) setLastfmLoading(false); });
+      .catch(err => console.warn('[artist-detail] about error:', String(err)))
+      .finally(() => { if (!cancelled) setAboutLoading(false); });
     return () => { cancelled = true; };
   }, [artistName]);
 
@@ -471,10 +476,16 @@ export default function ArtistDetailScreen() {
         .finally(() => { if (!cancelled) setTracksLoading(false); });
 
       // Artist rating — derived server-side from community ratings of this
-      // artist's albums and EPs. Failure is silent: the section just stays
-      // hidden rather than showing an error next to the artist's name.
-      fetch(ratingUrl)
-        .then(r => (r.ok ? r.json() : Promise.reject(`HTTP ${r.status}`)))
+      // artist's albums and EPs. A failed try is asked again twice, since a
+      // missing score looks like the artist has none; after that it stays hidden.
+      const askRating = (triesLeft: number): Promise<any> =>
+        fetch(ratingUrl)
+          .then(r => (r.ok ? r.json() : Promise.reject(`HTTP ${r.status}`)))
+          .catch(err => {
+            if (cancelled || triesLeft === 0) throw err;
+            return new Promise(res => setTimeout(res, 2000)).then(() => askRating(triesLeft - 1));
+          });
+      askRating(2)
         .then(data => {
           console.log('[artist-detail] rating:', data?.score, 'from', data?.albumCount, 'albums /', data?.ratingCount, 'ratings');
           if (!cancelled && data && typeof data === 'object') setArtistRating(data as ArtistRating);
@@ -570,8 +581,11 @@ export default function ArtistDetailScreen() {
     );
   }
 
-  function handleSimilarArtistPress(name: string) {
-    router.push({ pathname: '/artist-detail', params: { name } });
+  function handleSimilarArtistPress(sim: ArtistAbout['similar'][number]) {
+    router.push({
+      pathname: '/artist-detail',
+      params: { name: sim.name, ...(sim.id ? { id: sim.id } : {}), ...(sim.imageUrl ? { artworkUrl: sim.imageUrl } : {}) },
+    });
   }
 
   return (
@@ -644,23 +658,30 @@ export default function ArtistDetailScreen() {
             {`Discography score unlocks once ${artistRating.minAlbums} of their albums have ${artistRating.minAlbumRatings}+ ratings`}
           </Text>
         ) : null}
-        {lastfmLoading ? (
+        {aboutLoading ? (
           <ActivityIndicator size="small" color={hero.text} style={{ marginTop: 8 }} />
         ) : null}
       </View>
 
       {/* ── 2. About (collapsible bio) ────────────────────────────────────────── */}
-      {lastfm?.bio ? (
+      {about?.bio ? (
         <View style={[sc.section, { backgroundColor: sectionBg }]}>
           <SectionHeader label="About" color={colors.text} />
           <Text
             style={[sc.bioText, { color: colors.text }]}
             numberOfLines={bioExpanded ? undefined : 3}>
-            {lastfm.bio}
+            {about.bio}
           </Text>
-          <Pressable onPress={() => setBioExpanded(v => !v)}>
-            <Text style={sc.bioToggle}>{bioExpanded ? 'Show less' : 'Read more'}</Text>
-          </Pressable>
+          <View style={sc.bioFoot}>
+            <Pressable onPress={() => setBioExpanded(v => !v)} hitSlop={8}>
+              <Text style={[sc.bioToggle, { color: isDark ? '#D4A017' : '#805E00' }]}>{bioExpanded ? 'Show less' : 'Read more'}</Text>
+            </Pressable>
+            {bioExpanded && about.source && (
+              <Pressable disabled={!about.sourceUrl} onPress={() => about.sourceUrl && Linking.openURL(about.sourceUrl)} hitSlop={8}>
+                <Text style={{ fontSize: 12, color: colors.subtext }}>From {about.source}</Text>
+              </Pressable>
+            )}
+          </View>
         </View>
       ) : null}
 
@@ -705,7 +726,7 @@ export default function ArtistDetailScreen() {
               subColor={colors.subtext}
             />
           ))
-        ) : tracksLoading ? (
+        ) : tracksLoading || (listendTopSongs === null && !songsWaited) ? (
           <ActivityIndicator size="small" color="#D4A017" style={{ marginVertical: 16 }} />
         ) : tracksError ? (
           <Text style={[sc.empty, { color: mutedText }]}>No tracks available</Text>
@@ -789,17 +810,17 @@ export default function ArtistDetailScreen() {
       </View>
 
       {/* ── 5. Similar Artists ────────────────────────────────────────────────── */}
-      {lastfm?.similar && lastfm.similar.length > 0 ? (
+      {about?.similar && about.similar.length > 0 ? (
         <View style={sc.openSection}>
           <View style={{ paddingHorizontal: GRID_PAD }}><SectionHeader label="Similar Artists" color={colors.text} /></View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={sc.similarScroll}>
-            {lastfm.similar.filter(sim => !/(&|feat\.|ft\.|(?<![a-z])x |( and ))/i.test(sim.name)).map(sim => {
+            {about.similar.map(sim => {
               const appleImageUrl = sim.imageUrl && !sim.imageUrl.includes('scdn.co') ? sim.imageUrl : null;
               return (
                 <Pressable
-                  key={sim.name}
+                  key={sim.id ?? sim.name}
                   style={({ pressed }) => [sc.similarChip, { opacity: pressed ? 0.6 : 1 }]}
-                  onPress={() => handleSimilarArtistPress(sim.name)}>
+                  onPress={() => handleSimilarArtistPress(sim)}>
                   {appleImageUrl ? (
                     <ExpoImage source={{ uri: appleImageUrl }} style={sc.similarAvatar} contentFit="cover" cachePolicy="disk" transition={150} />
                   ) : (
@@ -920,7 +941,8 @@ const sc = StyleSheet.create({
 
   // Bio
   bioText: { fontSize: 14, lineHeight: 22 },
-  bioToggle: { color: '#D4A017', fontSize: 13, fontWeight: '500', marginTop: 8 },
+  bioFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
+  bioToggle: { fontSize: 13, fontWeight: '700' },
 
   // Similar artists
   similarScroll: { paddingHorizontal: 16 },
