@@ -99,7 +99,7 @@ const s = StyleSheet.create({
   pointSub:   { fontSize: 13, lineHeight: 18, marginTop: 1 },
   footer:     { width: '100%', maxWidth: 520, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 22 },
   btn:        { height: 50, borderRadius: 25, backgroundColor: ACCENT, alignItems: 'center', justifyContent: 'center' },
-  btnText:    { color: '#fff', fontSize: 16, fontWeight: '700' },
+  btnText:    { color: '#1A0F0A', fontSize: 16, fontWeight: '700' },
   signIn:     { height: 46, alignItems: 'center', justifyContent: 'center' },
   signInText: { fontSize: 15, fontWeight: '600' },
 });

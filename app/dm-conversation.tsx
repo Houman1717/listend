@@ -19,6 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { textOn } from '@/lib/coverColor';
+import { useCoverColors } from '@/hooks/useCoverColors';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   ZoomIn,
@@ -877,6 +878,10 @@ function AlbumCard({
   const senderLabel    = isMe ? 'You' : 'Them';
   const recipientLabel = isMe ? 'Them' : 'You';
 
+  // The card takes its cover's colour; the theme's until that's known.
+  const c = useCoverColors(album.artworkUrl)
+    ?? { bg: colors.elevated, text: colors.text, subtext: colors.subtext, chip: colors.surface };
+
   // Single tap still opens the album; it waits out the double-tap window.
   const tap = useDoubleTap(onToggleLike, onPress);
 
@@ -885,29 +890,26 @@ function AlbumCard({
       <View style={b.albumCol}>
       <GestureDetector gesture={tap}>
       <View
-        style={[b.albumCard, {
-          backgroundColor: colors.elevated,
-          borderColor: colors.border,
-        }]}>
+        style={[b.albumCard, { backgroundColor: c.bg }]}>
 
         {/* Top: artwork + album meta */}
         <View style={b.albumTop}>
           {album.artworkUrl ? (
             <ExpoImage source={{ uri: album.artworkUrl }} style={b.albumArt} contentFit="cover" cachePolicy="disk" />
           ) : (
-            <View style={[b.albumArt, { backgroundColor: colors.border, alignItems: 'center', justifyContent: 'center' }]}>
-              <FontAwesome name="music" size={20} color={colors.subtext} />
+            <View style={[b.albumArt, { backgroundColor: c.chip, alignItems: 'center', justifyContent: 'center' }]}>
+              <FontAwesome name="music" size={20} color={c.subtext} />
             </View>
           )}
           <View style={b.albumMeta}>
-            {kindLabel ? <Text style={[b.kindLabel, { color: colors.tint }]}>{kindLabel}</Text> : null}
-            <Text style={[b.albumTitle, { color: colors.text }]} numberOfLines={2}>{album.title}</Text>
-            <Text style={[b.albumArtist, { color: colors.subtext }]} numberOfLines={1}>{album.artist}</Text>
+            {kindLabel ? <Text style={[b.kindLabel, { color: c.subtext }]}>{kindLabel}</Text> : null}
+            <Text style={[b.albumTitle, { color: c.text }]} numberOfLines={2}>{album.title}</Text>
+            <Text style={[b.albumArtist, { color: c.subtext }]} numberOfLines={1}>{album.artist}</Text>
             {subtitle
-              ? <Text style={[b.albumYear, { color: colors.subtext }]} numberOfLines={1}>{subtitle}</Text>
-              : album.year ? <Text style={[b.albumYear, { color: colors.subtext }]}>{album.year}</Text> : null}
+              ? <Text style={[b.albumYear, { color: c.subtext }]} numberOfLines={1}>{subtitle}</Text>
+              : album.year ? <Text style={[b.albumYear, { color: c.subtext }]}>{album.year}</Text> : null}
           </View>
-          <FontAwesome name="chevron-right" size={11} color={colors.subtext} style={{ alignSelf: 'center', marginLeft: 4 }} />
+          <FontAwesome name="chevron-right" size={11} color={c.subtext} style={{ alignSelf: 'center', marginLeft: 4 }} />
         </View>
 
         {/* Only show review section if at least one person has logged it */}
@@ -917,16 +919,16 @@ function AlbumCard({
             {(senderRating || senderReview) && (
               <View style={b.reviewSection}>
                 <View style={b.reviewSectionHeader}>
-                  <Text style={[b.reviewSectionLabel, { color: colors.subtext }]}>{senderLabel}</Text>
+                  <Text style={[b.reviewSectionLabel, { color: c.subtext }]}>{senderLabel}</Text>
                   {senderRating ? (
-                    <View style={[b.ratingBadge, { backgroundColor: colors.tint }]}>
-                      <FontAwesome name="volume-up" size={8} color={textOn(colors.tint)} />
-                      <Text style={[b.ratingBadgeText, { color: textOn(colors.tint) }]}>{senderRating}</Text>
+                    <View style={[b.ratingBadge, { backgroundColor: c.chip }]}>
+                      <FontAwesome name="volume-up" size={8} color={c.text} />
+                      <Text style={[b.ratingBadgeText, { color: c.text }]}>{senderRating}</Text>
                     </View>
                   ) : null}
                 </View>
                 {senderReview ? (
-                  <Text style={[b.reviewText, { color: colors.subtext }]} numberOfLines={2}>{senderReview}</Text>
+                  <Text style={[b.reviewText, { color: c.text }]} numberOfLines={2}>{senderReview}</Text>
                 ) : null}
               </View>
             )}
@@ -934,16 +936,16 @@ function AlbumCard({
             {(recipientRating || recipientReview) && (
               <View style={b.reviewSection}>
                 <View style={b.reviewSectionHeader}>
-                  <Text style={[b.reviewSectionLabel, { color: colors.subtext }]}>{recipientLabel}</Text>
+                  <Text style={[b.reviewSectionLabel, { color: c.subtext }]}>{recipientLabel}</Text>
                   {recipientRating ? (
-                    <View style={[b.ratingBadge, { backgroundColor: colors.tint }]}>
-                      <FontAwesome name="volume-up" size={8} color={textOn(colors.tint)} />
-                      <Text style={[b.ratingBadgeText, { color: textOn(colors.tint) }]}>{recipientRating}</Text>
+                    <View style={[b.ratingBadge, { backgroundColor: c.chip }]}>
+                      <FontAwesome name="volume-up" size={8} color={c.text} />
+                      <Text style={[b.ratingBadgeText, { color: c.text }]}>{recipientRating}</Text>
                     </View>
                   ) : null}
                 </View>
                 {recipientReview ? (
-                  <Text style={[b.reviewText, { color: colors.subtext }]} numberOfLines={2}>{recipientReview}</Text>
+                  <Text style={[b.reviewText, { color: c.text }]} numberOfLines={2}>{recipientReview}</Text>
                 ) : null}
               </View>
             )}
@@ -1074,12 +1076,12 @@ const b = StyleSheet.create({
     gap: 10,
   },
   albumArt: {
-    width: 60, height: 60,
-    borderRadius: 8,
+    width: 72, height: 72,
+    borderRadius: 10,
     flexShrink: 0,
   },
   albumMeta: { flex: 1, gap: 2, paddingTop: 1 },
-  albumTitle:  { fontSize: 14, fontWeight: '700', lineHeight: 17 },
+  albumTitle:  { fontSize: 15, fontWeight: '800', letterSpacing: -0.3, lineHeight: 18 },
   albumArtist: { fontSize: 12 },
   albumYear:   { fontSize: 11 },
   kindLabel:   { fontSize: 11, fontWeight: '700', marginBottom: 1 },
@@ -1099,9 +1101,9 @@ const b = StyleSheet.create({
     alignItems: 'center',
     gap: 3,
     backgroundColor: ACCENT,
-    borderRadius: 5,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
   },
   ratingBadgeText: { color: '#fff', fontSize: 11, fontWeight: '700' },
 

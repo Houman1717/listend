@@ -803,7 +803,7 @@ export default function MyPlaylistsScreen() {
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                         <Text style={[s.playlistName, { color: colors.text }]} numberOfLines={1}>{entry.pl.name}</Text>
                         <View style={{ backgroundColor: colors.tint, borderRadius: 4, paddingHorizontal: 5, paddingVertical: 1 }}>
-                          <Text style={{ color: '#0F0A07', fontSize: 9, fontWeight: '700' }}>by Listend</Text>
+                          <Text style={{ color: textOn(colors.tint), fontSize: 9, fontWeight: '700' }}>by Listend</Text>
                         </View>
                       </View>
                       {entry.pl.description ? <Text style={[s.playlistDesc, { color: colors.subtext }]} numberOfLines={2}>{entry.pl.description}</Text> : null}

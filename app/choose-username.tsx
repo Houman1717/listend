@@ -32,6 +32,7 @@ import {
 } from '@/lib/userHandle';
 
 const ACCENT = '#D4A017';
+const INK    = '#1A0F0A';
 
 export default function ChooseUsernameScreen() {
   const colorScheme = useColorScheme();
@@ -119,7 +120,7 @@ export default function ChooseUsernameScreen() {
           it later in Edit Profile.
         </Text>
 
-        <View style={[s.inputRow, { backgroundColor: colors.surface, borderColor: error ? '#c0392b' : colors.border }]}>
+        <View style={[s.inputRow, { backgroundColor: colors.surface, borderColor: error ? '#c0392b' : colors.surface }]}>
           <Text style={[s.at, { color: colors.subtext }]}>@</Text>
           <TextInput
             style={[s.input, { color: colors.text }]}
@@ -146,7 +147,7 @@ export default function ChooseUsernameScreen() {
           onPress={handleSave}
           disabled={saving}>
           {saving
-            ? <ActivityIndicator color="#fff" />
+            ? <ActivityIndicator color={INK} />
             : <Text style={s.btnText}>Save</Text>}
         </Pressable>
 
@@ -161,25 +162,28 @@ export default function ChooseUsernameScreen() {
 const s = StyleSheet.create({
   container: { flex: 1 },
   center:    { alignItems: 'center', justifyContent: 'center' },
-  inner:     { flex: 1, justifyContent: 'center', paddingHorizontal: 28, gap: 10 },
-  title:     { fontSize: 28, fontWeight: '800', letterSpacing: -0.5 },
+  inner:     { flex: 1, justifyContent: 'center', paddingHorizontal: 24, gap: 10 },
+  title:     { fontSize: 28, fontWeight: '800', letterSpacing: -0.8 },
   subtitle:  { fontSize: 15, lineHeight: 21, marginBottom: 18 },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 12,
+    height: 50,
+    // Only seen when there's an error; otherwise it's the field's own colour.
+    borderWidth: 1.5,
+    borderRadius: 18,
     paddingHorizontal: 16,
   },
   at:    { fontSize: 16, marginRight: 2 },
-  input: { flex: 1, paddingVertical: 14, fontSize: 16 },
+  input: { flex: 1, height: '100%', fontSize: 16 },
   hint:  { fontSize: 13, marginTop: 2, marginBottom: 14 },
   btn: {
-    borderRadius: 12,
-    paddingVertical: 15,
+    height: 50,
+    borderRadius: 25,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  btnText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  btnText: { color: INK, fontSize: 16, fontWeight: '700' },
   cancelBtn:  { alignItems: 'center', paddingVertical: 14 },
   cancelText: { fontSize: 15, fontWeight: '600' },
 });

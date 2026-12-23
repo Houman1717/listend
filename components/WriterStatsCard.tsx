@@ -9,6 +9,7 @@ import { fetchAllRows } from '@/lib/supabaseQuery';
 import { parseReviewTargetId } from '@/lib/reviewTargets';
 import { StatTile } from '@/components/StatTile';
 import { albumReviewText, countReviewWords } from '@/lib/albumReview';
+import { textOn } from '@/lib/coverColor';
 
 // What you've written, not what you've heard. Album reviews only — songs have
 // their own card, and their likes are folded into the Likes tile because the
@@ -259,7 +260,7 @@ export function WriterStatsCard({
               <Text style={[st.rowSub, { color: colors.subtext }]} numberOfLines={1}>{mostLiked.review.album.artist}</Text>
             </View>
             <View style={[st.chip, { backgroundColor: colors.tint }]}>
-              <Text style={[st.chipText, { color: colors.surface }]}>
+              <Text style={[st.chipText, { color: textOn(colors.tint) }]}>
                 {mostLiked.count} like{mostLiked.count !== 1 ? 's' : ''}
               </Text>
             </View>

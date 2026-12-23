@@ -20,6 +20,7 @@ import { usePro } from '@/context/ProContext';
 import { getProTheme, themeToColors } from '@/lib/proThemes';
 import { nameOrHandle } from '@/lib/userHandle';
 import { setFriendActivityBell, BELL_OFF, type BellPrefs } from '@/lib/friendActivity';
+import { textOn } from '@/lib/coverColor';
 
 const ACCENT  = '#D4A017';
 
@@ -229,7 +230,7 @@ export default function NotificationSettingsScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={`Stop notifications from ${name}`}
                   style={({ pressed }) => [s.bellBtn, { backgroundColor: accent, opacity: pressed || removing === f.id ? 0.6 : 1 }]}>
-                  <FontAwesome name="bell" size={13} color="#fff" />
+                  <FontAwesome name="bell" size={13} color={textOn(accent)} />
                 </Pressable>
               </Pressable>
             </View>
@@ -263,8 +264,8 @@ const s = StyleSheet.create({
     paddingHorizontal: 16, paddingVertical: 14,
     gap: 12,
   },
-  rowTitle: { fontSize: 15, fontWeight: '500' },
-  rowSub:   { fontSize: 12, marginTop: 2, lineHeight: 17 },
+  rowTitle: { fontSize: 16, fontWeight: '600' },
+  rowSub:   { fontSize: 13, marginTop: 2, lineHeight: 18 },
 
   avatar: {
     width: 36, height: 36, borderRadius: 18, overflow: 'hidden',

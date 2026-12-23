@@ -6,6 +6,7 @@ import { effectiveRating } from '@/lib/effectiveRating';
 import { MAIN_GENRES } from '@/lib/genres';
 import { GenreDonut } from '@/components/GenreDonut';
 import VolumeBars from '@/components/VolumeBars';
+import { textOn } from '@/lib/coverColor';
 
 // The "Genres" card on My Stats and Month / Year in Review: Most Listend as a
 // donut of the genre mix, Highest Rated as volume meters. Works from whatever
@@ -56,7 +57,7 @@ export function GenresCard({
         <View style={[s.toggle, { backgroundColor: colors.toggleBg }]}>
           {(['listend', 'rated'] as const).map(v => (
             <Pressable key={v} onPress={() => setView(v)} style={[s.toggleBtn, view === v && { backgroundColor: colors.tint }]}>
-              <Text style={[s.toggleText, { color: colors.subtext }, view === v && s.toggleTextActive]}>
+              <Text style={[s.toggleText, { color: colors.subtext }, view === v && [s.toggleTextActive, { color: textOn(colors.tint) }]]}>
                 {v === 'listend' ? 'Most Listend' : 'Highest Rated'}
               </Text>
             </Pressable>
@@ -131,7 +132,7 @@ const s = StyleSheet.create({
   toggle:           { flexDirection: 'row', borderRadius: 8, padding: 2 },
   toggleBtn:        { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 7 },
   toggleText:       { fontSize: 13, fontWeight: '600' },
-  toggleTextActive: { color: '#0F0A07', fontWeight: '700' },
+  toggleTextActive: { fontWeight: '700' },
   ratedRow:         { flexDirection: 'row', alignItems: 'center', gap: 10 },
   ratedName:        { flex: 1, fontSize: 14, fontWeight: '600' },
   meter:            { flexDirection: 'row', alignItems: 'center', gap: 5 },

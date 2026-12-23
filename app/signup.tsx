@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   Alert,
   Image,
+  ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -28,6 +29,7 @@ import {
 } from '@/lib/auth/confirmationEmail';
 
 const ACCENT = '#D4A017';
+const INK    = '#1A0F0A';
 
 export default function SignUpScreen() {
   const colorScheme = useColorScheme();
@@ -135,12 +137,19 @@ export default function SignUpScreen() {
       style={[s.root, { backgroundColor: colors.background }]}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
 
-      <View style={s.inner}>
+      {/* Scrolls when the keyboard, or a small phone, leaves too little room */}
+      <ScrollView
+        contentContainerStyle={s.inner}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        alwaysBounceVertical={false}>
         <Image source={require('@/assets/images/listend-logo.png')} style={s.logo} />
 
         {awaitingConfirmation ? (
           <View style={s.confirmBox}>
-            <Ionicons name="mail-unread-outline" size={52} color={ACCENT} style={{ marginBottom: 16 }} />
+            <View style={[s.iconWrap, { marginBottom: 16 }]}>
+              <Ionicons name="mail-unread" size={32} color={INK} />
+            </View>
             <Text style={[s.confirmTitle, { color: colors.text }]}>
               {sendFailed ? 'Almost there' : 'Check your email'}
             </Text>
@@ -181,13 +190,12 @@ export default function SignUpScreen() {
           </View>
         ) : (
           <>
-            <Text style={[s.subtitle, { color: colors.subtext }]}>Create your account</Text>
+            <Text style={[s.title, { color: colors.text }]}>Create your account</Text>
 
             <View style={s.form}>
               <TextInput
                 style={[s.input, {
                   backgroundColor: colors.surface,
-                  borderColor:     colors.border,
                   color:           colors.text,
                 }]}
                 placeholder="Username"
@@ -200,7 +208,6 @@ export default function SignUpScreen() {
               <TextInput
                 style={[s.input, {
                   backgroundColor: colors.surface,
-                  borderColor:     colors.border,
                   color:           colors.text,
                 }]}
                 placeholder="Email"
@@ -215,7 +222,6 @@ export default function SignUpScreen() {
                 <TextInput
                   style={[s.input, s.pwInput, {
                     backgroundColor: colors.surface,
-                    borderColor:     colors.border,
                     color:           colors.text,
                   }]}
                   placeholder="Password"
@@ -243,16 +249,12 @@ export default function SignUpScreen() {
                 onPress={handleSignUp}
                 disabled={loading}>
                 {loading
-                  ? <ActivityIndicator color="#fff" />
+                  ? <ActivityIndicator color={INK} />
                   : <Text style={s.btnText}>Sign Up</Text>}
               </Pressable>
             </View>
 
-            <View style={s.dividerRow}>
-              <View style={[s.dividerLine, { backgroundColor: colors.border }]} />
-              <Text style={[s.dividerLabel, { color: colors.subtext }]}>or</Text>
-              <View style={[s.dividerLine, { backgroundColor: colors.border }]} />
-            </View>
+            <Text style={[s.orText, { color: colors.subtext }]}>or</Text>
 
             <SocialAuthButtons />
 
@@ -264,7 +266,7 @@ export default function SignUpScreen() {
             </Pressable>
           </>
         )}
-      </View>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
@@ -272,26 +274,26 @@ export default function SignUpScreen() {
 const s = StyleSheet.create({
   root: { flex: 1 },
   inner: {
-    flex: 1,
+    flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 32,
+    paddingHorizontal: 24,
+    paddingTop: 60,
+    paddingBottom: 32,
     gap: 8,
   },
   logo: {
-    width: 120,
-    height: 120,
-    borderRadius: 24,
+    width: 84,
+    height: 84,
+    borderRadius: 22,
     marginBottom: 8,
   },
-  title:    { fontSize: 28, fontWeight: '800', letterSpacing: -0.5 },
-  subtitle: { fontSize: 15, marginBottom: 24 },
+  title:    { fontSize: 28, fontWeight: '800', letterSpacing: -0.8, textAlign: 'center', marginBottom: 16 },
   form:     { width: '100%', gap: 12 },
   input: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 12,
+    height: 50,
+    borderRadius: 18,
     paddingHorizontal: 16,
-    paddingVertical: 14,
     fontSize: 16,
   },
   pwWrap: { width: '100%', justifyContent: 'center' },
@@ -307,31 +309,29 @@ const s = StyleSheet.create({
     paddingHorizontal: 8,
   },
   btn: {
-    borderRadius: 12,
-    paddingVertical: 15,
+    height: 50,
+    borderRadius: 25,
     alignItems: 'center',
+    justifyContent: 'center',
+    width: '100%',
     marginTop: 4,
   },
-  btnText:    { color: '#fff', fontSize: 16, fontWeight: '700' },
-  dividerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    width: '100%',
-    marginTop: 20,
-    gap: 10,
-  },
-  dividerLine:  { flex: 1, height: StyleSheet.hairlineWidth },
-  dividerLabel: { fontSize: 13 },
+  btnText:    { color: INK, fontSize: 16, fontWeight: '700' },
+  orText:     { fontSize: 14, marginVertical: 10 },
   switchRow:  { flexDirection: 'row', marginTop: 20 },
-  switchText: { fontSize: 14 },
+  switchText: { fontSize: 15, fontWeight: '600' },
 
   // Email-confirmation screen
+  iconWrap: {
+    width: 76, height: 76, borderRadius: 38, backgroundColor: ACCENT,
+    alignItems: 'center', justifyContent: 'center',
+  },
   confirmBox: {
     width: '100%',
     alignItems: 'center',
     paddingHorizontal: 8,
   },
-  confirmTitle: { fontSize: 24, fontWeight: '700', letterSpacing: -0.5, marginBottom: 10 },
+  confirmTitle: { fontSize: 28, fontWeight: '800', letterSpacing: -0.8, marginBottom: 10 },
   confirmText:  { fontSize: 15, textAlign: 'center', lineHeight: 22, marginBottom: 28 },
   confirmHint:  { fontSize: 13, textAlign: 'center', marginTop: 16 },
   resendBtn:    { marginTop: 12, minHeight: 24, justifyContent: 'center' },

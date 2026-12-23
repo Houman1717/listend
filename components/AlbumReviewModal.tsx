@@ -270,6 +270,8 @@ export function AlbumReviewModal({
             <ReviewTrackRatings
               userId={reviewUserId}
               album={{ id: album.id, title: album.title, artist: album.artist }}
+              card={c}
+              style={{ marginBottom: 6 }}
               isDark={isDark}
               colors={colors}
               onUsernamePress={openMention}

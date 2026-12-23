@@ -4,6 +4,7 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useState, type ReactNode } from 'react';
 import type { LoggedAlbum } from '@/context/AlbumsContext';
 import { effectiveRating } from '@/lib/effectiveRating';
+import { textOn } from '@/lib/coverColor';
 
 // Albums by release decade, tap a decade for its years. Shared by My Stats and
 // Month / Year in Review. Each bar wears its best-rated cover and the headline
@@ -148,7 +149,7 @@ export function ReleaseYearChart({
               key={v}
               style={[s.toggleBtn, view === v && { backgroundColor: tint }]}
               onPress={() => setView(v)}>
-              <Text style={[s.toggleText, { color: subtextColor }, view === v && s.toggleTextActive]}>
+              <Text style={[s.toggleText, { color: subtextColor }, view === v && [s.toggleTextActive, { color: textOn(tint) }]]}>
                 {v === 'albums' ? 'Albums' : 'Avg Rating'}
               </Text>
             </Pressable>
@@ -241,7 +242,7 @@ const s = StyleSheet.create({
   toggle:           { flexDirection: 'row', borderRadius: 8, padding: 2 },
   toggleBtn:        { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 7 },
   toggleText:       { fontSize: 13, fontWeight: '600' },
-  toggleTextActive: { color: '#0F0A07', fontSize: 13, fontWeight: '700' },
+  toggleTextActive: { fontSize: 13, fontWeight: '700' },
 
   headlineWrap: { marginBottom: 14, gap: 2 },
   headline:     { fontSize: 18, fontWeight: '700', letterSpacing: -0.2 },

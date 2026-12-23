@@ -1,4 +1,4 @@
-import { View, Text, Pressable, StyleSheet, LayoutAnimation } from 'react-native';
+import { View, Text, Pressable, StyleSheet, LayoutAnimation, type StyleProp, type ViewStyle } from 'react-native';
 import { useEffect, useMemo, useState } from 'react';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -7,10 +7,10 @@ import { useAuth } from '@/context/AuthContext';
 import { useSongReviews } from '@/context/SongReviewsContext';
 import { fetchUserAlbumSongReviews, songsMatchingAlbum, type SongReview } from '@/lib/songReviews';
 import { supabase } from '@/lib/supabase';
+import type { CoverColors } from '@/lib/coverColor';
 import { SongReviewDetailModal, type SongReviewAuthor } from '@/components/SongReviewDetailModal';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080';
-const ACCENT = '#D4A017';
 const PREVIEW_COUNT = 5;
 
 type TrackPos = { index: number; number: number };
@@ -46,9 +46,14 @@ function songsAlbumId(songs: SongReview[], fallback?: string): string | undefine
  * called out on top. Renders nothing when they haven't rated any — so review
  * cards without song ratings look as before.
  */
-export function ReviewTrackRatings({ userId, album, isDark, colors, onUsernamePress }: {
+export function ReviewTrackRatings({ userId, album, card: c, style, isDark, colors, onUsernamePress }: {
   userId: string | null | undefined;
   album:  { id?: string; title: string; artist: string };
+  /** The review card's cover colours, so the two cards match. */
+  card:   CoverColors;
+  /** Outer spacing — each review screen lays its cards out differently. */
+  style?: StyleProp<ViewStyle>;
+  /** Theme for a song review opened from here. */
   isDark: boolean;
   colors: { text: string; subtext: string; background?: string; tint?: string; border?: string };
   /** An @mention or commenter tapped in an opened song review. Closes the parent modal and navigates. */
@@ -114,35 +119,33 @@ export function ReviewTrackRatings({ userId, album, isDark, colors, onUsernamePr
   const others   = favorite ? songs.filter(s => s !== favorite) : songs;
   const favNum   = favorite ? positions?.get(favorite.songId)?.number : undefined;
 
-  // Pro theme accent (every theme accent is #RRGGBB, so alpha can be appended).
-  const accent   = colors.tint ?? ACCENT;
   const shown    = expanded ? others : others.slice(0, PREVIEW_COUNT);
 
   return (
-    <View style={s.wrap}>
+    <View style={[s.wrap, { backgroundColor: c.bg }, style]}>
       {favorite && (
         <Pressable
           onPress={() => setOpenSong(favorite)}
-          style={({ pressed }) => [s.favCard, { backgroundColor: `${accent}14`, opacity: pressed ? 0.7 : 1 }]}>
+          style={({ pressed }) => [s.favCard, { backgroundColor: c.chip, opacity: pressed ? 0.7 : 1 }]}>
           <View style={s.favHead}>
-            <View style={[s.favIcon, { backgroundColor: `${accent}26` }]}>
-              <Ionicons name="trophy" size={14} color={accent} />
+            <View style={[s.favIcon, { backgroundColor: c.bg }]}>
+              <Ionicons name="trophy" size={14} color={c.text} />
             </View>
             <View style={{ flex: 1, gap: 1 }}>
-              <Text style={[s.favLabel, { color: accent }]}>
-                Favourite track{favNum ? <Text style={{ color: colors.subtext }}>{`  ·  Track ${favNum}`}</Text> : null}
+              <Text style={[s.favLabel, { color: c.text }]}>
+                Favourite track{favNum ? <Text style={{ color: c.subtext }}>{`  ·  Track ${favNum}`}</Text> : null}
               </Text>
-              <Text style={[s.favTitle, { color: colors.text }]} numberOfLines={1}>{favorite.title}</Text>
+              <Text style={[s.favTitle, { color: c.text }]} numberOfLines={1}>{favorite.title}</Text>
             </View>
-            {favorite.rating > 0 && <CompactRating value={favorite.rating} color={accent} size={13} />}
+            {favorite.rating > 0 && <CompactRating value={favorite.rating} color={c.text} size={13} />}
           </View>
           {!!favorite.review && (
-            <Text style={[s.favReview, { color: colors.subtext }]} numberOfLines={3}>{favorite.review}</Text>
+            <Text style={[s.favReview, { color: c.subtext }]} numberOfLines={3}>{favorite.review}</Text>
           )}
         </Pressable>
       )}
       {others.length > 0 && (
-        <Text style={[s.label, { color: colors.text, marginTop: favorite ? 14 : 0 }]}>Track ratings</Text>
+        <Text style={[s.label, { color: c.text, marginTop: favorite ? 14 : 0 }]}>Track ratings</Text>
       )}
       {shown.map(song => (
         <Pressable
@@ -150,18 +153,18 @@ export function ReviewTrackRatings({ userId, album, isDark, colors, onUsernamePr
           onPress={() => setOpenSong(song)}
           style={({ pressed }) => [s.row, { opacity: pressed ? 0.6 : 1 }]}>
           <View style={s.head}>
-            <Text style={[s.num, { color: colors.subtext }]}>{positions?.get(song.songId)?.number ?? '·'}</Text>
-            <Text style={[s.title, { color: colors.text }]} numberOfLines={1}>
+            <Text style={[s.num, { color: c.subtext }]}>{positions?.get(song.songId)?.number ?? '·'}</Text>
+            <Text style={[s.title, { color: c.text }]} numberOfLines={1}>
               {song.title}
             </Text>
             {song.rating > 0 ? (
-              <CompactRating value={song.rating} color={accent} />
+              <CompactRating value={song.rating} color={c.text} />
             ) : (
-              <Text style={[s.listened, { color: colors.subtext }]}>Listened</Text>
+              <Text style={[s.listened, { color: c.subtext }]}>Listened</Text>
             )}
           </View>
           {!!song.review && (
-            <Text style={[s.review, { color: colors.subtext }]} numberOfLines={2}>{song.review}</Text>
+            <Text style={[s.review, { color: c.subtext }]} numberOfLines={2}>{song.review}</Text>
           )}
         </Pressable>
       ))}
@@ -173,7 +176,7 @@ export function ReviewTrackRatings({ userId, album, isDark, colors, onUsernamePr
             setExpanded(v => !v);
           }}
           style={({ pressed }) => [s.more, { opacity: pressed ? 0.6 : 1 }]}>
-          <Text style={[s.moreText, { color: accent }]}>{expanded ? 'Show less' : `Show all ${others.length} tracks`}</Text>
+          <Text style={[s.moreText, { color: c.text }]}>{expanded ? 'Show less' : `Show all ${others.length} tracks`}</Text>
         </Pressable>
       )}
       {openSong && userId && (
@@ -201,7 +204,7 @@ export function ReviewTrackRatings({ userId, album, isDark, colors, onUsernamePr
 }
 
 const s = StyleSheet.create({
-  wrap: { marginTop: 18, marginBottom: 14, paddingTop: 14 },
+  wrap: { borderRadius: 20, padding: 16 },
   label: { fontSize: 17, fontWeight: '800', letterSpacing: -0.4, marginBottom: 6 },
   row: { paddingVertical: 9, gap: 4 },
   favCard: { padding: 12, borderRadius: 16, gap: 6 },

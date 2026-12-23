@@ -18,6 +18,7 @@ import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 
 const ACCENT = '#D4A017';
+const INK    = '#1A0F0A';
 
 // Must be present in Supabase → Authentication → URL Configuration → Redirect URLs.
 // In a standalone build this resolves to listend://reset-password.
@@ -75,7 +76,9 @@ export default function ForgotPasswordScreen() {
   if (sent) {
     return (
       <View style={[s.root, s.inner, { backgroundColor: colors.background }]}>
-        <Ionicons name="mail-outline" size={56} color={ACCENT} />
+        <View style={s.iconWrap}>
+          <Ionicons name="mail" size={32} color={INK} />
+        </View>
         <Text style={[s.title, { color: colors.text }]}>Check your email</Text>
         <Text style={[s.body, { color: colors.subtext }]}>
           If there's a Listend account for {email.trim()}, we've sent it a link to set a
@@ -100,7 +103,9 @@ export default function ForgotPasswordScreen() {
       style={[s.root, { backgroundColor: colors.background }]}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <View style={s.inner}>
-        <Ionicons name="lock-open-outline" size={56} color={ACCENT} />
+        <View style={s.iconWrap}>
+          <Ionicons name="lock-open" size={32} color={INK} />
+        </View>
         <Text style={[s.title, { color: colors.text }]}>Forgot your password?</Text>
         <Text style={[s.body, { color: colors.subtext }]}>
           Enter the email on your account and we'll send you a link to set a new one.
@@ -111,7 +116,6 @@ export default function ForgotPasswordScreen() {
           <TextInput
             style={[s.input, {
               backgroundColor: colors.surface,
-              borderColor:     colors.border,
               color:           colors.text,
             }]}
             placeholder="Email"
@@ -128,7 +132,7 @@ export default function ForgotPasswordScreen() {
             onPress={handleSend}
             disabled={loading}>
             {loading
-              ? <ActivityIndicator color="#fff" />
+              ? <ActivityIndicator color={INK} />
               : <Text style={s.btnText}>Send Reset Link</Text>}
           </Pressable>
         </View>
@@ -148,28 +152,31 @@ const s = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 32,
+    paddingHorizontal: 24,
     gap: 12,
   },
-  title: { fontSize: 24, fontWeight: '700', marginTop: 8 },
-  body:  { fontSize: 14, lineHeight: 20, textAlign: 'center' },
+  iconWrap: {
+    width: 76, height: 76, borderRadius: 38, backgroundColor: ACCENT,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  title: { fontSize: 28, fontWeight: '800', letterSpacing: -0.8, textAlign: 'center', marginTop: 6 },
+  body:  { fontSize: 15, lineHeight: 21, textAlign: 'center' },
   form:  { width: '100%', gap: 12, marginTop: 12 },
   input: {
-    height: 48,
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 14,
+    height: 50,
+    borderRadius: 18,
+    paddingHorizontal: 16,
     fontSize: 16,
   },
   btn: {
-    height: 48,
-    borderRadius: 10,
+    height: 50,
+    borderRadius: 25,
     alignItems: 'center',
     justifyContent: 'center',
     width: '100%',
     marginTop: 4,
   },
-  btnText:    { color: '#fff', fontSize: 16, fontWeight: '600' },
+  btnText:    { color: INK, fontSize: 16, fontWeight: '700' },
   switchRow:  { flexDirection: 'row', marginTop: 16 },
-  switchText: { fontSize: 14 },
+  switchText: { fontSize: 15, fontWeight: '600' },
 });

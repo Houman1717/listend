@@ -1,4 +1,7 @@
-export type ProThemeKey = 'default' | 'ocean' | 'ocean-light' | 'rose' | 'rose-light' | 'violet' | 'violet-light' | 'midnight' | 'midnight-light';
+import { getAlbumTheme, type AlbumThemeKey } from './albumTheme';
+
+/** "mono" is Black and White. */
+export type ProThemeKey = 'default' | 'ocean' | 'ocean-light' | 'rose' | 'rose-light' | 'violet' | 'violet-light' | 'midnight' | 'midnight-light' | 'mono' | 'mono-light' | 'forest' | 'forest-light' | 'ember' | 'ember-light' | AlbumThemeKey;
 
 export interface ProTheme {
   key: ProThemeKey;
@@ -9,6 +12,8 @@ export interface ProTheme {
   border: string;
   accent: string;
   accentLight: string;
+  /** The profile's coloured top, when it isn't the accent. */
+  hero?: string;
   text: string;
   subtext: string;
   textMuted: string;
@@ -142,10 +147,97 @@ export const PRO_THEMES: ProTheme[] = [
     textMuted:  '#3A9888',
     isDark:     false,
   },
+  {
+    key: 'mono',
+    name: 'Black',
+    background: '#000000',
+    surface:    '#1A1A1A',
+    elevated:   '#262626',
+    border:     '#333333',
+    accent:     '#F5F5F5',
+    accentLight:'#FFFFFF',
+    text:       '#FFFFFF',
+    subtext:    '#A3A3A3',
+    textMuted:  '#7A7A7A',
+    isDark:     true,
+  },
+  {
+    key: 'mono-light',
+    name: 'White',
+    background: '#FFFFFF',
+    surface:    '#F1F1F1',
+    elevated:   '#E5E5E5',
+    border:     '#D6D6D6',
+    accent:     '#111111',
+    accentLight:'#3A3A3A',
+    text:       '#0A0A0A',
+    subtext:    '#5C5C5C',
+    textMuted:  '#808080',
+    isDark:     false,
+  },
+  {
+    key: 'forest',
+    name: 'Forest',
+    background: '#050B07',
+    surface:    '#0F2616',
+    elevated:   '#153220',
+    border:     '#1E4229',
+    accent:     '#4FA860',
+    accentLight:'#6FC07E',
+    hero:       '#2B7440',
+    text:       '#E4F2E7',
+    subtext:    '#86B392',
+    textMuted:  '#4F7A5B',
+    isDark:     true,
+  },
+  {
+    key: 'forest-light',
+    name: 'Forest Light',
+    background: '#EFF7F1',
+    surface:    '#D9ECDD',
+    elevated:   '#C5E0CB',
+    border:     '#A9CFB2',
+    accent:     '#23683A',
+    accentLight:'#4FA860',
+    text:       '#06140A',
+    subtext:    '#2F5F3D',
+    textMuted:  '#5F8E6B',
+    isDark:     false,
+  },
+  {
+    key: 'ember',
+    name: 'Ember',
+    background: '#110604',
+    surface:    '#331009',
+    elevated:   '#43170E',
+    border:     '#5A2114',
+    accent:     '#F0653F',
+    accentLight:'#F68A6B',
+    hero:       '#E5532D',
+    text:       '#FBE6DF',
+    subtext:    '#C98A78',
+    textMuted:  '#8A5344',
+    isDark:     true,
+  },
+  {
+    key: 'ember-light',
+    name: 'Ember Light',
+    background: '#FDF2EE',
+    surface:    '#FADFD6',
+    elevated:   '#F5CBBD',
+    border:     '#EDB19E',
+    accent:     '#BF3F1B',
+    accentLight:'#E5532D',
+    hero:       '#E5532D',
+    text:       '#1D0803',
+    subtext:    '#7F3A26',
+    textMuted:  '#B06A55',
+    isDark:     false,
+  },
 ];
 
 export function getProTheme(key?: string | null): ProTheme {
-  return PRO_THEMES.find(t => t.key === key) ?? PRO_THEMES[0];
+  return PRO_THEMES.find(t => t.key === key) ?? getAlbumTheme(key) ?? PRO_THEMES[0];
 }
 
 export function themeToColors(theme: ProTheme) {
@@ -153,6 +245,7 @@ export function themeToColors(theme: ProTheme) {
     text:            theme.text,
     background:      theme.background,
     tint:            theme.accent,
+    ...(theme.hero ? { hero: theme.hero } : {}),
     tabIconDefault:  theme.textMuted,
     tabIconSelected: theme.accent,
     card:            theme.surface,

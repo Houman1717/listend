@@ -6,6 +6,7 @@ import {
   FlatList,
   TextInput,
   PixelRatio,
+  LayoutAnimation,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { useRouter, useLocalSearchParams, Stack } from 'expo-router';
@@ -22,11 +23,15 @@ import { SongReviewCard } from '@/components/SongReviewCard';
 import { SortBar, SortSheet, applySort, SortKey, COMMUNITY_SORTS } from '@/components/SortSheet';
 import { useAuth } from '@/context/AuthContext';
 import { LibraryHero, LIBRARY_HERO_H, LIBRARY_HERO_GAP } from '@/components/LibraryHero';
+import { FilterTabs } from '@/components/ListChrome';
+import { SongGroupCard, songGroupHeight } from '@/components/SongGroupCard';
+import { groupSongs, type SongGroup } from '@/lib/songGroups';
 import { RATING_LABELS } from '@/components/VolumeRatingPicker';
 import { SONG_MIN_RATINGS, fetchSongCommunityRatings, fetchUserSongReviews, type SongReview, type SongRatingStats } from '@/lib/songReviews';
 
 // My Songs — every song the user has logged (rated, reviewed or just marked
-// listened), like My Listend but a list, since songs are secondary to albums.
+// listened). Opens on a card per album, since one row per song gets endless;
+// Artists groups the same way and All songs is the plain list.
 // With ?userId= it shows another user's songs read-only; tapping a song still
 // opens the rate/review sheet for *your* rating of it.
 
@@ -38,15 +43,30 @@ const ROW_H = Math.ceil(72 * PixelRatio.getFontScale());
 const HEAD_H = Math.ceil(46 * PixelRatio.getFontScale());
 const LIST_TOP = 4;
 
+type Tab = 'albums' | 'artists' | 'songs';
+const TABS: { key: Tab; label: string }[] = [
+  { key: 'albums',  label: 'Albums' },
+  { key: 'artists', label: 'Artists' },
+  { key: 'songs',   label: 'All songs' },
+];
+
 type Row =
+  | { kind: 'group'; key: string; group: SongGroup; open: boolean }
   | { kind: 'hero'; key: string; song: SongReview }
   | { kind: 'head'; key: string; title: string; count: number }
   | { kind: 'song'; key: string; song: SongReview };
 
 const songRow = (song: SongReview): Row => ({ kind: 'song', key: song.songId, song });
-const ROW_HEIGHTS: Record<Row['kind'], number> = { hero: LIBRARY_HERO_H + LIBRARY_HERO_GAP, head: HEAD_H, song: ROW_H };
+const rowHeight = (row: Row): number => {
+  switch (row.kind) {
+    case 'group': return songGroupHeight(row.group, row.open);
+    case 'hero':  return LIBRARY_HERO_H + LIBRARY_HERO_GAP;
+    case 'head':  return HEAD_H;
+    case 'song':  return ROW_H;
+  }
+};
 
-/** Same shape as My Listend: newest first leads with your latest listen, "My
+/** All songs, same shape as My Listend: newest first leads with your latest listen, "My
  * Rating" is a section per rating, anything else a plain list. `songs` arrive
  * already sorted. */
 function buildRows(songs: SongReview[], sortKey: SortKey): Row[] {
@@ -137,6 +157,8 @@ export default function MySongsScreen() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [stats, setStats]           = useState<Map<string, SongRatingStats>>(new Map());
   const [cardSong, setCardSong]     = useState<SongReview | null>(null);
+  const [tab, setTab]               = useState<Tab>('albums');
+  const [openKeys, setOpenKeys]     = useState<ReadonlySet<string>>(new Set());
   const { user } = useAuth();
   const searchInputRef = useRef<TextInput>(null);
 
@@ -192,14 +214,22 @@ export default function MySongsScreen() {
       (x.albumTitle ?? '').toLowerCase().includes(q));
   }, [sorted, query]);
 
-  const rows = useMemo(
-    () => (query.trim() ? display.map(songRow) : buildRows(display, sortKey)),
-    [display, sortKey, query],
+  // Searching looks for a song, so it always lists songs whichever tab it's on.
+  const searching = !!query.trim();
+  const groups = useMemo(
+    () => (searching || tab === 'songs' ? null : groupSongs(display, tab, sortKey)),
+    [display, tab, sortKey, searching],
   );
+  const rows = useMemo<Row[]>(() => {
+    if (groups) return groups.map(group => ({ kind: 'group', key: group.key, group, open: openKeys.has(group.key) }));
+    return searching ? display.map(songRow) : buildRows(display, sortKey);
+  }, [groups, openKeys, display, sortKey, searching]);
+  const count = groups?.length ?? display.length;
+  const noun  = groups ? (tab === 'albums' ? 'album' : 'artist') : 'song';
   const layout = useMemo(() => {
     let offset = LIST_TOP;
     return rows.map((r, index) => {
-      const length = ROW_HEIGHTS[r.kind];
+      const length = rowHeight(r);
       const at = { length, offset, index };
       offset += length;
       return at;
@@ -213,7 +243,18 @@ export default function MySongsScreen() {
 
   // Like My Listend: a song opens its review card; the card links to the Song page.
   const handlePress = useCallback((song: SongReview) => setCardSong(song), []);
+  const toggleGroup = useCallback((key: string) => {
+    LayoutAnimation.configureNext(LayoutAnimation.create(200, 'easeInEaseOut', 'opacity'));
+    setOpenKeys(prev => {
+      const next = new Set(prev);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  }, []);
   const renderItem = useCallback(({ item }: { item: Row }) => {
+    if (item.kind === 'group') return (
+      <SongGroupCard group={item.group} open={item.open} isDark={isDark} onToggle={toggleGroup} onSongPress={handlePress} />
+    );
     if (item.kind === 'head') return (
       <View style={[s.head, { height: HEAD_H }]}>
         <Text style={[s.headTitle, { color: colors.text }]} numberOfLines={1}>{item.title}</Text>
@@ -240,7 +281,7 @@ export default function MySongsScreen() {
       />
     );
     return <SongRow song={song} colors={colors} isDark={isDark} onPress={handlePress} />;
-  }, [colors, isDark, handlePress]);
+  }, [colors, isDark, handlePress, toggleGroup]);
 
   let empty: string;
   if (!loaded) empty = otherFailed ? "Couldn't load songs. Try again in a moment." : 'Loading…';
@@ -257,10 +298,11 @@ export default function MySongsScreen() {
         headerTintColor: colors.text,
         headerShadowVisible: false,
       }} />
+      <FilterTabs tabs={TABS} active={tab} onChange={setTab} colors={colors} />
       <SortBar
         sortKey={sortKey}
-        count={display.length}
-        noun="songs"
+        count={count}
+        noun={count === 1 ? noun : `${noun}s`}
         isDark={isDark}
         onPress={() => setSheetOpen(true)}
         onSearchPress={() => {
@@ -294,6 +336,8 @@ export default function MySongsScreen() {
         </View>
       )}
       <FlatList
+        // A fresh list per tab, so each one starts at the top.
+        key={tab}
         data={rows}
         renderItem={renderItem}
         keyExtractor={item => item.key}

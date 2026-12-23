@@ -365,7 +365,7 @@ export default function EditProfileScreen() {
           onPress={loadProfile}
           style={{ marginTop: 20, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 10, backgroundColor: accent }}
         >
-          <Text style={{ color: '#fff', fontWeight: '700' }}>Retry</Text>
+          <Text style={{ color: textOn(accent), fontWeight: '700' }}>Retry</Text>
         </Pressable>
         {isOnboarding && (
           <Pressable
@@ -493,8 +493,8 @@ export default function EditProfileScreen() {
               disabled={saving}
               style={({ pressed }) => [s.continueBtn, { backgroundColor: accent, opacity: pressed || saving ? 0.8 : 1 }]}>
               {saving
-                ? <ActivityIndicator color="#fff" />
-                : <Text style={s.continueText}>Continue</Text>}
+                ? <ActivityIndicator color={textOn(accent)} />
+                : <Text style={[s.continueText, { color: textOn(accent) }]}>Continue</Text>}
             </Pressable>
           </View>
         )}

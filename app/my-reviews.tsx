@@ -436,6 +436,8 @@ function ReviewDetailModal({
             <ReviewTrackRatings
               userId={parseReviewTargetId(reviewId)?.userId}
               album={{ id: album.id, title: album.title, artist: album.artist }}
+              card={c}
+              style={{ marginHorizontal: 16, marginBottom: 8 }}
               isDark={isDark}
               colors={colors}
               onUsernamePress={(username) => { onClose(); navigateToProfile(username, router); }}

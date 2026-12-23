@@ -43,7 +43,7 @@ function getBytes(url: string): Promise<Uint8Array> {
   });
 }
 
-function loadCoverColors(url: string): Promise<CoverColors | null> {
+export function loadCoverColors(url: string): Promise<CoverColors | null> {
   let p = inFlight.get(url);
   if (!p) {
     p = restored

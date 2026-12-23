@@ -16,6 +16,7 @@ import {
 } from '@/lib/growth';
 import { SuggestionRow, useFollowSuggestions } from '@/components/FollowSuggestions';
 import { capture } from '@/lib/analytics';
+import { textOn } from '@/lib/coverColor';
 
 // Last onboarding step (after username + profile): say who invited you, and
 // follow a few people. Accounts that follow someone are far likelier to still
@@ -124,8 +125,8 @@ export default function FindPeopleScreen() {
                   { backgroundColor: colors.tint, opacity: !inviteName.trim() ? 0.4 : pressed ? 0.75 : 1 },
                 ]}>
                 {inviteBusy
-                  ? <ActivityIndicator size="small" color="#1A0F0A" />
-                  : <Text style={s.inviteBtnText}>Add</Text>}
+                  ? <ActivityIndicator size="small" color={textOn(colors.tint)} />
+                  : <Text style={[s.inviteBtnText, { color: textOn(colors.tint) }]}>Add</Text>}
               </Pressable>
             </View>
           )}
@@ -194,7 +195,7 @@ export default function FindPeopleScreen() {
               : { backgroundColor: colors.surface },
             { opacity: pressed ? 0.8 : 1 },
           ]}>
-          <Text style={[s.doneText, { color: browsing || followedCount > 0 || inviteDone ? '#1A0F0A' : colors.text }]}>
+          <Text style={[s.doneText, { color: browsing || followedCount > 0 || inviteDone ? textOn(colors.tint) : colors.text }]}>
             {browsing ? 'Done' : followedCount > 0 || inviteDone ? 'Continue' : 'Skip for now'}
           </Text>
         </Pressable>
@@ -212,7 +213,7 @@ const s = StyleSheet.create({
   inviteTitle: { fontSize: 14.5, fontWeight: '700' },
   inviteRow:   { flexDirection: 'row', gap: 8, marginTop: 10 },
   inviteInput: { flex: 1, height: 40, borderRadius: 18, paddingHorizontal: 14, fontSize: 15 },
-  inviteBtn:   { width: 64, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  inviteBtn:   { width: 64, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   inviteBtnText: { color: '#1A0F0A', fontSize: 14, fontWeight: '700' },
   inviteMsgRow:  { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 },
   inviteMsg:     { fontSize: 13, flex: 1, lineHeight: 18 },

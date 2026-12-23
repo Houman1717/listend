@@ -32,6 +32,7 @@ import { MAIN_GENRES } from '@/lib/genres';
 import { ShareCardSheet } from '@/components/share/ShareCardSheet';
 import { PeriodCard, periodCardImages, useOwnCardColors } from '@/components/share/ShareCards';
 import { ShareIcon } from '@/components/share/ShareIcon';
+import { textOn } from '@/lib/coverColor';
 
 const CARD_BG = '#2E2018';
 const BORDER  = '#2a1e14';
@@ -515,7 +516,7 @@ export default function MonthInReviewScreen() {
                       borderWidth: StyleSheet.hairlineWidth,
                       borderColor: isSelected ? tint : cardBorder,
                     }}>
-                    <Text style={{ color: isSelected ? '#fff' : sub, fontSize: 13, fontWeight: '700' }}>
+                    <Text style={{ color: isSelected ? textOn(tint) : sub, fontSize: 13, fontWeight: '700' }}>
                       {MONTH_NAMES[month].slice(0, 3)} {year}
                     </Text>
                   </Pressable>
@@ -628,7 +629,7 @@ export default function MonthInReviewScreen() {
                             key={v}
                             style={[{ paddingHorizontal: 12, paddingVertical: 5, borderRadius: 7 }, highestRatedView === v && { backgroundColor: tint }]}
                             onPress={() => setHighestRatedView(v)}>
-                            <Text style={[{ color: sub, fontSize: 12, fontWeight: '600' }, highestRatedView === v && { color: '#0F0A07', fontWeight: '700' }]}>
+                            <Text style={[{ color: sub, fontSize: 12, fontWeight: '600' }, highestRatedView === v && { color: textOn(tint), fontWeight: '700' }]}>
                               {v === 'thisYear' ? String(selectedYear) : 'Previous'}
                             </Text>
                           </Pressable>
@@ -715,7 +716,7 @@ export default function MonthInReviewScreen() {
                             key={v}
                             style={[{ paddingHorizontal: 12, paddingVertical: 5, borderRadius: 7 }, artistView === v && { backgroundColor: tint }]}
                             onPress={() => setArtistView(v)}>
-                            <Text style={[{ color: sub, fontSize: 12, fontWeight: '600' }, artistView === v && { color: '#0F0A07', fontWeight: '700' }]}>
+                            <Text style={[{ color: sub, fontSize: 12, fontWeight: '600' }, artistView === v && { color: textOn(tint), fontWeight: '700' }]}>
                               {v === 'listend' ? 'Most Listend' : 'Highest Rated'}
                             </Text>
                           </Pressable>

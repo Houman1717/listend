@@ -602,7 +602,7 @@ const yc = StyleSheet.create({
   },
   toggleBtn:        { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 7 },
   toggleText:       { color: SUBTEXT, fontSize: 13, fontWeight: '600' },
-  toggleTextActive: { color: '#0F0A07', fontSize: 13, fontWeight: '700' },
+  toggleTextActive: { fontSize: 13, fontWeight: '700' },
 });
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
@@ -2232,7 +2232,7 @@ export default function MyStatsScreen() {
             <View style={[yc.toggle, { backgroundColor: colors.border }]}>
               {(['listend', 'rated'] as const).map(v => (
                 <Pressable key={v} onPress={() => setArtistView(v)} style={[yc.toggleBtn, artistView === v && { backgroundColor: colors.tint }]}>
-                  <Text style={[yc.toggleText, { color: colors.subtext }, artistView === v && yc.toggleTextActive]}>
+                  <Text style={[yc.toggleText, { color: colors.subtext }, artistView === v && [yc.toggleTextActive, { color: textOn(colors.tint) }]]}>
                     {v === 'listend' ? 'Most Listend' : 'Highest Rated'}
                   </Text>
                 </Pressable>

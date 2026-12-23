@@ -70,7 +70,7 @@ export const PRO_FEATURES = [
   { icon: 'users',            label: 'Compare with Friends',  sub: 'Your taste match, albums in common and who rates higher' },
   { icon: 'list',             label: 'Unlimited Playlists',   sub: 'Create as many playlists as you like — free accounts are limited to 3' },
   { icon: 'random',           label: 'Flip Every Hour',       sub: 'Flip a Record every hour — free accounts are limited to once every 12 hours' },
-  { icon: 'paint-brush',      label: 'Custom Profile Themes', sub: 'Give your profile a unique look that visitors can see' },
+  { icon: 'paint-brush',      label: 'Custom Profile Themes', sub: 'Match your profile to any album cover, or pick a colour' },
   { icon: 'checkmark-circle', label: 'Pro Verified Tick',     sub: 'Gold verified badge next to your name on every review', isIonicon: true },
 ];
 

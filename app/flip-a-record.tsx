@@ -1007,10 +1007,10 @@ export default function FlipARecordScreen() {
             {/* Vinyl — tap or use button below */}
             <Pressable onPress={handleFlipPress}>
               <Animated.View
-                style={[sf.vinyl, { transform: [{ rotate: vinylIdleRotate }, { rotate: vinylFlipRotate }] }]}>
+                style={[sf.vinyl, isDark && sf.vinylDark, { transform: [{ rotate: vinylIdleRotate }, { rotate: vinylFlipRotate }] }]}>
                 {/* Groove rings */}
                 {[220, 196, 172, 148, 124].map((d) => (
-                  <View key={d} style={[sf.groove, { width: d, height: d, borderRadius: d / 2 }]} />
+                  <View key={d} style={[sf.groove, isDark && sf.grooveDark, { width: d, height: d, borderRadius: d / 2 }]} />
                 ))}
                 {/* Center label */}
                 <View style={sf.vinylLabel}>
@@ -1337,6 +1337,9 @@ const sf = StyleSheet.create({
     alignItems: 'center',
   },
   groove:        { position: 'absolute', borderWidth: 1, borderColor: '#3A2820' },
+  // Cream in dark mode, matching the record on the Discover card.
+  vinylDark:     { backgroundColor: '#F5ECD8' },
+  grooveDark:    { borderColor: '#D9CBB0' },
   vinylLabel:    { width: 92, height: 92, borderRadius: 46, backgroundColor: '#D4A017', justifyContent: 'center', alignItems: 'center' },
   vinylLabelText:{ color: '#1A0F0A', fontSize: 10, fontWeight: '800', letterSpacing: 2.5 },
   vinylHole:     { position: 'absolute', width: 10, height: 10, borderRadius: 5, backgroundColor: '#1A0F0A' },

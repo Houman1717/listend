@@ -246,7 +246,7 @@ export function FlipStatsCard({
                   ? <ExpoImage source={{ uri: album.artworkUrl }} style={s.cover} contentFit="cover" cachePolicy="disk" />
                   : <View style={[s.cover, { backgroundColor: album.coverColor || colors.cardBorder }]} />}
                 <View style={[s.rating, { backgroundColor: colors.tint }]}>
-                  <Text style={s.ratingText}>{effectiveRating(album)}</Text>
+                  <Text style={[s.ratingText, { color: textOn(colors.tint) }]}>{effectiveRating(album)}</Text>
                 </View>
                 <Text style={[s.findTitle, { color: colors.text }]} numberOfLines={1}>{album.title}</Text>
                 <Text style={[s.findArtist, { color: colors.subtext }]} numberOfLines={1}>{album.artist}</Text>

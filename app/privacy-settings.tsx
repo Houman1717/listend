@@ -194,7 +194,7 @@ const s = StyleSheet.create({
   rowLeft: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
   icon: { width: 20, textAlign: 'center' },
   rowText: { flex: 1 },
-  rowTitle: { fontSize: 15, fontWeight: '500' },
-  rowSub:   { fontSize: 12, marginTop: 2, lineHeight: 17 },
+  rowTitle: { fontSize: 16, fontWeight: '600' },
+  rowSub:   { fontSize: 13, marginTop: 2, lineHeight: 18 },
 
 });

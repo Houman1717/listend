@@ -509,6 +509,7 @@ function PopularReviewModal({
             <ReviewTrackRatings
               userId={review.userId}
               album={{ id: parseReviewTargetId(review.id)?.spotifyId, title: review.albumTitle, artist: review.albumArtist }}
+              card={c}
               isDark={isDark}
               colors={colors}
               onUsernamePress={(username) => { onClose(); onUsernamePress?.(username); }}
@@ -869,6 +870,7 @@ function FriendReviewModal({
             <ReviewTrackRatings
               userId={parseReviewTargetId(friend.id)?.userId}
               album={{ id: friend.albumId || undefined, title: friend.album, artist: friend.artist }}
+              card={c}
               isDark={isDark}
               colors={colors}
               onUsernamePress={(username) => { onClose(); onUsernamePress?.(username); }}

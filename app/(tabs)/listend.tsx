@@ -49,7 +49,8 @@ import { usePro } from '@/context/ProContext';
 import { ProBadge } from '@/components/ProBadge';
 import { ProfileNavButton, ProfileNavGrid } from '@/components/ProfileNavGrid';
 import { CoverStatusBar } from '@/components/CoverStatusBar';
-import { accentHero } from '@/lib/coverColor';
+import { accentHero, textOn } from '@/lib/coverColor';
+import { SheetHeader } from '@/components/ListChrome';
 import { getProTheme, themeToColors } from '@/lib/proThemes';
 import { effectiveRating } from '@/lib/effectiveRating';
 import { handleText, isAutoUsername, nameOrHandle } from '@/lib/userHandle';
@@ -660,18 +661,12 @@ function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => 
   const { preference, setPreference } = useTheme();
   const { isPro, proLoaded, showPaywall, proTheme: activeProTheme } = usePro();
   const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
-
-  const proColors = (isPro && activeProTheme !== 'default')
+  const colors: ColorsShape = (isPro && activeProTheme !== 'default')
     ? themeToColors(getProTheme(activeProTheme))
-    : null;
-
-  const sheetBg      = proColors ? proColors.surface    : isDark ? '#161616' : '#ffffff';
-  const labelColor   = proColors ? proColors.text       : isDark ? '#f5e6c8' : '#1A0F0A';
-  const sepColor     = proColors ? proColors.border     : isDark ? '#2a1e14' : '#e8e8e8';
-  const segBg        = proColors ? proColors.elevated   : isDark ? '#2a1e14' : '#e8e8e8';
-  const segTextColor = proColors ? proColors.subtext    : isDark ? '#6B4C35' : '#7a5535';
-  const accentColor  = proColors ? proColors.tint       : '#D4A017';
+    : Colors[colorScheme ?? 'dark'];
+  const accent   = colors.tint;
+  const onAccent = textOn(accent);
+  const danger   = colors.isDark ? '#E07A6E' : '#8B1A1A';
 
   const insets = useSafeAreaInsets();
   const THEME_OPTIONS: { label: string; value: ThemePreference }[] = [
@@ -679,6 +674,21 @@ function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => 
     { label: 'Off',    value: 'light'  },
     { label: 'System', value: 'system' },
   ];
+
+  const go = (path: string) => () => { onClose(); router.push(path as any); };
+  const row = (icon: React.ReactNode, label: string, onPress?: () => void, right?: React.ReactNode, color = colors.text) => (
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
+      style={({ pressed }) => [ss.row, { opacity: pressed ? 0.6 : 1 }]}>
+      <View style={ss.iconWrap}>{icon}</View>
+      <Text style={[ss.rowLabel, { color }]} numberOfLines={1}>{label}</Text>
+      {right}
+    </Pressable>
+  );
+  const fa = (name: React.ComponentProps<typeof FontAwesome>['name'], color = accent) => <FontAwesome name={name} size={17} color={color} />;
+  const chevron = <FontAwesome name="chevron-right" size={12} color={colors.subtext} />;
 
   async function handleSignOut() {
     onClose();
@@ -747,252 +757,121 @@ function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => 
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={ss.overlay}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <SafeAreaView style={[ss.sheet, { backgroundColor: sheetBg, borderTopColor: sepColor }]}>
-          {/* Drag handle */}
-          <View style={[ss.handle, { backgroundColor: proColors ? proColors.border : isDark ? '#4a3020' : '#d0d0d0' }]} />
+        <View style={[ss.sheet, { backgroundColor: colors.background }]}>
+          <SheetHeader title="Settings" onClose={onClose} colors={colors} />
+          <ScrollView
+            contentContainerStyle={[ss.content, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}
+            showsVerticalScrollIndicator={false}>
 
-          {/* Edit Profile */}
-          <Pressable
-            style={({ pressed }) => [ss.row, { opacity: pressed ? 0.6 : 1 }]}
-            onPress={() => { onClose(); router.push('/edit-profile'); }}>
-            <View style={ss.iconWrap}>
-              <FontAwesome name="user-o" size={16} color={accentColor} />
-            </View>
-            <Text style={[ss.rowLabel, { color: labelColor }]}>Edit Profile</Text>
-            <FontAwesome name="chevron-right" size={13} color={segTextColor} />
-          </Pressable>
+            {/* Listend Pro */}
+            <Pressable
+              accessibilityRole="button"
+              style={({ pressed }) => [ss.pro, { backgroundColor: accent, opacity: pressed ? 0.85 : 1 }]}
+              onPress={() => {
+                onClose();
+                setTimeout(() => { if (isPro) router.push('/pro-settings'); else showPaywall('settings'); }, 300);
+              }}>
+              <View style={[ss.proIcon, { backgroundColor: onAccent }]}>
+                <FontAwesome name="star" size={17} color={accent} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[ss.proTitle, { color: onAccent }]}>{isPro ? 'Listend Pro' : 'Upgrade to Pro'}</Text>
+                <Text style={[ss.proSub, { color: onAccent }]} numberOfLines={1}>
+                  {isPro ? "See what's included" : 'My Stats, themes and unlimited playlists'}
+                </Text>
+              </View>
+              <FontAwesome name="chevron-right" size={13} color={onAccent} />
+            </Pressable>
 
-          {/* Profile Theme — free users see the picker with locked themes */}
-          {proLoaded && (
-            <>
-              <Pressable
-                style={({ pressed }) => [ss.row, { opacity: pressed ? 0.6 : 1 }]}
-                onPress={() => { onClose(); router.push('/profile-theme'); }}>
-                <View style={ss.iconWrap}>
-                  <Ionicons name="color-palette-outline" size={17} color={accentColor} />
+            <View style={[ss.card, { backgroundColor: colors.surface }]}>
+              {row(fa('user-o'), 'Edit Profile', go('/edit-profile'), chevron)}
+              {/* Free users see the picker with locked themes */}
+              {proLoaded && row(
+                <Ionicons name="color-palette-outline" size={19} color={accent} />,
+                'Profile Theme',
+                go('/profile-theme'),
+                isPro ? chevron : (
+                  <View style={[ss.proPill, { backgroundColor: accent }]}>
+                    <Text style={[ss.proPillText, { color: onAccent }]}>Pro</Text>
+                  </View>
+                ),
+              )}
+              {row(fa('lock'), 'Privacy', go('/privacy-settings'), chevron)}
+              {row(fa('bell-o'), 'Notifications', go('/notification-settings'), chevron)}
+              {row(fa('moon-o'), 'Dark Mode', undefined, (
+                <View style={[ss.segmented, { backgroundColor: colors.background }]}>
+                  {THEME_OPTIONS.map(opt => {
+                    const on = preference === opt.value;
+                    return (
+                      <Pressable
+                        key={opt.value}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: on }}
+                        style={[ss.segment, on && { backgroundColor: accent }]}
+                        onPress={() => setPreference(opt.value)}>
+                        <Text style={[ss.segmentText, { color: on ? onAccent : colors.subtext }]}>{opt.label}</Text>
+                      </Pressable>
+                    );
+                  })}
                 </View>
-                <Text style={[ss.rowLabel, { color: labelColor }]}>Profile Theme</Text>
-                {isPro
-                  ? <FontAwesome name="chevron-right" size={13} color={segTextColor} />
-                  : <View style={[ss.proBadgeInline, { backgroundColor: accentColor }]}><Text style={ss.proBadgeText}>PRO</Text></View>
-                }
-              </Pressable>
-            </>
-          )}
-
-          {/* Privacy */}
-          <Pressable
-            style={({ pressed }) => [ss.row, { opacity: pressed ? 0.6 : 1 }]}
-            onPress={() => { onClose(); router.push('/privacy-settings'); }}>
-            <View style={ss.iconWrap}>
-              <FontAwesome name="lock" size={16} color={accentColor} />
-            </View>
-            <Text style={[ss.rowLabel, { color: labelColor }]}>Privacy</Text>
-            <FontAwesome name="chevron-right" size={13} color={segTextColor} />
-          </Pressable>
-
-          {/* Notifications */}
-          <Pressable
-            style={({ pressed }) => [ss.row, { opacity: pressed ? 0.6 : 1 }]}
-            onPress={() => { onClose(); router.push('/notification-settings'); }}>
-            <View style={ss.iconWrap}>
-              <FontAwesome name="bell-o" size={16} color={accentColor} />
-            </View>
-            <Text style={[ss.rowLabel, { color: labelColor }]}>Notifications</Text>
-            <FontAwesome name="chevron-right" size={13} color={segTextColor} />
-          </Pressable>
-
-          {/* Listend Pro / Subscription */}
-          <Pressable
-            style={({ pressed }) => [ss.row, { opacity: pressed ? 0.6 : 1 }]}
-            onPress={() => {
-              onClose();
-              if (isPro) {
-                setTimeout(() => router.push('/pro-settings'), 300);
-              } else {
-                setTimeout(() => showPaywall('settings'), 300);
-              }
-            }}>
-            <View style={ss.iconWrap}>
-              <FontAwesome name={isPro ? 'star' : 'star-o'} size={16} color={accentColor} />
-            </View>
-            <Text style={[ss.rowLabel, { color: labelColor }]}>
-              {isPro ? 'Listend Pro' : 'Upgrade to Pro'}
-            </Text>
-            {isPro
-              ? <View style={[ss.proBadgeInline, { backgroundColor: accentColor }]}><Text style={ss.proBadgeText}>PRO</Text></View>
-              : <FontAwesome name="chevron-right" size={13} color={segTextColor} />
-            }
-          </Pressable>
-
-          {/* Help & Feedback */}
-          <Pressable
-            style={({ pressed }) => [ss.row, { opacity: pressed ? 0.6 : 1 }]}
-            onPress={() => Linking.openURL('https://listend.uk/feedback')}>
-            <View style={ss.iconWrap}>
-              <FontAwesome name="question-circle-o" size={16} color={accentColor} />
-            </View>
-            <Text style={[ss.rowLabel, { color: labelColor }]}>Help &amp; Feedback</Text>
-            <FontAwesome name="chevron-right" size={13} color={segTextColor} />
-          </Pressable>
-
-          {/* Suggest an Album — for records missing from the catalog (licensing) */}
-          <Pressable
-            style={({ pressed }) => [ss.row, { opacity: pressed ? 0.6 : 1 }]}
-            onPress={() => Linking.openURL('https://listend.uk/suggest')}>
-            <View style={ss.iconWrap}>
-              <FontAwesome name="music" size={16} color={accentColor} />
-            </View>
-            <Text style={[ss.rowLabel, { color: labelColor }]}>Suggest an Album</Text>
-            <FontAwesome name="chevron-right" size={13} color={segTextColor} />
-          </Pressable>
-
-          {/* Rate Us */}
-          <Pressable
-            style={({ pressed }) => [ss.row, { opacity: pressed ? 0.6 : 1 }]}
-            onPress={() => {
-              const url = Platform.OS === 'ios'
-                ? 'https://apps.apple.com/app/id6768100093?action=write-review'
-                : 'market://details?id=com.houman.listend';
-              Linking.openURL(url);
-            }}>
-            <View style={ss.iconWrap}>
-              <FontAwesome name="star-o" size={16} color={accentColor} />
-            </View>
-            <Text style={[ss.rowLabel, { color: labelColor }]}>
-              {Platform.OS === 'ios' ? 'Rate Us on the App Store' : 'Rate Us on Google Play'}
-            </Text>
-            <FontAwesome name="chevron-right" size={13} color={segTextColor} />
-          </Pressable>
-
-          {/* Dark Mode */}
-          <View style={ss.row}>
-            <View style={ss.iconWrap}>
-              <FontAwesome name="moon-o" size={16} color={accentColor} />
-            </View>
-            <Text style={[ss.rowLabel, { color: labelColor }]}>Dark Mode</Text>
-            <View style={[ss.segmented, { backgroundColor: segBg }]}>
-              {THEME_OPTIONS.map(opt => (
-                <Pressable
-                  key={opt.value}
-                  style={[ss.segment, preference === opt.value && [ss.segmentActive, { backgroundColor: accentColor }]]}
-                  onPress={() => setPreference(opt.value)}>
-                  <Text style={[ss.segmentText, { color: segTextColor }, preference === opt.value && ss.segmentTextActive]}>
-                    {opt.label}
-                  </Text>
-                </Pressable>
               ))}
             </View>
-          </View>
 
-          {/* Sign Out */}
-          <Pressable
-            style={({ pressed }) => [ss.row, { opacity: pressed ? 0.6 : 1 }]}
-            onPress={handleSignOut}>
-            <View style={ss.iconWrap}>
-              <FontAwesome name="sign-out" size={16} color="#FF4444" />
+            <View style={[ss.card, { backgroundColor: colors.surface }]}>
+              {row(fa('question-circle-o'), 'Help & Feedback', () => Linking.openURL('https://listend.uk/feedback'), chevron)}
+              {/* For records missing from the catalog (licensing) */}
+              {row(fa('music'), 'Suggest an Album', () => Linking.openURL('https://listend.uk/suggest'), chevron)}
+              {row(fa('star-o'), Platform.OS === 'ios' ? 'Rate Us on the App Store' : 'Rate Us on Google Play', () => Linking.openURL(
+                Platform.OS === 'ios'
+                  ? 'https://apps.apple.com/app/id6768100093?action=write-review'
+                  : 'market://details?id=com.houman.listend',
+              ), chevron)}
             </View>
-            <Text style={[ss.rowLabel, ss.signOutLabel]}>Sign Out</Text>
-          </Pressable>
 
-          {/* Delete Account */}
-          <Pressable
-            style={({ pressed }) => [ss.row, { opacity: pressed ? 0.6 : 1 }]}
-            onPress={handleDeleteAccount}>
-            <View style={ss.iconWrap}>
-              <FontAwesome name="trash-o" size={16} color="#FF4444" />
+            <View style={[ss.card, { backgroundColor: colors.surface }]}>
+              {row(fa('sign-out', danger), 'Sign Out', handleSignOut, undefined, danger)}
+              {row(fa('trash-o', danger), 'Delete Account', handleDeleteAccount, undefined, danger)}
             </View>
-            <Text style={[ss.rowLabel, ss.signOutLabel]}>Delete Account</Text>
-          </Pressable>
 
-          {/* About */}
-          <View style={ss.about}>
-            <ExpoImage
-              source={require('../../assets/images/apple-music-logo.png')}
-              style={ss.amLogo}
-              contentFit="contain"
-            />
-            <Text style={[ss.aboutText, { color: segTextColor }]}>Music data provided by Apple Music</Text>
-          </View>
-        </SafeAreaView>
+            <View style={ss.about}>
+              <ExpoImage
+                source={require('../../assets/images/apple-music-logo.png')}
+                style={ss.amLogo}
+                contentFit="contain"
+              />
+              <Text style={[ss.aboutText, { color: colors.subtext }]}>Music data provided by Apple Music</Text>
+            </View>
+          </ScrollView>
+        </View>
       </View>
     </Modal>
   );
 }
 
 const ss = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0,0,0,0.55)',
-  },
-  sheet: {
-    backgroundColor: '#161616',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-  },
-  handle: {
-    width: 36, height: 4, borderRadius: 2,
-    backgroundColor: '#4a3020',
-    alignSelf: 'center',
-    marginTop: 10, marginBottom: 8,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 15,
-    gap: 14,
-  },
-  iconWrap: { width: 24, alignItems: 'center' },
-  rowLabel: { flex: 1, color: TEXT, fontSize: 16, fontWeight: '600' },
-  signOutLabel: { color: '#FF4444' },
-  segmented: {
-    flexDirection: 'row',
-    backgroundColor: '#2a1e14',
-    borderRadius: 8,
-    overflow: 'hidden',
-  },
-  segment: {
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-  },
-  segmentActive: {
-    backgroundColor: '#D4A017',
-    borderRadius: 7,
-  },
-  segmentText: {
-    fontSize: 13,
-    color: '#6B4C35',
-    fontWeight: '500',
-  },
-  segmentTextActive: {
-    color: '#0F0A07',
-    fontWeight: '600',
-  },
-  about: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 7,
-    marginTop: 18,
-    marginBottom: 4,
-    paddingHorizontal: 20,
-  },
-  amLogo: { width: 18, height: 18, borderRadius: 4 },
-  aboutText: { color: '#5a4535', fontSize: 12 },
-  proBadgeInline: {
-    backgroundColor: '#D4A017',
-    borderRadius: 4,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-  },
-  proBadgeText: {
-    color: '#0F0A07',
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.6,
-  },
+  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.55)' },
+  sheet:   { maxHeight: '92%', borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: 'hidden' },
+  content: { paddingHorizontal: 16, paddingTop: 4, gap: 12 },
+
+  pro:      { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 18, padding: 14 },
+  proIcon:  { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  proTitle: { fontSize: 18, fontWeight: '800', letterSpacing: -0.4 },
+  proSub:   { fontSize: 13, fontWeight: '500', marginTop: 1 },
+
+  card:     { borderRadius: 18, paddingVertical: 4 },
+  row:      { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingHorizontal: 16, gap: 12 },
+  iconWrap: { width: 22, alignItems: 'center' },
+  rowLabel: { flex: 1, fontSize: 16, fontWeight: '600' },
+  proPill:     { height: 24, borderRadius: 12, paddingHorizontal: 10, justifyContent: 'center' },
+  proPillText: { fontSize: 13, fontWeight: '800' },
+
+  segmented:   { flexDirection: 'row', borderRadius: 16, padding: 2 },
+  segment:     { height: 28, borderRadius: 14, paddingHorizontal: 11, justifyContent: 'center' },
+  segmentText: { fontSize: 13, fontWeight: '700' },
+
+  about:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, marginTop: 4 },
+  amLogo:    { width: 18, height: 18, borderRadius: 4 },
+  aboutText: { fontSize: 12 },
 });
 
 
@@ -1123,7 +1002,7 @@ export default function ListendScreen() {
       },
     });
   }, [router, profileUsername, profileDisplayName, profileAvatarUrl, user?.id]);
-  const hero = useMemo(() => accentHero(colors), [colors.tint, colors.background, colors.text]);
+  const hero = useMemo(() => accentHero(colors), [colors]);
   const headerIconColor = hero.text;
   const headerBtnStyle = { width: 34, height: 36, alignItems: 'center', justifyContent: 'center' } as const;
   const headerDotStyle = {

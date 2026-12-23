@@ -17,6 +17,7 @@ import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { usePro } from '@/context/ProContext';
 import { getProTheme, themeToColors } from '@/lib/proThemes';
+import { textOn } from '@/lib/coverColor';
 
 export default function ProSettingsScreen() {
   // Light/dark like the rest of the app, or the user's pro theme when one is set.
@@ -26,6 +27,7 @@ export default function ProSettingsScreen() {
     ? themeToColors(getProTheme(proTheme))
     : Colors[colorScheme ?? 'light'];
   const accent = colors.tint;
+  const onAccent = textOn(accent);
   // Store page for cancelling / switching plan. Null for Pro granted by hand
   // in Supabase — there's no store subscription to manage.
   const [managementURL, setManagementURL] = useState<string | null>(null);
@@ -41,17 +43,18 @@ export default function ProSettingsScreen() {
     <Stack.Screen options={{
       headerStyle: { backgroundColor: colors.background },
       headerTintColor: colors.text,
+      headerShadowVisible: false,
     }} />
     <ScrollView style={[s.container, { backgroundColor: colors.background }]} contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
 
       {/* Badge info */}
-      <View style={[s.infoCard, { backgroundColor: colors.surface }]}>
-        <View style={[s.infoIconWrap, { backgroundColor: colors.elevated, borderColor: accent }]}>
+      <View style={[s.infoCard, { backgroundColor: accent }]}>
+        <View style={[s.infoIconWrap, { backgroundColor: onAccent }]}>
           <FontAwesome name="star" size={20} color={accent} />
         </View>
         <View style={s.infoText}>
-          <Text style={[s.infoTitle, { color: colors.text }]}>Pro Badge Active</Text>
-          <Text style={[s.infoSub, { color: colors.subtext }]}>Your gold PRO badge is visible on your profile and reviews.</Text>
+          <Text style={[s.infoTitle, { color: onAccent }]}>You're on Listend Pro</Text>
+          <Text style={[s.infoSub, { color: onAccent }]}>Your gold tick shows on your profile and reviews.</Text>
         </View>
       </View>
 
@@ -76,9 +79,9 @@ export default function ProSettingsScreen() {
       {managementURL && (
         <>
           <Pressable
-            style={({ pressed }) => [s.manageBtn, { borderColor: accent, opacity: pressed ? 0.7 : 1 }]}
+            style={({ pressed }) => [s.manageBtn, { backgroundColor: colors.surface, opacity: pressed ? 0.7 : 1 }]}
             onPress={() => Linking.openURL(managementURL)}>
-            <Text style={[s.manageBtnText, { color: accent }]}>Manage Subscription</Text>
+            <Text style={[s.manageBtnText, { color: colors.text }]}>Manage Subscription</Text>
           </Pressable>
           <Text style={[s.footer, { color: colors.textMuted }]}>
             Change or cancel your plan in your {Platform.OS === 'android' ? 'Google Play' : 'App Store'} account.
@@ -92,7 +95,7 @@ export default function ProSettingsScreen() {
 
 const s = StyleSheet.create({
   container: { flex: 1 },
-  content:   { padding: 20, paddingBottom: 40 },
+  content:   { padding: 16, paddingBottom: 40 },
 
   infoCard: {
     flexDirection: 'row',
@@ -100,7 +103,6 @@ const s = StyleSheet.create({
     borderRadius: 18,
     padding: 16,
     gap: 14,
-    borderWidth: 1,
     marginBottom: 28,
   },
   infoIconWrap: {
@@ -109,11 +111,10 @@ const s = StyleSheet.create({
     borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1.5,
   },
   infoText:  { flex: 1 },
-  infoTitle: { fontSize: 15, fontWeight: '700', marginBottom: 3 },
-  infoSub:   { fontSize: 13, lineHeight: 18 },
+  infoTitle: { fontSize: 18, fontWeight: '800', letterSpacing: -0.4, marginBottom: 2 },
+  infoSub:   { fontSize: 13, lineHeight: 18, fontWeight: '500' },
 
   sectionLabel: {
     fontSize: 17, fontWeight: '800', letterSpacing: -0.4,
@@ -122,7 +123,6 @@ const s = StyleSheet.create({
 
   featureList: {
     borderRadius: 18,
-    borderWidth: 1,
     paddingVertical: 6,
     marginBottom: 28,
   },
@@ -137,10 +137,10 @@ const s = StyleSheet.create({
   featureLabel: { fontSize: 15, fontWeight: '600' },
 
   manageBtn: {
-    borderRadius: 12,
-    borderWidth: 1.5,
-    paddingVertical: 14,
+    height: 48,
+    borderRadius: 24,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   manageBtnText: { fontSize: 15, fontWeight: '700' },
 

@@ -33,6 +33,7 @@ import { ShareCardSheet } from '@/components/share/ShareCardSheet';
 import { useOwnCardColors } from '@/components/share/ShareCards';
 import { yearSlides } from '@/components/share/YearCards';
 import { ShareIcon } from '@/components/share/ShareIcon';
+import { textOn } from '@/lib/coverColor';
 
 // ─── Style constants (match my-stats.tsx) ─────────────────────────────────────
 
@@ -680,7 +681,7 @@ export default function YearInReviewScreen() {
                     borderWidth: StyleSheet.hairlineWidth,
                     borderColor: selectedYear === y ? tint : cardBorder,
                   }}>
-                  <Text style={{ color: selectedYear === y ? '#fff' : sub, fontSize: 15, fontWeight: '700' }}>{y}</Text>
+                  <Text style={{ color: selectedYear === y ? textOn(tint) : sub, fontSize: 15, fontWeight: '700' }}>{y}</Text>
                 </Pressable>
               ))}
             </ScrollView>
@@ -724,8 +725,8 @@ export default function YearInReviewScreen() {
                       backgroundColor: tint, borderRadius: 14, paddingVertical: 14,
                       opacity: pressed ? 0.8 : 1,
                     })}>
-                    <ShareIcon size={18} color="#fff" />
-                    <Text style={{ color: '#fff', fontSize: 15.5, fontWeight: '800' }}>Share your {selectedYear}</Text>
+                    <ShareIcon size={18} color={textOn(tint)} />
+                    <Text style={{ color: textOn(tint), fontSize: 15.5, fontWeight: '800' }}>Share your {selectedYear}</Text>
                   </Pressable>
                 )}
 
@@ -792,7 +793,7 @@ export default function YearInReviewScreen() {
                             key={v}
                             style={[{ paddingHorizontal: 12, paddingVertical: 5, borderRadius: 7 }, highestRatedView === v && { backgroundColor: tint }]}
                             onPress={() => setHighestRatedView(v)}>
-                            <Text style={[{ color: sub, fontSize: 12, fontWeight: '600' }, highestRatedView === v && { color: '#0F0A07', fontWeight: '700' }]}>
+                            <Text style={[{ color: sub, fontSize: 12, fontWeight: '600' }, highestRatedView === v && { color: textOn(tint), fontWeight: '700' }]}>
                               {v === 'thisYear' ? String(selectedYear) : 'Previous'}
                             </Text>
                           </Pressable>
@@ -1045,7 +1046,7 @@ export default function YearInReviewScreen() {
                             key={v}
                             style={[{ paddingHorizontal: 12, paddingVertical: 5, borderRadius: 7 }, artistView === v && { backgroundColor: tint }]}
                             onPress={() => setArtistView(v)}>
-                            <Text style={[{ color: sub, fontSize: 12, fontWeight: '600' }, artistView === v && { color: '#0F0A07', fontWeight: '700' }]}>
+                            <Text style={[{ color: sub, fontSize: 12, fontWeight: '600' }, artistView === v && { color: textOn(tint), fontWeight: '700' }]}>
                               {v === 'listend' ? 'Most Listend' : 'Highest Rated'}
                             </Text>
                           </Pressable>

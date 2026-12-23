@@ -30,9 +30,9 @@ export default function ProfileThemeScreen() {
     <ScrollView style={[s.container, { backgroundColor: bg }]} contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
       <Text style={[s.sectionSub, { color: subColor }]}>Choose a theme that visitors see when they open your profile.</Text>
       {proLoaded && !isPro && (
-        <Text style={[s.proHint, { color: accent }]}>Unlock every theme with Listend Pro.</Text>
+        <Text style={[s.proHint, { color: textColor }]}>Unlock every theme with Listend Pro.</Text>
       )}
-      <ProThemePicker />
+      <ProThemePicker isDark={(proColors ?? colors).isDark} />
       <Text style={[s.footer, { color: mutedColor }]}>Changes are visible to anyone who visits your profile.</Text>
     </ScrollView>
     </>
@@ -41,18 +41,18 @@ export default function ProfileThemeScreen() {
 
 const s = StyleSheet.create({
   container: { flex: 1 },
-  content:   { padding: 20, paddingBottom: 40 },
+  content:   { padding: 16, paddingBottom: 40 },
 
   sectionSub: {
-    fontSize: 13,
-    marginBottom: 18,
-    lineHeight: 18,
+    fontSize: 14,
+    marginBottom: 16,
+    lineHeight: 20,
   },
   proHint: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
     marginTop: -10,
-    marginBottom: 18,
+    marginBottom: 16,
   },
 
   footer: {

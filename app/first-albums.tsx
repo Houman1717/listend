@@ -16,6 +16,7 @@ import { CompactVolumePicker } from '@/components/VolumeRatingPicker';
 import { FIRST_ALBUMS } from '@/constants/FirstAlbums';
 import { effectiveRating } from '@/lib/effectiveRating';
 import { capture } from '@/lib/analytics';
+import { textOn } from '@/lib/coverColor';
 
 // "Tap the albums you've heard": an onboarding step (after edit-profile,
 // before Find People) and the screen behind Home's "Log your first album"
@@ -293,7 +294,7 @@ export default function FirstAlbumsScreen() {
               : { backgroundColor: colors.surface },
             { opacity: pressed ? 0.8 : 1 },
           ]}>
-          <Text style={[s.doneText, { color: loggedCount > 0 ? '#1A0F0A' : colors.text }]}>
+          <Text style={[s.doneText, { color: loggedCount > 0 ? textOn(colors.tint) : colors.text }]}>
             {loggedCount > 0
               ? `${onboarding ? 'Continue' : 'Done'} (${loggedCount} logged)`
               : onboarding ? 'Skip for now' : 'Not now'}

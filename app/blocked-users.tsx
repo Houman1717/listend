@@ -9,15 +9,16 @@ import {
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { useEffect, useState, useCallback } from 'react';
-import { useFocusEffect } from 'expo-router';
+import { Stack, useFocusEffect } from 'expo-router';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { supabase } from '@/lib/supabase';
 import { handleText, nameOrHandle } from '@/lib/userHandle';
 import { useAuth } from '@/context/AuthContext';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
-
-const ACCENT = '#D4A017';
+import { usePro } from '@/context/ProContext';
+import { getProTheme, themeToColors } from '@/lib/proThemes';
+import { textOn } from '@/lib/coverColor';
 
 type BlockedUser = {
   id: string;
@@ -35,15 +36,15 @@ function avatarColor(id: string): string {
 
 export default function BlockedUsersScreen() {
   const colorScheme = useColorScheme();
-  const colors      = Colors[colorScheme ?? 'light'];
-  const isDark      = colorScheme === 'dark';
+  const { isPro, proTheme } = usePro();
+  const colors      = (isPro && proTheme !== 'default')
+    ? themeToColors(getProTheme(proTheme))
+    : Colors[colorScheme ?? 'light'];
   const { user }    = useAuth();
 
   const [blockedUsers, setBlockedUsers] = useState<BlockedUser[]>([]);
   const [loading,      setLoading]      = useState(true);
   const [unblocking,   setUnblocking]   = useState<string | null>(null);
-
-  const sepColor = isDark ? '#2a1e14' : '#e8e8e8';
 
   async function load() {
     if (!user?.id) return;
@@ -98,14 +99,21 @@ export default function BlockedUsersScreen() {
   if (loading) {
     return (
       <View style={[s.center, { backgroundColor: colors.background }]}>
-        <ActivityIndicator color={ACCENT} />
+        <ActivityIndicator color={colors.tint} />
       </View>
     );
   }
 
   return (
+    <>
+    <Stack.Screen options={{
+      headerStyle: { backgroundColor: colors.background },
+      headerTintColor: colors.text,
+      headerShadowVisible: false,
+    }} />
     <FlatList
       style={[s.container, { backgroundColor: colors.background }]}
+      contentContainerStyle={s.content}
       data={blockedUsers}
       keyExtractor={item => item.id}
       ListEmptyComponent={
@@ -120,7 +128,7 @@ export default function BlockedUsersScreen() {
         const isUnblocking = unblocking === item.id;
 
         return (
-          <View style={[s.row, { backgroundColor: colors.background }]}>
+          <View style={[s.row, { backgroundColor: colors.surface }]}>
             {/* Avatar */}
             <View style={[s.avatar, { backgroundColor: avatarColor(item.id) }]}>
               {item.avatar_url ? (
@@ -140,31 +148,32 @@ export default function BlockedUsersScreen() {
 
             {/* Unblock button */}
             <Pressable
-              style={({ pressed }) => [s.unblockBtn, { opacity: pressed || isUnblocking ? 0.6 : 1 }]}
+              style={({ pressed }) => [s.unblockBtn, { backgroundColor: colors.tint, opacity: pressed || isUnblocking ? 0.6 : 1 }]}
               onPress={() => handleUnblock(item.id, name)}
               disabled={isUnblocking}>
               {isUnblocking
-                ? <ActivityIndicator size="small" color={ACCENT} />
-                : <Text style={s.unblockText}>Unblock</Text>}
+                ? <ActivityIndicator size="small" color={textOn(colors.tint)} />
+                : <Text style={[s.unblockText, { color: textOn(colors.tint) }]}>Unblock</Text>}
             </Pressable>
           </View>
         );
       }}
     />
+    </>
   );
 }
 
 const s = StyleSheet.create({
   container: { flex: 1 },
+  content:   { padding: 16, paddingBottom: 40, gap: 10 },
   center:    { flex: 1, justifyContent: 'center', alignItems: 'center' },
 
   emptyWrap: { flex: 1, alignItems: 'center', paddingTop: 80 },
   emptyText: { fontSize: 15 },
 
-
   row: {
     flexDirection: 'row', alignItems: 'center',
-    paddingHorizontal: 16, paddingVertical: 12, gap: 12,
+    padding: 12, gap: 12, borderRadius: 18,
   },
 
   avatar: {
@@ -174,13 +183,12 @@ const s = StyleSheet.create({
   avatarLetter: { color: '#fff', fontSize: 17, fontWeight: '700' },
 
   info:     { flex: 1 },
-  name:     { fontSize: 15, fontWeight: '600' },
+  name:     { fontSize: 16, fontWeight: '700', letterSpacing: -0.2 },
   username: { fontSize: 13, marginTop: 1 },
 
   unblockBtn: {
-    borderWidth: 1.5, borderColor: ACCENT,
-    borderRadius: 8, paddingHorizontal: 14, paddingVertical: 7,
-    minWidth: 74, alignItems: 'center',
+    height: 34, borderRadius: 17, paddingHorizontal: 16,
+    minWidth: 88, alignItems: 'center', justifyContent: 'center',
   },
-  unblockText: { color: ACCENT, fontSize: 13, fontWeight: '600' },
+  unblockText: { fontSize: 14, fontWeight: '700' },
 });

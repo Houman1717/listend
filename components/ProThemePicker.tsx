@@ -1,175 +1,145 @@
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { Image as ExpoImage } from 'expo-image';
+import { useRouter } from 'expo-router';
 import { usePro } from '@/context/ProContext';
+import { useThemeAlbum } from '@/hooks/useAlbumThemePick';
+import { useCoverCard } from '@/hooks/useCoverColors';
+import { albumThemeKey, getAlbumTheme, parseAlbumTheme } from '@/lib/albumTheme';
+import { textOn } from '@/lib/coverColor';
 import { PRO_THEMES, type ProTheme, type ProThemeKey } from '@/lib/proThemes';
 
-// Single row inside a group — no individual border, corners handled by the wrapper
-function ThemeHalf({
-  theme,
-  active,
-  locked,
-  onPress,
-  position,
-}: {
+const FAMILIES: ProThemeKey[] = ['mono', 'ocean', 'rose', 'violet', 'forest', 'ember', 'midnight'];
+
+/** One theme, painted in its own colours. The one in use gets a ring and a tick. */
+function ThemeTile({ theme, active, locked, onPress }: {
   theme: ProTheme;
   active: boolean;
   locked: boolean;
   onPress: () => void;
-  position: 'top' | 'bottom' | 'solo';
 }) {
-  const topRadius    = position === 'bottom' ? 0 : 13;
-  const bottomRadius = position === 'top'    ? 0 : 13;
-
   return (
     <Pressable
-      style={({ pressed }) => [{
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      accessibilityLabel={`${theme.name}${locked ? ', Pro only' : ''}`}
+      style={({ pressed }) => [s.tile, {
         backgroundColor: theme.surface,
-        borderTopLeftRadius:     topRadius,
-        borderTopRightRadius:    topRadius,
-        borderBottomLeftRadius:  bottomRadius,
-        borderBottomRightRadius: bottomRadius,
-        flexDirection: 'row' as const,
-        alignItems: 'center' as const,
+        borderColor: active ? theme.accent : theme.surface,
         opacity: pressed ? 0.85 : 1,
-      }]}
-      onPress={onPress}>
-
-      {/* Colour preview strip */}
-      <View style={[s.themePreview, {
-        backgroundColor: theme.background,
-        borderTopLeftRadius: topRadius,
-        borderBottomLeftRadius: bottomRadius,
       }]}>
-        <View style={[s.themeAccentDot, { backgroundColor: theme.accent }]} />
-        <View style={[s.themeSubDot,    { backgroundColor: theme.subtext }]} />
-        <Ionicons
-          name={theme.isDark ? 'moon' : 'sunny'}
-          size={9}
-          color={theme.subtext}
-          style={{ marginTop: 2 }}
-        />
-      </View>
-
-      <View style={s.themeInfo}>
-        <Text style={[s.themeName, { color: theme.text }]}>{theme.name}</Text>
-        {active && (
-          <View style={[s.activeChip, { backgroundColor: theme.accent }]}>
-            <Text style={[s.activeChipText, { color: theme.background }]}>Active</Text>
-          </View>
-        )}
-      </View>
-
-      {active && (
-        <View style={[s.checkWrap, { backgroundColor: theme.accent }]}>
-          <FontAwesome name="check" size={10} color={theme.background} />
+      <View style={s.top}>
+        <View style={[s.dot, { backgroundColor: theme.accent }]}>
+          {active && <FontAwesome name="check" size={13} color={textOn(theme.accent)} />}
         </View>
-      )}
-      {locked && (
-        <View style={s.lockWrap}>
-          <FontAwesome name="lock" size={14} color={theme.subtext} />
-        </View>
-      )}
+        {locked && <FontAwesome name="lock" size={15} color={theme.subtext} />}
+      </View>
+      <View style={s.bottom}>
+        <Text style={[s.name, { color: theme.text }]} numberOfLines={1}>{theme.name}</Text>
+        <Ionicons name={theme.isDark ? 'moon' : 'sunny'} size={13} color={theme.subtext} />
+      </View>
     </Pressable>
   );
 }
 
-// Free users see every theme, but only the default is theirs — the rest are
-// locked and open the paywall.
-export default function ProThemePicker() {
+/** The theme made from an album's cover, painted in that cover's colour. */
+function AlbumThemeCard({ isDark }: { isDark: boolean }) {
   const { isPro, proTheme, setProTheme, showPaywall } = usePro();
-  const currentTheme = isPro ? proTheme : PRO_THEMES[0].key;
+  const router = useRouter();
+  const current = isPro ? parseAlbumTheme(proTheme) : null;
+  const album = useThemeAlbum(current?.albumId, proTheme);
+  const c = useCoverCard(album?.artworkUrl, isDark);
 
-  const choose = (key: ProThemeKey) => {
-    if (isPro) setProTheme(key);
-    else if (key !== PRO_THEMES[0].key) showPaywall('theme_picker');
-  };
-  const isLocked = (key: ProThemeKey) => !isPro && key !== PRO_THEMES[0].key;
+  const modes = current
+    ? (['dark', 'light'] as const).map(mode => ({ mode, theme: getAlbumTheme(albumThemeKey(mode, current.color, current.albumId))! }))
+    : [];
 
   return (
-    <View style={s.themeGrid}>
+    <View style={{ gap: 10 }}>
+      <Pressable
+        onPress={() => { if (isPro) router.push('/album-theme' as any); else showPaywall('album_theme'); }}
+        accessibilityRole="button"
+        accessibilityState={{ selected: !!current }}
+        style={({ pressed }) => [s.album, { backgroundColor: c.bg, opacity: pressed ? 0.85 : 1 }]}>
+        {album
+          ? <ExpoImage source={{ uri: album.artworkUrl }} style={s.albumArt} contentFit="cover" cachePolicy="disk" />
+          : <View style={[s.albumArt, s.albumEmpty, { backgroundColor: c.chip }]}><FontAwesome name="music" size={24} color={c.text} /></View>}
+        <View style={{ flex: 1 }}>
+          <Text style={[s.albumTitle, { color: c.text }]}>Album theme</Text>
+          <Text style={[s.albumSub, { color: c.subtext }]} numberOfLines={2}>
+            {current
+              ? (album ? `${album.title}\nTap to change album` : 'Tap to change album')
+              : 'Pick an album and your profile takes its colours'}
+          </Text>
+        </View>
+        <FontAwesome name={isPro ? 'chevron-right' : 'lock'} size={15} color={c.text} />
+      </Pressable>
+      {current && (
+        <View style={s.pair}>
+          {modes.map(({ mode, theme }) => (
+            <ThemeTile
+              key={mode}
+              theme={{ ...theme, name: mode === 'dark' ? 'Dark' : 'Light', accent: theme.hero ?? theme.accent }}
+              active={current.mode === mode}
+              locked={false}
+              onPress={() => setProTheme(theme.key)}
+            />
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
 
-      {/* Warm Gold — solo card */}
-      {(() => {
-        const theme = PRO_THEMES[0];
-        const active = currentTheme === theme.key;
-        return (
-          <View style={[s.groupCard, { borderColor: active ? theme.accent : theme.border }]}>
-            <ThemeHalf theme={theme} active={active} locked={false} onPress={() => choose(theme.key)} position="solo" />
-          </View>
-        );
-      })()}
+// Free users see every theme, but only the default is theirs — the rest are
+// locked and open the paywall. Each colour is a dark and light pair.
+export default function ProThemePicker({ isDark }: { isDark: boolean }) {
+  const { isPro, proTheme, setProTheme, showPaywall } = usePro();
+  const fallback = PRO_THEMES[0];
+  const currentTheme = isPro ? proTheme : fallback.key;
 
-      {/* Paired colour families */}
-      {(['ocean', 'rose', 'violet', 'midnight'] as ProThemeKey[]).map(baseKey => {
-        const dark      = PRO_THEMES.find(t => t.key === baseKey)!;
-        const light     = PRO_THEMES.find(t => t.key === `${baseKey}-light`)!;
-        const darkActive  = currentTheme === dark.key;
-        const lightActive = currentTheme === light.key;
-        const borderColor = darkActive ? dark.accent : lightActive ? light.accent : dark.border;
+  const tile = (theme: ProTheme) => {
+    const locked = !isPro && theme.key !== fallback.key;
+    return (
+      <ThemeTile
+        key={theme.key}
+        theme={theme}
+        active={currentTheme === theme.key}
+        locked={locked}
+        onPress={() => {
+          if (isPro) setProTheme(theme.key);
+          else if (locked) showPaywall('theme_picker');
+        }}
+      />
+    );
+  };
 
-        return (
-          <View key={baseKey} style={[s.groupCard, { borderColor }]}>
-            <ThemeHalf theme={dark}  active={darkActive}  locked={isLocked(dark.key)}  onPress={() => choose(dark.key)}  position="top" />
-            <View style={[s.divider, { backgroundColor: borderColor }]} />
-            <ThemeHalf theme={light} active={lightActive} locked={isLocked(light.key)} onPress={() => choose(light.key)} position="bottom" />
-          </View>
-        );
-      })}
-
+  return (
+    <View style={s.grid}>
+      <AlbumThemeCard isDark={isDark} />
+      <View style={s.pair}>{tile(fallback)}</View>
+      {FAMILIES.map(key => (
+        <View key={key} style={s.pair}>
+          {PRO_THEMES.filter(t => t.key === key || t.key === `${key}-light`).map(tile)}
+        </View>
+      ))}
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  themeGrid: { gap: 12 },
-
-  groupCard: {
-    borderRadius: 14,
-    borderWidth: 1.5,
-    overflow: 'hidden',
-  },
-
-  divider: { height: 1, opacity: 0.3 },
-
-  themePreview: {
-    width: 56,
-    height: 52,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-  },
-  themeAccentDot: { width: 16, height: 16, borderRadius: 8 },
-  themeSubDot:    { width: 10, height: 4,  borderRadius: 2 },
-
-  themeInfo: {
-    flex: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  themeName: { fontSize: 15, fontWeight: '700' },
-
-  activeChip: {
-    borderRadius: 6,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-  },
-  activeChipText: { fontSize: 11, fontWeight: '700' },
-
-  checkWrap: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 14,
-  },
-  lockWrap: {
-    width: 24,
-    alignItems: 'center',
-    marginRight: 14,
-  },
+  grid: { gap: 10 },
+  pair: { flexDirection: 'row', gap: 10 },
+  album:      { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 18, padding: 14 },
+  albumArt:   { width: 84, height: 84, borderRadius: 10 },
+  albumEmpty: { alignItems: 'center', justifyContent: 'center' },
+  albumTitle: { fontSize: 20, fontWeight: '800', letterSpacing: -0.5 },
+  albumSub:   { fontSize: 14, lineHeight: 19, marginTop: 3, fontWeight: '500' },
+  tile: { flex: 1, minHeight: 96, borderRadius: 18, borderWidth: 3, padding: 12, justifyContent: 'space-between', gap: 14 },
+  top:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  bottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
+  dot:  { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  name: { fontSize: 16, fontWeight: '800', letterSpacing: -0.3, flexShrink: 1 },
 });

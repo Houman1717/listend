@@ -22,7 +22,7 @@ import { reportContent } from '@/lib/reports';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors, { VOLUME_EMPTY_DARK, VOLUME_EMPTY_LIGHT } from '@/constants/Colors';
 import VolumeBars from '@/components/VolumeBars';
-import { accentHero } from '@/lib/coverColor';
+import { textOn } from '@/lib/coverColor';
 import { AlbumReviewModal } from '@/components/AlbumReviewModal';
 import { EditListenDateModal } from '@/components/EditListenDateModal';
 
@@ -411,7 +411,7 @@ export default function SessionsScreen() {
               </View>
               {albums.length > 1 && (
                 <View style={[s.moreTag, { backgroundColor: colors.tint }]}>
-                  <Text style={[s.moreTagText, { color: accentHero(colors).text }]}>{albums.length}</Text>
+                  <Text style={[s.moreTagText, { color: textOn(colors.tint) }]}>{albums.length}</Text>
                 </View>
               )}
             </Pressable>

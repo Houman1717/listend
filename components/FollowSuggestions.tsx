@@ -5,6 +5,7 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { ProBadge } from '@/components/ProBadge';
 import { followUser, type SuggestedUser } from '@/lib/growth';
 import { capture } from '@/lib/analytics';
+import { textOn } from '@/lib/coverColor';
 
 // Follow suggestions, in two shapes: a list row (onboarding "Find people")
 // and a compact card (the Home "People to Follow" strip). Colors are passed
@@ -82,8 +83,8 @@ function FollowButton({
         { opacity: pressed ? 0.75 : 1 },
       ]}>
       {status === 'busy'
-        ? <ActivityIndicator size="small" color={done ? colors.text : '#1A0F0A'} />
-        : <Text style={[s.btnText, { color: done ? colors.text : '#1A0F0A' }]}>{label}</Text>}
+        ? <ActivityIndicator size="small" color={done ? colors.text : textOn(colors.tint)} />
+        : <Text style={[s.btnText, { color: done ? colors.text : textOn(colors.tint) }]}>{label}</Text>}
     </Pressable>
   );
 }

@@ -18,7 +18,7 @@ export type CoverColors = {
   isDark: boolean;
 };
 
-type RGB = [number, number, number];
+export type RGB = [number, number, number];
 const INK: RGB = [26, 15, 10];
 const CREAM: RGB = [251, 243, 228];
 const MIN_CONTRAST = 4.5;
@@ -180,8 +180,8 @@ export function decodePng(png: Uint8Array): RGB[] {
 
 // ─── Colour ───────────────────────────────────────────────────────────────────
 
-const mix = (a: RGB, b: RGB, t: number): RGB => [0, 1, 2].map(i => a[i] + (b[i] - a[i]) * t) as RGB;
-const hex = (c: RGB) => '#' + c.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
+export const mix = (a: RGB, b: RGB, t: number): RGB => [0, 1, 2].map(i => a[i] + (b[i] - a[i]) * t) as RGB;
+export const hex = (c: RGB) => '#' + c.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
 
 function luminance(c: RGB) {
   const [r, g, b] = c.map(v => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; });
@@ -254,14 +254,15 @@ export function pickCoverColors(pixels: RGB[]): CoverColors {
   };
 }
 
-const rgb = (h: string): RGB => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)) as RGB;
+export const rgb = (h: string): RGB => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)) as RGB;
 
 /**
  * The solid accent block at the top of a profile — gold, or the owner's Pro
  * theme colour — with whichever of the theme's own ends reads best on it.
+ * `hero` is for themes whose block isn't the colour of their small icons.
  */
-export function accentHero(colors: { tint: string; background: string; text: string }) {
-  let bg = rgb(colors.tint);
+export function accentHero(colors: { tint: string; background: string; text: string; hero?: string }) {
+  let bg = rgb(colors.hero ?? colors.tint);
   const ends = [rgb(colors.background), rgb(colors.text)];
   const text = contrast(bg, ends[0]) >= contrast(bg, ends[1]) ? ends[0] : ends[1];
   const light = luminance(text) > 0.4;

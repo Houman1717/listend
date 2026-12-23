@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useSongPlaylists } from '@/context/SongPlaylistsContext';
 import { SongPlaylistMosaic } from '@/components/SongPlaylistsTab';
 import type { SongMeta } from '@/lib/songReviews';
+import { textOn } from '@/lib/coverColor';
 
 /**
  * Bottom sheet listing your song playlists; tap one to add (or remove) the
@@ -65,7 +66,7 @@ export function AddToSongPlaylistSheet({ song, visible, onClose, isDark, colors 
           )}
         </ScrollView>
         <Pressable onPress={onClose} style={({ pressed }) => [s.done, { backgroundColor: colors.tint, opacity: pressed ? 0.85 : 1 }]}>
-          <Text style={s.doneText}>Done</Text>
+          <Text style={[s.doneText, { color: textOn(colors.tint) }]}>Done</Text>
         </Pressable>
       </View>
     </Modal>

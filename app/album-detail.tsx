@@ -741,6 +741,8 @@ function AlbumSingleReviewModal({
             <ReviewTrackRatings
               userId={review.userId}
               album={{ id: parseReviewTargetId(review.id)?.spotifyId, title: albumTitle, artist: albumArtist }}
+              card={c}
+              style={{ marginTop: 14 }}
               isDark={isDark}
               colors={colors}
               onUsernamePress={(username) => { onClose(); onUsernamePress?.(username); }}

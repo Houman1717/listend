@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LoggedAlbum, useAlbums } from '@/context/AlbumsContext';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
+import { textOn } from '@/lib/coverColor';
 
 // Which specific listen is being retargeted — null means the original
 // user_albums row, otherwise the exact re_listens.listened_at being moved.
@@ -182,8 +183,8 @@ export function EditListenDateModal({
                   onPress={handleSave}
                   disabled={saving}>
                   {saving
-                    ? <ActivityIndicator color="#1A0F0A" size="small" />
-                    : <Text style={s.saveButtonText}>Save Date</Text>}
+                    ? <ActivityIndicator color={textOn(tint)} size="small" />
+                    : <Text style={[s.saveButtonText, { color: textOn(tint) }]}>Save Date</Text>}
                 </Pressable>
               </View>
             )}

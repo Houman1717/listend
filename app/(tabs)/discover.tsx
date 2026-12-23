@@ -360,18 +360,19 @@ function dailyLabel(topRated: CatalogAlbum[]): string | undefined {
 }
 
 // Gold in both themes. The record hangs off the right edge with a cover for its
-// label; gold label until there is one.
-function FlipEntryCard({ onPress, labelUrl }: { onPress: () => void; labelUrl?: string }) {
+// label; gold label until there is one. Cream vinyl in dark mode, where the
+// black one melted into the page.
+function FlipEntryCard({ isDark, onPress, labelUrl }: { isDark: boolean; onPress: () => void; labelUrl?: string }) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel="Flip a Record"
       style={({ pressed }) => [se.card, { opacity: pressed ? 0.88 : 1 }]}>
-      <View style={se.record}>
-        <View style={[se.groove, { width: 118, height: 118 }]} />
-        <View style={[se.groove, { width: 98, height: 98 }]} />
-        <View style={[se.groove, { width: 78, height: 78 }]} />
+      <View style={[se.record, isDark && se.recordDark]}>
+        <View style={[se.groove, isDark && se.grooveDark, { width: 118, height: 118 }]} />
+        <View style={[se.groove, isDark && se.grooveDark, { width: 98, height: 98 }]} />
+        <View style={[se.groove, isDark && se.grooveDark, { width: 78, height: 78 }]} />
         {labelUrl
           ? <ExpoImage source={{ uri: labelUrl }} style={se.label} contentFit="cover" cachePolicy="disk" transition={200} />
           : <View style={se.label} />}
@@ -399,6 +400,8 @@ const se = StyleSheet.create({
     backgroundColor: '#1A0F0A', alignItems: 'center', justifyContent: 'center',
   },
   groove: { position: 'absolute', borderRadius: 60, borderWidth: 1, borderColor: '#3A2820' },
+  recordDark: { backgroundColor: '#F5ECD8' },
+  grooveDark: { borderColor: '#D9CBB0' },
   label:  { width: 54, height: 54, borderRadius: 27, backgroundColor: '#D4A017' },
   hole:   { position: 'absolute', width: 6, height: 6, borderRadius: 3, backgroundColor: '#1A0F0A' },
 });
@@ -499,7 +502,7 @@ export default function DiscoverScreen() {
 
       {/* ── Flip a Record entry ── */}
       <View style={{ paddingHorizontal: 16 }}>
-        <FlipEntryCard onPress={() => router.push('/flip-a-record' as any)} labelUrl={dailyLabel(topRated)} />
+        <FlipEntryCard isDark={isDark} onPress={() => router.push('/flip-a-record' as any)} labelUrl={dailyLabel(topRated)} />
       </View>
 
       {/* ── New Releases ── */}

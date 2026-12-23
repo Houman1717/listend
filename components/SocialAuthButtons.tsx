@@ -9,6 +9,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { useColorScheme } from './useColorScheme';
 import { signInWithApple } from '../lib/auth/appleAuth';
 import {
   isGoogleSignInCancelledError,
@@ -50,13 +51,18 @@ export function GoogleSignInButton() {
 // ─── Apple ───────────────────────────────────────────────────────────────────
 
 export function AppleAuthButton() {
+  const isDark = useColorScheme() !== 'light';
   if (Platform.OS !== 'ios') return null;
 
   return (
     <AppleAuthentication.AppleAuthenticationButton
       buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
-      buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE_OUTLINE}
-      cornerRadius={10}
+      // The native button doesn't restyle itself when the theme changes.
+      key={isDark ? 'dark' : 'light'}
+      buttonStyle={isDark
+        ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE
+        : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+      cornerRadius={25}
       style={styles.appleBtn}
       onPress={async () => {
         try {
@@ -104,11 +110,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    height: 44,
+    height: 50,
     backgroundColor: '#FFFFFF',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#D1D1D1',
+    borderRadius: 25,
   },
   pressed: {
     opacity: 0.7,
@@ -120,6 +124,6 @@ const styles = StyleSheet.create({
   },
   appleBtn: {
     width: '100%',
-    height: 44,
+    height: 50,
   },
 });
