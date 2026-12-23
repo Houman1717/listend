@@ -133,7 +133,7 @@ export default function ForgotPasswordScreen() {
           </Pressable>
         </View>
 
-        <Pressable onPress={() => router.back()} style={s.switchRow}>
+        <Pressable onPress={() => router.dismissTo('/login')} style={s.switchRow}>
           <Text style={[s.switchText, { color: colors.subtext }]}>Remembered it? </Text>
           <Text style={[s.switchText, { color: ACCENT }]}>Sign In</Text>
         </Pressable>

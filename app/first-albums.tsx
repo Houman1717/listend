@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  StyleSheet, View, Text, TextInput, Pressable, FlatList, ActivityIndicator, useWindowDimensions,
+  StyleSheet, View, Text, TextInput, Pressable, FlatList, ActivityIndicator, Alert, useWindowDimensions,
 } from 'react-native';
 import { Stack, useRouter, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,6 +14,7 @@ import { useAlbums } from '@/context/AlbumsContext';
 import type { CatalogAlbum } from '@/context/CatalogService';
 import { CompactVolumePicker } from '@/components/VolumeRatingPicker';
 import { FIRST_ALBUMS } from '@/constants/FirstAlbums';
+import { effectiveRating } from '@/lib/effectiveRating';
 import { capture } from '@/lib/analytics';
 
 // "Tap the albums you've heard": an onboarding step (after edit-profile,
@@ -29,7 +30,7 @@ const COLS = 3;
 const GAP = 12;
 const SIDE = 16;
 
-type Source = 'onboarding' | 'home_card';
+type Source = 'onboarding' | 'home_card' | 'push';
 
 export default function FirstAlbumsScreen() {
   const router = useRouter();
@@ -42,16 +43,20 @@ export default function FirstAlbumsScreen() {
     ? themeToColors(getProTheme(proTheme))
     : Colors[colorScheme ?? 'dark'];
   const { source: sourceParam } = useLocalSearchParams<{ source?: string }>();
-  const source: Source = sourceParam === 'home_card' ? 'home_card' : 'onboarding';
+  const source: Source = sourceParam === 'home_card' || sourceParam === 'push' ? sourceParam : 'onboarding';
   const onboarding = source === 'onboarding';
 
-  const { loggedAlbums, quickLogAlbum, removeLoggedAlbum, updateReview } = useAlbums();
+  const { loggedAlbums, quickLogAlbum, removeLoggedAlbum, updateReview, updateReListenReview } = useAlbums();
+  const library = useRef(loggedAlbums);
+  library.current = loggedAlbums;
+  // Logged on this visit, so a second tap can undo without asking.
+  const addedHere = useRef(new Set<string>());
 
   // grid id → id the log was saved under (canonical resolution can remap it)
   const [saved, setSaved] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<Set<string>>(new Set());
   const [ratings, setRatings] = useState<Record<string, number>>({});
-  const ratingTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const pendingRatings = useRef<Record<string, { timer: ReturnType<typeof setTimeout>; save: () => void }>>({});
   const ratedCount = useRef(0);
 
   const [query, setQuery] = useState('');
@@ -91,24 +96,41 @@ export default function FirstAlbumsScreen() {
     return () => { cancelled = true; clearTimeout(t); };
   }, [query]);
 
-  useEffect(() => () => { Object.values(ratingTimers.current).forEach(clearTimeout); }, []);
+  function flushRatings() {
+    for (const p of Object.values(pendingRatings.current)) { clearTimeout(p.timer); p.save(); }
+  }
+  useEffect(() => flushRatings, []);
+
+  function remove(album: CatalogAlbum, savedId: string) {
+    cancelRating(album.id);
+    removeLoggedAlbum(savedId);
+    addedHere.current.delete(savedId);
+    setSaved(prev => { const n = { ...prev }; delete n[album.id]; return n; });
+    setRatings(prev => { const n = { ...prev }; delete n[album.id]; return n; });
+  }
 
   async function toggle(album: CatalogAlbum) {
     if (busy.has(album.id)) return;
+    const loggedId = saved[album.id];
+    if (loggedId) {
+      if (addedHere.current.has(loggedId)) { remove(album, loggedId); return; }
+      // Already in their diary before this visit: a stray tap mustn't delete it.
+      Alert.alert(`Remove ${album.title}?`, 'This deletes it from your diary, with its rating and review.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Remove', style: 'destructive', onPress: () => remove(album, loggedId) },
+      ]);
+      return;
+    }
     setBusy(prev => new Set(prev).add(album.id));
     try {
-      const savedId = saved[album.id];
-      if (savedId) {
-        removeLoggedAlbum(savedId);
-        setSaved(prev => { const n = { ...prev }; delete n[album.id]; return n; });
-        setRatings(prev => { const n = { ...prev }; delete n[album.id]; return n; });
-        return;
-      }
+      const before = new Set(library.current.map(a => a.id));
       const id = await quickLogAlbum({
         spotifyId: album.id, title: album.title, artist: album.artist,
         year: album.year, artworkUrl: album.artworkUrl,
       }, 0);
       if (!id) return;
+      // Not if it matched an album they already had under another id.
+      if (!before.has(id)) addedHere.current.add(id);
       setSaved(prev => ({ ...prev, [album.id]: id }));
       capture('first_album_logged', { source, album_id: id, from_search: results !== null });
     } finally {
@@ -116,29 +138,47 @@ export default function FirstAlbumsScreen() {
     }
   }
 
-  // The bar fires on every step of a drag, so save once it settles.
+  // The bar fires on every step of a drag, so save once it settles (or on the
+  // way out: pressing Continue straight after rating mustn't drop it).
   function rate(album: CatalogAlbum, value: number) {
+    const savedId = saved[album.id];
+    if (!savedId) return;
     setRatings(prev => ({ ...prev, [album.id]: value }));
-    clearTimeout(ratingTimers.current[album.id]);
-    ratingTimers.current[album.id] = setTimeout(() => {
-      const savedId = saved[album.id];
-      if (!savedId) return;
-      updateReview(savedId, value, '');
+    cancelRating(album.id);
+    const save = () => {
+      delete pendingRatings.current[album.id];
+      const log = library.current.find(a => a.id === savedId);
+      if (!log) return;
+      // Hand back the review that's already there: both calls overwrite it.
+      if (log.isRelistened) updateReListenReview(savedId, value, log.lastReview ?? '');
+      else updateReview(savedId, value, log.review ?? '');
       if (value > 0) {
         ratedCount.current += 1;
         capture('first_album_rated', { source, album_id: savedId, rating: value });
       }
-    }, 600);
+    };
+    pendingRatings.current[album.id] = { timer: setTimeout(save, 600), save };
+  }
+
+  function cancelRating(gridId: string) {
+    clearTimeout(pendingRatings.current[gridId]?.timer);
+    delete pendingRatings.current[gridId];
   }
 
   const loggedCount = Object.keys(saved).length;
 
   function finish() {
+    flushRatings();
     if (loggedCount > 0) capture('first_albums_done', { source, logged: loggedCount, rated: ratedCount.current });
     else capture('first_albums_skipped', { source });
     if (onboarding) router.replace('/find-people');
     else router.back();
   }
+
+  const ratingOf = (id: string) => {
+    const log = loggedAlbums.find(a => a.id === id);
+    return log ? effectiveRating(log) : 0;
+  };
 
   const cell = Math.floor((width - SIDE * 2 - GAP * (COLS - 1)) / COLS);
   const data = results ?? FIRST_ALBUMS;
@@ -176,7 +216,7 @@ export default function FirstAlbumsScreen() {
     <View style={[s.container, { backgroundColor: colors.background }]}>
       <Stack.Screen options={{
         title: 'Log Albums',
-        // Onboarding: no back; Skip/Continue is the way out. From Home: normal back.
+        // Onboarding: no back; Skip/Continue is the way out. From Home or a notification: normal back.
         ...(onboarding
           ? { headerBackVisible: false, headerLeft: () => null, gestureEnabled: false }
           : { gestureEnabled: true }),
@@ -226,7 +266,7 @@ export default function FirstAlbumsScreen() {
               {isLogged && (
                 <View style={{ marginTop: 6 }}>
                   <CompactVolumePicker
-                    rating={ratings[item.id] ?? loggedAlbums.find(a => a.id === saved[item.id])?.rating ?? 0}
+                    rating={ratings[item.id] ?? ratingOf(saved[item.id])}
                     onChange={v => rate(item, v)}
                     isDark={isDark}
                     width={cell - 40}

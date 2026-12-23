@@ -16,7 +16,7 @@ import { Image as ExpoImage } from 'expo-image';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useSharedValue, useAnimatedStyle, withSpring, runOnJS, SharedValue } from 'react-native-reanimated';
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { useRouter, useNavigation, useFocusEffect } from 'expo-router';
+import { useRouter, useNavigation, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -439,26 +439,29 @@ function FavSlot({
   onPress,
   onRemove,
   circular = false,
+  colors,
 }: {
   item?: { artworkUrl?: string; title: string } | null;
   editMode?: boolean;
   onPress?: () => void;
   onRemove?: () => void;
   circular?: boolean;
+  colors: ColorsShape;
 }) {
   const radius = circular ? FAV_SLOT_SIZE / 2 : 3;
+  const slotColors = { backgroundColor: colors.card, borderColor: colors.border };
 
   if (!item) {
     if (editMode) {
       return (
         <Pressable
           onPress={onPress}
-          style={({ pressed }) => [s.favSlot, s.favEmptyEdit, { borderRadius: radius, opacity: pressed ? 0.7 : 1 }]}>
-          <FontAwesome name="plus" size={16} color={ACCENT} />
+          style={({ pressed }) => [s.favSlot, s.favEmptyEdit, slotColors, { borderRadius: radius, opacity: pressed ? 0.7 : 1 }]}>
+          <FontAwesome name="plus" size={16} color={colors.tint} />
         </Pressable>
       );
     }
-    return <View style={[s.favSlot, s.favEmpty, { borderRadius: radius }]} />;
+    return <View style={[s.favSlot, s.favEmpty, slotColors, { borderRadius: radius }]} />;
   }
 
   // The × sits on the slot's top-right. A fixed 3px corner inset only works
@@ -474,7 +477,7 @@ function FavSlot({
   return (
     // overflow is visible so the badge isn't cut off by the circle — the
     // artwork Pressable below does its own rounding/clipping.
-    <View style={[s.favSlot, { borderRadius: radius, overflow: 'visible' }]}>
+    <View style={[s.favSlot, { backgroundColor: colors.card, borderRadius: radius, overflow: 'visible' }]}>
       <Pressable
         onPress={editMode ? undefined : onPress}
         disabled={editMode}
@@ -487,7 +490,7 @@ function FavSlot({
             cachePolicy="disk"
           />
         ) : (
-          <View style={[s.favInitialBg, { width: FAV_SLOT_SIZE, height: FAV_SLOT_SIZE, borderRadius: radius }]}>
+          <View style={[s.favInitialBg, { backgroundColor: colors.card, width: FAV_SLOT_SIZE, height: FAV_SLOT_SIZE, borderRadius: radius }]}>
             <Text style={s.favInitial}>{item.title.charAt(0)}</Text>
           </View>
         )}
@@ -523,6 +526,7 @@ function DraggableSlot({
   onDragEnd,
   onSlotPress,
   onRemove,
+  colors,
 }: {
   index: number;
   item: FavItem;
@@ -537,6 +541,7 @@ function DraggableSlot({
   onDragEnd:   (x: number)   => void;
   onSlotPress: () => void;
   onRemove:    () => void;
+  colors: ColorsShape;
 }) {
   const isDragging = draggingIdx === index;
   const isHover    = hoverIdx === index && draggingIdx !== -1 && !isDragging;
@@ -589,6 +594,7 @@ function DraggableSlot({
       onPress={onSlotPress}
       onRemove={onRemove}
       circular={circular}
+      colors={colors}
     />
   );
 
@@ -608,6 +614,7 @@ function DraggableFavRow({
   onReorder,
   onRemove,
   onSlotPress,
+  colors,
 }: {
   items: FavItem[];
   editMode: boolean;
@@ -615,6 +622,7 @@ function DraggableFavRow({
   onReorder: (from: number, to: number) => void;
   onRemove:    (index: number) => void;
   onSlotPress: (index: number) => void;
+  colors: ColorsShape;
 }) {
   const [order, setOrder]             = useState<FavItem[]>(items);
   const [draggingIdx, setDraggingIdx] = useState(-1);
@@ -675,6 +683,7 @@ function DraggableFavRow({
           onDragEnd={handleDragEnd}
           onSlotPress={() => onSlotPress(i)}
           onRemove={() => onRemove(i)}
+          colors={colors}
         />
       ))}
     </View>
@@ -1116,6 +1125,23 @@ export default function ListendScreen() {
   const [ratingModalVisible, setRatingModalVisible] = useState(false);
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [top5EditMode, setTop5EditMode] = useState(false);
+  // Home's "Start your Top 5" card lands here with a fresh editTop5 value: open
+  // the editor and bring it to the top of the screen.
+  const { editTop5 } = useLocalSearchParams<{ editTop5?: string }>();
+  const scrollRef     = useRef<ScrollView>(null);
+  const top5Y         = useRef<number | null>(null);
+  const scrollToTop5  = useRef(false);
+  const revealTop5 = useCallback(() => {
+    if (!scrollToTop5.current || top5Y.current === null) return;
+    scrollToTop5.current = false;
+    scrollRef.current?.scrollTo({ y: Math.max(0, top5Y.current - 12), animated: true });
+  }, []);
+  useEffect(() => {
+    if (!editTop5) return;
+    setTop5EditMode(true);
+    scrollToTop5.current = true;
+    revealTop5();   // first visit: the section isn't laid out yet, its onLayout does it
+  }, [editTop5, revealTop5]);
   const [top5ShareOpen, setTop5ShareOpen] = useState(false);
   const [top5ShareMode, setTop5ShareMode] = useState<Top5Mode>('albums');
   const top5CardColors = useOwnCardColors();
@@ -1292,6 +1318,7 @@ export default function ListendScreen() {
   return (
     <>
     <ScrollView
+      ref={scrollRef}
       style={[s.container, { backgroundColor: colors.background }]}
       contentContainerStyle={s.content}
       showsVerticalScrollIndicator={false}
@@ -1342,7 +1369,9 @@ export default function ListendScreen() {
       />
 
       {/* Top 5 Albums */}
-      <View style={s.section}>
+      <View
+        style={s.section}
+        onLayout={e => { top5Y.current = e.nativeEvent.layout.y; revealTop5(); }}>
         <View style={s.sectionHeader}>
           <Text style={[s.sectionTitle, { color: colors.textMuted }]}>MY TOP 5 ALBUMS</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
@@ -1378,6 +1407,7 @@ export default function ListendScreen() {
           )}
         />
         <DraggableFavRow
+          colors={colors}
           items={topAlbums.map(a => a ? { artworkUrl: a.artworkUrl, title: a.title } : null)}
           editMode={top5EditMode}
           onReorder={(from, to) => {
@@ -1413,6 +1443,7 @@ export default function ListendScreen() {
           <Text style={[s.sectionTitle, { color: colors.textMuted }]}>MY TOP 5 ARTISTS</Text>
         </View>
         <DraggableFavRow
+          colors={colors}
           circular
           items={topArtists.map(a => a ? { artworkUrl: a.artworkUrl, title: a.name } : null)}
           editMode={top5EditMode}
@@ -1458,6 +1489,7 @@ export default function ListendScreen() {
           />
         ) : (
           <DraggableFavRow
+            colors={colors}
             items={topSongs.map(s => s ? { artworkUrl: s.artworkUrl, title: s.title } : null)}
             editMode={top5EditMode}
             onReorder={(from, to) => {
@@ -1568,25 +1600,21 @@ const s = StyleSheet.create({
     height: FAV_SLOT_SIZE,
     borderRadius: 3,
     overflow: 'hidden',
-    backgroundColor: CARD_BG,
   },
   favEmpty: {
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#2a1e14',
   },
   favInitialBg: {
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: CARD_BG,
   },
   favInitial: { color: '#6B4C35', fontSize: 16, fontWeight: '700' },
   favEmptyEdit: {
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1.5,
-    borderColor: '#3a2818',
     borderStyle: 'dashed',
   },
   favRemoveBtn: {

@@ -172,6 +172,8 @@ type AlbumsContextType = {
   reorderPlaylistAlbums: (playlistId: string, albumIds: string[]) => void;
   isLoaded: boolean;
   isRemoteLoaded: boolean;
+  /** The Top 5 lists were really read from the server, so empty means empty (isRemoteLoaded is also true after a failed read). */
+  topFavouritesLoaded: boolean;
 };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -227,6 +229,7 @@ export function AlbumsProvider({ children }: { children: ReactNode }) {
   const [pendingAlbum,  setPendingAlbum]  = useState<PendingAlbum | null>(null);
   const [isLoaded,        setIsLoaded]        = useState(false);
   const [isRemoteLoaded,  setIsRemoteLoaded]  = useState(false);
+  const [topFavouritesLoaded, setTopFavouritesLoaded] = useState(false);
   const [reListenMode,    setReListenMode]    = useState(false);
 
   // ── Load + sync whenever the signed-in user changes ───────────────────────
@@ -244,6 +247,7 @@ export function AlbumsProvider({ children }: { children: ReactNode }) {
     setPlaylists([]);
     setIsLoaded(false);
     setIsRemoteLoaded(false);
+    setTopFavouritesLoaded(false);
 
     if (!user) {
       console.log('[AlbumsContext] no user — state cleared');
@@ -610,6 +614,7 @@ export function AlbumsProvider({ children }: { children: ReactNode }) {
           syncTop(profData.top_albums,  setTopAlbums,  cached.topAlbums,  KEY.TOP_ALBUMS);
           syncTop(profData.top_songs,   setTopSongs,   cached.topSongs,   KEY.TOP_SONGS);
           syncTop(profData.top_artists, setTopArtists, cached.topArtists, KEY.TOP_ARTISTS);
+          setTopFavouritesLoaded(true);
         }
         setIsRemoteLoaded(true);
       }
@@ -761,6 +766,9 @@ export function AlbumsProvider({ children }: { children: ReactNode }) {
       year:       album.year,
       artworkUrl: album.artworkUrl,
     });
+    // The id can resolve to an album they've already logged: a blank new log
+    // would replace its rating and review.
+    if (loggedAlbums.some(a => a.id === resolved.id)) return resolved.id;
     return saveNewLog(resolved, rating, '');
   }
 
@@ -1478,7 +1486,7 @@ export function AlbumsProvider({ children }: { children: ReactNode }) {
       addTopArtist, addTopArtistAtSlot, removeTopArtist, reorderTopArtists,
       wantToListen, addToWantToListen, removeFromWantToListen,
       playlists, createPlaylist, updatePlaylist, deletePlaylist, addAlbumToPlaylist, addAlbumsToPlaylist, removeAlbumFromPlaylist, reorderPlaylistAlbums,
-      isLoaded, isRemoteLoaded,
+      isLoaded, isRemoteLoaded, topFavouritesLoaded,
     }}>
       {children}
     </AlbumsContext.Provider>

@@ -57,11 +57,12 @@ export default function FindPeopleScreen() {
   useEffect(() => {
     if (!user?.id) return;
     let cancelled = false;
-    fetchSuggestedFollows(user.id, 25)
+    // Onboarding: match on the albums they logged a moment ago.
+    fetchSuggestedFollows(user.id, 25, !browsing)
       .then(rows => { if (!cancelled) setSuggestions(rows); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [user?.id]);
+  }, [user?.id, browsing]);
 
   async function submitInvite() {
     const name = inviteName.trim().replace(/^@/, '');

@@ -11,11 +11,15 @@ import {
   ScrollView,
   Animated,
   Dimensions,
+  BackHandler,
+  Keyboard,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { useRouter, useNavigation, useLocalSearchParams } from 'expo-router';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import * as ImagePicker from 'expo-image-picker';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAndroidKeyboardHeight } from '@/hooks/useAndroidKeyboardHeight';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
@@ -23,9 +27,13 @@ import {
   normalizeUsername,
   validateUsername,
   checkUsernameAvailable,
+  isAutoUsername,
+  suggestUsername,
+  USERNAME_MIN,
   USERNAME_MAX,
 } from '@/lib/userHandle';
 import { useColorScheme } from '@/context/ThemeContext';
+import Colors from '@/constants/Colors';
 import { usePro } from '@/context/ProContext';
 import { getProTheme, themeToColors } from '@/lib/proThemes';
 
@@ -131,13 +139,21 @@ async function uploadViaBackend(
 export default function EditProfileScreen() {
   const router     = useRouter();
   const navigation = useNavigation();
+  const insets     = useSafeAreaInsets();
+  const keyboardHeight = useAndroidKeyboardHeight();
+  // onboarding=1: the first sign-up step (then first-albums, then Find People).
+  // No way back out of it, or people land on Home without logging anything.
   const { onboarding } = useLocalSearchParams<{ onboarding?: string }>();
   const isOnboarding = onboarding === '1';
+  // The onboarding footer already includes insets.bottom.
+  const keyboardPad = keyboardHeight > 0 ? keyboardHeight + (isOnboarding ? 0 : insets.bottom) : 0;
   const { user }   = useAuth();
   const colorScheme = useColorScheme();
   const isDark = colorScheme === 'dark';
   const { isPro, proTheme } = usePro();
-  const proColors = (isPro && proTheme !== 'default') ? themeToColors(getProTheme(proTheme)) : null;
+  const proColors = (isPro && proTheme !== 'default') ? themeToColors(getProTheme(proTheme))
+    // Same palette as the onboarding steps that follow.
+    : isOnboarding ? Colors[isDark ? 'dark' : 'light'] : null;
 
   // Dynamic colors — pro theme overrides dark/light defaults
   const bg      = proColors ? proColors.background : isDark ? DARK_BG  : '#FAF7F4';
@@ -187,16 +203,28 @@ export default function EditProfileScreen() {
           setLoading(false);
           return;
         }
-        setDisplayName(data.display_name ?? '');
-        setUsername(   data.username     ?? '');
+        // Apple/Google never ask for a username, so those accounts arrive with a
+        // random placeholder (sometimes in the name too). Offer something usable
+        // instead; it differs from loadedUsername, so saving validates it.
+        const unnamed = isOnboarding && isAutoUsername(data.username, user.id);
+        const name    = unnamed && data.display_name === data.username ? '' : data.display_name ?? '';
+        setDisplayName(name);
+        setUsername(unnamed ? suggestUsername(name) : data.username ?? '');
         setLoadedUsername(data.username  ?? '');
         setBio(        data.bio          ?? '');
         setAvatarUri(  data.avatar_url   ?? null);
         setLoading(false);
       });
-  }, [user]);
+  }, [user, isOnboarding]);
 
   useEffect(() => { loadProfile(); }, [loadProfile]);
+
+  // Android's back button would skip the rest of onboarding too.
+  useEffect(() => {
+    if (!isOnboarding) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
+    return () => sub.remove();
+  }, [isOnboarding]);
 
   // ── Save ──────────────────────────────────────────────────────────────────
   const handleSave = useCallback(async () => {
@@ -204,6 +232,8 @@ export default function EditProfileScreen() {
     // failure — the form state would be blank and the upsert would wipe the
     // real profile (name + avatar).
     if (!user || loading || loadError) return;
+    // The keyboard would cover the username error under the Continue button.
+    if (isOnboarding) Keyboard.dismiss();
 
     const trimmedUsername = username.trim();
     if (trimmedUsername !== loadedUsername) {
@@ -213,7 +243,7 @@ export default function EditProfileScreen() {
         ?? await checkUsernameAvailable(trimmedUsername, user.id);
       if (problem) {
         setUsernameError(problem);
-        Alert.alert('Username', problem);
+        if (!isOnboarding) Alert.alert('Username', problem);
         return;
       }
     }
@@ -259,14 +289,22 @@ export default function EditProfileScreen() {
       if (finalAvatarUrl) setAvatarUri(finalAvatarUrl);
       setAvatarBase64(null);
 
+      if (isOnboarding) {
+        router.replace('/first-albums?source=onboarding');
+        return;
+      }
+
       setToast(true);
       setTimeout(() => {
         setToast(false);
-        // During sign-up the next step is Find People; from Settings, go back.
-        if (isOnboarding) router.replace('/first-albums?source=onboarding');
-        else router.back();
+        router.back();
       }, 2400);
     } catch (err: any) {
+      // Claimed by someone else between the check and the write.
+      if (err?.code === '23505') {
+        setUsernameError('That username was just taken. Try another.');
+        return;
+      }
       Alert.alert('Error saving profile', err?.message ?? 'Something went wrong.');
     } finally {
       setSaving(false);
@@ -279,7 +317,10 @@ export default function EditProfileScreen() {
       headerStyle: { backgroundColor: bg },
       headerTintColor: text,
       headerShadowVisible: false,
-      headerRight: () =>
+      ...(isOnboarding ? {
+        title: 'Your Profile', headerBackVisible: false, headerLeft: () => null, gestureEnabled: false,
+      } : null),
+      headerRight: isOnboarding ? undefined : () =>
         saving ? (
           <ActivityIndicator color={accent} style={{ marginRight: 16 }} />
         ) : (loading || loadError) ? null : (
@@ -292,7 +333,7 @@ export default function EditProfileScreen() {
           </Pressable>
         ),
     });
-  }, [navigation, handleSave, saving, loading, loadError, bg, text, accent]);
+  }, [navigation, handleSave, saving, loading, loadError, bg, text, accent, isOnboarding]);
 
   // ── Image pickers ─────────────────────────────────────────────────────────
   async function onPickAvatar() {
@@ -326,6 +367,14 @@ export default function EditProfileScreen() {
         >
           <Text style={{ color: '#fff', fontWeight: '700' }}>Retry</Text>
         </Pressable>
+        {isOnboarding && (
+          <Pressable
+            onPress={() => router.replace('/first-albums?source=onboarding')}
+            hitSlop={10}
+            style={{ marginTop: 18 }}>
+            <Text style={{ color: subtext, fontWeight: '600' }}>Skip for now</Text>
+          </Pressable>
+        )}
       </View>
     );
   }
@@ -334,16 +383,25 @@ export default function EditProfileScreen() {
     .charAt(0).toUpperCase();
 
   return (
-    <View style={[s.root, { backgroundColor: bg }]}>
+    <View style={[s.root, { backgroundColor: bg, paddingBottom: keyboardPad }]}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={88}>
 
         <ScrollView
           contentContainerStyle={s.scroll}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}>
+
+          {isOnboarding && (
+            <View style={s.intro}>
+              <Text style={[s.introTitle, { color: text }]}>Set up your profile</Text>
+              <Text style={[s.introLead, { color: subtext }]}>
+                This is how people will see and find you on Listend. You can change it any time.
+              </Text>
+            </View>
+          )}
 
           {/* ── Avatar ─────────────────────────────────────────────────── */}
           <View style={s.photoBlock}>
@@ -358,7 +416,7 @@ export default function EditProfileScreen() {
                   <Text style={[s.avatarInitial, { color: accent }]}>{avatarInitial}</Text>
                 </View>
               )}
-              <View style={[s.avatarEditBadge, { backgroundColor: accent }]}>
+              <View style={[s.avatarEditBadge, { backgroundColor: accent, borderColor: bg }]}>
                 <FontAwesome name="camera" size={10} color="#fff" />
               </View>
             </Pressable>
@@ -395,6 +453,10 @@ export default function EditProfileScreen() {
               />
               {usernameError ? (
                 <Text style={[s.charCount, { color: '#c0392b', marginTop: 6 }]}>{usernameError}</Text>
+              ) : isOnboarding ? (
+                <Text style={[s.charCount, { color: subtext }]}>
+                  {USERNAME_MIN}–{USERNAME_MAX} characters: letters, numbers and underscores.
+                </Text>
               ) : null}
             </View>
 
@@ -423,6 +485,19 @@ export default function EditProfileScreen() {
 
           <View style={{ height: 48 }} />
         </ScrollView>
+
+        {isOnboarding && (
+          <View style={[s.footer, { paddingBottom: Math.max(insets.bottom, 16), borderTopColor: border, backgroundColor: bg }]}>
+            <Pressable
+              onPress={handleSave}
+              disabled={saving}
+              style={({ pressed }) => [s.continueBtn, { backgroundColor: accent, opacity: pressed || saving ? 0.8 : 1 }]}>
+              {saving
+                ? <ActivityIndicator color="#fff" />
+                : <Text style={s.continueText}>Continue</Text>}
+            </Pressable>
+          </View>
+        )}
       </KeyboardAvoidingView>
 
       <Toast message="Profile saved!" visible={toast} />
@@ -440,6 +515,14 @@ const s = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   scroll: { paddingBottom: 16 },
 
+  // ── Onboarding (matches first-albums / Find People) ──────────────────────
+  intro:        { paddingHorizontal: 20, paddingTop: 8, gap: 6 },
+  introTitle:   { fontSize: 24, fontWeight: '800', letterSpacing: -0.5 },
+  introLead:    { fontSize: 14, lineHeight: 20 },
+  footer:       { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
+  continueBtn:  { height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  continueText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+
   // ── Photo block ──────────────────────────────────────────────────────────
   photoBlock: {
     position: 'relative',
@@ -453,22 +536,24 @@ const s = StyleSheet.create({
     height: AVATAR_SIZE,
     borderRadius: AVATAR_SIZE / 2,
     borderWidth: 3,
-    overflow: 'hidden',
   },
-  avatarImg: { width: '100%', height: '100%' },
+  // The photo rounds itself: clipping the wrap would cut the camera badge off.
+  avatarImg: { width: '100%', height: '100%', borderRadius: AVATAR_SIZE / 2 },
   avatarPlaceholder: {
     flex: 1,
+    borderRadius: AVATAR_SIZE / 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarInitial: { color: ACCENT, fontSize: 28, fontWeight: '700' },
   avatarEditBadge: {
     position: 'absolute',
-    bottom: 4,
-    right: 4,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
+    bottom: -3,
+    right: -3,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 2,
     backgroundColor: ACCENT,
     alignItems: 'center',
     justifyContent: 'center',

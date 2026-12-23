@@ -9,10 +9,14 @@ import {
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useMemo } from 'react';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useAlbums, TopAlbum, TopSong, TopArtist } from '@/context/AlbumsContext';
+import { useSongReviews } from '@/context/SongReviewsContext';
+import { useLikedArtists } from '@/context/LikedArtistsContext';
+import { effectiveRating } from '@/lib/effectiveRating';
+import { songKey } from '@/lib/songReviews';
 import { CatalogAlbum, CatalogTrack, CatalogArtist } from '@/context/CatalogService';
 
 // ─── Backend URL ──────────────────────────────────────────────────────────────
@@ -21,13 +25,15 @@ const API_URL = process.env.EXPO_PUBLIC_API_URL ?? '';
 
 type ResultItem = CatalogAlbum | CatalogTrack | CatalogArtist;
 
+const MAX_SUGGESTIONS = 50;
+
 export default function PickItemScreen() {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? 'light'];
   const isDark = colorScheme === 'dark';
   const router = useRouter();
   const { type, replaceId, slotIndex } = useLocalSearchParams<{ type: 'album' | 'song' | 'artist'; replaceId?: string; slotIndex?: string }>();
-  const { addTopAlbum, addTopAlbumAtSlot, addTopSong, addTopSongAtSlot, addTopArtist, addTopArtistAtSlot, removeTopAlbum, removeTopSong, removeTopArtist } = useAlbums();
+  const { loggedAlbums, topAlbums, topSongs, topArtists, addTopAlbum, addTopAlbumAtSlot, addTopSong, addTopSongAtSlot, addTopArtist, addTopArtistAtSlot, removeTopAlbum, removeTopSong, removeTopArtist } = useAlbums();
 
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<ResultItem[]>([]);
@@ -37,6 +43,35 @@ export default function PickItemScreen() {
 
   const isAlbum = type === 'album';
   const isArtist = type === 'artist';
+
+  // Before anything is typed: the user's own albums and songs (best rated first)
+  // or liked artists, minus whatever is already in their Top 5.
+  const { songReviews } = useSongReviews();
+  const { likedArtists } = useLikedArtists();
+  const suggestions = useMemo<ResultItem[]>(() => {
+    if (isAlbum) {
+      const taken = new Set(topAlbums.map(a => a?.id));
+      return loggedAlbums
+        .filter(a => !taken.has(a.id))
+        .sort((a, b) => effectiveRating(b) - effectiveRating(a))
+        .slice(0, MAX_SUGGESTIONS)
+        .map(a => ({ id: a.id, title: a.title, artist: a.artist, year: a.year, artworkUrl: a.artworkUrl ?? '' }));
+    }
+    if (isArtist) {
+      const taken = new Set(topArtists.map(a => a?.id));
+      return likedArtists
+        .filter(a => !taken.has(a.id))
+        .slice(0, MAX_SUGGESTIONS)
+        .map(a => ({ id: a.id, name: a.name, genre: '', artworkUrl: a.artworkUrl ?? '' }));
+    }
+    // By title + artist: the single and the album track have different ids.
+    const taken = new Set(topSongs.map(t => t && songKey(t.title, t.artist)));
+    return songReviews
+      .filter(t => !taken.has(songKey(t.title, t.artist)))
+      .sort((a, b) => b.rating - a.rating || Number(b.isFavorite) - Number(a.isFavorite))
+      .slice(0, MAX_SUGGESTIONS)
+      .map(t => ({ id: t.songId, title: t.title, artist: t.artist, artworkUrl: t.artworkUrl ?? '' }));
+  }, [isAlbum, isArtist, loggedAlbums, topAlbums, songReviews, topSongs, likedArtists, topArtists]);
 
   const search = useCallback(async (text: string) => {
     if (!text.trim()) { setResults([]); setSearched(false); return; }
@@ -85,6 +120,9 @@ export default function PickItemScreen() {
   const placeholder = isAlbum ? 'Search albums…' : isArtist ? 'Search artists…' : 'Search songs…';
   const emptyPrompt = isAlbum ? 'Search for an album to add.' : isArtist ? 'Search for an artist to add.' : 'Search for a song to add.';
 
+  const suggestionsTitle = isAlbum ? "ALBUMS YOU'VE LOGGED" : isArtist ? 'ARTISTS YOU LIKE' : "SONGS YOU'VE LOGGED";
+  const showSuggestions = !loading && !searched && suggestions.length > 0;
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={[styles.searchBar, { backgroundColor: isDark ? '#2e2018' : '#efefef' }]}>
@@ -97,7 +135,8 @@ export default function PickItemScreen() {
           onChangeText={handleChangeText}
           returnKeyType="search"
           onSubmitEditing={() => { if (debounceTimer.current) clearTimeout(debounceTimer.current); search(query); }}
-          autoFocus
+          // With suggestions on screen the keyboard would only cover them.
+          autoFocus={suggestions.length === 0}
           autoCorrect={false}
           autoCapitalize="none"
         />
@@ -116,14 +155,18 @@ export default function PickItemScreen() {
         </View>
       )}
 
-      {!loading && !searched && (
+      {!loading && !searched && !showSuggestions && (
         <View style={styles.empty}>
           <Text style={[styles.emptyText, { color: colors.subtext }]}>{emptyPrompt}</Text>
         </View>
       )}
 
       <FlatList
-        data={results}
+        data={showSuggestions ? suggestions : results}
+        keyboardDismissMode="on-drag"
+        ListHeaderComponent={showSuggestions ? (
+          <Text style={[styles.listTitle, { color: colors.subtext }]}>{suggestionsTitle}</Text>
+        ) : null}
         keyExtractor={(item) => item.id}
         keyboardShouldPersistTaps="handled"
         renderItem={({ item }) => {
@@ -185,6 +228,7 @@ const styles = StyleSheet.create({
   spinner: { marginTop: 40 },
   empty: { alignItems: 'center', marginTop: 60 },
   emptyText: { fontSize: 15 },
+  listTitle: { fontSize: 11, fontWeight: '700', letterSpacing: 1.4, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 6 },
   resultRow: {
     flexDirection: 'row',
     alignItems: 'center',

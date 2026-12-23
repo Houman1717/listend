@@ -78,6 +78,12 @@ export function normalizeUsername(input: string): string {
   return input.replace(/\s/g, '').toLowerCase();
 }
 
+/** Turn "Jaden(JJ)" into a plausible starting point like "jadenjj". "" if nothing usable is left. */
+export function suggestUsername(displayName: string): string {
+  const base = displayName.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, USERNAME_MAX);
+  return base.length >= USERNAME_MIN ? base : '';
+}
+
 /** The message to show, or null when the name is well-formed. */
 export function validateUsername(name: string): string | null {
   if (name.length < USERNAME_MIN || name.length > USERNAME_MAX) {

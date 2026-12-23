@@ -1,17 +1,10 @@
-// Mandatory username step for accounts that never picked one.
+// Username picker for existing accounts that never chose one. Apple/Google
+// sign-in doesn't ask, so ensureProfile (context/AuthContext.tsx) invents a
+// placeholder from the email prefix ("@s6hpjrhf7r_eb990498399b").
 //
-// Email/password sign-up asks for a username up front, but Apple/Google
-// sign-in doesn't — ensureProfile (context/AuthContext.tsx) invents one from
-// the email prefix, and with Apple's private relay that prefix is itself
-// random ("@s6hpjrhf7r_eb990498399b"). This screen catches those accounts on
-// their first launch and asks for a real handle before they go anywhere else.
-//
-// Accounts that already have a genuine username skip straight through to
-// edit-profile, so the sign-up flow is unchanged for them.
-//
-// The same screen serves the nudge on an existing account's own profile
-// (mode="settings"): there it is dismissible and returns where it came from,
-// rather than continuing into the rest of onboarding.
+// New accounts pick theirs on the profile step of onboarding (edit-profile).
+// This screen is the nudge on an account's own profile and Share Profile, so
+// it is dismissible and returns where it came from.
 import {
   StyleSheet,
   View,
@@ -21,9 +14,8 @@ import {
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
-  BackHandler,
 } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
@@ -31,6 +23,7 @@ import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import {
   isAutoUsername,
+  suggestUsername,
   normalizeUsername,
   validateUsername,
   checkUsernameAvailable,
@@ -40,43 +33,19 @@ import {
 
 const ACCENT = '#D4A017';
 
-/** Turn "Jaden(JJ)" into a plausible starting point like "jadenjj". */
-function suggestFrom(displayName: string): string {
-  const base = displayName.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, USERNAME_MAX);
-  return base.length >= USERNAME_MIN ? base : '';
-}
-
 export default function ChooseUsernameScreen() {
   const colorScheme = useColorScheme();
   const colors      = Colors[colorScheme ?? 'dark'];
   const router      = useRouter();
   const { user }    = useAuth();
-  const { mode }    = useLocalSearchParams<{ mode?: string }>();
-  // Onboarding must not be escapable; the profile nudge must be.
-  const isOnboarding = mode !== 'settings';
-
-  /** Where to go once there's nothing left to do here. */
-  function leave() {
-    // onboarding=1 tells edit-profile to carry on to Find People after saving.
-    if (isOnboarding) router.replace('/edit-profile?onboarding=1');
-    else router.back();
-  }
 
   const [username, setUsername] = useState('');
   const [checking, setChecking] = useState(true);
   const [saving,   setSaving]   = useState(false);
   const [error,    setError]    = useState<string | null>(null);
 
-  // This screen must not be dismissible — there is no back button, and on
-  // Android the hardware back button is a no-op until a username is saved.
-  useEffect(() => {
-    if (!isOnboarding) return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
-    return () => sub.remove();
-  }, [isOnboarding]);
-
   // Load the current profile. An account that already picked a real username
-  // has nothing to do here, so send it on to the rest of onboarding.
+  // has nothing to do here.
   useEffect(() => {
     if (!user?.id) return;
     let cancelled = false;
@@ -90,10 +59,10 @@ export default function ChooseUsernameScreen() {
         // A failed read is not proof the username is missing — don't trap
         // someone on this screen because the network blipped.
         if (err || !data || !isAutoUsername(data.username, user.id)) {
-          leave();
+          router.back();
           return;
         }
-        setUsername(suggestFrom(data.display_name ?? ''));
+        setUsername(suggestUsername(data.display_name ?? ''));
         setChecking(false);
       });
     return () => { cancelled = true; };
@@ -128,7 +97,7 @@ export default function ChooseUsernameScreen() {
         : "Couldn't save that username. Try again.");
       return;
     }
-    leave();
+    router.back();
   }
 
   if (checking) {
@@ -178,14 +147,12 @@ export default function ChooseUsernameScreen() {
           disabled={saving}>
           {saving
             ? <ActivityIndicator color="#fff" />
-            : <Text style={s.btnText}>{isOnboarding ? 'Continue' : 'Save'}</Text>}
+            : <Text style={s.btnText}>Save</Text>}
         </Pressable>
 
-        {!isOnboarding && (
-          <Pressable onPress={() => router.back()} hitSlop={8} style={s.cancelBtn}>
-            <Text style={[s.cancelText, { color: colors.subtext }]}>Not now</Text>
-          </Pressable>
-        )}
+        <Pressable onPress={() => router.back()} hitSlop={8} style={s.cancelBtn}>
+          <Text style={[s.cancelText, { color: colors.subtext }]}>Not now</Text>
+        </Pressable>
       </View>
     </KeyboardAvoidingView>
   );

@@ -27,6 +27,8 @@ import { useAndroidKeyboardHeight } from '@/hooks/useAndroidKeyboardHeight';
 import { openSongPage } from '@/lib/openSong';
 import { useAlbums } from '@/context/AlbumsContext';
 import { YearInReviewHomeCard } from '@/components/YearInReviewHomeCard';
+import { Top5HomeCard } from '@/components/Top5HomeCard';
+import { ReviewHomeCard } from '@/components/ReviewHomeCard';
 import { YearStorySheet } from '@/components/share/YearStorySheet';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
@@ -1190,6 +1192,8 @@ export default function HomeScreen() {
   const { showPaywall } = usePro();
   const [updateCardShown, setUpdateCardShown] = useState(false);
   const [yearCardShown, setYearCardShown] = useState(false);
+  const [reviewCardShown, setReviewCardShown] = useState(false);
+  const [top5CardShown, setTop5CardShown] = useState(false);
   const [proCardShown, setProCardShown] = useState(false);
   const [storyYear, setStoryYear] = useState<number | null>(null);
   const { loggedAlbums, isRemoteLoaded } = useAlbums();
@@ -1497,11 +1501,12 @@ export default function HomeScreen() {
       {/* Top cards share one slot of the content's 32pt gap: stacked straight
           in the ScrollView, two cards in a row sat ~80pt apart. The -32 cancels
           that slot when no card is showing, so Home starts exactly as before. */}
-      <View style={{ marginBottom: (updateCardShown || showFirstAlbums || yearCardShown || proCardShown) ? -14 : -32 }}>
+      <View style={{ marginBottom: (updateCardShown || showFirstAlbums || yearCardShown || reviewCardShown || top5CardShown || proCardShown) ? -14 : -32 }}>
       {/* App-store update prompt — only when this binary is older than the latest release */}
       <UpdateHomeCard colors={colors} onVisibleChange={setUpdateCardShown} />
 
-      {/* Year in Review (15 Dec – 15 Jan), then the Pro promo, which hides itself for
+      {/* Year in Review (15 Dec – 15 Jan), then the first-review nudge, then the Top 5
+          starter for people without one, then the Pro promo, which hides itself for
           Pro users and for 14 days after dismissal. One card at a time, so Home
           never opens on two promos. */}
       {showFirstAlbums && <FirstAlbumsHomeCard colors={colors} />}
@@ -1520,7 +1525,9 @@ export default function HomeScreen() {
         onSeePro={() => showPaywall('home_year_story')}
         onOpenFull={year => router.push({ pathname: '/year-in-review', params: { year: String(year) } } as any)}
       />
-      {!updateCardShown && !yearCardShown && !showFirstAlbums && <ProHomeCard colors={colors} onPress={() => showPaywall('home_card')} onVisibleChange={setProCardShown} />}
+      {!updateCardShown && !yearCardShown && !showFirstAlbums && <ReviewHomeCard colors={colors} onVisibleChange={setReviewCardShown} />}
+      {!updateCardShown && !yearCardShown && !reviewCardShown && !showFirstAlbums && <Top5HomeCard colors={colors} onVisibleChange={setTop5CardShown} />}
+      {!updateCardShown && !yearCardShown && !reviewCardShown && !top5CardShown && !showFirstAlbums && <ProHomeCard colors={colors} onPress={() => showPaywall('home_card')} onVisibleChange={setProCardShown} />}
       </View>
 
       {/* 1 — Most Listend Albums This Week */}

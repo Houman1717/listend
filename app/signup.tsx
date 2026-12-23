@@ -109,7 +109,7 @@ export default function SignUpScreen() {
         `${email.trim()} is already registered, so no new email was sent. Sign in with your password — or reset it if you've forgotten it.`,
         [
           { text: 'Reset password', onPress: () => router.replace('/forgot-password') },
-          { text: 'Sign In', style: 'cancel', onPress: () => router.back() },
+          { text: 'Sign In', style: 'cancel', onPress: () => router.dismissTo('/login') },
         ],
       );
       return;
@@ -159,7 +159,7 @@ export default function SignUpScreen() {
             )}
             <Pressable
               style={({ pressed }) => [s.btn, { backgroundColor: ACCENT, opacity: pressed ? 0.85 : 1, width: '100%' }]}
-              onPress={() => router.back()}>
+              onPress={() => router.dismissTo('/login')}>
               <Text style={s.btnText}>Back to Sign In</Text>
             </Pressable>
             <Text style={[s.confirmHint, { color: colors.subtext }]}>
@@ -258,7 +258,7 @@ export default function SignUpScreen() {
 
             <LegalConsent verb="signing up" color={colors.subtext} />
 
-            <Pressable onPress={() => router.back()} style={s.switchRow}>
+            <Pressable onPress={() => router.dismissTo('/login')} style={s.switchRow}>
               <Text style={[s.switchText, { color: colors.subtext }]}>Already have an account? </Text>
               <Text style={[s.switchText, { color: ACCENT }]}>Sign In</Text>
             </Pressable>

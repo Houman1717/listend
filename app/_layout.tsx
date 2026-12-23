@@ -154,8 +154,13 @@ function AuthGate() {
 
   usePasswordRecoveryLink(startRecovery, resolveRecovery);
 
+  // Signed in at some point since launch: signing out goes to the login form,
+  // not the "what is Listend" screen.
+  const hadSession = useRef(false);
+
   useEffect(() => {
     if (loading) return;
+    if (session) hadSession.current = true;
 
     // A recovery link mints a real session, so the rule below would bounce the
     // user into the app before they've set a new password. Reset screens own
@@ -163,14 +168,17 @@ function AuthGate() {
     if (recoveryMode) return;
 
     const inAuthScreen =
+      segments[0] === 'welcome' ||
       segments[0] === 'login' ||
       segments[0] === 'signup' ||
       segments[0] === 'forgot-password' ||
       segments[0] === 'reset-password';
 
     if (!session && !inAuthScreen) {
-      router.replace('/login');
+      router.replace(hadSession.current ? '/login' : '/welcome');
     } else if (session && inAuthScreen) {
+      // Clear the auth stack first, or "back" from Home lands on welcome again.
+      if (router.canDismiss()) router.dismissAll();
       router.replace('/(tabs)');
     }
   }, [session, loading, segments, recoveryMode]);
@@ -178,13 +186,14 @@ function AuthGate() {
   // Separate from the above: ensureProfile (AuthContext) resolves asynchronously
   // after SIGNED_IN, so needsOnboarding can flip true well after the effect above
   // has already navigated off the login/signup screen. Firing this independently
-  // (not gated on segments) means it still reliably pushes the username step on
-  // top of wherever the user currently is. choose-username forwards to
-  // edit-profile itself — and skips straight there for accounts that already
-  // picked a real username (email/password sign-ups).
+  // (not gated on segments) means it still reliably pushes the profile step on
+  // top of wherever the user currently is. That step also asks Apple/Google
+  // accounts for the username they were never asked for.
+  const onboardingOpenedFor = useRef<string | null>(null);
   useEffect(() => {
     if (needsOnboarding && session && !recoveryMode) {
-      router.push('/choose-username');
+      onboardingOpenedFor.current = session.user.id;
+      router.push('/edit-profile?onboarding=1');
       clearNeedsOnboarding();
     }
   }, [needsOnboarding, session, recoveryMode]);
@@ -214,10 +223,11 @@ function AuthGate() {
         // A failed read is "we couldn't tell", not "no username" — never trap
         // someone behind a mandatory screen because the network blipped.
         if (error || !data) return;
+        if (onboardingOpenedFor.current === uid) return;   // already on that step
         if (!isAutoUsername(data.username, uid)) return;
         const name = (data.display_name ?? '').trim();
         if (name && name !== data.username) return;
-        router.push('/choose-username');
+        router.push('/edit-profile?onboarding=1');
       });
   }, [session?.user?.id, recoveryMode, needsOnboarding]);
 
@@ -243,6 +253,10 @@ function AuthGate() {
             id: data.albumId, title: data.title ?? '', artist: data.artist ?? '',
             artworkUrl: data.artworkUrl ?? '', year: data.year ?? undefined,
           });
+        } else if (data.reengage === 'first_log') {
+          // "Log your first album": the tap-to-log grid. Matched on the kind,
+          // since the server still sends route 'search' for older bundles.
+          router.push('/first-albums?source=push' as any);
         } else if (data.route === 'recent-activity') {
           router.push('/recent-activity');
         } else if (data.route === 'search') {
@@ -382,6 +396,7 @@ function ThemedApp() {
           })}
         >
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="welcome" options={{ headerShown: false }} />
           <Stack.Screen name="login" options={{ headerShown: false }} />
           <Stack.Screen name="signup" options={{ headerShown: false }} />
           <Stack.Screen name="forgot-password" options={{ headerShown: false }} />
@@ -417,8 +432,7 @@ function ThemedApp() {
           <Stack.Screen name="song-playlist-add" options={{ title: 'Add Songs', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
           <Stack.Screen name="profile" options={{ title: 'Profile', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
           <Stack.Screen name="edit-profile" options={{ title: 'Edit Profile', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          {/* Mandatory first-run step — no header and no swipe-back, so it
-              can't be skipped before a username is chosen. */}
+          {/* The nudge on an account that never picked a username. */}
           <Stack.Screen name="choose-username" options={{ headerShown: false, gestureEnabled: false }} />
           <Stack.Screen name="user-profile" options={{ title: 'Profile', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
           <Stack.Screen name="followers-following" options={{ title: '', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
