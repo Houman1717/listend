@@ -926,6 +926,80 @@ pinStorefront('gb', [
   '445191034', '445191035', '445191037', '445191038', '445191040', '445191046',
   '445191047', '445191048',
 ]);
+// Years below are the original releases (MusicBrainz) where Apple gives a reissue's.
+// Os Paralamas do Sucesso — D (Live) (1987)
+pinStorefront('br', [
+  '1442792967',
+  '1442793092', '1442793352', '1442793361', '1442793369', '1442793555', '1442793562',
+  '1442793572', '1442793766', '1442793786', '1442793925',
+]);
+// Os Paralamas do Sucesso — Bora Bora (1988)
+pinStorefront('br', [
+  '1442561801',
+  '1442561807', '1442561810', '1442561813', '1442561816', '1442561819', '1442561821',
+  '1442561823', '1442561826', '1442561952', '1442561955', '1442561959', '1442561963',
+  '1442561971', '1442561976',
+]);
+// Os Paralamas do Sucesso — Big Bang (1989)
+pinStorefront('br', [
+  '1442807839',
+  '1442807844', '1442807846', '1442807847', '1442807851', '1442807855', '1442807859',
+  '1442807990', '1442807994', '1442807998', '1442807999', '1442808001', '1442808002',
+  '1442808004',
+]);
+// Os Paralamas do Sucesso — Nove Luas (1996)
+pinStorefront('br', [
+  '1442314589',
+  '1442314594', '1442314599', '1442314691', '1442314695', '1442314698', '1442314699',
+  '1442314701', '1442314704', '1442314705', '1442314706', '1442314707', '1442314709',
+]);
+// Os Paralamas do Sucesso — Arquivo (1990)
+pinStorefront('br', [
+  '713920847',
+  '713922891', '713922894', '713922899', '713922905', '713922910', '713922915',
+  '713922973', '713922977', '713923008', '713923012', '713923015', '713923018',
+  '713923038', '713923041', '713923044', '713923093',
+]);
+// Os Paralamas do Sucesso — Longo Caminho (2002)
+pinStorefront('br', [
+  '1442289073',
+  '1442289083', '1442289089', '1442289095', '1442289097', '1442289098', '1442289221',
+  '1442289223', '1442289227', '1442289235', '1442289237', '1442289240',
+]);
+// Os Paralamas do Sucesso — Os Grãos (1991)
+pinStorefront('br', [
+  '1442276995',
+  '1442277317', '1442277445', '1442277452', '1442277453', '1442277456', '1442277459',
+  '1442277460', '1442277733', '1442277740', '1442277745', '1442277751', '1442277972',
+  '1442277974',
+]);
+// Os Paralamas do Sucesso — Vamo Batê Lata: Paralamas - EP (1995)
+pinStorefront('br', [
+  '1442511021',
+  '1442511030', '1442511037', '1442511038', '1442511101',
+]);
+// Os Paralamas do Sucesso — Raridades (2015)
+pinStorefront('br', [
+  '1442801906',
+  '1442801911', '1442801912', '1442801914', '1442801917', '1442801919', '1442801920',
+  '1442802192', '1442802194', '1442802197', '1442802201', '1442802203', '1442802205',
+  '1442802208', '1442802210', '1442802212', '1442802214',
+]);
+// Os Paralamas do Sucesso — Vamo Batê Lata: Paralamas Ao Vivo (Live) (1995)
+pinStorefront('br', [
+  '1453151715',
+  '1453151719', '1453151720', '1453151722', '1453151723', '1453151724', '1453151725',
+  '1453151876', '1453151877', '1453151878', '1453151879', '1453151880', '1453151881',
+  '1453151882', '1453151883', '1453151895', '1453151898', '1453151902', '1453151903',
+]);
+// Os Paralamas do Sucesso — A Arte de Os Paralamas do Sucesso (2015)
+pinStorefront('br', [
+  '1442623906',
+  '1442623910', '1442623912', '1442623915', '1442623920', '1442623924', '1442623929',
+  '1442624088', '1442624093', '1442624099', '1442624104', '1442624110', '1442624240',
+  '1442624245', '1442624253', '1442624258', '1442624355', '1442624359', '1442624366',
+  '1442624368', '1442624373',
+]);
 const storefrontFor = id => NON_US_STOREFRONT_IDS.get(id) ?? 'us';
 
 // Absolute base for images this server hosts itself, under public/.
@@ -1688,6 +1762,70 @@ const CANONICAL_ALBUM_OVERRIDES = {
   'therahband::thedefinitivecollection': {
     id: '445191019', title: 'The Definitive Collection', artist: 'The Rah Band', year: 2009,
     artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/21/39/02/213902dd-81b7-806a-a9bb-5f53148c018b/mzi.dleulzvs.jpg/500x500bb.jpg',
+  },
+  'osparalamasdosucesso::dlive': {
+    id: '1442792967', title: 'D (Live)', artist: 'Os Paralamas do Sucesso', year: 1987,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/c3/44/c6/c344c602-63e5-8a92-2907-0c30687e3e2b/00602547241139.rgb.jpg/500x500bb.jpg',
+  },
+  'osparalamasdosucesso::borabora': {
+    id: '1442561801', title: 'Bora Bora', artist: 'Os Paralamas do Sucesso', year: 1988,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/3a/e4/50/3ae4502f-e62e-d8e9-6efe-5386e9904d77/13UABIM02270.rgb.jpg/500x500bb.jpg',
+  },
+  'osparalamasdosucesso::bigbang': {
+    id: '1442807839', title: 'Big Bang', artist: 'Os Paralamas do Sucesso', year: 1989,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/b7/ea/44/b7ea4402-bbdf-3fe6-34a5-51d837013940/13UABIM02269.rgb.jpg/500x500bb.jpg',
+  },
+  'osparalamasdosucesso::noveluas': {
+    id: '1442314589', title: 'Nove Luas', artist: 'Os Paralamas do Sucesso', year: 1996,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music128/v4/53/fa/73/53fa73ed-083b-3b46-0f46-ea8e1c5bf31a/00602547241290.rgb.jpg/500x500bb.jpg',
+  },
+  'osparalamasdosucesso::arquivo': {
+    id: '713920847', title: 'Arquivo', artist: 'Os Paralamas do Sucesso', year: 1990,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/0e/7c/a5/0e7ca5e8-0372-8759-b714-bb20a9944346/13UABIM73634.rgb.jpg/500x500bb.jpg',
+  },
+  'osparalamasdosucesso::longocaminho': {
+    id: '1442289073', title: 'Longo Caminho', artist: 'Os Paralamas do Sucesso', year: 2002,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/ae/b7/0b/aeb70bf3-3efc-34ac-599b-8753ce4cbed5/00602547241313.rgb.jpg/500x500bb.jpg',
+  },
+  'osparalamasdosucesso::osgros': {
+    id: '1442276995', title: 'Os Grãos', artist: 'Os Paralamas do Sucesso', year: 1991,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/2f/f3/be/2ff3be88-5074-9fb4-f280-4d2fae0cf0ff/13UABIM60006.rgb.jpg/500x500bb.jpg',
+  },
+  'osparalamasdosucesso::vamobatlataparalamasep': {
+    id: '1442511021', title: 'Vamo Batê Lata: Paralamas - EP', artist: 'Os Paralamas do Sucesso', year: 1995,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/ff/cc/a8/ffcca8e9-ac59-1304-c318-6c7c3435beb0/15UMGIM07917.rgb.jpg/500x500bb.jpg',
+  },
+  'osparalamasdosucesso::raridades': {
+    id: '1442801906', title: 'Raridades', artist: 'Os Paralamas do Sucesso', year: 2015,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/3e/b1/67/3eb167a3-59fc-674f-4093-fce49455822e/17UM1IM32885.rgb.jpg/500x500bb.jpg',
+  },
+  'osparalamasdosucesso::vamobatlataparalamasaovivolive': {
+    id: '1453151715', title: 'Vamo Batê Lata: Paralamas Ao Vivo (Live)', artist: 'Os Paralamas do Sucesso', year: 1995,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/30/3a/8b/303a8bf1-667a-4125-9c40-61b725e839e4/15UMGIM07917.rgb.jpg/500x500bb.jpg',
+  },
+  'osparalamasdosucesso::aartedeosparalamasdosucesso': {
+    id: '1442623906', title: 'A Arte de Os Paralamas do Sucesso', artist: 'Os Paralamas do Sucesso', year: 2015,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/4a/77/be/4a77be8e-7ea3-920a-d266-ab7e2650270e/15UMGIM55043.rgb.jpg/500x500bb.jpg',
+  },
+  'osparalamasdosucesso::d': {
+    id: '1442792967', title: 'D (Live)', artist: 'Os Paralamas do Sucesso', year: 1987,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/c3/44/c6/c344c602-63e5-8a92-2907-0c30687e3e2b/00602547241139.rgb.jpg/500x500bb.jpg',
+  },
+  'osparalamasdosucesso::9luas': {
+    id: '1442314589', title: 'Nove Luas', artist: 'Os Paralamas do Sucesso', year: 1996,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music128/v4/53/fa/73/53fa73ed-083b-3b46-0f46-ea8e1c5bf31a/00602547241290.rgb.jpg/500x500bb.jpg',
+  },
+  'osparalamasdosucesso::osgraos': {
+    id: '1442276995', title: 'Os Grãos', artist: 'Os Paralamas do Sucesso', year: 1991,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/2f/f3/be/2ff3be88-5074-9fb4-f280-4d2fae0cf0ff/13UABIM60006.rgb.jpg/500x500bb.jpg',
+  },
+  'osparalamasdosucesso::vamobatelataparalamasep': {
+    id: '1442511021', title: 'Vamo Batê Lata: Paralamas - EP', artist: 'Os Paralamas do Sucesso', year: 1995,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/ff/cc/a8/ffcca8e9-ac59-1304-c318-6c7c3435beb0/15UMGIM07917.rgb.jpg/500x500bb.jpg',
+  },
+  'osparalamasdosucesso::vamobatelata': {
+    id: '1453151715', title: 'Vamo Batê Lata: Paralamas Ao Vivo (Live)', artist: 'Os Paralamas do Sucesso', year: 1995,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/30/3a/8b/303a8bf1-667a-4125-9c40-61b725e839e4/15UMGIM07917.rgb.jpg/500x500bb.jpg',
   },
   'cro::trip': {
     id: '1579322186', title: 'trip', artist: 'Cro', year: 2021,
@@ -7076,6 +7214,74 @@ const ARTIST_ALBUM_OVERRIDES = {
       artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/21/39/02/213902dd-81b7-806a-a9bb-5f53148c018b/mzi.dleulzvs.jpg/500x500bb.jpg',
       year: 2009, isSingle: false, isCompilation: true, trackCount: 14,
       url: 'https://music.apple.com/gb/album/the-definitive-collection/445191019', type: 'album',
+    },
+  ],
+  '32316742': [ // Os Paralamas do Sucesso — not licensed for `us`
+    {
+      id: '1442792967', title: 'D (Live)',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/c3/44/c6/c344c602-63e5-8a92-2907-0c30687e3e2b/00602547241139.rgb.jpg/500x500bb.jpg',
+      year: 1987, isSingle: false, isCompilation: false, trackCount: 10,
+      url: 'https://music.apple.com/br/album/d-live/1442792967', type: 'album',
+    },
+    {
+      id: '1442561801', title: 'Bora Bora',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/3a/e4/50/3ae4502f-e62e-d8e9-6efe-5386e9904d77/13UABIM02270.rgb.jpg/500x500bb.jpg',
+      year: 1988, isSingle: false, isCompilation: false, trackCount: 14,
+      url: 'https://music.apple.com/br/album/bora-bora/1442561801', type: 'album',
+    },
+    {
+      id: '1442807839', title: 'Big Bang',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/b7/ea/44/b7ea4402-bbdf-3fe6-34a5-51d837013940/13UABIM02269.rgb.jpg/500x500bb.jpg',
+      year: 1989, isSingle: false, isCompilation: false, trackCount: 13,
+      url: 'https://music.apple.com/br/album/big-bang/1442807839', type: 'album',
+    },
+    {
+      id: '1442314589', title: 'Nove Luas',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music128/v4/53/fa/73/53fa73ed-083b-3b46-0f46-ea8e1c5bf31a/00602547241290.rgb.jpg/500x500bb.jpg',
+      year: 1996, isSingle: false, isCompilation: false, trackCount: 12,
+      url: 'https://music.apple.com/br/album/nove-luas/1442314589', type: 'album',
+    },
+    {
+      id: '713920847', title: 'Arquivo',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/0e/7c/a5/0e7ca5e8-0372-8759-b714-bb20a9944346/13UABIM73634.rgb.jpg/500x500bb.jpg',
+      year: 1990, isSingle: false, isCompilation: true, trackCount: 16,
+      url: 'https://music.apple.com/br/album/arquivo/713920847', type: 'album',
+    },
+    {
+      id: '1442289073', title: 'Longo Caminho',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/ae/b7/0b/aeb70bf3-3efc-34ac-599b-8753ce4cbed5/00602547241313.rgb.jpg/500x500bb.jpg',
+      year: 2002, isSingle: false, isCompilation: false, trackCount: 11,
+      url: 'https://music.apple.com/br/album/longo-caminho/1442289073', type: 'album',
+    },
+    {
+      id: '1442276995', title: 'Os Grãos',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/2f/f3/be/2ff3be88-5074-9fb4-f280-4d2fae0cf0ff/13UABIM60006.rgb.jpg/500x500bb.jpg',
+      year: 1991, isSingle: false, isCompilation: false, trackCount: 13,
+      url: 'https://music.apple.com/br/album/os-gr%C3%A3os/1442276995', type: 'album',
+    },
+    {
+      id: '1442511021', title: 'Vamo Batê Lata: Paralamas - EP',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/ff/cc/a8/ffcca8e9-ac59-1304-c318-6c7c3435beb0/15UMGIM07917.rgb.jpg/500x500bb.jpg',
+      year: 1995, isSingle: false, isCompilation: false, trackCount: 4,
+      url: 'https://music.apple.com/br/album/vamo-bat%C3%AA-lata-paralamas-ep/1442511021', type: 'album',
+    },
+    {
+      id: '1442801906', title: 'Raridades',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/3e/b1/67/3eb167a3-59fc-674f-4093-fce49455822e/17UM1IM32885.rgb.jpg/500x500bb.jpg',
+      year: 2015, isSingle: false, isCompilation: true, trackCount: 16,
+      url: 'https://music.apple.com/br/album/raridades/1442801906', type: 'album',
+    },
+    {
+      id: '1453151715', title: 'Vamo Batê Lata: Paralamas Ao Vivo (Live)',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/30/3a/8b/303a8bf1-667a-4125-9c40-61b725e839e4/15UMGIM07917.rgb.jpg/500x500bb.jpg',
+      year: 1995, isSingle: false, isCompilation: false, trackCount: 18,
+      url: 'https://music.apple.com/br/album/vamo-bat%C3%AA-lata-paralamas-ao-vivo-live/1453151715', type: 'album',
+    },
+    {
+      id: '1442623906', title: 'A Arte de Os Paralamas do Sucesso',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/4a/77/be/4a77be8e-7ea3-920a-d266-ab7e2650270e/15UMGIM55043.rgb.jpg/500x500bb.jpg',
+      year: 2015, isSingle: false, isCompilation: true, trackCount: 20,
+      url: 'https://music.apple.com/br/album/a-arte-de-os-paralamas-do-sucesso/1442623906', type: 'album',
     },
   ],
   '469647548': [ // Cro — not licensed for `us`

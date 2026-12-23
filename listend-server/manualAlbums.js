@@ -2178,6 +2178,31 @@ const MANUAL_ALBUMS = [
       { number: 4, id: 'lst-all-light-is-golden-t4', title: 'All Light Is Golden in the Eyes of Oxen (For Clayton Counts): Hours 19-24', durationMs: 21600000 },
     ],
   },
+  {
+    id: 'lst-discard-of-the-sower',
+    title: '"discard" of the sower',
+    artist: 'heavensouls',
+    artistId: '1656492272',
+    year: 2026,
+    isMixtape: true,
+    // Self-released on Bandcamp 13 Dec 2026, a mixtape recorded live on
+    // YouTube; not on Apple, and not the same record as his "cantu of the
+    // sower" (2026), which is. Tracks, timings, cover and the quote marks are
+    // all as Bandcamp has them.
+    artworkUrl: `${PUBLIC_BASE_URL}/static/albums/discard-of-the-sower.jpg`,
+    trackCount: 9,
+    tracks: [
+      { number: 1, id: 'lst-discard-of-the-sower-t1', title: '"Office jobs."', durationMs: 440750 },
+      { number: 2, id: 'lst-discard-of-the-sower-t2', title: '"Dawn of the city."', durationMs: 567238 },
+      { number: 3, id: 'lst-discard-of-the-sower-t3', title: '"Shoki in the moonlight."', durationMs: 510000 },
+      { number: 4, id: 'lst-discard-of-the-sower-t4', title: '"Club paradise."', durationMs: 265500 },
+      { number: 5, id: 'lst-discard-of-the-sower-t5', title: '"Whole body."', durationMs: 191906 },
+      { number: 6, id: 'lst-discard-of-the-sower-t6', title: '"Ash in my coaster."', durationMs: 203870 },
+      { number: 7, id: 'lst-discard-of-the-sower-t7', title: '"I am happy with myself, until I hit 30."', durationMs: 112000 },
+      { number: 8, id: 'lst-discard-of-the-sower-t8', title: '"Nocturne, screw me loose."', durationMs: 764656 },
+      { number: 9, id: 'lst-discard-of-the-sower-t9', title: '"Today, I learned how to fly again."', durationMs: 582000 },
+    ],
+  },
 ];
 
 // ── Manually curated artists ──────────────────────────────────────────────────
