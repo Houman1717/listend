@@ -11,8 +11,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
-import { useFocusEffect, useRouter } from 'expo-router';
-import { getHomeTopAlbums } from './index';
+import { useRouter } from 'expo-router';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useState, useRef, useCallback, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -28,6 +27,7 @@ import { fetchPlaylistAlbums, fetchMosaicArtwork } from '@/lib/playlistArtwork';
 import { SONG_PLAYLIST_LIKE_PREFIX, fetchSongPlaylistsByIds, isSongPlaylistLikeId, songPlaylistCovers } from '@/lib/songPlaylists';
 import { handleText, handleOrName, nameOrHandle } from '@/lib/userHandle';
 import { openSongPage } from '@/lib/openSong';
+import { useSearchPicks } from '@/hooks/useSearchPicks';
 import { ProBadge } from '@/components/ProBadge';
 import { ProRing } from '@/components/ProRing';
 import { fetchMembers, rankMembers, memberQuery } from '@/lib/memberSearch';
@@ -577,7 +577,7 @@ export default function SearchScreen() {
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
   const [recentItems, setRecentItems] = useState<RecentItem[]>([]);
-  const [trending, setTrending] = useState<CatalogAlbum[]>([]);
+  const { kind: picksKind, albums: picks } = useSearchPicks();
   const { width } = useWindowDimensions();
   const trendSize = (width - 32 - 16) / 3;   // 16 each side, two 8pt gaps
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -587,15 +587,6 @@ export default function SearchScreen() {
       .then((v) => { if (v) setRecentItems(JSON.parse(v)); })
       .catch(() => {});
   }, []);
-
-  useFocusEffect(useCallback(() => {
-    let cancelled = false;
-    getHomeTopAlbums(user?.id)
-      // Whole rows only, so the grid never ends on a gap.
-      .then(list => { if (!cancelled && list.length) setTrending(list.slice(0, Math.min(18, list.length - (list.length % 3)))); })
-      .catch(() => {});
-    return () => { cancelled = true; };
-  }, [user?.id]));
 
   // Gold tick for recently searched members. Looked up fresh rather than
   // saved with the recent entry — Pro can lapse, and a stored flag would
@@ -905,7 +896,7 @@ export default function SearchScreen() {
 
       {/* Body */}
       {isEmpty ? (
-        recentItems.length > 0 || trending.length > 0 ? (
+        recentItems.length > 0 || picks.length > 0 ? (
           <ScrollView
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
@@ -934,13 +925,18 @@ export default function SearchScreen() {
                 </ScrollView>
               </>
             )}
-            {trending.length > 0 && (
+            {picks.length > 0 && (
               <>
-                <View style={s.recentHeader}>
-                  <Text style={[s.recentHeading, { color: colors.text }]}>Trending on Listend</Text>
+                <View style={s.picksHeader}>
+                  <Text style={[s.recentHeading, { color: colors.text }]}>{picksKind === 'picks' ? 'Picked for you' : 'Hidden gems'}</Text>
+                  <Text style={[s.picksSub, { color: colors.subtext }]}>
+                    {picksKind === 'picks'
+                      ? 'Loved by members with taste like yours'
+                      : 'Loved by the few who’ve logged them. Rate more albums to get your own picks.'}
+                  </Text>
                 </View>
                 <View style={s.trendGrid}>
-                  {trending.map((album) => (
+                  {picks.map((album) => (
                     <Pressable
                       key={album.id}
                       onPress={() => handleLogAlbum(album)}
@@ -1134,6 +1130,8 @@ const s = StyleSheet.create({
     paddingTop: 14,
     paddingBottom: 12,
   },
+  picksHeader: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12, gap: 3 },
+  picksSub: { fontSize: 13, lineHeight: 18 },
   recentHeading: { fontSize: 18, fontWeight: '800', letterSpacing: -0.4 },
   clearAll: { fontSize: 14, fontWeight: '700' },
   recentStrip: { paddingHorizontal: 16, gap: 12, paddingBottom: 10 },

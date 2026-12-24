@@ -24,6 +24,7 @@ const { GENRE_ALBUMS } = require('./genreData');
 const { DECADE_ALBUMS } = require('./decadeData');
 const { NEW_RELEASE_ALBUMS } = require('./newReleaseData');
 const { FEATURED_PLAYLIST_META, PLAYLIST_ALBUMS, RESERVE_ALBUMS } = require('./featuredPlaylistsData');
+const { matchKey, buildTasteModel, pickForMember, hiddenGems } = require('./recommendations');
 
 async function amFetch(path) {
   const resp = await fetch(`https://api.music.apple.com/v1${path}`, {
@@ -3817,6 +3818,13 @@ async function computeCommunityTopRated() {
     .gt('rating', 0)
     .range(from, to));
 
+  // The Search tab's picks come from these same rows (see /api/search/picks).
+  try {
+    tasteModel = buildTasteModel(data, { albumKey: communityAlbumKey, tallyRepresentative, pickRepresentative, tallyYear, mostCommonYear });
+  } catch (err) {
+    console.error('[taste-model]', err.message ?? err);
+  }
+
   // Group by title (edition tags stripped) + artist rather than spotify_id
   // — the same release often gets logged under different catalog IDs
   // (reissues, remasters, deluxe editions), which used to split its ratings
@@ -3875,6 +3883,41 @@ async function computeCommunityTopRated() {
 
   return results;
 }
+
+// ── GET /api/search/picks ─────────────────────────────────────────────────────
+// The Search tab's grid: "Picked for You" from members with similar taste, or
+// "Hidden Gems" for anyone who hasn't rated enough albums yet. Never includes
+// albums they've logged or saved to Want to Listen.
+let tasteModel = null;
+
+app.get('/api/search/picks', requireAuth, async (req, res) => {
+  const LIMIT = 24; // a few spare: the app hides ones logged since, and shows 18
+  try {
+    const ownRows = (table, columns) => fetchAllRows((from, to) => supabase
+      .from(table).select(columns).eq('user_id', req.user.id).order('id').range(from, to));
+    const [logged, wanted] = await Promise.all([
+      ownRows('user_albums', 'title, artist, rating'),
+      ownRows('want_to_listen', 'title, artist'),
+    ]);
+    if (!tasteModel) await warmChart('discover:community-top-rated', computeCommunityTopRated);
+    if (!tasteModel) return res.status(503).json({ error: 'Not ready yet' });
+
+    const rated = new Map();
+    const known = new Set();
+    for (const a of [...logged, ...wanted]) {
+      const key = communityAlbumKey(a.title, a.artist);
+      known.add(matchKey(key));
+      if (a.rating > 0) rated.set(key, Math.max(a.rating, rated.get(key) ?? 0));
+    }
+    const picks = pickForMember(tasteModel, req.user.id, rated, known, LIMIT);
+    res.json(picks
+      ? { kind: 'picks', albums: picks }
+      : { kind: 'gems', albums: hiddenGems(tasteModel, known, LIMIT) });
+  } catch (err) {
+    console.error('[/api/search/picks]', err.message ?? err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
 
 // ── GET /api/discover/genre-charts + /api/discover/decade-charts ─────────────
 // Discover's Genre and By Decade lists, ranked from real Listend logs instead
@@ -9418,6 +9461,10 @@ setTimeout(() => {
 cron.schedule('25 */3 * * *', () => {
   warmChart(GENRE_DECADE_CACHE_KEY, computeGenreDecadeCharts).catch(err => console.error('[cron:genre-decade-charts]', err.message ?? err));
 });
+// The Search tab's picks live in memory, so a deploy needs them built again.
+setTimeout(() => {
+  warmChart('discover:community-top-rated', computeCommunityTopRated).catch(err => console.error('[boot:taste-model]', err.message ?? err));
+}, 45_000);
 cron.schedule('5,35 * * * *', () => {
   warmChart('discover:community-popular', computeCommunityPopular).catch(err => console.error('[cron:community-popular]', err.message ?? err));
   warmChart('discover:community-top-rated', computeCommunityTopRated).catch(err => console.error('[cron:community-top-rated]', err.message ?? err));
