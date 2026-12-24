@@ -98,10 +98,10 @@ const s = StyleSheet.create({
  * inside the title's <Text> so it truncates with it. Off the cover so it never
  * hides the art or blends into a warm one.
  */
-export function ListendMark({ size = 11 }: { size?: number }) {
+export function ListendMark({ size = 11, color = '#D4A017' }: { size?: number; color?: string }) {
   return (
     <Text>
-      <Ionicons name="headset" size={size} color="#D4A017" />{' '}
+      <Ionicons name="headset" size={size} color={color} />{' '}
     </Text>
   );
 }

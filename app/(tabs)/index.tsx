@@ -47,6 +47,7 @@ import {
 import { fetchReviewComments, insertReviewComment } from '@/lib/reviewComments';
 import { ProBadge } from '@/components/ProBadge';
 import { ProRing } from '@/components/ProRing';
+import { SongChartList } from '@/components/SongChartList';
 import { ChartHero, RankCorner, SheetHeader } from '@/components/ListChrome';
 import { AlbumGridCard } from '@/components/AlbumGridCard';
 import { MentionText } from '@/components/MentionText';
@@ -158,19 +159,25 @@ export { avatarColor };
 
 const ALBUM_CARD       = 120;
 const ARTIST_CARD      = 90;
-const SONG_CARD        = 120;
 const FRIEND_CARD      = 140;
 const REVIEW_CARD_W    = 272;
 const FALLBACK_BG      = '#2e2018';
 
 // ─── Shared components ────────────────────────────────────────────────────────
 
-function Section({ title, loading, children }: { title: string; loading: boolean; children: React.ReactNode }) {
+function Section({ title, loading, onSeeAll, children }: { title: string; loading: boolean; onSeeAll?: () => void; children: React.ReactNode }) {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? 'light'];
   return (
     <View style={s.section}>
-      <Text style={[s.sectionLabel, { color: colors.text }]}>{title}</Text>
+      <View style={s.sectionHeader}>
+        <Text style={[s.sectionLabel, { color: colors.text }]}>{title}</Text>
+        {onSeeAll && (
+          <Pressable onPress={onSeeAll} hitSlop={12} accessibilityRole="button" accessibilityLabel={`See all ${title}`} style={({ pressed }) => [s.seeAll, { opacity: pressed ? 0.6 : 1 }]}>
+            <Text style={[s.seeAllText, { color: colorScheme === 'dark' ? '#D4A017' : '#805E00' }]}>See all</Text>
+          </Pressable>
+        )}
+      </View>
       {loading ? (
         <View style={s.sectionLoader}>
           <ActivityIndicator color="#D4A017" />
@@ -239,25 +246,6 @@ function AlbumCard({ item, rank, isDark, isLogged, onPress }: { item: CatalogAlb
       <Text style={[s.cardTitle, { color: isDark ? '#f5e6c8' : '#1A0F0A' }]} numberOfLines={1}>
         {isLogged && <ListendMark />}{item.title}
       </Text>
-      <Text style={[s.cardSub,   { color: isDark ? '#A08060' : '#6B4C35' }]} numberOfLines={1}>{item.artist}</Text>
-    </Pressable>
-  );
-}
-
-// ─── Song card ────────────────────────────────────────────────────────────────
-
-function SongCard({ item, rank, isDark, onPress }: { item: CatalogTrack; rank: number; isDark: boolean; onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} style={({ pressed }) => [s.card, { width: SONG_CARD, opacity: pressed ? 0.7 : 1 }]}>
-      <View>
-      {item.artworkUrl ? (
-        <ExpoImage source={{ uri: item.artworkUrl }} style={{ width: SONG_CARD, height: SONG_CARD, borderRadius: 10 }} contentFit="cover" cachePolicy="disk" transition={200} />
-      ) : (
-        <ArtFallback size={SONG_CARD} radius={10} label={item.title} />
-      )}
-      <RankCorner rank={rank} />
-      </View>
-      <Text style={[s.cardTitle, { color: isDark ? '#f5e6c8' : '#1A0F0A' }]} numberOfLines={1}>{item.title}</Text>
       <Text style={[s.cardSub,   { color: isDark ? '#A08060' : '#6B4C35' }]} numberOfLines={1}>{item.artist}</Text>
     </Pressable>
   );
@@ -1851,22 +1839,8 @@ export default function HomeScreen() {
       </Section>
 
       {/* Most Listend Songs This Week */}
-      <Section title="Most Listend Songs This Week" loading={loading}>
-        <FlatList
-          horizontal
-          data={songs.slice(0, 10)}
-          keyExtractor={(item) => item.id}
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={s.row}
-          renderItem={({ item, index }) => (
-            <SongCard item={item} rank={index + 1} isDark={isDark} onPress={() => handleSongPress(item)} />
-          )}
-          ListFooterComponent={
-            songs.length > 10 ? (
-              <SeeMoreTile size={SONG_CARD} isDark={isDark} onPress={() => setShowAllSongs(true)} />
-            ) : null
-          }
-        />
+      <Section title="Most Listend Songs This Week" loading={loading} onSeeAll={songs.length > 5 ? () => setShowAllSongs(true) : undefined}>
+        <SongChartList songs={songs} isDark={isDark} onPress={handleSongPress} />
       </Section>
 
     </ScrollView>
@@ -1998,6 +1972,9 @@ const s = StyleSheet.create({
   content: { paddingTop: 20, paddingBottom: 48, gap: 32 },
 
   section:      { gap: 12 },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  seeAll:        { marginRight: 16 },
+  seeAllText:    { fontSize: 14, fontWeight: '700' },
   sectionLabel: { fontSize: 18, fontWeight: '800', letterSpacing: -0.4, paddingHorizontal: 16 },
   sectionLoader:{ height: ALBUM_CARD, justifyContent: 'center', alignItems: 'center' },
   row:          { paddingHorizontal: 16, gap: 12 },

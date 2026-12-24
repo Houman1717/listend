@@ -21,6 +21,9 @@ import { openSongPage } from '@/lib/openSong';
 import { useAlbums } from '@/context/AlbumsContext';
 import { FLIP_POOL } from '@/constants/FlipPool';
 import { ListendMark } from '@/components/AlbumGridCard';
+import { SongChartList } from '@/components/SongChartList';
+import { RankCorner } from '@/components/ListChrome';
+import { useCoverCard } from '@/hooks/useCoverColors';
 
 // ─── Backend URL ──────────────────────────────────────────────────────────────
 
@@ -112,7 +115,11 @@ function loadSection(key: SectionKey): Promise<boolean> {
 
 // ─── Card sizes ───────────────────────────────────────────────────────────────
 
-const CARD_SIZE   = 120;
+const CARD_SIZE   = 150;
+const NEW_COVER   = 136;
+const NEW_CARD    = NEW_COVER + 16;
+const STACK_COVER = 92;
+const STACK_STEP  = 65; // the third cover ends flush with the card's padding
 const ARTIST_SIZE = 90;
 const FALLBACK_BG = '#2e2018';
 
@@ -120,60 +127,52 @@ const PLACEHOLDER_COLORS = ['#2e2018', '#3a2818', '#2a1e14', '#1c1410', '#241808
 
 // ─── Featured Playlist card ───────────────────────────────────────────────────
 
-function FeaturedPlaylistMosaic({ urls, size }: { urls: string[]; size: number }) {
-  const half = size / 2;
-  const slots = Array.from({ length: 4 }, (_, i) => urls[i] ?? null);
+// Three covers fanned across the card, each behind the last, on the front cover's colour.
+function CoverStack({ urls }: { urls: string[] }) {
   return (
-    <View style={{ width: size, height: size, borderRadius: 10, overflow: 'hidden', flexDirection: 'row', flexWrap: 'wrap' }}>
-      {slots.map((url, i) => (
-        <View key={i} style={{ width: half, height: half }}>
-          {url ? (
-            <ExpoImage source={{ uri: url }} style={{ width: half, height: half }} contentFit="cover" cachePolicy="disk" />
-          ) : (
-            <View style={{ width: half, height: half, backgroundColor: FALLBACK_BG }} />
-          )}
-        </View>
-      ))}
+    <View style={{ height: STACK_COVER }}>
+      {urls.slice(0, 3).map((url, i) => {
+        const size = STACK_COVER - i * 12;
+        return (
+          <ExpoImage
+            key={i}
+            source={{ uri: url }}
+            style={{ position: 'absolute', left: i * STACK_STEP, top: i * 6, zIndex: 3 - i, width: size, height: size, borderRadius: 10, backgroundColor: FALLBACK_BG }}
+            contentFit="cover"
+            cachePolicy="disk"
+          />
+        );
+      })}
     </View>
   );
 }
 
 function FeaturedPlaylistCard({ playlist, isDark, onPress }: { playlist: FeaturedPlaylist; isDark: boolean; onPress: () => void }) {
+  const c = useCoverCard(playlist.artworkUrls[0], isDark);
   return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [
-        fp.card,
-        {
-          backgroundColor: isDark ? '#241811' : '#FFFFFF',
-          borderColor: isDark ? '#3A2818' : '#DDD5C8',
-          opacity: pressed ? 0.85 : 1,
-        },
-      ]}>
-      <FeaturedPlaylistMosaic urls={playlist.artworkUrls} size={88} />
-      <View style={fp.info}>
-        <Text style={[fp.name, { color: isDark ? '#f5e6c8' : '#1A0F0A' }]} numberOfLines={1}>
-          {playlist.name}
-        </Text>
-        <Text style={[fp.desc, { color: isDark ? '#A08060' : '#6B4C35' }]} numberOfLines={2}>
-          {playlist.description}
-        </Text>
-        <Text style={[fp.albumCount, { color: isDark ? '#6B4C35' : '#A08060' }]}>
-          {playlist.albumCount} albums
-        </Text>
-      </View>
+    <Pressable onPress={onPress} style={({ pressed }) => [fp.card, { backgroundColor: c.bg, opacity: pressed ? 0.85 : 1 }]}>
+      <CoverStack urls={playlist.artworkUrls} />
+      <Text style={[fp.name, { color: c.text }]} numberOfLines={1}>{playlist.name}</Text>
+      <Text style={[fp.albumCount, { color: c.subtext }]}>{playlist.albumCount} albums</Text>
     </Pressable>
   );
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, onSeeAll, children }: { title: string; onSeeAll?: () => void; children: React.ReactNode }) {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? 'light'];
   return (
     <View style={s.section}>
-      <Text style={[s.sectionLabel, { color: colors.text }]}>{title}</Text>
+      <View style={s.sectionHeader}>
+        <Text style={[s.sectionLabel, { color: colors.text }]}>{title}</Text>
+        {onSeeAll && (
+          <Pressable onPress={onSeeAll} hitSlop={12} accessibilityRole="button" accessibilityLabel={`See all ${title}`} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+            <Text style={[s.seeAll, { color: colorScheme === 'dark' ? '#D4A017' : '#805E00' }]}>See all</Text>
+          </Pressable>
+        )}
+      </View>
       {children}
     </View>
   );
@@ -189,17 +188,17 @@ function ArtFallback({ size, radius, label }: { size: number; radius: number; la
 
 // ─── Cards ────────────────────────────────────────────────────────────────────
 
-function AlbumCard({ item, isDark, isLogged, onPress }: { item: CatalogAlbum; isDark: boolean; isLogged?: boolean; onPress?: () => void }) {
+// Highest Rated and Most Listend: big covers with their place in the chart.
+function RankedAlbumCard({ item, rank, isDark, isLogged, onPress }: { item: CatalogAlbum; rank: number; isDark: boolean; isLogged?: boolean; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [s.card, { width: CARD_SIZE, opacity: pressed ? 0.7 : 1 }]}>
-      <View>
+      <View style={s.rankedCover}>
         {item.artworkUrl ? (
-          <ExpoImage source={{ uri: item.artworkUrl }} style={{ width: CARD_SIZE, height: CARD_SIZE, borderRadius: 6 }} 
-            contentFit="cover" cachePolicy="disk"
-          />
+          <ExpoImage source={{ uri: item.artworkUrl }} style={{ width: CARD_SIZE, height: CARD_SIZE }} contentFit="cover" cachePolicy="disk" />
         ) : (
-          <ArtFallback size={CARD_SIZE} radius={6} label={item.title} />
+          <ArtFallback size={CARD_SIZE} radius={0} label={item.title} />
         )}
+        <RankCorner rank={rank} />
       </View>
       <Text style={[s.cardTitle, { color: isDark ? '#f5e6c8' : '#1A0F0A' }]} numberOfLines={1}>
         {isLogged && <ListendMark />}{item.title}
@@ -209,20 +208,20 @@ function AlbumCard({ item, isDark, isLogged, onPress }: { item: CatalogAlbum; is
   );
 }
 
-function SongCard({ item, index, isDark, onPress }: { item: CatalogTrack; index: number; isDark: boolean; onPress: () => void }) {
+// New Releases: a card in the album's own colour, cover on top.
+function NewReleaseCard({ item, isDark, isLogged, onPress }: { item: CatalogAlbum; isDark: boolean; isLogged?: boolean; onPress: () => void }) {
+  const c = useCoverCard(item.artworkUrl, isDark);
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [s.card, { width: CARD_SIZE, opacity: pressed ? 0.7 : 1 }]}>
-      <View>
-        {item.artworkUrl ? (
-          <ExpoImage source={{ uri: item.artworkUrl }} style={{ width: CARD_SIZE, height: CARD_SIZE, borderRadius: 6 }} 
-            contentFit="cover" cachePolicy="disk"
-          />
-        ) : (
-          <ArtFallback size={CARD_SIZE} radius={6} label={item.title} />
-        )}
+    <Pressable onPress={onPress} style={({ pressed }) => [s.newCard, { backgroundColor: c.bg, opacity: pressed ? 0.85 : 1 }]}>
+      {item.artworkUrl ? (
+        <ExpoImage source={{ uri: item.artworkUrl }} style={s.newCover} contentFit="cover" cachePolicy="disk" />
+      ) : (
+        <ArtFallback size={NEW_COVER} radius={12} label={item.title} />
+      )}
+      <View style={s.newInfo}>
+        <Text style={[s.newTitle, { color: c.text }]} numberOfLines={1}>{isLogged && <ListendMark color={c.text} />}{item.title}</Text>
+        <Text style={[s.newArtist, { color: c.subtext }]} numberOfLines={1}>{item.artist}</Text>
       </View>
-      <Text style={[s.cardTitle, { color: isDark ? '#f5e6c8' : '#1A0F0A' }]} numberOfLines={1}>{item.title}</Text>
-      <Text style={[s.cardSub,   { color: isDark ? '#A08060' : '#6B4C35' }]} numberOfLines={1}>{item.artist}</Text>
     </Pressable>
   );
 }
@@ -243,30 +242,9 @@ function ArtistCard({ item, isDark, onPress }: { item: CatalogArtist; isDark: bo
   );
 }
 
-// ─── See More button ──────────────────────────────────────────────────────────
-
-function SeeMoreButton({ onPress, isDark, size = CARD_SIZE, circular = false }: { onPress: () => void; isDark: boolean; size?: number; circular?: boolean }) {
-  return (
-    <Pressable
-      style={({ pressed }) => [
-        s.seeMoreBtn,
-        {
-          width: size,
-          height: size,
-          borderRadius: circular ? size / 2 : 6,
-          backgroundColor: isDark ? '#241811' : '#EDE8E0',
-          opacity: pressed ? 0.7 : 1,
-        },
-      ]}
-      onPress={onPress}>
-      <Text style={[s.seeMoreText, { color: isDark ? '#f5e6c8' : '#1A0F0A' }]}>See{'\n'}More</Text>
-    </Pressable>
-  );
-}
-
 // ─── Placeholder row ─────────────────────────────────────────────────────────
 
-function PlaceholderRow({ isDark, onSeeMore }: { isDark: boolean; onSeeMore: () => void }) {
+function PlaceholderRow({ isDark, width = CARD_SIZE, height = CARD_SIZE }: { isDark: boolean; width?: number; height?: number }) {
   return (
     <FlatList
       horizontal
@@ -275,17 +253,15 @@ function PlaceholderRow({ isDark, onSeeMore }: { isDark: boolean; onSeeMore: () 
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={s.row}
       renderItem={({ index }) => (
-        <View style={[s.placeholderCard, { backgroundColor: isDark ? PLACEHOLDER_COLORS[index] : '#EDE8E0' }]} />
+        <View style={{ width, height, borderRadius: 14, backgroundColor: isDark ? PLACEHOLDER_COLORS[index] : '#EDE8E0' }} />
       )}
-      ListFooterComponent={<SeeMoreButton onPress={onSeeMore} isDark={isDark} />}
-      ListFooterComponentStyle={{ marginLeft: 12 }}
     />
   );
 }
 
-// ─── Album row (real data) ────────────────────────────────────────────────────
+// ─── Rows (real data) ────────────────────────────────────────────────────
 
-// A row whose request failed. An empty AlbumRow draws the loading
+// A row whose request failed. An empty row draws the loading
 // placeholders, so a failed row used to look like it was loading forever.
 function RetryRow({ isDark, onRetry }: { isDark: boolean; onRetry: () => void }) {
   return (
@@ -301,20 +277,13 @@ function RetryRow({ isDark, onRetry }: { isDark: boolean; onRetry: () => void })
   );
 }
 
-function AlbumRow({
-  data,
-  isDark,
-  loggedIds,
-  onAlbumPress,
-  onSeeMore,
-}: {
+function RankedAlbumRow({ data, isDark, loggedIds, onAlbumPress }: {
   data: CatalogAlbum[];
   isDark: boolean;
   loggedIds: Set<string>;
   onAlbumPress: (album: CatalogAlbum) => void;
-  onSeeMore: () => void;
 }) {
-  if (data.length === 0) return <PlaceholderRow isDark={isDark} onSeeMore={onSeeMore} />;
+  if (data.length === 0) return <PlaceholderRow isDark={isDark} />;
   return (
     <FlatList
       horizontal
@@ -322,11 +291,9 @@ function AlbumRow({
       keyExtractor={item => item.id}
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={s.row}
-      renderItem={({ item }) => (
-        <AlbumCard item={item} isDark={isDark} isLogged={loggedIds.has(item.id)} onPress={() => onAlbumPress(item)} />
+      renderItem={({ item, index }) => (
+        <RankedAlbumCard item={item} rank={index + 1} isDark={isDark} isLogged={loggedIds.has(item.id)} onPress={() => onAlbumPress(item)} />
       )}
-      ListFooterComponent={<SeeMoreButton onPress={onSeeMore} isDark={isDark} />}
-      ListFooterComponentStyle={{ marginLeft: 12 }}
     />
   );
 }
@@ -347,22 +314,20 @@ function Chip({ label, onPress, isDark, solid }: { label: string; onPress: () =>
   );
 }
 
-// ─── Bird's-eye turntable icon ────────────────────────────────────────────────
+// ─── Flip a Record card ───────────────────────────────────────────────────────
 
-// White lines vanish on the light card, so light mode draws in warm brown.
-// The record's label is one of the ten highest rated albums, a new one each day.
-function dailyLabel(topRated: CatalogAlbum[]): string | undefined {
-  // Not #1: it already heads the Highest Rated row just below.
+// The record is one of the highest rated albums, a new one each day.
+function dailyCover(topRated: CatalogAlbum[]): string | undefined {
+  // Not #1: it already heads the Highest Rated row further down.
   const pool = topRated.slice(1, 15).filter(a => a.artworkUrl);
   const now = new Date();
   const day = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
   return pool.length ? pool[day % pool.length].artworkUrl : undefined;
 }
 
-// Gold in both themes. The record hangs off the right edge with a cover for its
-// label; gold label until there is one. Cream vinyl in dark mode, where the
-// black one melted into the page.
-function FlipEntryCard({ isDark, onPress, labelUrl }: { isDark: boolean; onPress: () => void; labelUrl?: string }) {
+// Gold in both themes, with the record sliding out of its sleeve and off the
+// right edge. Cream vinyl in dark mode, where the black one melted into the page.
+function FlipEntryCard({ isDark, onPress, coverUrl }: { isDark: boolean; onPress: () => void; coverUrl?: string }) {
   return (
     <Pressable
       onPress={onPress}
@@ -370,14 +335,13 @@ function FlipEntryCard({ isDark, onPress, labelUrl }: { isDark: boolean; onPress
       accessibilityLabel="Flip a Record"
       style={({ pressed }) => [se.card, { opacity: pressed ? 0.88 : 1 }]}>
       <View style={[se.record, isDark && se.recordDark]}>
-        <View style={[se.groove, isDark && se.grooveDark, { width: 118, height: 118 }]} />
-        <View style={[se.groove, isDark && se.grooveDark, { width: 98, height: 98 }]} />
-        <View style={[se.groove, isDark && se.grooveDark, { width: 78, height: 78 }]} />
-        {labelUrl
-          ? <ExpoImage source={{ uri: labelUrl }} style={se.label} contentFit="cover" cachePolicy="disk" transition={200} />
-          : <View style={se.label} />}
+        <View style={[se.groove, isDark && se.grooveDark, { width: 104, height: 104 }]} />
+        <View style={[se.groove, isDark && se.grooveDark, { width: 88, height: 88 }]} />
+        <View style={[se.groove, isDark && se.grooveDark, { width: 72, height: 72 }]} />
+        <ExpoImage source={coverUrl ? { uri: coverUrl } : undefined} style={se.label} contentFit="cover" cachePolicy="disk" />
         <View style={se.hole} />
       </View>
+      <ExpoImage source={coverUrl ? { uri: coverUrl } : undefined} style={se.sleeve} contentFit="cover" cachePolicy="disk" transition={200} />
 
       <Text style={se.title}>Flip a Record</Text>
       <Text style={se.subtitle}>One of {FLIP_POOL.length.toLocaleString()} must hears</Text>
@@ -389,20 +353,21 @@ function FlipEntryCard({ isDark, onPress, labelUrl }: { isDark: boolean; onPress
 }
 
 const se = StyleSheet.create({
-  card: { backgroundColor: '#D4A017', borderRadius: 18, overflow: 'hidden', paddingHorizontal: 16, paddingVertical: 14, alignItems: 'flex-start' },
+  card: { backgroundColor: '#D4A017', borderRadius: 18, overflow: 'hidden', height: 146, paddingLeft: 16, justifyContent: 'center', alignItems: 'flex-start' },
   title:    { fontSize: 20, fontWeight: '800', letterSpacing: -0.5, color: '#1A0F0A' },
   subtitle: { fontSize: 13, fontWeight: '500', color: '#1A0F0A', marginTop: 1 },
   pill:     { marginTop: 10, backgroundColor: '#1A0F0A', borderRadius: 15, height: 30, paddingHorizontal: 18, justifyContent: 'center' },
   pillText: { fontSize: 14, fontWeight: '700', color: '#F5ECD8' },
+  sleeve: { position: 'absolute', right: 50, top: 12, width: 122, height: 122, borderRadius: 8, backgroundColor: '#1A0F0A' },
   record: {
-    position: 'absolute', right: -28, top: '50%', marginTop: -56,
-    width: 138, height: 138, borderRadius: 69,
+    position: 'absolute', right: -14, top: 13,
+    width: 120, height: 120, borderRadius: 60,
     backgroundColor: '#1A0F0A', alignItems: 'center', justifyContent: 'center',
   },
   groove: { position: 'absolute', borderRadius: 60, borderWidth: 1, borderColor: '#3A2820' },
   recordDark: { backgroundColor: '#F5ECD8' },
   grooveDark: { borderColor: '#D9CBB0' },
-  label:  { width: 54, height: 54, borderRadius: 27, backgroundColor: '#D4A017' },
+  label:  { width: 48, height: 48, borderRadius: 24, backgroundColor: '#D4A017' },
   hole:   { position: 'absolute', width: 6, height: 6, borderRadius: 3, backgroundColor: '#1A0F0A' },
 });
 
@@ -502,22 +467,25 @@ export default function DiscoverScreen() {
 
       {/* ── Flip a Record entry ── */}
       <View style={{ paddingHorizontal: 16 }}>
-        <FlipEntryCard isDark={isDark} onPress={() => router.push('/flip-a-record' as any)} labelUrl={dailyLabel(topRated)} />
+        <FlipEntryCard isDark={isDark} onPress={() => router.push('/flip-a-record' as any)} coverUrl={dailyCover(topRated)} />
       </View>
 
       {/* ── New Releases ── */}
-      <Section title="New Releases">
+      <Section title="New Releases" onSeeAll={() => router.push('/discover-new-releases' as any)}>
         {pending.has('newReleases') && newReleases.length === 0 ? (
-          <PlaceholderRow isDark={isDark} onSeeMore={() => router.push('/discover-new-releases' as any)} />
+          <PlaceholderRow isDark={isDark} width={NEW_CARD} height={NEW_CARD + 44} />
         ) : failed.has('newReleases') && newReleases.length === 0 ? (
           <RetryRow isDark={isDark} onRetry={() => loadSections(['newReleases'])} />
         ) : (
-          <AlbumRow
-            data={newReleases}
-            isDark={isDark}
-            loggedIds={loggedIds}
-            onAlbumPress={goToAlbum}
-            onSeeMore={() => router.push('/discover-new-releases' as any)}
+          <FlatList
+            horizontal
+            data={newReleases.slice(0, 10)}
+            keyExtractor={item => item.id}
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={s.row}
+            renderItem={({ item }) => (
+              <NewReleaseCard item={item} isDark={isDark} isLogged={loggedIds.has(item.id)} onPress={() => goToAlbum(item)} />
+            )}
           />
         )}
       </Section>
@@ -551,41 +519,39 @@ export default function DiscoverScreen() {
       </Section>
 
       {/* ── Highest Rated Albums ── */}
-      <Section title="Highest Rated Albums">
+      <Section title="Highest Rated Albums" onSeeAll={() => router.push('/discover-top-rated' as any)}>
         {pending.has('topRated') && topRated.length === 0 ? (
-          <PlaceholderRow isDark={isDark} onSeeMore={() => router.push('/discover-top-rated' as any)} />
+          <PlaceholderRow isDark={isDark} />
         ) : failed.has('topRated') && topRated.length === 0 ? (
           <RetryRow isDark={isDark} onRetry={() => loadSections(['topRated'])} />
         ) : (
-          <AlbumRow
+          <RankedAlbumRow
             data={topRated}
             isDark={isDark}
             loggedIds={loggedIds}
             onAlbumPress={goToAlbum}
-            onSeeMore={() => router.push('/discover-top-rated' as any)}
           />
         )}
       </Section>
 
       {/* ── Most Listend Albums ── */}
-      <Section title="Most Listend Albums">
+      <Section title="Most Listend Albums" onSeeAll={() => router.push('/discover-most-popular' as any)}>
         {pending.has('popular') && popular.length === 0 ? (
-          <PlaceholderRow isDark={isDark} onSeeMore={() => router.push('/discover-most-popular' as any)} />
+          <PlaceholderRow isDark={isDark} />
         ) : failed.has('popular') && popular.length === 0 ? (
           <RetryRow isDark={isDark} onRetry={() => loadSections(['popular'])} />
         ) : (
-          <AlbumRow
+          <RankedAlbumRow
             data={popular}
             isDark={isDark}
             loggedIds={loggedIds}
             onAlbumPress={goToAlbum}
-            onSeeMore={() => router.push('/discover-most-popular' as any)}
           />
         )}
       </Section>
 
       {/* ── Top Artists ── */}
-      <Section title="Top Artists">
+      <Section title="Top Artists" onSeeAll={() => router.push('/discover-top-artists' as any)}>
         {pending.has('topArtists') && topArtists.length === 0 ? (
           <View style={s.loader}><ActivityIndicator color="#D4A017" /></View>
         ) : failed.has('topArtists') && topArtists.length === 0 ? (
@@ -604,8 +570,6 @@ export default function DiscoverScreen() {
                 onPress={() => router.push({ pathname: '/artist-detail', params: { id: item.id, name: item.name, artworkUrl: item.artworkUrl } } as any)}
               />
             )}
-            ListFooterComponent={<SeeMoreButton onPress={() => router.push('/discover-top-artists' as any)} isDark={isDark} size={ARTIST_SIZE} circular />}
-            ListFooterComponentStyle={{ marginLeft: 12 }}
           />
         )}
       </Section>
@@ -613,7 +577,7 @@ export default function DiscoverScreen() {
       {/* ── Featured Playlists ── */}
       <View style={s.section}>
         <View style={fp.sectionHeader}>
-          <Text style={[s.sectionLabel, { color: colors.text, paddingHorizontal: 0 }]}>Featured Playlists</Text>
+          <Text style={[s.sectionLabel, { color: colors.text }]}>Featured Playlists</Text>
           <View style={fp.badge}><Text style={fp.badgeText}>✦ by Listend</Text></View>
         </View>
         {featuredLoading && featuredPlaylists.length === 0 ? (
@@ -642,29 +606,13 @@ export default function DiscoverScreen() {
       </View>
 
       {/* ── Highest Rated Songs ── */}
-      <Section title="Highest Rated Songs">
+      <Section title="Highest Rated Songs" onSeeAll={() => router.push({ pathname: '/discover-top-songs', params: { kind: 'rated' } } as any)}>
         {pending.has('highestRatedSongs') && highestRatedSongs.length === 0 ? (
           <View style={s.loader}><ActivityIndicator color="#D4A017" /></View>
         ) : failed.has('highestRatedSongs') && highestRatedSongs.length === 0 ? (
           <RetryRow isDark={isDark} onRetry={() => loadSections(['highestRatedSongs'])} />
         ) : (
-          <FlatList
-            horizontal
-            data={highestRatedSongs.slice(0, 10)}
-            keyExtractor={(item) => item.id}
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={s.row}
-            renderItem={({ item, index }) => (
-              <SongCard
-                item={item}
-                index={index}
-                isDark={isDark}
-                onPress={() => openSong(item)}
-              />
-            )}
-            ListFooterComponent={<SeeMoreButton onPress={() => router.push({ pathname: '/discover-top-songs', params: { kind: 'rated' } } as any)} isDark={isDark} />}
-            ListFooterComponentStyle={{ marginLeft: 12 }}
-          />
+          <SongChartList songs={highestRatedSongs} isDark={isDark} onPress={openSong} />
         )}
       </Section>
 
@@ -689,7 +637,9 @@ const s = StyleSheet.create({
   retryRow:     { marginHorizontal: 16, height: 88, borderRadius: 10, alignItems: 'center', justifyContent: 'center', gap: 4 },
   retryText:    { fontSize: 13 },
   retryAction:  { fontSize: 13, fontWeight: '700', color: '#D4A017' },
-  sectionLabel: { fontSize: 18, fontWeight: '800', letterSpacing: -0.4, paddingHorizontal: 16 },
+  sectionLabel: { fontSize: 18, fontWeight: '800', letterSpacing: -0.4 },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 },
+  seeAll:       { fontSize: 14, fontWeight: '700' },
   loader:       { height: CARD_SIZE, justifyContent: 'center', alignItems: 'center' },
   row:          { paddingHorizontal: 16, gap: 12 },
 
@@ -698,17 +648,15 @@ const s = StyleSheet.create({
   fallback:     { backgroundColor: FALLBACK_BG, justifyContent: 'center', alignItems: 'center' },
   fallbackText: { color: 'rgba(255,255,255,0.4)', fontWeight: '700' },
 
-  cardTitle: { fontSize: 12, fontWeight: '600' },
-  cardSub:   { fontSize: 11 },
+  cardTitle: { fontSize: 13, fontWeight: '600' },
+  cardSub:   { fontSize: 12 },
+  rankedCover: { width: CARD_SIZE, height: CARD_SIZE, borderRadius: 14, overflow: 'hidden' },
 
-  rankBadge: { position: 'absolute', bottom: 6, left: 6, backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 4, paddingHorizontal: 5, paddingVertical: 2 },
-  rankText:  { color: '#fff', fontSize: 10, fontWeight: '700' },
-
-  placeholderCard:   { width: CARD_SIZE, height: CARD_SIZE, borderRadius: 6 },
-  artistPlaceholder: { width: ARTIST_SIZE, height: ARTIST_SIZE, borderRadius: ARTIST_SIZE / 2 },
-
-  seeMoreBtn:  { justifyContent: 'center', alignItems: 'center' },
-  seeMoreText: { fontSize: 13, fontWeight: '700', textAlign: 'center', letterSpacing: -0.2 },
+  newCard:   { width: NEW_CARD, padding: 8, borderRadius: 18 },
+  newCover:  { width: NEW_COVER, height: NEW_COVER, borderRadius: 12 },
+  newInfo:   { paddingHorizontal: 4, paddingTop: 9, paddingBottom: 4 },
+  newTitle:  { fontSize: 14, fontWeight: '700' },
+  newArtist: { fontSize: 13, marginTop: 1 },
 
   chip:         { paddingHorizontal: 16, height: 38, justifyContent: 'center', borderRadius: 19 },
   chipText:     { fontSize: 14, fontWeight: '700' },
@@ -727,18 +675,9 @@ const fp = StyleSheet.create({
     gap: 8,
   },
   scrollContent: { paddingHorizontal: 16, gap: 10 },
-  card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 14,
-    borderRadius: 18,
-    gap: 14,
-    width: 272,
-  },
-  info:       { flex: 1 },
-  name:       { fontSize: 16, fontWeight: '700', marginBottom: 3 },
-  desc:       { fontSize: 13, lineHeight: 18, marginBottom: 6 },
-  albumCount: { fontSize: 12 },
+  card:       { width: 230, padding: 16, borderRadius: 18 },
+  name:       { fontSize: 17, fontWeight: '800', letterSpacing: -0.3, marginTop: 12 },
+  albumCount: { fontSize: 13, marginTop: 2 },
   badge: {
     backgroundColor: '#D4A017',
     borderRadius: 10,
