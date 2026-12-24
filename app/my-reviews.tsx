@@ -42,6 +42,7 @@ import { navigateToProfile } from '@/lib/navigateToProfile';
 import { MentionText } from '@/components/MentionText';
 import { reportContent } from '@/lib/reports';
 import { ProBadge } from '@/components/ProBadge';
+import { ProRing } from '@/components/ProRing';
 import { ReviewTrackRatings } from '@/components/ReviewTrackRatings';
 import { SongReviewsTab } from '@/components/SongReviewsTab';
 import { SongReviewCard } from '@/components/SongReviewCard';
@@ -401,13 +402,15 @@ function ReviewDetailModal({
               style={mrd.authorRow}
               onPress={() => onUsernamePress?.(reviewerUsername)}
               disabled={!onUsernamePress}>
-              {reviewerAvatarUrl ? (
-                <ExpoImage source={{ uri: reviewerAvatarUrl }} style={mrd.avatar} contentFit="cover" cachePolicy="disk" />
-              ) : (
-                <View style={[mrd.avatar, { backgroundColor: reviewerUsername === 'you' ? c.text : avatarColor(reviewerUsername) }]}>
-                  <Text style={mrd.avatarLetter}>{(reviewerHandle ?? reviewerUsername).replace(/^@/, '')[0]?.toUpperCase() ?? '?'}</Text>
-                </View>
-              )}
+              <ProRing who={reviewerId ?? reviewerUsername} size={30} on={c.bg}>
+                {reviewerAvatarUrl ? (
+                  <ExpoImage source={{ uri: reviewerAvatarUrl }} style={mrd.avatar} contentFit="cover" cachePolicy="disk" />
+                ) : (
+                  <View style={[mrd.avatar, { backgroundColor: reviewerUsername === 'you' ? c.text : avatarColor(reviewerUsername) }]}>
+                    <Text style={mrd.avatarLetter}>{(reviewerHandle ?? reviewerUsername).replace(/^@/, '')[0]?.toUpperCase() ?? '?'}</Text>
+                  </View>
+                )}
+              </ProRing>
               <View style={{ gap: 2 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                   <Text style={[mrd.username, { color: c.text }]}>{reviewerHandle ?? `@${reviewerUsername}`}</Text>

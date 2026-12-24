@@ -28,6 +28,7 @@ import { reviewOwnerId } from '@/lib/reviewTargets';
 import { CatalogAlbum } from '@/context/CatalogService';
 import { navigateToProfile } from '@/lib/navigateToProfile';
 import { ProBadge } from '@/components/ProBadge';
+import { ProRing } from '@/components/ProRing';
 import { MentionText } from '@/components/MentionText';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? '';
@@ -109,12 +110,14 @@ function ReviewRow({
       {/* Footer: avatar + username | comments + like */}
       <View style={s.footer}>
         <Pressable style={s.userRow} onPress={onUsernamePress} hitSlop={6}>
-          <View style={[s.avatar, { backgroundColor: avatarColor(item.username), overflow: 'hidden' }]}>
-            {item.avatarUrl
-              ? <ExpoImage source={{ uri: item.avatarUrl }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
-              : <Text style={s.avatarLetter}>{prHandle(item).replace(/^@/, '')[0]?.toUpperCase() ?? '?'}</Text>
-            }
-          </View>
+          <ProRing who={item.userId ?? item.username} size={26} on={c.bg}>
+            <View style={[s.avatar, { backgroundColor: avatarColor(item.username), overflow: 'hidden' }]}>
+              {item.avatarUrl
+                ? <ExpoImage source={{ uri: item.avatarUrl }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
+                : <Text style={s.avatarLetter}>{prHandle(item).replace(/^@/, '')[0]?.toUpperCase() ?? '?'}</Text>
+              }
+            </View>
+          </ProRing>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
             <Text style={[s.username, { color: c.text }]}>{prHandle(item)}</Text>
             {item.isPro && <ProBadge size="xs" color={c.text} />}

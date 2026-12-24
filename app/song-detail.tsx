@@ -11,6 +11,7 @@ import {
   Modal,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
+import { ProRing } from '@/components/ProRing';
 import { useRouter, useLocalSearchParams, Stack } from 'expo-router';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useCoverCard } from '@/hooks/useCoverColors';
@@ -96,13 +97,15 @@ function SongReviewTile({
     {/* Only the review itself opens it — not the footer buttons or the comment thread. */}
     <Pressable onPress={onPress} style={({ pressed }) => [s.tileBody, pressed && { opacity: 0.75 }]}>
       <View style={s.tileHead}>
-        {review.avatarUrl ? (
-          <ExpoImage source={{ uri: review.avatarUrl }} style={s.avatar} contentFit="cover" cachePolicy="disk" />
-        ) : (
-          <View style={[s.avatar, { backgroundColor: avatarColor(review.username || review.userId), alignItems: 'center', justifyContent: 'center' }]}>
-            <Text style={s.avatarLetter}>{handle.replace(/^@/, '').charAt(0).toUpperCase() || '?'}</Text>
-          </View>
-        )}
+        <ProRing who={review.userId} size={28} on={fullWidth ? colors.surface : colors.background}>
+          {review.avatarUrl ? (
+            <ExpoImage source={{ uri: review.avatarUrl }} style={s.avatar} contentFit="cover" cachePolicy="disk" />
+          ) : (
+            <View style={[s.avatar, { backgroundColor: avatarColor(review.username || review.userId), alignItems: 'center', justifyContent: 'center' }]}>
+              <Text style={s.avatarLetter}>{handle.replace(/^@/, '').charAt(0).toUpperCase() || '?'}</Text>
+            </View>
+          )}
+        </ProRing>
         <View style={{ gap: 3, flexShrink: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
             <Text style={s.reviewHandle} numberOfLines={1}>{handle}</Text>
@@ -606,8 +609,8 @@ export default function SongDetailScreen() {
         {friends.length > 0 && (
           <View style={[s.section, { backgroundColor: sectionBg }]}>
             <Text style={[s.sectionLabel, { color: colors.text }]}>Friends</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -4 }}>
-              <View style={{ flexDirection: 'row', gap: 16, paddingHorizontal: 4, paddingBottom: 2 }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -6, marginTop: -6 }}>
+              <View style={{ flexDirection: 'row', gap: 16, paddingHorizontal: 6, paddingTop: 6, paddingBottom: 2 }}>
                 {friends.map(f => {
                   const handle = handleOrName(f.username, f.displayName, f.userId);
                   return (
@@ -616,11 +619,13 @@ export default function SongDetailScreen() {
                       onPress={() => openReview(f)}
                       style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1, alignItems: 'center', gap: 6 })}>
                       <View style={{ position: 'relative' }}>
-                        <View style={[s.friendAvatar, { backgroundColor: avatarColor(f.username || f.userId) }]}>
-                          {f.avatarUrl
-                            ? <ExpoImage source={{ uri: f.avatarUrl }} style={[StyleSheet.absoluteFill, { borderRadius: 24 }]} contentFit="cover" cachePolicy="disk" />
-                            : <Text style={s.friendAvatarText}>{(f.username || '?').slice(0, 2).toUpperCase()}</Text>}
-                        </View>
+                        <ProRing who={f.userId} size={48}>
+                          <View style={[s.friendAvatar, { backgroundColor: avatarColor(f.username || f.userId) }]}>
+                            {f.avatarUrl
+                              ? <ExpoImage source={{ uri: f.avatarUrl }} style={[StyleSheet.absoluteFill, { borderRadius: 24 }]} contentFit="cover" cachePolicy="disk" />
+                              : <Text style={s.friendAvatarText}>{(f.username || '?').slice(0, 2).toUpperCase()}</Text>}
+                          </View>
+                        </ProRing>
                         {f.rating > 0 && (
                           <View style={s.friendRatingBadge}>
                             <Text style={s.friendRatingText}>{f.rating}</Text>

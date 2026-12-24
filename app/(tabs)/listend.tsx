@@ -47,6 +47,7 @@ const profileCacheKey = (uid: string) => `listend:profile:${uid}`;
 import { navigateToAlbum } from '@/lib/navigateToAlbum';
 import { usePro } from '@/context/ProContext';
 import { ProBadge } from '@/components/ProBadge';
+import { ProRing } from '@/components/ProRing';
 import { ProfileNavButton, ProfileNavGrid } from '@/components/ProfileNavGrid';
 import { CoverStatusBar } from '@/components/CoverStatusBar';
 import { accentHero, textOn } from '@/lib/coverColor';
@@ -182,6 +183,7 @@ function ProfileHeader({
   }
 
   const hero = accentHero(colors);
+  const { proTheme } = usePro();
 
   return (
     <View style={[ph.outer, { backgroundColor: hero.bg }]}>
@@ -189,14 +191,16 @@ function ProfileHeader({
       {/* ── Body (avatar + text + buttons) ───────────────────────────────── */}
       <View style={[ph.body, ph.bodyNoCover]}>
 
-        <View style={[ph.avatarWrap, ph.avatarWrapNoCover, { borderColor: hero.text }]}>
-          {avatarUrl
-            ? <ExpoImage source={{ uri: avatarUrl }} style={ph.avatarImg} contentFit="cover" cachePolicy="disk" />
-            : <View style={ph.avatarFallback}>
-                <Text style={ph.avatarInitial}>{initial}</Text>
-              </View>
-          }
-        </View>
+        <ProRing theme={isPro ? proTheme : null} size={AVATAR_SIZE} on={hero.bg} gap={0} style={{ marginBottom: 12 }}>
+          <View style={[ph.avatarWrap, ph.avatarWrapNoCover, { borderColor: isPro ? hero.bg : hero.text }]}>
+            {avatarUrl
+              ? <ExpoImage source={{ uri: avatarUrl }} style={ph.avatarImg} contentFit="cover" cachePolicy="disk" />
+              : <View style={ph.avatarFallback}>
+                  <Text style={ph.avatarInitial}>{initial}</Text>
+                </View>
+            }
+          </View>
+        </ProRing>
 
         {/* Name + Pro badge */}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

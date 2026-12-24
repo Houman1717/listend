@@ -20,6 +20,7 @@ import Colors from '@/constants/Colors';
 import { usePro } from '@/context/ProContext';
 import { getProTheme, themeToColors } from '@/lib/proThemes';
 import { ProBadge } from '@/components/ProBadge';
+import { ProRing } from '@/components/ProRing';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -245,15 +246,17 @@ export default function DMsScreen() {
               });
             }}>
             <Pressable onPress={() => router.push({ pathname: '/user-profile', params: { userId: item.partnerId } })} hitSlop={4}>
-              {item.partnerAvatarUrl ? (
-                <ExpoImage source={{ uri: item.partnerAvatarUrl }} style={s.avatar}
-              contentFit="cover" cachePolicy="disk"
-            />
-              ) : (
-                <View style={[s.avatar, { backgroundColor: colors.border, alignItems: 'center', justifyContent: 'center' }]}>
-                  <Text style={[s.avatarInitial, { color: colors.subtext }]}>{initial}</Text>
-                </View>
-              )}
+              <ProRing who={item.partnerId} size={60}>
+                {item.partnerAvatarUrl ? (
+                  <ExpoImage source={{ uri: item.partnerAvatarUrl }} style={s.avatar}
+                contentFit="cover" cachePolicy="disk"
+              />
+                ) : (
+                  <View style={[s.avatar, { backgroundColor: colors.border, alignItems: 'center', justifyContent: 'center' }]}>
+                    <Text style={[s.avatarInitial, { color: colors.subtext }]}>{initial}</Text>
+                  </View>
+                )}
+              </ProRing>
             </Pressable>
             <View style={s.textWrap}>
               <Pressable

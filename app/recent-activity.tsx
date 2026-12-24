@@ -35,6 +35,7 @@ import { navigateToProfile } from '@/lib/navigateToProfile';
 import { MentionText } from '@/components/MentionText';
 import { useLikedFeaturedPlaylists } from '@/context/LikedFeaturedPlaylistsContext';
 import { ProBadge } from '@/components/ProBadge';
+import { ProRing } from '@/components/ProRing';
 import { ReviewTrackRatings } from '@/components/ReviewTrackRatings';
 import { SongReviewCard } from '@/components/SongReviewCard';
 import { useSongReviews } from '@/context/SongReviewsContext';
@@ -628,13 +629,15 @@ function ReviewCardModal({
               style={rm.authorRow}
               onPress={() => onUsernamePress?.(reviewerUsername)}
               disabled={!onUsernamePress}>
-              {avatarUrl ? (
-                <ExpoImage source={{ uri: avatarUrl }} style={rm.avatar} contentFit="cover" cachePolicy="disk" />
-              ) : (
-                <View style={[rm.avatar, { backgroundColor: reviewerUsername === 'you' ? c.text : avatarColor(reviewerUsername) }]}>
-                  <Text style={rm.avatarLetter}>{(reviewerHandle ?? reviewerUsername).replace(/^@/, '')[0]?.toUpperCase() ?? '?'}</Text>
-                </View>
-              )}
+              <ProRing who={reviewerId ?? reviewerUsername} size={30} on={c.bg}>
+                {avatarUrl ? (
+                  <ExpoImage source={{ uri: avatarUrl }} style={rm.avatar} contentFit="cover" cachePolicy="disk" />
+                ) : (
+                  <View style={[rm.avatar, { backgroundColor: reviewerUsername === 'you' ? c.text : avatarColor(reviewerUsername) }]}>
+                    <Text style={rm.avatarLetter}>{(reviewerHandle ?? reviewerUsername).replace(/^@/, '')[0]?.toUpperCase() ?? '?'}</Text>
+                  </View>
+                )}
+              </ProRing>
               <View style={{ gap: 2 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                   <Text style={[rm.username, { color: c.text }]}>{reviewerHandle ?? `@${reviewerUsername}`}</Text>
@@ -775,13 +778,15 @@ function ActivityRow({ item, onPress, colors }: { item: ActivityItem; onPress: (
 function FriendRow({ item, onPress, colors }: { item: FriendItem; onPress: () => void; colors: ColorsType }) {
   return (
     <Pressable style={({ pressed }) => [s.row, { opacity: pressed ? 0.72 : 1 }]} onPress={onPress}>
-      {item.avatarUrl ? (
-        <ExpoImage source={{ uri: item.avatarUrl }} style={s.followAvatar} contentFit="cover" cachePolicy="disk" />
-      ) : (
-        <View style={[s.followAvatar, { backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' }]}>
-          <Text style={[s.followInitial, { color: colors.subtext }]}>{item.name.charAt(0).toUpperCase()}</Text>
-        </View>
-      )}
+      <ProRing who={item.friendId} size={64}>
+        {item.avatarUrl ? (
+          <ExpoImage source={{ uri: item.avatarUrl }} style={s.followAvatar} contentFit="cover" cachePolicy="disk" />
+        ) : (
+          <View style={[s.followAvatar, { backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' }]}>
+            <Text style={[s.followInitial, { color: colors.subtext }]}>{item.name.charAt(0).toUpperCase()}</Text>
+          </View>
+        )}
+      </ProRing>
       <View style={s.info}>
         <Text style={[s.title, { color: colors.text }]} numberOfLines={1}>{item.name}</Text>
         {(handleText(item.username, item.friendId) || item.isPro) ? (

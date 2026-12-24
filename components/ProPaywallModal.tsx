@@ -61,6 +61,7 @@ export const PRO_FEATURES = [
   { icon: 'list',             label: 'Unlimited Playlists',   sub: 'Create as many playlists as you like — free accounts are limited to 3' },
   { icon: 'random',           label: 'Flip Every Hour',       sub: 'Flip a Record every hour — free accounts are limited to once every 12 hours' },
   { icon: 'paint-brush',      label: 'Custom Profile Themes', sub: 'Match your profile to any album cover, or pick a colour' },
+  { icon: 'circle-o',         label: 'Profile Ring',          sub: 'A ring in your theme colour round your profile picture, everywhere it shows' },
   { icon: 'checkmark-circle', label: 'Pro Verified Tick',     sub: 'Gold verified badge next to your name on every review', isIonicon: true },
 ];
 

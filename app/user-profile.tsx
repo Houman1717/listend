@@ -31,6 +31,7 @@ import { RatingBreakdownSheet, type RatedAlbum } from '@/components/RatingBreakd
 import { handleText, nameOrHandle } from '@/lib/userHandle';
 import { reportContent } from '@/lib/reports';
 import { ProBadge } from '@/components/ProBadge';
+import { ProRing } from '@/components/ProRing';
 import { ProfileNavButton, ProfileNavGrid } from '@/components/ProfileNavGrid';
 import { CoverStatusBar } from '@/components/CoverStatusBar';
 import { accentHero } from '@/lib/coverColor';
@@ -935,19 +936,21 @@ export default function UserProfileScreen() {
       <View style={[s.profileBody, s.profileBodyNoCover, { backgroundColor: hero.bg }]}>
 
         {/* Avatar */}
-        <View style={[
-          s.avatarWrap,
-          s.avatarWrapNoCover,
-          { borderColor: hero.text, backgroundColor: colors.border },
-        ]}>
-          {profile.avatar_url ? (
-            <ExpoImage source={{ uri: profile.avatar_url }} style={s.avatarImg} contentFit="cover" cachePolicy="disk" />
-          ) : (
-            <View style={[s.avatarFallback, { backgroundColor: colors.border }]}>
-              <Text style={[s.avatarInitial, { color: colors.subtext }]}>{initial}</Text>
-            </View>
-          )}
-        </View>
+        <ProRing theme={profile.is_pro ? profile.pro_theme ?? 'default' : null} size={AVATAR_SIZE} on={hero.bg} gap={0} style={{ marginBottom: 12 }}>
+          <View style={[
+            s.avatarWrap,
+            s.avatarWrapNoCover,
+            { borderColor: profile.is_pro ? hero.bg : hero.text, backgroundColor: colors.border },
+          ]}>
+            {profile.avatar_url ? (
+              <ExpoImage source={{ uri: profile.avatar_url }} style={s.avatarImg} contentFit="cover" cachePolicy="disk" />
+            ) : (
+              <View style={[s.avatarFallback, { backgroundColor: colors.border }]}>
+                <Text style={[s.avatarInitial, { color: colors.subtext }]}>{initial}</Text>
+              </View>
+            )}
+          </View>
+        </ProRing>
 
         {/* Name + Pro badge. For non-Pro viewers the tick is a tap target that
             explains itself — this is the only Pro entry point that rides on
@@ -1325,7 +1328,7 @@ const s = StyleSheet.create({
 
   // Profile body
   profileBody: { alignItems: 'center', paddingHorizontal: 20, paddingBottom: 22, borderBottomLeftRadius: 26, borderBottomRightRadius: 26 },
-  profileBodyNoCover: { paddingTop: 6 },
+  profileBodyNoCover: { paddingTop: 10 },
 
   // Avatar
   avatarWrap: {

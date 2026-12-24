@@ -29,6 +29,7 @@ import { SONG_PLAYLIST_LIKE_PREFIX, fetchSongPlaylistsByIds, isSongPlaylistLikeI
 import { handleText, handleOrName, nameOrHandle } from '@/lib/userHandle';
 import { openSongPage } from '@/lib/openSong';
 import { ProBadge } from '@/components/ProBadge';
+import { ProRing } from '@/components/ProRing';
 import { fetchMembers, rankMembers, memberQuery } from '@/lib/memberSearch';
 
 // ─── Backend URL ──────────────────────────────────────────────────────────────
@@ -530,15 +531,17 @@ function UserRow({
       ]}>
       <View style={s.resultMain}>
         {/* Avatar */}
-        {item.avatar_url ? (
-          <ExpoImage source={{ uri: item.avatar_url }} style={s.userAvatar} 
-            contentFit="cover" cachePolicy="disk"
-          />
-        ) : (
-          <View style={[s.userAvatar, s.userAvatarFallback, { backgroundColor: isDark ? '#2a1e14' : '#EDE8E0' }]}>
-            <Text style={[s.userAvatarInitial, { color: colors.subtext }]}>{initial}</Text>
-          </View>
-        )}
+        <ProRing who={item.id} size={44}>
+          {item.avatar_url ? (
+            <ExpoImage source={{ uri: item.avatar_url }} style={s.userAvatar} 
+              contentFit="cover" cachePolicy="disk"
+            />
+          ) : (
+            <View style={[s.userAvatar, s.userAvatarFallback, { backgroundColor: isDark ? '#2a1e14' : '#EDE8E0' }]}>
+              <Text style={[s.userAvatarInitial, { color: colors.subtext }]}>{initial}</Text>
+            </View>
+          )}
+        </ProRing>
         {/* Text */}
         <View style={s.resultText}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>

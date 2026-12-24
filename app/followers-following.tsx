@@ -20,6 +20,7 @@ import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { SearchToggle } from '@/components/ListChrome';
 import { ProBadge } from '@/components/ProBadge';
+import { ProRing } from '@/components/ProRing';
 import { usePro } from '@/context/ProContext';
 import { getProTheme, themeToColors } from '@/lib/proThemes';
 
@@ -215,15 +216,17 @@ export default function FollowersFollowingScreen() {
                   router.push({ pathname: '/user-profile', params: { userId: item.id } });
                 }
               }}>
-              {item.avatar_url ? (
-                <ExpoImage source={{ uri: item.avatar_url }} style={s.avatar} 
-              contentFit="cover" cachePolicy="disk"
-            />
-              ) : (
-                <View style={[s.avatar, { backgroundColor: colors.border, alignItems: 'center', justifyContent: 'center' }]}>
-                  <Text style={[s.avatarInitial, { color: colors.subtext }]}>{initial}</Text>
-                </View>
-              )}
+              <ProRing who={item.id} size={58}>
+                {item.avatar_url ? (
+                  <ExpoImage source={{ uri: item.avatar_url }} style={s.avatar} 
+                contentFit="cover" cachePolicy="disk"
+              />
+                ) : (
+                  <View style={[s.avatar, { backgroundColor: colors.border, alignItems: 'center', justifyContent: 'center' }]}>
+                    <Text style={[s.avatarInitial, { color: colors.subtext }]}>{initial}</Text>
+                  </View>
+                )}
+              </ProRing>
               <View style={s.textWrap}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                   <Text style={[s.name, { color: colors.text, flexShrink: 1 }]} numberOfLines={1}>{name}</Text>

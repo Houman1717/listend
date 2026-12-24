@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Modal, View, Text, Pressable, ScrollView, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image as ExpoImage } from 'expo-image';
+import { ProRing } from '@/components/ProRing';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useCoverCard } from '@/hooks/useCoverColors';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -146,13 +147,15 @@ export function SongReviewDetailModal({
             style={s.authorRow}
             disabled={!onUserPress || isOwn}
             onPress={() => onUserPress?.(entry.userId)}>
-            {entry.avatarUrl ? (
-              <ExpoImage source={{ uri: entry.avatarUrl }} style={s.avatar} contentFit="cover" cachePolicy="disk" />
-            ) : (
-              <View style={[s.avatar, { backgroundColor: avatarColor(entry.username || entry.userId), alignItems: 'center', justifyContent: 'center' }]}>
-                <Text style={s.avatarLetter}>{handle === '…' ? '?' : handle.replace(/^@/, '').charAt(0).toUpperCase() || '?'}</Text>
-              </View>
-            )}
+            <ProRing who={entry.userId} size={36}>
+              {entry.avatarUrl ? (
+                <ExpoImage source={{ uri: entry.avatarUrl }} style={s.avatar} contentFit="cover" cachePolicy="disk" />
+              ) : (
+                <View style={[s.avatar, { backgroundColor: avatarColor(entry.username || entry.userId), alignItems: 'center', justifyContent: 'center' }]}>
+                  <Text style={s.avatarLetter}>{handle === '…' ? '?' : handle.replace(/^@/, '').charAt(0).toUpperCase() || '?'}</Text>
+                </View>
+              )}
+            </ProRing>
             <View style={{ gap: 1 }}>
               <Text style={[s.handle, { color: c.text }]}>{handle}</Text>
               {dateStr ? <Text style={[s.date, { color: c.subtext }]}>Listend {dateStr}</Text> : null}

@@ -43,6 +43,7 @@ import { MentionText } from '@/components/MentionText';
 import { MentionInput } from '@/components/MentionInput';
 import { fetchReviewComments, insertReviewComment, countReviewComments } from '@/lib/reviewComments';
 import { ProBadge } from '@/components/ProBadge';
+import { ProRing } from '@/components/ProRing';
 import { EditListenDateModal } from '@/components/EditListenDateModal';
 import { SendAlbumSheet } from '@/components/SendAlbumSheet';
 import { openSongPage } from '@/lib/openSong';
@@ -488,12 +489,14 @@ function AlbumReviewCard({
           style={[arc.userRow, { alignItems: 'flex-start' }]}
           onPress={isOwn ? undefined : () => onAuthorPress?.(review.userId)}
           hitSlop={6}>
-          <View style={[arc.avatar, { backgroundColor: isOwn ? '#D4A017' : avatarColor(review.username), overflow: 'hidden' }]}>
-            {review.avatarUrl
-              ? <ExpoImage source={{ uri: review.avatarUrl }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
-              : <Text style={arc.avatarLetter}>{reviewHandle(review).replace(/^@/, '')[0]?.toUpperCase() ?? '?'}</Text>
-            }
-          </View>
+          <ProRing who={review.userId} size={24} on={cover?.bg ?? (isDark ? '#241811' : '#ffffff')}>
+            <View style={[arc.avatar, { backgroundColor: isOwn ? '#D4A017' : avatarColor(review.username), overflow: 'hidden' }]}>
+              {review.avatarUrl
+                ? <ExpoImage source={{ uri: review.avatarUrl }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
+                : <Text style={arc.avatarLetter}>{reviewHandle(review).replace(/^@/, '')[0]?.toUpperCase() ?? '?'}</Text>
+              }
+            </View>
+          </ProRing>
           <View style={{ gap: 3 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
               <Text style={[arc.username, { color: gold }]} numberOfLines={1}>
@@ -711,11 +714,13 @@ function AlbumSingleReviewModal({
               style={arm.authorRow}
               onPress={() => { onClose(); onAuthorPress?.(review.userId); }}
               disabled={!onAuthorPress}>
-              <View style={[arm.avatar, { backgroundColor: avatarColor(review.username), overflow: 'hidden' }]}>
-                {review.avatarUrl
-                  ? <ExpoImage source={{ uri: review.avatarUrl }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
-                  : <Text style={arm.avatarLetter}>{reviewHandle(review).replace(/^@/, '')[0]?.toUpperCase() ?? '?'}</Text>}
-              </View>
+              <ProRing who={review.userId} size={30} on={c.bg}>
+                <View style={[arm.avatar, { backgroundColor: avatarColor(review.username), overflow: 'hidden' }]}>
+                  {review.avatarUrl
+                    ? <ExpoImage source={{ uri: review.avatarUrl }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
+                    : <Text style={arm.avatarLetter}>{reviewHandle(review).replace(/^@/, '')[0]?.toUpperCase() ?? '?'}</Text>}
+                </View>
+              </ProRing>
               <View style={{ gap: 3 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                   <Text style={[arm.username, { color: c.text }]}>{reviewHandle(review)}</Text>
@@ -2250,8 +2255,8 @@ export default function AlbumDetailScreen() {
             <Text style={[s.sectionLabel, { color: colors.text, marginTop: 0, marginBottom: 12 }]}>
               Friends
             </Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -4 }}>
-              <View style={{ flexDirection: 'row', gap: 16, paddingHorizontal: 4, paddingBottom: 2 }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -6, marginTop: -6 }}>
+              <View style={{ flexDirection: 'row', gap: 16, paddingHorizontal: 6, paddingTop: 6, paddingBottom: 2 }}>
                 {friendActivity.map((friend, fi) => {
                   const initials = friend.username.slice(0, 2).toUpperCase();
                   const isWant   = friend.status === 'wantToListen';
@@ -2300,15 +2305,17 @@ export default function AlbumDetailScreen() {
                       style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1, alignItems: 'center', gap: 6 })}>
                       {/* Avatar */}
                       <View style={{ position: 'relative' }}>
-                        <View style={[
-                          s.friendAvatar,
-                          { backgroundColor: avatarColor(friend.username), overflow: 'hidden' },
-                        ]}>
-                          {friend.avatarUrl
-                            ? <ExpoImage source={{ uri: friend.avatarUrl }} style={[StyleSheet.absoluteFill, { borderRadius: 24 }]} contentFit="cover" cachePolicy="disk" />
-                            : <Text style={s.friendAvatarText}>{initials}</Text>
-                          }
-                        </View>
+                        <ProRing who={friend.userId} size={48}>
+                          <View style={[
+                            s.friendAvatar,
+                            { backgroundColor: avatarColor(friend.username), overflow: 'hidden' },
+                          ]}>
+                            {friend.avatarUrl
+                              ? <ExpoImage source={{ uri: friend.avatarUrl }} style={[StyleSheet.absoluteFill, { borderRadius: 24 }]} contentFit="cover" cachePolicy="disk" />
+                              : <Text style={s.friendAvatarText}>{initials}</Text>
+                            }
+                          </View>
+                        </ProRing>
                         {isWant && (
                           <View style={s.friendWantBadge}>
                             <FontAwesome name="bookmark" size={8} color="#fff" />

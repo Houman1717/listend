@@ -46,6 +46,7 @@ import {
 } from '@/lib/homeData';
 import { fetchReviewComments, insertReviewComment } from '@/lib/reviewComments';
 import { ProBadge } from '@/components/ProBadge';
+import { ProRing } from '@/components/ProRing';
 import { ChartHero, RankCorner, SheetHeader } from '@/components/ListChrome';
 import { AlbumGridCard } from '@/components/AlbumGridCard';
 import { MentionText } from '@/components/MentionText';
@@ -347,12 +348,14 @@ function PopularReviewCard({
           onPress={(e) => { e.stopPropagation?.(); onUsernamePress?.(); }}
           hitSlop={6}
           style={[pr.userRow, { opacity: 1 }]}>
-          <View style={[pr.avatar, { backgroundColor: avatarColor(item.username), overflow: 'hidden' }]}>
-            {item.avatarUrl
-              ? <ExpoImage source={{ uri: item.avatarUrl }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
-              : <Text style={pr.avatarLetter}>{prHandle(item).replace(/^@/, '')[0]?.toUpperCase() ?? '?'}</Text>
-            }
-          </View>
+          <ProRing who={item.userId ?? item.username} size={22} on={c.bg}>
+            <View style={[pr.avatar, { backgroundColor: avatarColor(item.username), overflow: 'hidden' }]}>
+              {item.avatarUrl
+                ? <ExpoImage source={{ uri: item.avatarUrl }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
+                : <Text style={pr.avatarLetter}>{prHandle(item).replace(/^@/, '')[0]?.toUpperCase() ?? '?'}</Text>
+              }
+            </View>
+          </ProRing>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1, minWidth: 0 }}>
             {/* flexShrink on the Text itself so a long handle truncates with "…"
                 instead of pushing the Pro tick over the comment/like counts */}
@@ -488,12 +491,14 @@ function PopularReviewModal({
               style={rm.authorRow}
               onPress={() => { onClose(); onAuthorPress?.(review.userId); }}
               disabled={!onAuthorPress}>
-              <View style={[rm.avatar, { backgroundColor: avatarColor(review.username), overflow: 'hidden' }]}>
-                {review.avatarUrl
-                  ? <ExpoImage source={{ uri: review.avatarUrl }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
-                  : <Text style={rm.avatarLetter}>{prHandle(review).replace(/^@/, '')[0]?.toUpperCase() ?? '?'}</Text>
-                }
-              </View>
+              <ProRing who={review.userId ?? review.username} size={26} on={c.bg}>
+                <View style={[rm.avatar, { backgroundColor: avatarColor(review.username), overflow: 'hidden' }]}>
+                  {review.avatarUrl
+                    ? <ExpoImage source={{ uri: review.avatarUrl }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
+                    : <Text style={rm.avatarLetter}>{prHandle(review).replace(/^@/, '')[0]?.toUpperCase() ?? '?'}</Text>
+                  }
+                </View>
+              </ProRing>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                 <Text style={[rm.username, { color: c.text }]}>{prHandle(review)}</Text>
                 {review.isPro && <ProBadge size="xs" color={c.text} />}
@@ -644,12 +649,14 @@ function FriendFullRow({
           style={flr.userRow}
           onPress={onUsernamePress}
           hitSlop={6}>
-          <View style={[flr.avatar, { backgroundColor: avatarColor(friend.user), overflow: 'hidden' }]}>
-            {friend.avatarUrl
-              ? <ExpoImage source={{ uri: friend.avatarUrl }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
-              : <Text style={flr.avatarLetter}>{(friend.handle ?? friend.user).replace(/^@/, '')[0]?.toUpperCase() ?? '?'}</Text>
-            }
-          </View>
+          <ProRing who={friend.user} size={26} on={c.bg}>
+            <View style={[flr.avatar, { backgroundColor: avatarColor(friend.user), overflow: 'hidden' }]}>
+              {friend.avatarUrl
+                ? <ExpoImage source={{ uri: friend.avatarUrl }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
+                : <Text style={flr.avatarLetter}>{(friend.handle ?? friend.user).replace(/^@/, '')[0]?.toUpperCase() ?? '?'}</Text>
+              }
+            </View>
+          </ProRing>
           <View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
               <Text style={[flr.username, { color: c.text }]}>{friend.handle ?? `@${friend.user}`}</Text>
@@ -720,12 +727,14 @@ function FriendCard({
         )}
       </View>
       <Pressable onPress={(e) => { e.stopPropagation?.(); onUsernamePress?.(); }} hitSlop={6} style={s.friendUserRow}>
-        <View style={[pr.avatar, { backgroundColor: avatarColor(friend.user), overflow: 'hidden' }]}>
-          {friend.avatarUrl
-            ? <ExpoImage source={{ uri: friend.avatarUrl }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
-            : <Text style={pr.avatarLetter}>{(friend.handle ?? friend.user).replace(/^@/, '')[0]?.toUpperCase() ?? '?'}</Text>
-          }
-        </View>
+        <ProRing who={friend.user} size={22}>
+          <View style={[pr.avatar, { backgroundColor: avatarColor(friend.user), overflow: 'hidden' }]}>
+            {friend.avatarUrl
+              ? <ExpoImage source={{ uri: friend.avatarUrl }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
+              : <Text style={pr.avatarLetter}>{(friend.handle ?? friend.user).replace(/^@/, '')[0]?.toUpperCase() ?? '?'}</Text>
+            }
+          </View>
+        </ProRing>
         <Text style={[s.friendUser, { color: colors.text }]} numberOfLines={1}>{friend.handle ?? `@${friend.user}`}</Text>
         {friend.isPro && <ProBadge size="xs" />}
       </Pressable>
@@ -838,12 +847,14 @@ function FriendReviewModal({
               style={rm.authorRow}
               onPress={() => { onClose(); onUsernamePress?.(friend.user); }}
               disabled={!onUsernamePress}>
-              <View style={[rm.avatar, { backgroundColor: avatarColor(friend.user), overflow: 'hidden' }]}>
-                {friend.avatarUrl
-                  ? <ExpoImage source={{ uri: friend.avatarUrl }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
-                  : <Text style={rm.avatarLetter}>{(friend.handle ?? friend.user).replace(/^@/, '')[0]?.toUpperCase() ?? '?'}</Text>
-                }
-              </View>
+              <ProRing who={friend.user} size={26} on={c.bg}>
+                <View style={[rm.avatar, { backgroundColor: avatarColor(friend.user), overflow: 'hidden' }]}>
+                  {friend.avatarUrl
+                    ? <ExpoImage source={{ uri: friend.avatarUrl }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
+                    : <Text style={rm.avatarLetter}>{(friend.handle ?? friend.user).replace(/^@/, '')[0]?.toUpperCase() ?? '?'}</Text>
+                  }
+                </View>
+              </ProRing>
               <View style={{ gap: 1 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                   <Text style={[rm.username, { color: c.text }]}>{friend.handle ?? `@${friend.user}`}</Text>

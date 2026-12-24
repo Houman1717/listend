@@ -3,6 +3,7 @@ import { View, Text, Pressable, StyleSheet, ActivityIndicator } from 'react-nati
 import { Image as ExpoImage } from 'expo-image';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { ProBadge } from '@/components/ProBadge';
+import { ProRing } from '@/components/ProRing';
 import { followUser, type SuggestedUser } from '@/lib/growth';
 import { capture } from '@/lib/analytics';
 import { textOn } from '@/lib/coverColor';
@@ -98,7 +99,7 @@ export function SuggestionRow({
   return (
     <View style={s.row}>
       <Pressable onPress={onOpen} style={s.rowMain} hitSlop={4}>
-        <Avatar user={user} size={46} colors={colors} />
+        <ProRing who={user.id} size={46}><Avatar user={user} size={46} colors={colors} /></ProRing>
         <View style={{ flex: 1 }}>
           <View style={s.nameLine}>
             <Text style={[s.name, { color: colors.text }]} numberOfLines={1}>
@@ -125,7 +126,7 @@ export function SuggestionCard({
   return (
     <View style={[s.card, { backgroundColor: colors.card }]}>
       <Pressable onPress={onOpen} style={s.cardMain} hitSlop={4}>
-        <Avatar user={user} size={64} colors={colors} />
+        <ProRing who={user.id} size={64} on={colors.card}><Avatar user={user} size={64} colors={colors} /></ProRing>
         <View style={[s.nameLine, { marginTop: 8, justifyContent: 'center' }]}>
           <Text style={[s.cardName, { color: colors.text }]} numberOfLines={1}>
             {displayName(user)}

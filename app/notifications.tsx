@@ -8,6 +8,7 @@ import {
   Alert,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
+import { ProRing } from '@/components/ProRing';
 import { useRouter, Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
@@ -89,15 +90,17 @@ function NotifRow({
       onPress={onPress}>
       <Pressable onPress={onAvatarPress} hitSlop={4}>
         <View style={n.avatarWrap}>
-          {item.actorAvatarUrl ? (
-            <ExpoImage source={{ uri: item.actorAvatarUrl }} style={n.avatar}
-              contentFit="cover" cachePolicy="disk"
-            />
-          ) : (
-            <View style={[n.avatar, { backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' }]}>
-              <Text style={[n.avatarInitial, { color: colors.subtext }]}>{initial}</Text>
-            </View>
-          )}
+          <ProRing who={item.actorId} size={54}>
+            {item.actorAvatarUrl ? (
+              <ExpoImage source={{ uri: item.actorAvatarUrl }} style={n.avatar}
+                contentFit="cover" cachePolicy="disk"
+              />
+            ) : (
+              <View style={[n.avatar, { backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' }]}>
+                <Text style={[n.avatarInitial, { color: colors.subtext }]}>{initial}</Text>
+              </View>
+            )}
+          </ProRing>
           <View style={[n.typeBadge, { backgroundColor: meta.iconColor, borderColor: colors.background }]}>
             <FontAwesome name={meta.iconName as any} size={10} color="#1A0F0A" />
           </View>

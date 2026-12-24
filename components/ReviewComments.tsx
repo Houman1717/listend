@@ -12,6 +12,7 @@ import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { handleOrName } from '@/lib/userHandle';
 import { ProBadge } from '@/components/ProBadge';
+import { ProRing } from '@/components/ProRing';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -123,18 +124,20 @@ export function CommentBubble({
 
   return (
     <View style={[cms.commentRow, isReply && [cms.replyRow, { marginLeft: replyIndent }], { paddingVertical: large ? 12 : 8 }]}>
-      {comment.avatarUrl ? (
-        <ExpoImage
-          source={{ uri: comment.avatarUrl }}
-          style={{ width: avatarSize, height: avatarSize, borderRadius: avatarSize / 2, flexShrink: 0, marginTop: 1 }}
-          contentFit="cover"
-          cachePolicy="disk"
-        />
-      ) : (
-        <View style={[cms.commentAvatar, { width: avatarSize, height: avatarSize, borderRadius: avatarSize / 2, backgroundColor: avatarColor(comment.username) }]}>
-          <Text style={[cms.commentAvatarLetter, { fontSize: large ? 13 : 10 }]}>{(comment.handle ?? comment.username).replace(/^@/, '')[0]?.toUpperCase() ?? '?'}</Text>
-        </View>
-      )}
+      <ProRing who={comment.userId} size={avatarSize}>
+        {comment.avatarUrl ? (
+          <ExpoImage
+            source={{ uri: comment.avatarUrl }}
+            style={{ width: avatarSize, height: avatarSize, borderRadius: avatarSize / 2, flexShrink: 0, marginTop: 1 }}
+            contentFit="cover"
+            cachePolicy="disk"
+          />
+        ) : (
+          <View style={[cms.commentAvatar, { width: avatarSize, height: avatarSize, borderRadius: avatarSize / 2, backgroundColor: avatarColor(comment.username) }]}>
+            <Text style={[cms.commentAvatarLetter, { fontSize: large ? 13 : 10 }]}>{(comment.handle ?? comment.username).replace(/^@/, '')[0]?.toUpperCase() ?? '?'}</Text>
+          </View>
+        )}
+      </ProRing>
       <View style={cms.commentBody}>
         <View style={cms.commentTopLine}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>

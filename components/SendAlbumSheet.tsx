@@ -9,6 +9,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useAuth } from '@/context/AuthContext';
 import { useAlbums } from '@/context/AlbumsContext';
 import { ProBadge } from '@/components/ProBadge';
+import { ProRing } from '@/components/ProRing';
 import { DMAlbum, DMFriend, fetchDMFriends, sendAlbumMessage, sendSongMessage } from '@/lib/directMessages';
 import { useSongReviews } from '@/context/SongReviewsContext';
 import type { SongMeta } from '@/lib/songReviews';
@@ -139,13 +140,15 @@ export function SendAlbumSheet({ visible, album, song, isDark, colors, onClose }
           const sent = state === 'sent';
           return (
             <View style={s.row}>
-              {item.avatarUrl ? (
-                <ExpoImage source={{ uri: item.avatarUrl }} style={s.avatar} contentFit="cover" cachePolicy="disk" />
-              ) : (
-                <View style={[s.avatar, { backgroundColor: colors.border, alignItems: 'center', justifyContent: 'center' }]}>
-                  <Text style={[s.avatarInitial, { color: colors.subtext }]}>{item.name.charAt(0).toUpperCase()}</Text>
-                </View>
-              )}
+              <ProRing who={item.id} size={40}>
+                {item.avatarUrl ? (
+                  <ExpoImage source={{ uri: item.avatarUrl }} style={s.avatar} contentFit="cover" cachePolicy="disk" />
+                ) : (
+                  <View style={[s.avatar, { backgroundColor: colors.border, alignItems: 'center', justifyContent: 'center' }]}>
+                    <Text style={[s.avatarInitial, { color: colors.subtext }]}>{item.name.charAt(0).toUpperCase()}</Text>
+                  </View>
+                )}
+              </ProRing>
               <View style={s.rowText}>
                 <View style={s.nameRow}>
                   <Text style={[s.name, { color: colors.text }]} numberOfLines={1}>{item.name}</Text>

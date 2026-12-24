@@ -3,6 +3,7 @@ import {
   Modal, Platform, KeyboardAvoidingView,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
+import { ProRing } from '@/components/ProRing';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useCoverCard } from '@/hooks/useCoverColors';
 import { useEffect, useRef, useState } from 'react';
@@ -238,13 +239,15 @@ export function AlbumReviewModal({
               style={s.authorRow}
               onPress={() => onUsernamePress?.(username)}
               disabled={!onUsernamePress}>
-              {avatarUrl ? (
-                <ExpoImage source={{ uri: avatarUrl }} style={s.avatar} contentFit="cover" cachePolicy="disk" />
-              ) : (
-                <View style={[s.avatar, { backgroundColor: avatarColor(username || '?') }]}>
-                  <Text style={s.avatarLetter}>{handle.replace(/^@/, '')[0]?.toUpperCase() ?? '?'}</Text>
-                </View>
-              )}
+              <ProRing who={reviewUserId} size={32} on={c.bg}>
+                {avatarUrl ? (
+                  <ExpoImage source={{ uri: avatarUrl }} style={s.avatar} contentFit="cover" cachePolicy="disk" />
+                ) : (
+                  <View style={[s.avatar, { backgroundColor: avatarColor(username || '?') }]}>
+                    <Text style={s.avatarLetter}>{handle.replace(/^@/, '')[0]?.toUpperCase() ?? '?'}</Text>
+                  </View>
+                )}
+              </ProRing>
               <View style={{ gap: 1 }}>
                 <Text style={[s.username, { color: c.text }]}>{handle}</Text>
                 {dateStr ? (
