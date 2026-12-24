@@ -48,6 +48,7 @@ export function CommentBubble({
   large = false,
   isDark,
   colors,
+  accent,
   onReply,
   onUsernamePress,
 }: {
@@ -56,6 +57,8 @@ export function CommentBubble({
   large?: boolean;
   isDark: boolean;
   colors: { text: string; subtext: string; background: string; surface?: string };
+  /** Used instead of gold, on a page painted in a cover's colour. */
+  accent?: string;
   onReply: () => void;
   onUsernamePress?: (username: string) => void;
 }) {
@@ -123,7 +126,7 @@ export function CommentBubble({
   const replyIndent = large ? 32 : 22;
 
   return (
-    <View style={[cms.commentRow, isReply && [cms.replyRow, { marginLeft: replyIndent }], { paddingVertical: large ? 12 : 8 }]}>
+    <View style={[cms.commentRow, isReply && [cms.replyRow, { marginLeft: replyIndent }, accent && { borderLeftColor: accent }], { paddingVertical: large ? 12 : 8 }]}>
       <ProRing who={comment.userId} size={avatarSize}>
         {comment.avatarUrl ? (
           <ExpoImage
@@ -142,7 +145,7 @@ export function CommentBubble({
         <View style={cms.commentTopLine}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
             <Pressable onPress={() => onUsernamePress?.(comment.username)} hitSlop={4} disabled={!onUsernamePress}>
-              <Text style={[cms.commentUsername, { fontSize: usernameSz }]}>{comment.handle ?? `@${comment.username}`}</Text>
+              <Text style={[cms.commentUsername, { fontSize: usernameSz }, accent && { color: accent }]}>{comment.handle ?? `@${comment.username}`}</Text>
             </Pressable>
             {comment.isPro && <ProBadge size="xs" />}
           </View>
@@ -153,20 +156,20 @@ export function CommentBubble({
             replying to {comment.replyToUsername}
           </Text>
         )}
-        <Text style={[cms.commentText, { color: isDark ? '#a07850' : '#3a2818', fontSize: bodyTextSz, lineHeight: bodyLineH }]}>{comment.body}</Text>
+        <Text style={[cms.commentText, { color: accent ? colors.text : isDark ? '#a07850' : '#3a2818', fontSize: bodyTextSz, lineHeight: bodyLineH }]}>{comment.body}</Text>
         <View style={cms.commentActions}>
           <Pressable onPress={onReply} hitSlop={8} style={[cms.replyBtn, { backgroundColor: colors.surface ?? (isDark ? '#241811' : '#FFFFFF') }]}>
-            <FontAwesome name="reply" size={large ? 11 : 9} color="#D4A017" />
-            <Text style={[cms.replyBtnText, { fontSize: actionSz }]}>Reply</Text>
+            <FontAwesome name="reply" size={large ? 11 : 9} color={accent ?? '#D4A017'} />
+            <Text style={[cms.replyBtnText, { fontSize: actionSz }, accent && { color: accent }]}>Reply</Text>
           </Pressable>
           <Pressable onPress={handleLike} hitSlop={6} style={cms.commentLikeBtn}>
             <FontAwesome
               name={liked ? 'heart' : 'heart-o'}
               size={heartSz}
-              color={liked ? '#D4A017' : colors.subtext}
+              color={liked ? (accent ?? '#D4A017') : colors.subtext}
             />
             {likeCount > 0 && (
-              <Text style={[cms.commentLikeCount, { color: liked ? '#D4A017' : colors.subtext, fontSize: actionSz }]}>
+              <Text style={[cms.commentLikeCount, { color: liked ? (accent ?? '#D4A017') : colors.subtext, fontSize: actionSz }]}>
                 {likeCount}
               </Text>
             )}
@@ -191,6 +194,7 @@ export function CommentsSection({
   comments,
   isDark,
   colors,
+  accent,
   onAddComment,
   onUsernamePress,
   large = false,
@@ -199,6 +203,8 @@ export function CommentsSection({
   comments: ReviewComment[];
   isDark: boolean;
   colors: { text: string; subtext: string; background: string; surface?: string };
+  /** Used instead of gold, on a page painted in a cover's colour. */
+  accent?: string;
   onAddComment?: (body: string, parentId?: string | null, username?: string, replyToUsername?: string, avatarUrl?: string | null, handle?: string) => void;
   onUsernamePress?: (username: string) => void;
   large?: boolean;
@@ -299,6 +305,7 @@ export function CommentsSection({
           large={large}
           isDark={isDark}
           colors={colors}
+          accent={accent}
           onReply={() => {
             setReplyTarget(prev =>
               prev?.targetId === comment.id ? null : {
@@ -329,7 +336,7 @@ export function CommentsSection({
               onPress={submitReply}
               hitSlop={8}
               style={[cms.sendBtn, { opacity: replyText.trim() ? 1 : 0.35 }]}>
-              <FontAwesome name="send" size={sendIconSize} color="#D4A017" />
+              <FontAwesome name="send" size={sendIconSize} color={accent ?? '#D4A017'} />
             </Pressable>
           </View>
         )}
@@ -386,7 +393,7 @@ export function CommentsSection({
           onPress={submitComment}
           hitSlop={8}
           style={[cms.sendBtn, { opacity: commentText.trim() ? 1 : 0.35 }]}>
-          <FontAwesome name="send" size={sendIconSize} color="#D4A017" />
+          <FontAwesome name="send" size={sendIconSize} color={accent ?? '#D4A017'} />
         </Pressable>
       </View>
     </View>

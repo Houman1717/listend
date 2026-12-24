@@ -165,13 +165,16 @@ export function useTrackRatingsDraft(
 
 export type TrackRatingsDraft = ReturnType<typeof useTrackRatingsDraft>;
 
-export function TrackRatingsEditor({ draft, isDark, colors }: {
+export function TrackRatingsEditor({ draft, isDark, colors, page }: {
   draft:  TrackRatingsDraft;
   isDark: boolean;
   colors: { text: string; subtext: string; surface: string };
+  /** On a page painted in a cover's colour: what to use instead of gold and the theme. */
+  page?: { accent: string; off: string; background: string } | null;
 }) {
+  const accent = page?.accent ?? ACCENT;
   const insets  = useSafeAreaInsets();
-  const divider = isDark ? '#2a1e14' : '#ececec';
+  const divider = page?.off ?? (isDark ? '#2a1e14' : '#ececec');
   const { open, tracks, failed, ready } = draft;
 
   return (
@@ -182,7 +185,7 @@ export function TrackRatingsEditor({ draft, isDark, colors }: {
           LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
           draft.setOpen(v => !v);
         }}>
-        <FontAwesome name="list-ol" size={13} color={ACCENT} />
+        <FontAwesome name="list-ol" size={13} color={accent} />
         <Text style={[s.toggleText, { color: colors.text }]}>
           {draft.reListen ? 'Re-rate the tracks' : 'Rate the tracks'} <Text style={{ color: colors.subtext, fontWeight: '400' }}>(optional)</Text>
         </Text>
@@ -194,7 +197,7 @@ export function TrackRatingsEditor({ draft, isDark, colors }: {
           {failed && !tracks ? (
             <Text style={[s.empty, { color: colors.subtext }]}>Couldn't load the tracklist.</Text>
           ) : !ready ? (
-            <ActivityIndicator color={ACCENT} style={{ marginVertical: 16 }} />
+            <ActivityIndicator color={accent} style={{ marginVertical: 16 }} />
           ) : tracks!.length === 0 ? (
             <Text style={[s.empty, { color: colors.subtext }]}>No tracks available.</Text>
           ) : (
@@ -202,7 +205,7 @@ export function TrackRatingsEditor({ draft, isDark, colors }: {
               <Pressable
                 style={[s.favRow, { backgroundColor: colors.surface }]}
                 onPress={() => draft.setFavPickerOpen(true)}>
-                <Ionicons name="trophy" size={14} color={ACCENT} />
+                <Ionicons name="trophy" size={14} color={accent} />
                 <Text style={[s.favLabel, { color: colors.subtext }]}>Favourite track</Text>
                 <Text style={[s.favValue, { color: draft.favoriteId ? colors.text : colors.subtext }]} numberOfLines={1}>
                   {tracks!.find(t => t.id === draft.favoriteId)?.title ?? 'Choose'}
@@ -230,8 +233,8 @@ export function TrackRatingsEditor({ draft, isDark, colors }: {
                           draft.setOpenReviewId(reviewOpen ? null : t.id);
                         }}>
                         <Text style={[s.title, { color: colors.text }]} numberOfLines={1}>{t.title}</Text>
-                        {fav && <Ionicons name="trophy" size={12} color={ACCENT} />}
-                        {(hasReview || reviewOpen) && <FontAwesome name="pencil" size={11} color={ACCENT} />}
+                        {fav && <Ionicons name="trophy" size={12} color={accent} />}
+                        {(hasReview || reviewOpen) && <FontAwesome name="pencil" size={11} color={accent} />}
                       </Pressable>
                       {draft.reListen && draft.previous[t.id] > 0 && (
                         <Text style={[s.prev, { color: colors.subtext }]} accessibilityLabel={`Last time ${draft.previous[t.id]}`}>
@@ -243,6 +246,8 @@ export function TrackRatingsEditor({ draft, isDark, colors }: {
                         onChange={r => draft.setRatings(prev => ({ ...prev, [t.id]: r }))}
                         isDark={isDark}
                         width={80}
+                        color={accent}
+                        offColor={page?.off}
                       />
                     </View>
                     {reviewOpen && (
@@ -276,7 +281,7 @@ export function TrackRatingsEditor({ draft, isDark, colors }: {
         animationType="slide"
         onRequestClose={() => draft.setFavPickerOpen(false)}>
         <Pressable style={s.backdrop} onPress={() => draft.setFavPickerOpen(false)} />
-        <View style={[s.sheet, { backgroundColor: isDark ? '#1A110B' : '#F2EBE0', paddingBottom: 20 + insets.bottom }]}>
+        <View style={[s.sheet, { backgroundColor: page?.background ?? (isDark ? '#1A110B' : '#F2EBE0'), paddingBottom: 20 + insets.bottom }]}>
           <View style={s.handle} />
           <Text style={[s.sheetTitle, { color: colors.text }]}>Favourite track</Text>
           <ScrollView style={{ flexGrow: 0 }} showsVerticalScrollIndicator={false}>
@@ -293,7 +298,7 @@ export function TrackRatingsEditor({ draft, isDark, colors }: {
                     numberOfLines={1}>
                     {t.title}
                   </Text>
-                  {selected && <FontAwesome name="check" size={13} color={ACCENT} />}
+                  {selected && <FontAwesome name="check" size={13} color={accent} />}
                 </Pressable>
               );
             })}

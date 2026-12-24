@@ -254,6 +254,26 @@ export function pickCoverColors(pixels: RGB[]): CoverColors {
   };
 }
 
+/**
+ * A whole page painted in a cover's colour: the background plus `card`, the
+ * shade its cards sit on it in. Pale covers are deepened in dark mode, where a
+ * full bright page would glare.
+ */
+export function coverPage(cover: CoverColors, darkMode: boolean): CoverColors & { card: string } {
+  let page = cover;
+  if (darkMode && !cover.isDark) {
+    const pale = rgb(cover.bg);
+    const grey = (pale[0] + pale[1] + pale[2]) / 3;
+    // Darker, but with its tint kept, or cream comes out as plain grey.
+    let bg = pale.map(v => Math.max(0, Math.min(255, grey * 0.4 + (v - grey) * 1.1))) as RGB;
+    for (let i = 0; i < 40 && contrast(bg, CREAM) < MIN_CONTRAST + 1.3; i++) bg = mix(bg, [0, 0, 0], 0.05);
+    let subtext = mix(CREAM, bg, 0.28);
+    for (let i = 0; i < 10 && contrast(subtext, bg) < MIN_CONTRAST; i++) subtext = mix(subtext, CREAM, 0.25);
+    page = { bg: hex(bg), text: hex(CREAM), subtext: hex(subtext), chip: hex(mix(bg, [0, 0, 0], 0.22)), off: hex(mix(bg, CREAM, 0.24)), isDark: true };
+  }
+  return { ...page, card: hex(page.isDark ? mix(rgb(page.bg), [0, 0, 0], 0.18) : mix(rgb(page.bg), [255, 255, 255], 0.4)) };
+}
+
 export const rgb = (h: string): RGB => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)) as RGB;
 
 /**

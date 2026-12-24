@@ -81,13 +81,16 @@ const s = StyleSheet.create({
 
 const COMPACT_HEIGHTS = [4, 5, 7, 8, 10, 11, 13, 14, 16, 18];
 
-export function CompactVolumePicker({ rating, onChange, isDark, width = 120 }: {
+export function CompactVolumePicker({ rating, onChange, isDark, width = 120, color = ACCENT, offColor }: {
   rating: number;
   onChange: (r: number) => void;
   isDark: boolean;
   width?: number;
+  /** Lit and unlit bars, for a page that isn't in the app's own colours. */
+  color?: string;
+  offColor?: string;
 }) {
-  const inactiveColor = isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT;
+  const inactiveColor = offColor ?? (isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT);
   const valueAt = (x: number) => Math.max(1, Math.min(10, Math.ceil((x / width) * 10)));
 
   const tap = Gesture.Tap()
@@ -105,15 +108,15 @@ export function CompactVolumePicker({ rating, onChange, isDark, width = 120 }: {
 
   return (
     <View style={c.row}>
-      <FontAwesome name="volume-up" size={12} color={rating > 0 ? ACCENT : inactiveColor} />
+      <FontAwesome name="volume-up" size={12} color={rating > 0 ? color : inactiveColor} />
       <GestureDetector gesture={Gesture.Exclusive(pan, tap)}>
         <View style={[c.track, { width }]} hitSlop={{ top: 10, bottom: 10 }}>
           {COMPACT_HEIGHTS.map((h, i) => (
-            <View key={i} style={[c.bar, { height: h, backgroundColor: i + 1 <= rating ? ACCENT : inactiveColor }]} />
+            <View key={i} style={[c.bar, { height: h, backgroundColor: i + 1 <= rating ? color : inactiveColor }]} />
           ))}
         </View>
       </GestureDetector>
-      <Text style={[c.num, { color: rating > 0 ? ACCENT : inactiveColor }]}>{rating > 0 ? rating : '–'}</Text>
+      <Text style={[c.num, { color: rating > 0 ? color : inactiveColor }]}>{rating > 0 ? rating : '–'}</Text>
     </View>
   );
 }

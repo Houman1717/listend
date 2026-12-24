@@ -35,8 +35,8 @@ import { fetchAllRows, fetchAllRowsIn } from '@/lib/supabaseQuery';
 import { handleOrName } from '@/lib/userHandle';
 import { ReviewComment, CommentsSection, avatarColor } from '@/components/ReviewComments';
 import { useAndroidKeyboardHeight } from '@/hooks/useAndroidKeyboardHeight';
-import { useCoverCard, useCoverColors } from '@/hooks/useCoverColors';
-import type { CoverColors } from '@/lib/coverColor';
+import { useCoverColors } from '@/hooks/useCoverColors';
+import { coverPage, type CoverColors } from '@/lib/coverColor';
 import { CoverStatusBar } from '@/components/CoverStatusBar';
 import { navigateToProfile } from '@/lib/navigateToProfile';
 import { MentionText } from '@/components/MentionText';
@@ -183,10 +183,10 @@ function sortReviews(reviews: CommunityReview[], sort: ReviewSort): CommunityRev
 const BAR_HEIGHTS = [6, 9, 12, 15, 18, 22, 26, 30, 34, 38];
 const MINI_BAR_HEIGHTS = BAR_HEIGHTS.map(h => Math.round(h * 0.55));
 
-function RatingPicker({ rating, onChange, isDark }: { rating: number; onChange: (r: number) => void; isDark: boolean }) {
+function RatingPicker({ rating, onChange, isDark, color = '#D4A017', offColor }: { rating: number; onChange: (r: number) => void; isDark: boolean; color?: string; offColor?: string }) {
   const [trackWidth, setTrackWidth] = useState(0);
-  const activeColor   = '#D4A017';
-  const inactiveColor = isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT;
+  const activeColor   = color;
+  const inactiveColor = offColor ?? (isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT);
 
   const tap = Gesture.Tap()
     .runOnJS(true)
@@ -225,7 +225,7 @@ function RatingPicker({ rating, onChange, isDark }: { rating: number; onChange: 
           </Text>
         </View>
       </View>
-      <Text style={[s.ratingHint, { color: isDark ? '#a07850' : '#a07850' }]}>
+      <Text style={[s.ratingHint, { color: offColor ? color : '#a07850' }]}>
         {rating > 0 ? RATING_LABELS[rating] : ' '}
       </Text>
     </View>
@@ -247,9 +247,8 @@ function VolumeBadge({ rating, isDark, color = '#D4A017', offColor }: { rating: 
 
 // ─── Mini rating bar (read-only display) ─────────────────────────────────────
 
-function MiniRatingBar({ rating, isDark }: { rating: number; isDark: boolean }) {
-  const activeColor = '#D4A017';
-  const inactiveColor = isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT;
+function MiniRatingBar({ rating, isDark, color: activeColor = '#D4A017', offColor }: { rating: number; isDark: boolean; color?: string; offColor?: string }) {
+  const inactiveColor = offColor ?? (isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT);
   return (
     <View style={s.miniBarRow}>
       <VolumeBars rating={rating} activeColor={activeColor} inactiveColor={inactiveColor} heights={MINI_BAR_HEIGHTS} barWidth={4} gap={2} />
@@ -268,7 +267,11 @@ function CommunityRatingSection({
   sectionBg,
   borderColor,
   ratings,
+  color: activeColor = '#D4A017',
+  offColor,
 }: {
+  color?: string;
+  offColor?: string;
   isDark: boolean;
   colors: { text: string; subtext: string; background: string };
   sectionBg: string;
@@ -291,8 +294,7 @@ function CommunityRatingSection({
   const avg = ratings.reduce((a, b) => a + b, 0) / ratings.length;
   const avgStr = avg.toFixed(1);
   const fillLevel = avg;
-  const activeColor = '#D4A017';
-  const inactiveColor = isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT;
+  const inactiveColor = offColor ?? (isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT);
 
   return (
     <View style={[s.section, { backgroundColor: sectionBg, borderColor }]}>
@@ -477,7 +479,7 @@ function AlbumReviewCard({
     { backgroundColor: isDark ? '#241811' : '#fff' },
     fullWidth && { width: '100%' },
     cover && { backgroundColor: cover.bg },
-    highlighted && { borderColor: '#D4A017', borderWidth: 1.5 },
+    highlighted && { borderColor: gold, borderWidth: 1.5 },
   ];
   const layoutHandler = onLayout ? (e: any) => onLayout(e.nativeEvent.layout.y) : undefined;
 
@@ -564,7 +566,9 @@ function AlbumReviewCard({
         <CommentsSection
           comments={comments ?? []}
           isDark={isDark}
-          colors={colors}
+          // Fields sit on the card, so they take the page's shade to show up.
+          colors={cover ? { ...colors, surface: colors.background } : colors}
+          accent={cover?.text}
           onAddComment={onAddComment}
           onUsernamePress={onUsernamePress}
         />
@@ -610,6 +614,8 @@ function AlbumSingleReviewModal({
   onAuthorPress,
   onReport,
   isDark,
+  card: c,
+  accent,
   colors,
   highlightCommentId,
 }: {
@@ -631,12 +637,15 @@ function AlbumSingleReviewModal({
   onAuthorPress?: (userId: string) => void;
   onReport?: () => void;
   isDark: boolean;
+  /** Colours of the card the review sits in. */
+  card: CoverColors;
+  /** Used instead of gold when the page is in the cover's colour. */
+  accent?: string;
   colors: { text: string; subtext: string; background: string; tint?: string };
 }) {
   const hasInteractedRef = useRef(false);
   const [localLiked, setLocalLiked] = useState(liked);
   const [localLikeCount, setLocalLikeCount] = useState(currentLikeCount ?? review.likeCount ?? 0);
-  const c = useCoverCard(albumArtwork, isDark);
 
   // Sync when the parent's likes query resolves after the modal opens
   useEffect(() => {
@@ -667,9 +676,9 @@ function AlbumSingleReviewModal({
           {/* Header */}
           <View style={arm.header}>
             <Pressable onPress={onClose} hitSlop={12} style={arm.headerSide}>
-              <FontAwesome name="chevron-down" size={16} color={isDark ? '#A08060' : '#6B4C35'} />
+              <FontAwesome name="chevron-down" size={16} color={colors.subtext} />
             </Pressable>
-            <Text style={[arm.headerTitle, { color: isDark ? '#f5e6c8' : '#1A0F0A' }]}>Review</Text>
+            <Text style={[arm.headerTitle, { color: colors.text }]}>Review</Text>
             {/* Share (credited to the reviewer; hidden for private/blocked) + Report */}
             <View style={arm.headerActions}>
               <ReviewShareButton
@@ -680,7 +689,7 @@ function AlbumSingleReviewModal({
                 color={colors.tint ?? '#D4A017'} />
               {onReport ? (
                 <Pressable onPress={onReport} hitSlop={12}>
-                  <FontAwesome name="flag-o" size={15} color={isDark ? '#A08060' : '#6B4C35'} />
+                  <FontAwesome name="flag-o" size={15} color={colors.subtext} />
                 </Pressable>
               ) : null}
             </View>
@@ -759,9 +768,9 @@ function AlbumSingleReviewModal({
                 <FontAwesome
                   name={localLiked ? 'heart' : 'heart-o'}
                   size={15}
-                  color={localLiked ? '#D4A017' : (isDark ? '#A08060' : '#6B4C35')}
+                  color={localLiked ? (accent ?? '#D4A017') : colors.subtext}
                 />
-                <Text style={[arm.likeCount, { color: localLiked ? '#D4A017' : (isDark ? '#A08060' : '#6B4C35') }]}>
+                <Text style={[arm.likeCount, { color: localLiked ? (accent ?? '#D4A017') : colors.subtext }]}>
                   {localLikeCount}
                 </Text>
               </Pressable>
@@ -769,7 +778,7 @@ function AlbumSingleReviewModal({
               <Pressable
                 onPress={onToggleComments}
                 hitSlop={8}
-                style={[arm.commentsToggle, { backgroundColor: isDark ? '#241811' : '#FFFFFF', flex: 1 }]}>
+                style={[arm.commentsToggle, { backgroundColor: c.bg, flex: 1 }]}>
                 <FontAwesome
                   name="comment-o"
                   size={13}
@@ -794,6 +803,7 @@ function AlbumSingleReviewModal({
                 comments={comments}
                 isDark={isDark}
                 colors={colors}
+                accent={accent}
                 onAddComment={onAddComment}
                 onUsernamePress={(username) => { onClose(); onUsernamePress?.(username); }}
                 highlightCommentId={highlightCommentId}
@@ -1826,17 +1836,24 @@ export default function AlbumDetailScreen() {
     });
   }
 
-  const sectionBg   = isDark ? '#241811' : '#fff';
-  const borderColor = isDark ? '#3a2820' : '#E6DDCF';
-  const mutedText   = colors.subtext;
-  // Until the cover's colour is known (or if it isn't an Apple cover) the top
-  // of the page is just the normal background.
+  // The whole page is painted in the cover's colour, with its cards a shade off
+  // it, so it never clashes with light mode, dark mode or a Pro theme. Gold
+  // can't be read on most covers, so buttons and ratings use the text colour.
+  // Until the colour is known (or if it isn't an Apple cover) it's a normal page.
   const coverColors = useCoverColors(albumArtwork);
-  const aboutCard = useCoverCard(albumArtwork, isDark);
-  const hero = coverColors ?? {
-    bg: colors.background, text: colors.text, subtext: colors.subtext,
-    chip: isDark ? '#2a1e14' : '#E6DDCF', off: isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT, isDark,
+  const page = coverColors && coverPage(coverColors, isDark);
+  const accent   = page ? page.text : '#D4A017';
+  const onAccent = page ? page.bg : '#1A0F0A';
+  const pg = page
+    ? { ...colors, background: page.bg, text: page.text, subtext: page.subtext, tint: page.text, card: page.card, surface: page.card, border: page.off, isDark: page.isDark }
+    : { ...colors, card: isDark ? '#241811' : '#fff', border: isDark ? '#3a2820' : '#E6DDCF', isDark };
+  const cardColors: CoverColors = {
+    bg: pg.card, text: pg.text, subtext: pg.subtext, isDark: pg.isDark,
+    // Boxes inside a card take the page's shade: `chip` is too close to `card`.
+    chip: page?.bg ?? (isDark ? '#3a2820' : '#F2EBE0'),
+    off: page?.off ?? (isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT),
   };
+  const heroChip = page?.chip ?? (isDark ? '#2a1e14' : '#E6DDCF');
 
   return (
     // Same fix as dm-conversation. This screen stays mounted under log-album,
@@ -1846,17 +1863,17 @@ export default function AlbumDetailScreen() {
     // now pads by the measured keyboard height instead (0 once it closes);
     // edge-to-edge means the window never resizes for the IME on its own.
     <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: colors.background, paddingBottom: keyboardHeight }}
+      style={{ flex: 1, backgroundColor: pg.background, paddingBottom: keyboardHeight }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? headerHeight : 0}>
       <Stack.Screen
         options={{
           // Paint the navigator's container in the theme so a stray gap can't
           // show React Navigation's light-grey default behind the screen.
-          contentStyle: { backgroundColor: colors.background },
+          contentStyle: { backgroundColor: pg.background },
           title: '',
-          headerStyle: { backgroundColor: hero.bg },
-          headerTintColor: hero.text,
+          headerStyle: { backgroundColor: pg.background },
+          headerTintColor: pg.text,
           headerShadowVisible: false,
           headerRight: () => (
               <View style={s.headerBtnRow}>
@@ -1864,19 +1881,19 @@ export default function AlbumDetailScreen() {
                   onPress={() => setShowSendSheet(true)}
                   hitSlop={8}
                   style={({ pressed }) => [s.headerBtn, { opacity: pressed ? 0.5 : 1 }]}>
-                  <FontAwesome name="paper-plane-o" size={18} color={hero.text} />
+                  <FontAwesome name="paper-plane-o" size={18} color={pg.text} />
                 </Pressable>
                 <Pressable
                   onPress={() => setShowPlaylists(true)}
                   hitSlop={8}
                   style={({ pressed }) => [s.headerBtn, { opacity: pressed ? 0.5 : 1 }]}>
-                  <FontAwesome name="list" size={18} color={hero.text} />
+                  <FontAwesome name="list" size={18} color={pg.text} />
                 </Pressable>
               </View>
             ),
         }}
       />
-      <CoverStatusBar cover={coverColors} />
+      <CoverStatusBar cover={page} />
       {canShareReview && (
         <ShareCardSheet
           visible={shareOpen}
@@ -1921,14 +1938,14 @@ export default function AlbumDetailScreen() {
       )}
       <ScrollView
         ref={scrollRef}
-        style={{ backgroundColor: colors.background }}
+        style={{ backgroundColor: pg.background }}
         contentContainerStyle={s.container}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}>
 
         {/* Carries the colour on when the page is pulled down past its top. */}
-        <View style={[s.heroOverscroll, { backgroundColor: hero.bg }]} />
-        <View style={[s.hero, { backgroundColor: hero.bg }]}>
+        <View style={[s.heroOverscroll, { backgroundColor: pg.background }]} />
+        <View style={[s.hero, { backgroundColor: pg.background }]}>
         {/* ── 1. Header ─────────────────────────────────────────────────────── */}
         {albumArtwork ? (
           <ExpoImage source={{ uri: albumArtwork }} style={s.artwork} contentFit="cover" cachePolicy="disk" transition={200} />
@@ -1938,10 +1955,10 @@ export default function AlbumDetailScreen() {
           </View>
         )}
 
-        <Text style={[s.title, { color: hero.text }]} numberOfLines={2}>{albumTitle}</Text>
+        <Text style={[s.title, { color: pg.text }]} numberOfLines={2}>{albumTitle}</Text>
 
         <Pressable onPress={handleArtistPress}>
-          <Text style={[s.artist, { color: hero.subtext }]}>
+          <Text style={[s.artist, { color: pg.subtext }]}>
             {albumArtist}{albumYear > 0 ? ` · ${albumYear}` : ''}
           </Text>
         </Pressable>
@@ -1949,8 +1966,8 @@ export default function AlbumDetailScreen() {
         {albumTags.length > 0 ? (
           <View style={s.metaRow}>
             {albumTags.slice(0, 4).map(tag => (
-              <View key={tag} style={[s.pill, { backgroundColor: hero.chip }]}>
-                <Text style={[s.pillText, { color: hero.text }]}>{tag}</Text>
+              <View key={tag} style={[s.pill, { backgroundColor: heroChip }]}>
+                <Text style={[s.pillText, { color: pg.text }]}>{tag}</Text>
               </View>
             ))}
           </View>
@@ -1964,16 +1981,16 @@ export default function AlbumDetailScreen() {
         {isLogged && !editMode && (
           <View style={s.ctaRow}>
             <Pressable
-              style={({ pressed }) => [s.listenBtn, s.ctaFlex, s.ctaCompact, { backgroundColor: '#D4A017', borderColor: '#D4A017', opacity: pressed ? 0.8 : 1 }]}
+              style={({ pressed }) => [s.listenBtn, s.ctaFlex, s.ctaCompact, { backgroundColor: accent, borderColor: accent, opacity: pressed ? 0.8 : 1 }]}
               onPress={handleReListenPressed}>
-              <FontAwesome name="repeat" size={15} color="#1A0F0A" />
-              <Text style={[s.listenBtnText, s.ctaCompactText, { color: '#1A0F0A' }]}>Listen again</Text>
+              <FontAwesome name="repeat" size={15} color={onAccent} />
+              <Text style={[s.listenBtnText, s.ctaCompactText, { color: onAccent }]}>Listen again</Text>
             </Pressable>
             <Pressable
-              style={({ pressed }) => [s.secondaryBtn, s.ctaFlex, s.ctaCompact, { borderColor: '#D4A017', opacity: pressed ? 0.7 : 1 }]}
+              style={({ pressed }) => [s.secondaryBtn, s.ctaFlex, s.ctaCompact, { borderColor: accent, opacity: pressed ? 0.7 : 1 }]}
               onPress={handleStream}>
-              <FontAwesome name="music" size={14} color={colors.text} />
-              <Text style={[s.secondaryBtnText, { color: colors.text }]}>Listen on</Text>
+              <FontAwesome name="music" size={14} color={pg.text} />
+              <Text style={[s.secondaryBtnText, { color: pg.text }]}>Listen on</Text>
             </Pressable>
           </View>
         )}
@@ -1983,26 +2000,26 @@ export default function AlbumDetailScreen() {
           editMode ? (
             <View style={s.editBlock} onLayout={e => { editBlockYRef.current = e.nativeEvent.layout.y; }}>
               <Pressable
-                style={({ pressed }) => [s.editDateRow, { backgroundColor: colors.surface, opacity: pressed ? 0.7 : 1 }]}
+                style={({ pressed }) => [s.editDateRow, { backgroundColor: pg.surface, opacity: pressed ? 0.7 : 1 }]}
                 onPress={() => setShowEditDateModal(true)}>
-                <Text style={[s.editDateLabel, { color: colors.subtext }]}>
+                <Text style={[s.editDateLabel, { color: pg.subtext }]}>
                   Listend {formatLoggedDate(loggedAlbum!.lastListenedAt ?? loggedAlbum!.dateLogged)}
                 </Text>
                 <View style={s.editDateBtn}>
-                  <FontAwesome name="pencil" size={11} color="#D4A017" />
-                  <Text style={s.editDateBtnText}>Edit Date</Text>
+                  <FontAwesome name="pencil" size={11} color={accent} />
+                  <Text style={[s.editDateBtnText, { color: accent }]}>Edit Date</Text>
                 </View>
               </Pressable>
-              <Text style={[s.sectionLabel, { color: colors.text }]}>Rating</Text>
-              <RatingPicker rating={rating} onChange={setRating} isDark={isDark} />
-              <Text style={[s.sectionLabel, { color: colors.text, marginTop: 20 }]}>
+              <Text style={[s.sectionLabel, { color: pg.text }]}>Rating</Text>
+              <RatingPicker color={accent} offColor={page?.off} rating={rating} onChange={setRating} isDark={pg.isDark} />
+              <Text style={[s.sectionLabel, { color: pg.text, marginTop: 20 }]}>
                 Review <Text style={{ fontWeight: '400' }}>(optional)</Text>
               </Text>
               <MentionInput
-                colors={colors}
-                style={[s.reviewInput, { color: colors.text, backgroundColor: colors.surface }]}
+                colors={pg}
+                style={[s.reviewInput, { color: pg.text, backgroundColor: pg.surface }]}
                 placeholder="What did you think?"
-                placeholderTextColor={colors.subtext}
+                placeholderTextColor={pg.subtext}
                 value={review}
                 onChangeText={setReview}
                 multiline
@@ -2011,27 +2028,27 @@ export default function AlbumDetailScreen() {
                 onFocus={() => setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(editBlockYRef.current - 20, 0), animated: true }), 300)}
               />
               {review.length > 0 && (
-                <Text style={[s.charCount, { color: colors.subtext }]}>{review.length}/1000</Text>
+                <Text style={[s.charCount, { color: pg.subtext }]}>{review.length}/1000</Text>
               )}
-              <TrackRatingsEditor draft={trackDraft} isDark={isDark} colors={colors} />
+              <TrackRatingsEditor draft={trackDraft} isDark={pg.isDark} colors={pg} page={page && { accent, off: page.off, background: page.bg }} />
               <View style={s.editBtnRow}>
                 <Pressable
-                  style={[s.primaryBtn, s.editBtnFlex, { backgroundColor: '#D4A017', opacity: saving ? 0.6 : 1 }]}
+                  style={[s.primaryBtn, s.editBtnFlex, { backgroundColor: accent, opacity: saving ? 0.6 : 1 }]}
                   onPress={handleSave}
                   disabled={saving}>
                   {saving
-                    ? <ActivityIndicator color="#1A0F0A" size="small" />
-                    : <Text style={[s.primaryBtnText, { color: '#1A0F0A', fontWeight: '800' }]}>Save</Text>}
+                    ? <ActivityIndicator color={onAccent} size="small" />
+                    : <Text style={[s.primaryBtnText, { color: onAccent, fontWeight: '800' }]}>Save</Text>}
                 </Pressable>
                 <Pressable
-                  style={[s.secondaryBtn, s.editBtnFlex, { backgroundColor: colors.surface, borderWidth: 0 }]}
+                  style={[s.secondaryBtn, s.editBtnFlex, { backgroundColor: pg.surface, borderWidth: 0 }]}
                   onPress={handleCancelEdit}>
-                  <Text style={[s.secondaryBtnText, { color: colors.subtext }]}>Cancel</Text>
+                  <Text style={[s.secondaryBtnText, { color: pg.subtext }]}>Cancel</Text>
                 </Pressable>
               </View>
               {loggedAlbum?.isRelistened ? (
                 <Pressable
-                  style={({ pressed }) => [s.removeListendBtn, { backgroundColor: colors.surface, opacity: pressed ? 0.7 : 1 }]}
+                  style={({ pressed }) => [s.removeListendBtn, { backgroundColor: pg.surface, opacity: pressed ? 0.7 : 1 }]}
                   onPress={() => {
                     Alert.alert(
                       'Undo Last Re-listen',
@@ -2049,12 +2066,12 @@ export default function AlbumDetailScreen() {
                       ]
                     );
                   }}>
-                  <FontAwesome name="undo" size={13} color={isDark ? '#E07A6E' : '#8B1A1A'} />
-                  <Text style={[s.removeListendBtnText, { color: isDark ? '#E07A6E' : '#8B1A1A' }]}>Undo Last Re-listen</Text>
+                  <FontAwesome name="undo" size={13} color={page ? pg.text : isDark ? '#E07A6E' : '#8B1A1A'} />
+                  <Text style={[s.removeListendBtnText, { color: page ? pg.text : isDark ? '#E07A6E' : '#8B1A1A' }]}>Undo Last Re-listen</Text>
                 </Pressable>
               ) : (
                 <Pressable
-                  style={({ pressed }) => [s.removeListendBtn, { backgroundColor: colors.surface, opacity: pressed ? 0.7 : 1 }]}
+                  style={({ pressed }) => [s.removeListendBtn, { backgroundColor: pg.surface, opacity: pressed ? 0.7 : 1 }]}
                   onPress={() => {
                     Alert.alert(
                       'Remove from Listend',
@@ -2069,8 +2086,8 @@ export default function AlbumDetailScreen() {
                       ]
                     );
                   }}>
-                  <FontAwesome name="trash" size={13} color={isDark ? '#E07A6E' : '#8B1A1A'} />
-                  <Text style={[s.removeListendBtnText, { color: isDark ? '#E07A6E' : '#8B1A1A' }]}>Remove from Listend</Text>
+                  <FontAwesome name="trash" size={13} color={page ? pg.text : isDark ? '#E07A6E' : '#8B1A1A'} />
+                  <Text style={[s.removeListendBtnText, { color: page ? pg.text : isDark ? '#E07A6E' : '#8B1A1A' }]}>Remove from Listend</Text>
                 </Pressable>
               )}
             </View>
@@ -2078,11 +2095,11 @@ export default function AlbumDetailScreen() {
             // Everything about the listen you already logged lives in this
             // card — Edit changes what's in it. Logging a new listen is the
             // "Listen again" button below, with the other actions.
-            <View style={[s.yourListenCard, { backgroundColor: sectionBg, borderColor }]}>
+            <View style={[s.yourListenCard, { backgroundColor: pg.card, borderColor: pg.border }]}>
               <View style={s.yourListenHeader}>
-                <Text style={[s.yourListenLabel, { color: colors.text }]} numberOfLines={1}>
+                <Text style={[s.yourListenLabel, { color: pg.text }]} numberOfLines={1}>
                   {loggedAlbum?.isRelistened ? 'Latest listen' : 'Your listen'}
-                  <Text style={{ color: colors.subtext, fontWeight: '500' }}>{'  '}{formatLoggedDate(loggedAlbum!.lastListenedAt ?? loggedAlbum!.dateLogged)}</Text>
+                  <Text style={{ color: pg.subtext, fontWeight: '500' }}>{'  '}{formatLoggedDate(loggedAlbum!.lastListenedAt ?? loggedAlbum!.dateLogged)}</Text>
                 </Text>
                 {canShareReview && (
                   <Pressable
@@ -2090,30 +2107,30 @@ export default function AlbumDetailScreen() {
                     hitSlop={10}
                     accessibilityLabel="Share your review"
                     style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
-                    <ShareIcon size={17} color="#D4A017" />
+                    <ShareIcon size={17} color={accent} />
                   </Pressable>
                 )}
               </View>
               <View style={s.yourListenRow}>
                 {(loggedAlbum!.lastRating ?? loggedAlbum!.rating) >= 1 ? (
                   <View style={s.yourListenRating}>
-                    <MiniRatingBar rating={loggedAlbum!.lastRating ?? loggedAlbum!.rating} isDark={isDark} />
-                    <Text style={[s.yourListenWord, { color: colors.text }]}>{RATING_LABELS[loggedAlbum!.lastRating ?? loggedAlbum!.rating]}</Text>
+                    <MiniRatingBar color={accent} offColor={page?.off} rating={loggedAlbum!.lastRating ?? loggedAlbum!.rating} isDark={pg.isDark} />
+                    <Text style={[s.yourListenWord, { color: pg.text }]}>{RATING_LABELS[loggedAlbum!.lastRating ?? loggedAlbum!.rating]}</Text>
                   </View>
                 ) : (
-                  <Text style={[s.yourListenEmpty, { color: colors.subtext }]}>No rating yet</Text>
+                  <Text style={[s.yourListenEmpty, { color: pg.subtext }]}>No rating yet</Text>
                 )}
                 <Pressable
                   onPress={handleStartEdit}
                   hitSlop={10}
                   accessibilityLabel={loggedAlbum?.isRelistened ? 'Edit your latest listen' : 'Edit your listen'}
                   style={({ pressed }) => [s.yourListenEdit, { opacity: pressed ? 0.6 : 1 }]}>
-                  <FontAwesome name="pencil" size={12} color={colors.subtext} />
-                  <Text style={[s.yourListenEditText, { color: colors.subtext }]}>Edit</Text>
+                  <FontAwesome name="pencil" size={12} color={pg.subtext} />
+                  <Text style={[s.yourListenEditText, { color: pg.subtext }]}>Edit</Text>
                 </Pressable>
               </View>
               {ownReview?.text ? (
-                <Text style={[s.yourListenReview, { color: colors.text }]} numberOfLines={3}>{ownReview.text}</Text>
+                <Text style={[s.yourListenReview, { color: pg.text }]} numberOfLines={3}>{ownReview.text}</Text>
               ) : null}
               {loggedAlbum?.isRelistened && (
                 <Pressable
@@ -2129,14 +2146,14 @@ export default function AlbumDetailScreen() {
                     else Alert.alert("Couldn't load your listens", 'Check your connection and try again.');
                   }}
                   hitSlop={8}
-                  style={({ pressed }) => [s.yourListenHistory, { borderTopColor: borderColor, opacity: pressed ? 0.6 : 1 }]}>
-                  <FontAwesome name="repeat" size={12} color="#D4A017" />
-                  <Text style={s.yourListenHistoryText}>
+                  style={({ pressed }) => [s.yourListenHistory, { borderTopColor: pg.border, opacity: pressed ? 0.6 : 1 }]}>
+                  <FontAwesome name="repeat" size={12} color={accent} />
+                  <Text style={[s.yourListenHistoryText, { color: accent }]}>
                     {(loggedAlbum.reListenCount ?? 0) + 1} listens · See history
                   </Text>
                   {historyLoading
-                    ? <ActivityIndicator size="small" color="#D4A017" style={{ marginLeft: 'auto' }} />
-                    : <FontAwesome name="chevron-right" size={11} color={colors.subtext} style={{ marginLeft: 'auto' }} />}
+                    ? <ActivityIndicator size="small" color={accent} style={{ marginLeft: 'auto' }} />
+                    : <FontAwesome name="chevron-right" size={11} color={pg.subtext} style={{ marginLeft: 'auto' }} />}
                 </Pressable>
               )}
             </View>
@@ -2144,16 +2161,16 @@ export default function AlbumDetailScreen() {
         ) : (
           <View style={s.ctaRow}>
             <Pressable
-              style={({ pressed }) => [s.listenBtn, s.ctaFlex, s.ctaCompact, { backgroundColor: '#D4A017', borderColor: '#D4A017', opacity: pressed ? 0.8 : 1 }]}
+              style={({ pressed }) => [s.listenBtn, s.ctaFlex, s.ctaCompact, { backgroundColor: accent, borderColor: accent, opacity: pressed ? 0.8 : 1 }]}
               onPress={handleLog}>
-              <FontAwesome name="headphones" size={16} color="#1A0F0A" />
-              <Text style={[s.listenBtnText, s.ctaCompactText, { color: '#1A0F0A' }]}>Listen</Text>
+              <FontAwesome name="headphones" size={16} color={onAccent} />
+              <Text style={[s.listenBtnText, s.ctaCompactText, { color: onAccent }]}>Listen</Text>
             </Pressable>
             <Pressable
-              style={({ pressed }) => [s.secondaryBtn, s.ctaFlex, s.ctaCompact, { borderColor: '#D4A017', opacity: pressed ? 0.7 : 1 }]}
+              style={({ pressed }) => [s.secondaryBtn, s.ctaFlex, s.ctaCompact, { borderColor: accent, opacity: pressed ? 0.7 : 1 }]}
               onPress={handleWantToListen}>
-              <FontAwesome name={isWanted ? 'bookmark' : 'bookmark-o'} size={14} color={isWanted ? '#D4A017' : colors.text} />
-              <Text style={[s.secondaryBtnText, { color: colors.text }]}>
+              <FontAwesome name={isWanted ? 'bookmark' : 'bookmark-o'} size={14} color={isWanted ? accent : pg.text} />
+              <Text style={[s.secondaryBtnText, { color: pg.text }]}>
                 {isWanted ? 'Saved' : 'Want to Listen'}
               </Text>
             </Pressable>
@@ -2163,29 +2180,29 @@ export default function AlbumDetailScreen() {
         {/* ── 3c. Not logged: Listen on under Listen / Want to Listen ─────── */}
         {!isLogged && (
           <Pressable
-            style={({ pressed }) => [s.streamBtn, s.ctaCompact, { borderColor: '#D4A017', opacity: pressed ? 0.7 : 1 }]}
+            style={({ pressed }) => [s.streamBtn, s.ctaCompact, { borderColor: accent, opacity: pressed ? 0.7 : 1 }]}
             onPress={handleStream}>
-            <FontAwesome name="music" size={15} color={colors.text} />
-            <Text style={[s.streamBtnText, { color: colors.text }]}>Listen on</Text>
+            <FontAwesome name="music" size={15} color={pg.text} />
+            <Text style={[s.streamBtnText, { color: pg.text }]}>Listen on</Text>
           </Pressable>
         )}
 
         {/* ── 3d. About this album — hidden when no source has anything ─────── */}
         {about ? (
-          <View style={[s.section, { backgroundColor: aboutCard.bg }]}>
-            <Text style={[s.sectionLabel, { color: aboutCard.text, marginTop: 0 }]}>About this album</Text>
-            <Text style={[s.aboutText, { color: aboutCard.text }]} numberOfLines={aboutOpen ? undefined : 3}>
+          <View style={[s.section, { backgroundColor: pg.card }]}>
+            <Text style={[s.sectionLabel, { color: pg.text, marginTop: 0 }]}>About this album</Text>
+            <Text style={[s.aboutText, { color: pg.text }]} numberOfLines={aboutOpen ? undefined : 3}>
               {about.text}
             </Text>
             <View style={s.aboutFoot}>
               {about.text.length > 130 && (
                 <Pressable onPress={() => setAboutOpen(v => !v)} hitSlop={8}>
-                  <Text style={[s.aboutToggle, { color: aboutCard.text }]}>{aboutOpen ? 'Show less' : 'Read more'}</Text>
+                  <Text style={[s.aboutToggle, { color: pg.text }]}>{aboutOpen ? 'Show less' : 'Read more'}</Text>
                 </Pressable>
               )}
               {aboutOpen && about.source && (
                 <Pressable disabled={!about.url} onPress={() => about.url && Linking.openURL(about.url)} hitSlop={8}>
-                  <Text style={[s.aboutSource, { color: aboutCard.subtext }]}>From {about.source}</Text>
+                  <Text style={[s.aboutSource, { color: pg.subtext }]}>From {about.source}</Text>
                 </Pressable>
               )}
             </View>
@@ -2194,16 +2211,18 @@ export default function AlbumDetailScreen() {
 
         {/* ── 4. Community Rating — right above Reviews ──────────────────────── */}
         <CommunityRatingSection
-          isDark={isDark}
-          colors={colors}
-          sectionBg={sectionBg}
-          borderColor={borderColor}
+          color={accent}
+          offColor={page?.off}
+          isDark={pg.isDark}
+          colors={pg}
+          sectionBg={pg.card}
+          borderColor={pg.border}
           ratings={ratingsReady ? communityRatings : []}
         />
 
         {/* ── 5. Reviews ────────────────────────────────────────────────────── */}
         <View style={s.reviewsSection}>
-          <Text style={[s.sectionLabel, { color: colors.text, marginTop: 0, marginBottom: 12, marginLeft: 20 }]}>Reviews</Text>
+          <Text style={[s.sectionLabel, { color: pg.text, marginTop: 0, marginBottom: 12, marginLeft: 20 }]}>Reviews</Text>
           <FlatList
             horizontal
             data={previewReviews}
@@ -2211,11 +2230,11 @@ export default function AlbumDetailScreen() {
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={[s.reviewsScroll, { alignItems: 'stretch' }]}
             ListEmptyComponent={reviewsLoaded ? (
-              <Text style={[s.emptyText, { color: mutedText, textAlign: 'left', paddingVertical: 8 }]}>
+              <Text style={[s.emptyText, { color: pg.subtext, textAlign: 'left', paddingVertical: 8 }]}>
                 No reviews yet. Be the first!
               </Text>
             ) : (
-              <ActivityIndicator size="small" color="#D4A017" style={{ paddingVertical: 8 }} />
+              <ActivityIndicator size="small" color={accent} style={{ paddingVertical: 8 }} />
             )}
             renderItem={({ item }) => (
               <AlbumReviewCard
@@ -2228,10 +2247,10 @@ export default function AlbumDetailScreen() {
                 onCommentCountPress={() => handleReviewCommentCountPress(item)}
                 commentCount={commentsMap.has(item.id) ? (commentsMap.get(item.id)?.length ?? 0) : item.commentCount}
                 currentLikeCount={reviewLikesMap.get(item.id)?.count ?? item.likeCount}
-                isDark={isDark}
-                colors={colors}
-                borderColor={borderColor}
-                cover={coverColors}
+                isDark={pg.isDark}
+                colors={pg}
+                borderColor={pg.border}
+                cover={page && cardColors}
               />
             )}
             ListFooterComponent={
@@ -2239,11 +2258,11 @@ export default function AlbumDetailScreen() {
                 style={({ pressed }) => [
                   s.reviewCard,
                   s.showMoreCard,
-                  { backgroundColor: coverColors?.bg ?? sectionBg, borderWidth: 0, opacity: pressed ? 0.7 : 1 },
+                  { backgroundColor: pg.card, borderWidth: 0, opacity: pressed ? 0.7 : 1 },
                 ]}
                 onPress={() => setShowAllReviews(true)}>
-                <FontAwesome name="comments" size={22} color={coverColors?.text ?? colors.subtext} />
-                <Text style={[s.showMoreText, { color: coverColors?.text ?? colors.subtext }]}>See{'\n'}More</Text>
+                <FontAwesome name="comments" size={22} color={page ? pg.text : pg.subtext} />
+                <Text style={[s.showMoreText, { color: page ? pg.text : pg.subtext }]}>See{'\n'}More</Text>
               </Pressable>
             }
           />
@@ -2251,8 +2270,8 @@ export default function AlbumDetailScreen() {
 
         {/* ── 6. Friends ────────────────────────────────────────────────────── */}
         {friendActivity.length > 0 && (
-          <View style={[s.section, { backgroundColor: sectionBg, borderColor }]}>
-            <Text style={[s.sectionLabel, { color: colors.text, marginTop: 0, marginBottom: 12 }]}>
+          <View style={[s.section, { backgroundColor: pg.card, borderColor: pg.border }]}>
+            <Text style={[s.sectionLabel, { color: pg.text, marginTop: 0, marginBottom: 12 }]}>
               Friends
             </Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -6, marginTop: -6 }}>
@@ -2305,7 +2324,7 @@ export default function AlbumDetailScreen() {
                       style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1, alignItems: 'center', gap: 6 })}>
                       {/* Avatar */}
                       <View style={{ position: 'relative' }}>
-                        <ProRing who={friend.userId} size={48}>
+                        <ProRing who={friend.userId} size={48} on={pg.card}>
                           <View style={[
                             s.friendAvatar,
                             { backgroundColor: avatarColor(friend.username), overflow: 'hidden' },
@@ -2339,14 +2358,14 @@ export default function AlbumDetailScreen() {
                       </View>
                       {/* Username */}
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-                        <Text style={[s.friendUsername, { color: colors.subtext }]} numberOfLines={1}>
+                        <Text style={[s.friendUsername, { color: pg.subtext }]} numberOfLines={1}>
                           {handleOrName(friend.username, friend.displayName, friend.userId)}
                         </Text>
                         {friend.isPro && <ProBadge size="xs" />}
                       </View>
                       {/* Status label */}
                       {isWant && (
-                        <Text style={[s.friendStatusLabel, { color: mutedText }]}>wants to listen</Text>
+                        <Text style={[s.friendStatusLabel, { color: pg.subtext }]}>wants to listen</Text>
                       )}
                     </Pressable>
                   );
@@ -2357,26 +2376,26 @@ export default function AlbumDetailScreen() {
         )}
 
         {/* ── 7. Tracklist ──────────────────────────────────────────────────── */}
-        <View style={[s.section, { backgroundColor: sectionBg, borderColor }]}>
+        <View style={[s.section, { backgroundColor: pg.card, borderColor: pg.border }]}>
           <View style={s.tracklistHeader}>
             <View>
-              <Text style={[s.sectionLabel, { color: colors.text, marginTop: 0, marginBottom: 0 }]}>Tracklist</Text>
+              <Text style={[s.sectionLabel, { color: pg.text, marginTop: 0, marginBottom: 0 }]}>Tracklist</Text>
               {tracks && tracks.length > 0 && (
-                <Text style={[s.runtimeText, { color: colors.subtext, marginTop: 3 }]}>
+                <Text style={[s.runtimeText, { color: pg.subtext, marginTop: 3 }]}>
                   {tracks.length} tracks · {formatRuntime(tracks.reduce((sum, t) => sum + t.durationMs, 0))}
                 </Text>
               )}
             </View>
             {tracks && tracks.length > 0 && (
-              <View style={[s.trackToggle, { borderColor }]}>
+              <View style={[s.trackToggle, { borderColor: pg.border }]}>
                 {(['listend', 'mine'] as const).map(k => {
                   const active = trackView === k;
                   return (
                     <Pressable
                       key={k}
                       onPress={() => setTrackView(k)}
-                      style={[s.trackToggleBtn, active && { backgroundColor: '#D4A017' }]}>
-                      <Text style={[s.trackToggleText, { color: active ? '#1A0F0A' : colors.subtext }]}>
+                      style={[s.trackToggleBtn, active && { backgroundColor: accent }]}>
+                      <Text style={[s.trackToggleText, { color: active ? onAccent : pg.subtext }]}>
                         {k === 'mine' ? 'Mine' : 'Listend'}
                       </Text>
                     </Pressable>
@@ -2386,10 +2405,10 @@ export default function AlbumDetailScreen() {
             )}
           </View>
           {tracks && tracks.length > 0 && trackView === 'mine' && !tracks.some(t => getSongReview({ id: t.id, title: t.title, artist: albumArtist })) && (
-            <Text style={[s.trackHint, { color: mutedText }]}>Tap a track to rate or review it</Text>
+            <Text style={[s.trackHint, { color: pg.subtext }]}>Tap a track to rate or review it</Text>
           )}
           {tracksLoading ? (
-            <ActivityIndicator size="small" color="#D4A017" style={{ marginVertical: 16 }} />
+            <ActivityIndicator size="small" color={accent} style={{ marginVertical: 16 }} />
           ) : tracks && tracks.length > 0 ? (
             tracks.map(track => {
               const mine      = getSongReview({ id: track.id, title: track.title, artist: albumArtist });
@@ -2410,25 +2429,25 @@ export default function AlbumDetailScreen() {
                     artworkUrl: albumArtwork || undefined,
                     durationMs: track.durationMs,
                   })}
-                  style={({ pressed }) => [s.trackRow, { borderBottomColor: borderColor, opacity: pressed ? 0.6 : 1 }]}>
-                  <Text style={[s.trackNumber, { color: mutedText }]}>{track.number}</Text>
+                  style={({ pressed }) => [s.trackRow, { borderBottomColor: pg.border, opacity: pressed ? 0.6 : 1 }]}>
+                  <Text style={[s.trackNumber, { color: pg.subtext }]}>{track.number}</Text>
                   <View style={s.trackInfo}>
                     <View style={s.trackTitleRow}>
-                      <Text style={[s.trackTitle, { color: colors.text }]} numberOfLines={1}>
+                      <Text style={[s.trackTitle, { color: pg.text }]} numberOfLines={1}>
                         {track.title}
                       </Text>
-                      {showMine && mine?.isFavorite && <Ionicons name="trophy" size={12} color="#D4A017" />}
+                      {showMine && mine?.isFavorite && <Ionicons name="trophy" size={12} color={accent} />}
                       {/* ❝ N — how many people wrote a review (❝ = review across the app). Inline so
                           rows stay one line; the title truncates first. */}
                       {!showMine && reviewCount > 0 && (
                         <View style={s.trackReviewCount}>
-                          <FontAwesome name="quote-left" size={9} color={colors.subtext} />
-                          <Text style={[s.trackReviewCountText, { color: colors.subtext }]}>{reviewCount}</Text>
+                          <FontAwesome name="quote-left" size={9} color={pg.subtext} />
+                          <Text style={[s.trackReviewCountText, { color: pg.subtext }]}>{reviewCount}</Text>
                         </View>
                       )}
                     </View>
                     {track.featuredArtists.length > 0 && (
-                      <Text style={[s.trackFeat, { color: colors.subtext }]} numberOfLines={1}>
+                      <Text style={[s.trackFeat, { color: pg.subtext }]} numberOfLines={1}>
                         feat. {track.featuredArtists.join(', ')}
                       </Text>
                     )}
@@ -2436,24 +2455,24 @@ export default function AlbumDetailScreen() {
                   {showMine ? (
                     mine && mine.rating > 0 && (
                       <View style={s.trackMyRating}>
-                        <CompactRating value={mine.rating} />
+                        <CompactRating color={accent} value={mine.rating} />
                       </View>
                     )
                   ) : (
                     community && (
                       <View style={s.trackMyRating}>
-                        <CompactRating value={community.avg} average />
+                        <CompactRating color={accent} value={community.avg} average />
                       </View>
                     )
                   )}
-                  <Text style={[s.trackDuration, { color: colors.subtext }]}>
+                  <Text style={[s.trackDuration, { color: pg.subtext }]}>
                     {formatDuration(track.durationMs)}
                   </Text>
                 </Pressable>
               );
             })
           ) : (
-            <Text style={[s.emptyText, { color: mutedText }]}>No tracks available</Text>
+            <Text style={[s.emptyText, { color: pg.subtext }]}>No tracks available</Text>
           )}
         </View>
 
@@ -2477,17 +2496,17 @@ export default function AlbumDetailScreen() {
           const hasMore = allRows.length > PREVIEW;
 
           return (
-            <View style={[s.section, { backgroundColor: sectionBg, borderColor }]}>
-              <Text style={[s.sectionLabel, { color: colors.text, marginTop: 0 }]}>Credits</Text>
+            <View style={[s.section, { backgroundColor: pg.card, borderColor: pg.border }]}>
+              <Text style={[s.sectionLabel, { color: pg.text, marginTop: 0 }]}>Credits</Text>
               {visibleRows.map((row, i) => (
-                <View key={i} style={[s.creditRow, i < visibleRows.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: borderColor }]}>
-                  <Text style={[s.creditLabel, { color: colors.subtext }]}>{row.label}</Text>
-                  <Text style={[s.creditValue, { color: colors.text }]}>{row.artists.join(', ')}</Text>
+                <View key={i} style={[s.creditRow, i < visibleRows.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: pg.border }]}>
+                  <Text style={[s.creditLabel, { color: pg.subtext }]}>{row.label}</Text>
+                  <Text style={[s.creditValue, { color: pg.text }]}>{row.artists.join(', ')}</Text>
                 </View>
               ))}
               {hasMore && (
                 <Pressable onPress={() => setCreditsExpanded(v => !v)} style={s.creditsToggle}>
-                  <Text style={s.creditsToggleText}>
+                  <Text style={[s.creditsToggleText, { color: accent }]}>
                     {creditsExpanded ? 'See Less' : `See More (${allRows.length - PREVIEW} more)`}
                   </Text>
                 </Pressable>
@@ -2498,8 +2517,8 @@ export default function AlbumDetailScreen() {
 
         {/* ── Similar Albums ────────────────────────────────────────────────── */}
         {similar && similar.length > 0 && (
-          <View style={[s.section, { backgroundColor: sectionBg, borderColor }]}>
-            <Text style={[s.sectionLabel, { color: colors.text, marginTop: 0 }]}>Similar Albums</Text>
+          <View style={[s.section, { backgroundColor: pg.card, borderColor: pg.border }]}>
+            <Text style={[s.sectionLabel, { color: pg.text, marginTop: 0 }]}>Similar Albums</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -4 }}>
               {similar.map(album => (
                 <Pressable
@@ -2512,12 +2531,12 @@ export default function AlbumDetailScreen() {
                   {album.artworkUrl ? (
                     <ExpoImage source={{ uri: album.artworkUrl }} style={s.similarArt} contentFit="cover" cachePolicy="disk" transition={200} />
                   ) : (
-                    <View style={[s.similarArt, { backgroundColor: isDark ? '#241811' : '#E6DDCF', justifyContent: 'center', alignItems: 'center' }]}>
+                    <View style={[s.similarArt, { backgroundColor: heroChip, justifyContent: 'center', alignItems: 'center' }]}>
                       <FontAwesome name="music" size={20} color="#7a5535" />
                     </View>
                   )}
-                  <Text style={[s.similarTitle, { color: colors.text }]} numberOfLines={1}>{album.title}</Text>
-                  <Text style={[s.similarArtist, { color: colors.subtext }]} numberOfLines={1}>{album.artist}</Text>
+                  <Text style={[s.similarTitle, { color: pg.text }]} numberOfLines={1}>{album.title}</Text>
+                  <Text style={[s.similarArtist, { color: pg.subtext }]} numberOfLines={1}>{album.artist}</Text>
                 </Pressable>
               ))}
             </ScrollView>
@@ -2551,8 +2570,10 @@ export default function AlbumDetailScreen() {
           onUsernamePress={(username) => { setExpandedAlbumReview(null); setSingleReviewCommentsOpen(false); navigateToProfile(username, router); }}
           onAuthorPress={(userId) => { setExpandedAlbumReview(null); setSingleReviewCommentsOpen(false); router.push({ pathname: '/user-profile', params: { userId } } as any); }}
           highlightCommentId={params.highlightCommentId}
-          isDark={isDark}
-          colors={colors}
+          isDark={pg.isDark}
+          colors={pg}
+          card={cardColors}
+          accent={page ? accent : undefined}
         />
       )}
 
@@ -2561,19 +2582,19 @@ export default function AlbumDetailScreen() {
         visible={showAllReviews}
         animationType="slide"
         onRequestClose={() => { setShowAllReviews(false); setHighlightedReviewId(null); setExpandedCommentsId(null); }}>
-        <View style={[s.allReviewsModal, { backgroundColor: colors.background }]}>
+        <View style={[s.allReviewsModal, { backgroundColor: pg.background }]}>
 
           {/* Header */}
           <View style={{ height: 52 }} />
           <SheetHeader
             title="Reviews"
             onClose={() => { setShowAllReviews(false); setHighlightedReviewId(null); setExpandedCommentsId(null); }}
-            colors={colors} />
+            colors={pg} />
           <FilterTabs
             tabs={[{ key: 'all', label: 'All' }, { key: 'friends', label: 'Friends' }, { key: 'own', label: 'Your Review' }]}
             active={reviewTab}
             onChange={(k) => setReviewTab(k as ReviewTab)}
-            colors={colors} />
+            colors={pg} />
 
           {/* Sort bar — hidden on "Your Review" tab */}
           {reviewTab !== 'own' && (
@@ -2585,8 +2606,8 @@ export default function AlbumDetailScreen() {
                   <Pressable
                     key={sort}
                     onPress={() => setReviewSort(sort)}
-                    style={[s.reviewSortChip, { backgroundColor: active ? '#D4A017' : colors.surface }]}>
-                    <Text style={[s.reviewSortText, { color: active ? '#1A0F0A' : colors.text }]}>{labels[sort]}</Text>
+                    style={[s.reviewSortChip, { backgroundColor: active ? accent : pg.surface }]}>
+                    <Text style={[s.reviewSortText, { color: active ? onAccent : pg.text }]}>{labels[sort]}</Text>
                   </Pressable>
                 );
               })}
@@ -2607,7 +2628,7 @@ export default function AlbumDetailScreen() {
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
             ListEmptyComponent={
-              <Text style={[s.emptyText, { color: mutedText, textAlign: 'center', paddingVertical: 32 }]}>
+              <Text style={[s.emptyText, { color: pg.subtext, textAlign: 'center', paddingVertical: 32 }]}>
                 {reviewTab === 'own' ? 'You haven\'t logged this album yet.' : reviewTab === 'friends' ? 'None of your friends have reviewed this album.' : 'No reviews yet.'}
               </Text>
             }
@@ -2624,9 +2645,10 @@ export default function AlbumDetailScreen() {
                 comments={commentsMap.get(r.id) ?? []}
                 commentsExpanded={expandedCommentsId === r.id}
                 onAddComment={(body, parentId, u, rtu, av) => handleAddComment(r.id, body, parentId, u, rtu, av)}
-                isDark={isDark}
-                colors={colors}
-                borderColor={borderColor}
+                isDark={pg.isDark}
+                colors={pg}
+                borderColor={pg.border}
+                cover={page && cardColors}
                 isOwn={r.userId === user?.id}
                 fullWidth
                 highlighted={r.id === highlightedReviewId}
