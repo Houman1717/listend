@@ -1,0 +1,54 @@
+import { View, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { Image as ExpoImage } from 'expo-image';
+import type { LoggedAlbum } from '@/context/AlbumsContext';
+import { effectiveRating } from '@/lib/effectiveRating';
+
+// Three covers fanned out, like the Year in Review banner on Home. Sits on the
+// solid blocks at the top of the reviews, My Stats and the Pro page.
+
+/** Up to three covers, best rated first, each album once. */
+export function fanCovers(albums: LoggedAlbum[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const a of [...albums].sort((x, y) => effectiveRating(y) - effectiveRating(x))) {
+    if (!a.artworkUrl || seen.has(a.artworkUrl)) continue;
+    seen.add(a.artworkUrl);
+    out.push(a.artworkUrl.replace(/\/\d+x\d+bb\.(jpg|png|webp)$/i, '/300x300bb.$1'));
+    if (out.length === 3) break;
+  }
+  return out;
+}
+
+export function CoverFan({ covers, size, ring, style }: {
+  covers: string[];
+  /** Width of one cover. */
+  size: number;
+  /** The colour behind, so overlapping covers stay apart. */
+  ring: string;
+  style?: StyleProp<ViewStyle>;
+}) {
+  if (covers.length === 0) return null;
+  const step = size * 0.5;
+  // Back to front: left, right, then the best one in the middle.
+  const spots = covers.length === 1 ? [{ i: 0, x: 0, y: 0, r: 0 }]
+    : covers.length === 2 ? [{ i: 1, x: step, y: size * 0.14, r: 10 }, { i: 0, x: 0, y: 0, r: -6 }]
+    : [{ i: 1, x: 0, y: size * 0.16, r: -13 }, { i: 2, x: step * 2, y: size * 0.16, r: 13 }, { i: 0, x: step, y: 0, r: 0 }];
+  return (
+    <View style={[{ width: size + step * (covers.length - 1), height: size * 1.22 }, style]} pointerEvents="none">
+      {spots.map(p => (
+        <View
+          key={p.i}
+          style={[s.cover, {
+            width: size, height: size, left: p.x, top: p.y, borderColor: ring, backgroundColor: ring,
+            borderRadius: Math.round(size * 0.12), transform: [{ rotate: `${p.r}deg` }],
+          }]}>
+          <ExpoImage source={{ uri: covers[p.i] }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  cover: { position: 'absolute', overflow: 'hidden', borderWidth: 3 },
+});

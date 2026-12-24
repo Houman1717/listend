@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -38,6 +38,8 @@ export function SongStatsCard({
   onSongPress,
   within,
   minSongs = MIN_SONG_LOGS,
+  split = false,
+  empty,
 }: {
   /** Whose songs: null for your own (from context), else fetched once. */
   userId: string | null;
@@ -49,6 +51,10 @@ export function SongStatsCard({
   within?: (listenedAt: Date) => boolean;
   /** Hide the card below this many songs; a month has far fewer than a library. */
   minSongs?: number;
+  /** My Stats' Songs group: a card for each part instead of one long card. */
+  split?: boolean;
+  /** Shown instead of nothing when there are too few songs. */
+  empty?: ReactNode;
 }) {
   const { songReviews } = useSongReviews();
   const [otherSongs, setOtherSongs] = useState<SongReview[] | null>(null);
@@ -148,7 +154,14 @@ export function SongStatsCard({
     });
   }, [stats.topArtists]);
 
-  if (songs.length < minSongs) return null;
+  if (songs.length < minSongs) {
+    // Still fetching someone else's songs: no "nothing here" yet.
+    if (!empty || (userId && !otherSongs)) return null;
+    return <View style={[st.card, { backgroundColor: colors.surface }]}>{empty}</View>;
+  }
+
+  const section = split ? [st.card, { backgroundColor: colors.surface, gap: 12 }] : st.section;
+  const heading = [split ? st.title : st.sectionTitle, { color: colors.text }];
 
   const theirs = userId ? 'their' : 'your';
   const Theirs = userId ? 'Their' : 'Your';
@@ -168,22 +181,26 @@ export function SongStatsCard({
     : `Most of ${theirs} songs land on ${peak === 8 ? 'an' : 'a'} ${peak}`;
 
   return (
-    <View style={[st.card, { backgroundColor: colors.surface }]}>
-      <View style={st.titleRow}>
-        <Text style={[st.title, { color: colors.text }]}>Songs</Text>
-        <Text style={[st.titleValue, { color: colors.text }]}>{songs.length} logged</Text>
-      </View>
+    <View style={split ? { gap: 14 } : [st.card, { backgroundColor: colors.surface }]}>
+      {!split && (
+        <View style={st.titleRow}>
+          <Text style={[st.title, { color: colors.text }]}>Songs</Text>
+          <Text style={[st.titleValue, { color: colors.text }]}>{songs.length} logged</Text>
+        </View>
+      )}
 
-      <View style={{ gap: 8 }}>
-        <View style={st.tileRow}>
-          <StatTile icon="star" value={stats.ratedCount || '—'} label="Rated" {...tileProps} />
+      <View style={{ gap: split ? 10 : 8 }}>
+        <View style={[st.tileRow, split && { gap: 10 }]}>
+          {split
+            ? <StatTile icon="music" value={songs.length} label="Songs logged" {...tileProps} />
+            : <StatTile icon="star" value={stats.ratedCount || '—'} label="Rated" {...tileProps} />}
           <StatTile icon="volume-up" value={stats.ratedCount > 0 ? stats.avg.toFixed(1) : '—'} unit=" /10" label="Avg rating"
             extra={stats.ratedCount > 0 ? (
               <VolumeBars rating={Math.round(stats.avg)} activeColor={colors.tint} inactiveColor={colors.border} />
             ) : undefined}
             {...tileProps} />
         </View>
-        <View style={st.tileRow}>
+        <View style={[st.tileRow, split && { gap: 10 }]}>
           <StatTile icon="pencil" value={stats.written || '—'} label="Reviews" {...tileProps} />
           <StatTile
             icon={stats.vsAlbums !== null && stats.vsAlbums < 0 ? 'arrow-down' : 'arrow-up'}
@@ -197,12 +214,12 @@ export function SongStatsCard({
 
       {/* Rating breakdown: one column per rating, the most common one gold with a cover */}
       {stats.ratedCount > 0 && (
-        <View style={st.section}>
+        <View style={section}>
           <View>
-            <Text style={[st.sectionTitle, { color: colors.text }]}>{ratingHeadline}</Text>
-            {stats.ratedCount >= 5 && (
+            <Text style={heading}>{ratingHeadline}</Text>
+            {(split || stats.ratedCount >= 5) && (
               <Text style={[st.sub, { color: colors.subtext, marginTop: 2 }]}>
-                {peakCount} of {stats.ratedCount} rated song{stats.ratedCount !== 1 ? 's' : ''}
+                {stats.ratedCount >= 5 ? `${peakCount} of ` : ''}{stats.ratedCount} rated song{stats.ratedCount !== 1 ? 's' : ''}
               </Text>
             )}
           </View>
@@ -241,9 +258,9 @@ export function SongStatsCard({
       )}
 
       {/* Tracks vs their albums */}
-      <View style={st.section}>
+      <View style={section}>
         <View>
-          <Text style={[st.sectionTitle, { color: colors.text }]}>Tracks vs Their Albums</Text>
+          <Text style={heading}>Tracks vs their albums</Text>
           <Text style={[st.sub, { color: colors.subtext, marginTop: 2 }]}>
             {stats.vsAlbums === null
               ? `Rate a few tracks from albums ${userId ? 'they' : 'you'}'ve rated to see how they compare.`
@@ -270,10 +287,10 @@ export function SongStatsCard({
 
       {/* Favourite tracks */}
       {stats.favourites.length > 0 && (
-        <View style={st.section}>
+        <View style={section}>
           <View style={st.sectionHeader}>
             <Ionicons name="trophy" size={13} color={colors.tint} />
-            <Text style={[st.sectionTitle, { color: colors.text }]}>Favourite Tracks</Text>
+            <Text style={heading}>Favourite tracks</Text>
             <Text style={[st.sub, { color: colors.subtext }]}>{stats.favourites.length}</Text>
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.carousel}>
@@ -294,8 +311,8 @@ export function SongStatsCard({
 
       {/* Most logged artists, by songs */}
       {stats.topArtists.length > 0 && (
-        <View style={st.section}>
-          <Text style={[st.sectionTitle, { color: colors.text }]}>Most Listend Artists by Songs</Text>
+        <View style={section}>
+          <Text style={heading}>Most Listend artists by songs</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.carousel}>
             {stats.topArtists.map(a => {
               const img = artistImages[a.artist];

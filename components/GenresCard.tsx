@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PillToggle } from '@/components/PillToggle';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import type { LoggedAlbum } from '@/context/AlbumsContext';
@@ -6,7 +7,6 @@ import { effectiveRating } from '@/lib/effectiveRating';
 import { MAIN_GENRES } from '@/lib/genres';
 import { GenreDonut } from '@/components/GenreDonut';
 import VolumeBars from '@/components/VolumeBars';
-import { textOn } from '@/lib/coverColor';
 
 // The "Genres" card on My Stats and Month / Year in Review: Most Listend as a
 // donut of the genre mix, Highest Rated as volume meters. Works from whatever
@@ -54,15 +54,12 @@ export function GenresCard({
     <View style={[s.card, { backgroundColor: colors.cardBg }]}>
       <View style={s.titleRow}>
         <Text style={[s.title, { color: colors.text }]}>Genres</Text>
-        <View style={[s.toggle, { backgroundColor: colors.toggleBg }]}>
-          {(['listend', 'rated'] as const).map(v => (
-            <Pressable key={v} onPress={() => setView(v)} style={[s.toggleBtn, view === v && { backgroundColor: colors.tint }]}>
-              <Text style={[s.toggleText, { color: colors.subtext }, view === v && [s.toggleTextActive, { color: textOn(colors.tint) }]]}>
-                {v === 'listend' ? 'Most Listend' : 'Highest Rated'}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
+        <PillToggle
+          options={[{ key: 'listend', label: 'Most Listend' }, { key: 'rated', label: 'Highest rated' }]}
+          value={view}
+          onChange={setView}
+          colors={{ tint: colors.tint, track: colors.toggleBg, subtext: colors.subtext }}
+        />
       </View>
 
       {view === 'listend' ? (
@@ -129,10 +126,6 @@ const s = StyleSheet.create({
   card:             { borderRadius: 18, padding: 18 },
   titleRow:         { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 },
   title:            { fontSize: 17, fontWeight: '800', letterSpacing: -0.4 },
-  toggle:           { flexDirection: 'row', borderRadius: 8, padding: 2 },
-  toggleBtn:        { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 7 },
-  toggleText:       { fontSize: 13, fontWeight: '600' },
-  toggleTextActive: { fontWeight: '700' },
   ratedRow:         { flexDirection: 'row', alignItems: 'center', gap: 10 },
   ratedName:        { flex: 1, fontSize: 14, fontWeight: '600' },
   meter:            { flexDirection: 'row', alignItems: 'center', gap: 5 },

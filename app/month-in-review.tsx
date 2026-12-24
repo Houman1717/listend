@@ -20,6 +20,9 @@ import { AlbumReviewModal } from '@/components/AlbumReviewModal';
 import { ProLockedSection } from '@/components/ProLockedSection';
 import { ReleaseYearChart } from '@/components/ReleaseYearChart';
 import { ReviewHero } from '@/components/ReviewHero';
+import { PeriodAlbumCard } from '@/components/PeriodAlbumCard';
+import { ReviewChapter } from '@/components/ReviewChapter';
+import { PillToggle } from '@/components/PillToggle';
 import { StatTile } from '@/components/StatTile';
 import { ActivityChart, peakIndexes, type ActivityBucket } from '@/components/ActivityChart';
 import { SongStatsCard } from '@/components/SongStatsCard';
@@ -149,10 +152,10 @@ function AlbumListModal({ title, albums, onClose, onAlbumPress, onReviewPress, t
     <Modal visible={title !== null} transparent animationType="slide" onRequestClose={onClose}>
       <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.6)' }}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View style={{ backgroundColor: bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: border, maxHeight: '85%', paddingBottom: Math.max(insets.bottom + 16, 32) }}>
+        <View style={{ backgroundColor: bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '85%', paddingBottom: Math.max(insets.bottom + 16, 32) }}>
           <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: border, alignSelf: 'center', marginTop: 10, marginBottom: 4 }} />
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 14 }}>
-            <Text style={{ color: txt, fontSize: 18, fontWeight: '700', flex: 1 }}>{title}</Text>
+            <Text style={{ color: txt, fontSize: 20, fontWeight: '800', letterSpacing: -0.5, flex: 1 }}>{title}</Text>
             <Pressable onPress={onClose} hitSlop={12}><FontAwesome name="times" size={16} color={sub} /></Pressable>
           </View>
           <Text style={{ color: sub, fontSize: 13, paddingHorizontal: 16, marginBottom: 8 }}>
@@ -489,7 +492,7 @@ export default function MonthInReviewScreen() {
       <ScrollView
         ref={pageRef}
         style={{ flex: 1, backgroundColor: colors.background }}
-        contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 48, gap: 16 }}
+        contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 48, gap: 14 }}
         showsVerticalScrollIndicator={false}>
 
         {viewedUserId && !otherLoaded ? (
@@ -513,10 +516,8 @@ export default function MonthInReviewScreen() {
                     style={{
                       paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20,
                       backgroundColor: isSelected ? tint : cardBg,
-                      borderWidth: StyleSheet.hairlineWidth,
-                      borderColor: isSelected ? tint : cardBorder,
                     }}>
-                    <Text style={{ color: isSelected ? textOn(tint) : sub, fontSize: 13, fontWeight: '700' }}>
+                    <Text style={{ color: isSelected ? textOn(tint) : txt, fontSize: 14, fontWeight: '700' }}>
                       {MONTH_NAMES[month].slice(0, 3)} {year}
                     </Text>
                   </Pressable>
@@ -543,11 +544,7 @@ export default function MonthInReviewScreen() {
                   }).length}
                   previousLabel={MONTH_NAMES[(selectedMonth + 11) % 12]}
                   onPress={monthAlbums.length > 0 ? () => setModal({ title: `${MONTH_NAMES[selectedMonth]} Albums`, albums: monthAlbums }) : undefined}
-                  cardBg={cardBg}
-                  cardBorder={cardBorder}
-                  tint={tint}
-                  subtextColor={sub}
-                  mutedColor={muted}
+                  colors={colors}
                 />
 
                 {/* ── Headline stats as tiles (the hero has the album count) ── */}
@@ -566,11 +563,11 @@ export default function MonthInReviewScreen() {
                     onPress={() => setShareOpen(true)}
                     style={({ pressed }) => ({
                       flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-                      borderWidth: 1.5, borderColor: tint, borderRadius: 14, paddingVertical: 13,
-                      opacity: pressed ? 0.7 : 1,
+                      backgroundColor: tint, borderRadius: 25, height: 50,
+                      opacity: pressed ? 0.8 : 1,
                     })}>
-                    <ShareIcon size={18} color={tint} />
-                    <Text style={{ color: tint, fontSize: 15.5, fontWeight: '800' }}>Share your {MONTH_NAMES[selectedMonth]}</Text>
+                    <ShareIcon size={18} color={textOn(tint)} />
+                    <Text style={{ color: textOn(tint), fontSize: 15.5, fontWeight: '800' }}>Share your {MONTH_NAMES[selectedMonth]}</Text>
                   </Pressable>
                 )}
 
@@ -585,9 +582,10 @@ export default function MonthInReviewScreen() {
                   title="8 more sections inside"
                   sub="Your most active day, highest rated, decades, top artists, top genres, your writing, songs and how you rated everything.">
 
+                <ReviewChapter title={viewedUserId ? 'Their month' : 'Your month'} color={txt}>
+
                 {/* ── Day of Week ── */}
-                <View style={[st.card, { backgroundColor: cardBg, borderColor: cardBorder }]}>
-                  <Text style={[st.label, { color: muted }]}>MOST ACTIVE DAY</Text>
+                <View style={[st.card, { backgroundColor: cardBg }]}>
                   {(() => {
                     const buckets: ActivityBucket[] = DOW_LABELS.map((label, i) => ({
                       label,
@@ -618,23 +616,29 @@ export default function MonthInReviewScreen() {
                   })()}
                 </View>
 
+                {/* ── First and last album of the month ── */}
+                {stats.firstAlbum && (
+                  <PeriodAlbumCard album={stats.firstAlbum} label="First album this month" isDark={colors.isDark} onPress={() => goToAlbum(stats.firstAlbum!)} />
+                )}
+                {stats.lastAlbum && (
+                  <PeriodAlbumCard album={stats.lastAlbum} label="Last album this month" isDark={colors.isDark} onPress={() => goToAlbum(stats.lastAlbum!)} />
+                )}
+
+                </ReviewChapter>
+
+                <ReviewChapter title={viewedUserId ? 'Their favourites' : 'Your favourites'} color={txt}>
+
                 {/* ── Highest Rated ── */}
                 {(stats.highestRatedThisYear.length > 0 || stats.highestRatedPrevious.length > 0) && (
-                  <View style={[st.card, { backgroundColor: cardBg, borderColor: cardBorder }]}>
+                  <View style={[st.card, { backgroundColor: cardBg }]}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-                      <Text style={[st.label, { color: muted, flexShrink: 1, marginRight: 10 }]}>HIGHEST RATED</Text>
-                      <View style={{ flexDirection: 'row', backgroundColor: cardBorder, borderRadius: 8, padding: 2 }}>
-                        {(['thisYear', 'previous'] as const).map(v => (
-                          <Pressable
-                            key={v}
-                            style={[{ paddingHorizontal: 12, paddingVertical: 5, borderRadius: 7 }, highestRatedView === v && { backgroundColor: tint }]}
-                            onPress={() => setHighestRatedView(v)}>
-                            <Text style={[{ color: sub, fontSize: 12, fontWeight: '600' }, highestRatedView === v && { color: textOn(tint), fontWeight: '700' }]}>
-                              {v === 'thisYear' ? String(selectedYear) : 'Previous'}
-                            </Text>
-                          </Pressable>
-                        ))}
-                      </View>
+                      <Text style={[st.label, { color: txt, flexShrink: 1, marginRight: 10 }]}>Highest rated</Text>
+                      <PillToggle
+                        options={[{ key: 'thisYear', label: String(selectedYear) }, { key: 'previous', label: 'Previous' }]}
+                        value={highestRatedView}
+                        onChange={setHighestRatedView}
+                        colors={{ tint, track: colors.background, subtext: sub }}
+                      />
                     </View>
                     {(() => {
                       const list = highestRatedView === 'thisYear' ? stats.highestRatedThisYear : stats.highestRatedPrevious;
@@ -649,16 +653,16 @@ export default function MonthInReviewScreen() {
                         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
                           {list.map(album => (
                             <Pressable key={album.id + album.dateLogged} onPress={() => goToAlbum(album)}
-                              style={({ pressed }) => ({ width: 90, opacity: pressed ? 0.7 : 1 })}>
+                              style={({ pressed }) => ({ width: 108, opacity: pressed ? 0.7 : 1 })}>
                               {album.artworkUrl
-                                ? <ExpoImage source={{ uri: album.artworkUrl }} style={{ width: 90, height: 90, borderRadius: 8 }} contentFit="cover" cachePolicy="disk" />
-                                : <View style={{ width: 90, height: 90, borderRadius: 8, backgroundColor: CARD_BG, alignItems: 'center', justifyContent: 'center' }}>
+                                ? <ExpoImage source={{ uri: album.artworkUrl }} style={{ width: 108, height: 108, borderRadius: 10 }} contentFit="cover" cachePolicy="disk" />
+                                : <View style={{ width: 108, height: 108, borderRadius: 10, backgroundColor: CARD_BG, alignItems: 'center', justifyContent: 'center' }}>
                                     <FontAwesome name="music" size={28} color={SUBTEXT} />
                                   </View>}
                               <VolumeBadge rating={effectiveRating(album)} tint={tint} isDark={colors.isDark} />
-                              <Text style={{ color: txt, fontSize: 11, fontWeight: '600', marginTop: 4 }} numberOfLines={1}>{album.title}</Text>
-                              <Text style={{ color: sub, fontSize: 10, marginTop: 1 }} numberOfLines={1}>{album.artist}</Text>
-                              <Text style={{ color: muted, fontSize: 10, marginTop: 1 }}>{album.year}</Text>
+                              <Text style={{ color: txt, fontSize: 13, fontWeight: '700', marginTop: 4 }} numberOfLines={1}>{album.title}</Text>
+                              <Text style={{ color: sub, fontSize: 12, marginTop: 1 }} numberOfLines={1}>{album.artist}</Text>
+                              <Text style={{ color: sub, fontSize: 12, marginTop: 1 }}>{album.year}</Text>
                             </Pressable>
                           ))}
                         </ScrollView>
@@ -667,61 +671,17 @@ export default function MonthInReviewScreen() {
                   </View>
                 )}
 
-                {/* ── Decades: when the month's albums came out ── */}
-                {monthAlbums.some(a => a.year) && (
-                  <View style={[st.card, { backgroundColor: cardBg, borderColor: cardBorder }]}>
-                    <Text style={[st.label, { color: muted, marginBottom: 14 }]}>BY RELEASE YEAR</Text>
-                    <ReleaseYearChart
-                      albums={monthAlbums}
-                      onShowAlbums={(title, albums) => setModal({ title, albums })}
-                      livesIn={`${viewedUserId ? 'Their' : 'Your'} ${MONTH_NAMES[selectedMonth]} lived`}
-                      tint={tint}
-                      textColor={txt}
-                      subtextColor={sub}
-                      borderColor={cardBorder}
-                    />
-                  </View>
-                )}
-
-                {/* ── Rating Breakdown ── */}
-                {(() => {
-                  const rated = monthAlbums.filter(a => effectiveRating(a) > 0);
-                  if (rated.length === 0) return null;
-                  const avg = rated.reduce((n, a) => n + effectiveRating(a), 0) / rated.length;
-                  return (
-                    <View style={[st.card, { backgroundColor: cardBg, borderColor: cardBorder }]}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-                        <Text style={[st.label, { color: muted }]}>RATING BREAKDOWN</Text>
-                        <Text style={{ color: txt, fontSize: 15, fontWeight: '700' }}>{avg.toFixed(1)} avg</Text>
-                      </View>
-                      <RatingChart
-                        albums={rated.map(a => ({ id: a.id, title: a.title, artist: a.artist, artworkUrl: a.artworkUrl, year: a.year, rating: effectiveRating(a), listenedAt: a.dateLogged, album: a }))}
-                        whose={viewedUserId ? 'their' : 'your'}
-                        period={MONTH_NAMES[selectedMonth]}
-                        onAlbumPress={r => goToAlbum(r.album)}
-                        colors={{ text: txt, subtext: sub, tint, border: cardBorder }}
-                      />
-                    </View>
-                  );
-                })()}
-
                 {/* ── Top Artists ── */}
                 {(stats.topArtists.length > 0 || stats.topArtistsByRating.length > 0) && (
-                  <View style={[st.card, { backgroundColor: cardBg, borderColor: cardBorder }]}>
+                  <View style={[st.card, { backgroundColor: cardBg }]}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-                      <Text style={[st.label, { color: muted, flexShrink: 1, marginRight: 10 }]}>TOP ARTISTS</Text>
-                      <View style={{ flexDirection: 'row', backgroundColor: cardBorder, borderRadius: 8, padding: 2 }}>
-                        {(['listend', 'rated'] as const).map(v => (
-                          <Pressable
-                            key={v}
-                            style={[{ paddingHorizontal: 12, paddingVertical: 5, borderRadius: 7 }, artistView === v && { backgroundColor: tint }]}
-                            onPress={() => setArtistView(v)}>
-                            <Text style={[{ color: sub, fontSize: 12, fontWeight: '600' }, artistView === v && { color: textOn(tint), fontWeight: '700' }]}>
-                              {v === 'listend' ? 'Most Listend' : 'Highest Rated'}
-                            </Text>
-                          </Pressable>
-                        ))}
-                      </View>
+                      <Text style={[st.label, { color: txt, flexShrink: 1, marginRight: 10 }]}>Top artists</Text>
+                      <PillToggle
+                        options={[{ key: 'listend', label: 'Most Listend' }, { key: 'rated', label: 'Highest rated' }]}
+                        value={artistView}
+                        onChange={setArtistView}
+                        colors={{ tint, track: colors.background, subtext: sub }}
+                      />
                     </View>
                     {(() => {
                       const activeList = artistView === 'listend' ? stats.topArtists : stats.topArtistsByRating;
@@ -733,7 +693,7 @@ export default function MonthInReviewScreen() {
                         );
                       }
                       const GAP = 10;
-                      const cardW = Math.floor((screenWidth - 40 - 36 - GAP * 2) / 3);
+                      const cardW = Math.floor((screenWidth - 32 - 36 - GAP * 2) / 3);
                       const imgSize = cardW - 20;
                       const rows: typeof activeList[] = [];
                       const shown = activeList.slice(0, artistsShown);
@@ -787,9 +747,50 @@ export default function MonthInReviewScreen() {
                   <GenresCard
                     albums={monthAlbums}
                     onShowAlbums={(title, albums) => setModal({ title, albums })}
-                    colors={{ tint, text: txt, subtext: sub, muted, cardBg, cardBorder, toggleBg: cardBorder }}
+                    colors={{ tint, text: txt, subtext: sub, muted, cardBg, cardBorder, toggleBg: colors.background }}
                   />
                 )}
+
+                {/* ── Decades: when the month's albums came out ── */}
+                {monthAlbums.some(a => a.year) && (
+                  <View style={[st.card, { backgroundColor: cardBg }]}>
+                    <ReleaseYearChart
+                      albums={monthAlbums}
+                      onShowAlbums={(title, albums) => setModal({ title, albums })}
+                      livesIn={`${viewedUserId ? 'Their' : 'Your'} ${MONTH_NAMES[selectedMonth]} lived`}
+                      tint={tint}
+                      textColor={txt}
+                      subtextColor={sub}
+                      borderColor={colors.background}
+                    />
+                  </View>
+                )}
+
+                </ReviewChapter>
+
+                <ReviewChapter title="Ratings, reviews and songs" color={txt}>
+
+                {/* ── Rating Breakdown ── */}
+                {(() => {
+                  const rated = monthAlbums.filter(a => effectiveRating(a) > 0);
+                  if (rated.length === 0) return null;
+                  const avg = rated.reduce((n, a) => n + effectiveRating(a), 0) / rated.length;
+                  return (
+                    <View style={[st.card, { backgroundColor: cardBg }]}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+                        <Text style={[st.label, { color: txt }]}>Rating breakdown</Text>
+                        <Text style={{ color: txt, fontSize: 15, fontWeight: '700' }}>{avg.toFixed(1)} avg</Text>
+                      </View>
+                      <RatingChart
+                        albums={rated.map(a => ({ id: a.id, title: a.title, artist: a.artist, artworkUrl: a.artworkUrl, year: a.year, rating: effectiveRating(a), listenedAt: a.dateLogged, album: a }))}
+                        whose={viewedUserId ? 'their' : 'your'}
+                        period={MONTH_NAMES[selectedMonth]}
+                        onAlbumPress={r => goToAlbum(r.album)}
+                        colors={{ text: txt, subtext: sub, tint, border: cardBorder }}
+                      />
+                    </View>
+                  );
+                })()}
 
                 {/* ── Writing: trimmed — a month is a handful of reviews ── */}
                 <WriterStatsCard
@@ -813,47 +814,11 @@ export default function MonthInReviewScreen() {
                   onSongPress={song => openSongPage(router, { id: song.songId, title: song.title, artist: song.artist, artworkUrl: song.artworkUrl, albumId: song.albumId, albumTitle: song.albumTitle, durationMs: song.durationMs })}
                 />
 
-                {/* ── First album of the month ── */}
-                {stats.firstAlbum && (
-                  <Pressable
-                    onPress={() => goToAlbum(stats.firstAlbum!)}
-                    style={({ pressed }) => [st.card, { backgroundColor: cardBg, borderColor: cardBorder, flexDirection: 'row', gap: 14, alignItems: 'center', opacity: pressed ? 0.7 : 1 }]}>
-                    {stats.firstAlbum.artworkUrl
-                      ? <ExpoImage source={{ uri: stats.firstAlbum.artworkUrl }} style={{ width: 64, height: 64, borderRadius: 8 }} contentFit="cover" />
-                      : <View style={{ width: 64, height: 64, borderRadius: 8, backgroundColor: CARD_BG, alignItems: 'center', justifyContent: 'center' }}><FontAwesome name="music" size={24} color={SUBTEXT} /></View>}
-                    <View style={{ flex: 1 }}>
-                      <Text style={[st.label, { color: muted, marginBottom: 6 }]}>FIRST ALBUM THIS MONTH</Text>
-                      <Text style={{ color: txt, fontSize: 15, fontWeight: '700' }} numberOfLines={1}>{stats.firstAlbum.title}</Text>
-                      <Text style={{ color: sub, fontSize: 13 }} numberOfLines={1}>{stats.firstAlbum.artist}</Text>
-                    </View>
-                    {effectiveRating(stats.firstAlbum) > 0 && (
-                      <Text style={{ color: tint, fontSize: 22, fontWeight: '800' }}>{effectiveRating(stats.firstAlbum)}</Text>
-                    )}
-                  </Pressable>
-                )}
-
-                {/* ── Last album of the month ── */}
-                {stats.lastAlbum && (
-                  <Pressable
-                    onPress={() => goToAlbum(stats.lastAlbum!)}
-                    style={({ pressed }) => [st.card, { backgroundColor: cardBg, borderColor: cardBorder, flexDirection: 'row', gap: 14, alignItems: 'center', opacity: pressed ? 0.7 : 1 }]}>
-                    {stats.lastAlbum.artworkUrl
-                      ? <ExpoImage source={{ uri: stats.lastAlbum.artworkUrl }} style={{ width: 64, height: 64, borderRadius: 8 }} contentFit="cover" />
-                      : <View style={{ width: 64, height: 64, borderRadius: 8, backgroundColor: CARD_BG, alignItems: 'center', justifyContent: 'center' }}><FontAwesome name="music" size={24} color={SUBTEXT} /></View>}
-                    <View style={{ flex: 1 }}>
-                      <Text style={[st.label, { color: muted, marginBottom: 6 }]}>LAST ALBUM THIS MONTH</Text>
-                      <Text style={{ color: txt, fontSize: 15, fontWeight: '700' }} numberOfLines={1}>{stats.lastAlbum.title}</Text>
-                      <Text style={{ color: sub, fontSize: 13 }} numberOfLines={1}>{stats.lastAlbum.artist}</Text>
-                    </View>
-                    {effectiveRating(stats.lastAlbum) > 0 && (
-                      <Text style={{ color: tint, fontSize: 22, fontWeight: '800' }}>{effectiveRating(stats.lastAlbum)}</Text>
-                    )}
-                  </Pressable>
-                )}
+                </ReviewChapter>
 
                 {/* ── All albums ── */}
-                <View style={[st.card, { backgroundColor: cardBg, borderColor: cardBorder }]}>
-                  <Text style={[st.label, { color: muted }]}>ALL {monthAlbums.length} ALBUMS</Text>
+                <View style={[st.card, { backgroundColor: cardBg }]}>
+                  <Text style={[st.label, { color: txt }]}>All {monthAlbums.length} albums</Text>
                   <View style={{ marginTop: 12, gap: 0 }}>
                     {monthAlbums
                       .slice()
@@ -864,17 +829,15 @@ export default function MonthInReviewScreen() {
                           onPress={() => goToAlbum(album)}
                           style={({ pressed }) => ({
                             flexDirection: 'row', alignItems: 'center', gap: 12,
-                            paddingVertical: 10,
-                            borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth,
-                            borderTopColor: cardBorder,
+                            paddingVertical: 7,
                             opacity: pressed ? 0.7 : 1,
                           })}>
                           {album.artworkUrl
-                            ? <ExpoImage source={{ uri: album.artworkUrl }} style={{ width: 44, height: 44, borderRadius: 6 }} contentFit="cover" />
-                            : <View style={{ width: 44, height: 44, borderRadius: 6, backgroundColor: CARD_BG }} />}
+                            ? <ExpoImage source={{ uri: album.artworkUrl }} style={{ width: 52, height: 52, borderRadius: 8 }} contentFit="cover" />
+                            : <View style={{ width: 52, height: 52, borderRadius: 8, backgroundColor: CARD_BG }} />}
                           <View style={{ flex: 1 }}>
-                            <Text style={{ color: txt, fontSize: 13, fontWeight: '600' }} numberOfLines={1}>{album.title}</Text>
-                            <Text style={{ color: sub, fontSize: 12 }} numberOfLines={1}>{album.artist}</Text>
+                            <Text style={{ color: txt, fontSize: 15, fontWeight: '700' }} numberOfLines={1}>{album.title}</Text>
+                            <Text style={{ color: sub, fontSize: 13, marginTop: 1 }} numberOfLines={1}>{album.artist}</Text>
                           </View>
                           {effectiveRating(album) > 0 && (
                             <Text style={{ color: tint, fontSize: 14, fontWeight: '800' }}>{effectiveRating(album)}</Text>
@@ -895,6 +858,6 @@ export default function MonthInReviewScreen() {
 }
 
 const st = StyleSheet.create({
-  card: { borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, padding: 18 },
-  label: { fontSize: 11, fontWeight: '700', letterSpacing: 1.5, textTransform: 'uppercase' },
+  card: { borderRadius: 18, padding: 18 },
+  label: { fontSize: 17, fontWeight: '800', letterSpacing: -0.4 },
 });

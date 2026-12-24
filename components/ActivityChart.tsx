@@ -118,7 +118,7 @@ export function ActivityChart({
 }
 
 const s = StyleSheet.create({
-  headRow:   { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12, marginBottom: 14 },
+  headRow:   { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
   headCover: { width: 46, height: 46, borderRadius: 6, borderWidth: 2 },
   headline:  { fontSize: 18, fontWeight: '700', letterSpacing: -0.2 },
   subline:   { fontSize: 13 },

@@ -1,10 +1,10 @@
 import { StyleSheet, View, Text, Pressable } from 'react-native';
+import { PillToggle } from '@/components/PillToggle';
 import { Image as ExpoImage } from 'expo-image';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useState, type ReactNode } from 'react';
 import type { LoggedAlbum } from '@/context/AlbumsContext';
 import { effectiveRating } from '@/lib/effectiveRating';
-import { textOn } from '@/lib/coverColor';
 
 // Albums by release decade, tap a decade for its years. Shared by My Stats and
 // Month / Year in Review. Each bar wears its best-rated cover and the headline
@@ -141,20 +141,14 @@ export function ReleaseYearChart({
             <FontAwesome name="chevron-left" size={11} color={tint} />
             <Text style={[s.backText, { color: tint }]}>All decades</Text>
           </Pressable>
-        ) : <View />}
+        ) : <Text style={[s.title, { color: textColor }]} numberOfLines={1}>By release year</Text>}
 
-        <View style={[s.toggle, { backgroundColor: borderColor }]}>
-          {(['albums', 'ratings'] as ChartView[]).map(v => (
-            <Pressable
-              key={v}
-              style={[s.toggleBtn, view === v && { backgroundColor: tint }]}
-              onPress={() => setView(v)}>
-              <Text style={[s.toggleText, { color: subtextColor }, view === v && [s.toggleTextActive, { color: textOn(tint) }]]}>
-                {v === 'albums' ? 'Albums' : 'Avg Rating'}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
+        <PillToggle
+          options={[{ key: 'albums', label: 'Albums' }, { key: 'ratings', label: 'Avg rating' }]}
+          value={view}
+          onChange={setView}
+          colors={{ tint, track: borderColor, subtext: subtextColor }}
+        />
       </View>
 
       {headline ? (
@@ -236,13 +230,9 @@ export function ReleaseYearChart({
 
 const s = StyleSheet.create({
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
+  title:     { fontSize: 17, fontWeight: '800', letterSpacing: -0.4, flexShrink: 1 },
   backBtn:   { flexDirection: 'row', alignItems: 'center', gap: 6 },
   backText:  { fontSize: 13, fontWeight: '600' },
-
-  toggle:           { flexDirection: 'row', borderRadius: 8, padding: 2 },
-  toggleBtn:        { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 7 },
-  toggleText:       { fontSize: 13, fontWeight: '600' },
-  toggleTextActive: { fontSize: 13, fontWeight: '700' },
 
   headlineWrap: { marginBottom: 14, gap: 2 },
   headline:     { fontSize: 18, fontWeight: '700', letterSpacing: -0.2 },

@@ -4,8 +4,8 @@ import { useState } from 'react';
 import type { LoggedAlbum } from '@/context/AlbumsContext';
 import { effectiveRating } from '@/lib/effectiveRating';
 
-// A dimmed 4-column grid of someone's best covers, filling whatever card it's
-// dropped into. Behind the stats heroes and the Pro unlock blocks, so the
+// A 4-column grid of someone's best covers, filling whatever card it's dropped
+// into, dimmed when text sits on it. In the stats heroes and Compare, so the
 // screens (and the pitch) are made of the listener's own music.
 
 const COLS = 4;
@@ -40,7 +40,9 @@ export function CoverMosaic({ covers, dim = 0.7 }: { covers: string[]; dim?: num
   const rows  = tile > 0 ? Math.ceil(size.h / tile) : 0;
   // Repeat covers to fill the grid when there are only a few.
   const tiles = covers.length > 0 && tile > 0
-    ? Array.from({ length: rows * COLS }, (_, i) => covers[i % covers.length])
+    ? Array.from({ length: rows * COLS }, (_, i) =>
+      // Exactly four would stack each cover on itself, so shift every other row.
+      covers[(i + (covers.length === COLS ? Math.floor(i / COLS) * 2 : 0)) % covers.length])
     : [];
 
   return (
@@ -60,7 +62,7 @@ export function CoverMosaic({ covers, dim = 0.7 }: { covers: string[]; dim?: num
           />
         ))}
       </View>
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(8,10,16,${dim})` }]} />
+      {dim > 0 && <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(15,10,7,${dim})` }]} />}
     </View>
   );
 }

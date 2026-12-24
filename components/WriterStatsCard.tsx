@@ -49,6 +49,7 @@ export function WriterStatsCard({
   period,
   compact = false,
   minReviews = MIN_REVIEWS,
+  split = false,
 }: {
   /** Whose reviews: null for your own, else the profile being viewed. */
   userId: string | null;
@@ -64,6 +65,8 @@ export function WriterStatsCard({
   compact?: boolean;
   /** Month / Year in Review want a lower floor than the all-time card. */
   minReviews?: number;
+  /** My Stats: a card for each part under a heading, instead of one long card. */
+  split?: boolean;
 }) {
   const { user } = useAuth();
   const ownerId = userId ?? user?.id ?? null;
@@ -151,6 +154,8 @@ export function WriterStatsCard({
 
   if (stats.written.length < minReviews) return null;
 
+  const section = split ? [st.card, { backgroundColor: colors.surface, gap: 12 }] : st.section;
+  const heading = [split ? st.title : st.sectionTitle, { color: colors.text }];
   const theirs = userId ? 'Their' : 'Your';
   const them   = userId ? 'They’ve' : 'You’ve';
   const tileProps = { tint: colors.tint, textColor: colors.text, subtextColor: colors.subtext, bg: colors.surface, border: colors.border };
@@ -160,12 +165,15 @@ export function WriterStatsCard({
   const suffix   = period ? ` ${period}` : '';
 
   return (
-    <View style={[st.card, { backgroundColor: colors.surface }]}>
-      <View style={st.titleRow}>
-        <Text style={[st.title, { color: colors.text }]}>Writing</Text>
-        <Text style={[st.titleValue, { color: colors.text }]}>
-          {stats.written.length} review{stats.written.length !== 1 ? 's' : ''}
-        </Text>
+    <View style={split ? { gap: 14 } : [st.card, { backgroundColor: colors.surface }]}>
+      <View style={[st.titleRow, split && { marginTop: 6, marginBottom: -4 }]}>
+        <Text style={[st.title, { color: colors.text }]}>{split ? 'Reviews' : 'Writing'}</Text>
+        {/* The Reviews tile right below says it in My Stats */}
+        {!split && (
+          <Text style={[st.titleValue, { color: colors.text }]}>
+            {stats.written.length} review{stats.written.length !== 1 ? 's' : ''}
+          </Text>
+        )}
       </View>
 
       <View style={{ gap: 8 }}>
@@ -203,13 +211,13 @@ export function WriterStatsCard({
       </View>
 
       {/* How much of the library gets written about */}
-      <View style={st.section}>
+      <View style={section}>
         <View>
-          <Text style={[st.sectionTitle, { color: colors.text }]}>
+          <Text style={heading}>
             {theirs} reviews{suffix} run {stats.avgWords} word{stats.avgWords !== 1 ? 's' : ''}
           </Text>
           <Text style={[st.sub, { color: colors.subtext, marginTop: 2 }]}>
-            {them} written about {stats.written.length} of {scoped.length} album{scoped.length !== 1 ? 's' : ''} logged{suffix} — {rate}%.
+            {them} written about {stats.written.length} of {scoped.length} album{scoped.length !== 1 ? 's' : ''} logged{suffix}, or {rate}%.
           </Text>
         </View>
         <View style={[st.track, { backgroundColor: colors.border }]}>
@@ -219,10 +227,10 @@ export function WriterStatsCard({
 
       {/* Longest review */}
       {stats.longest && (
-        <View style={st.section}>
+        <View style={section}>
           <View style={st.sectionHeader}>
             <FontAwesome name="quote-left" size={12} color={colors.tint} />
-            <Text style={[st.sectionTitle, { color: colors.text }]}>Longest review</Text>
+            <Text style={heading}>Longest review</Text>
           </View>
           <Pressable
             onPress={() => onAlbumPress(stats.longest!.album)}
@@ -246,10 +254,10 @@ export function WriterStatsCard({
 
       {/* Most liked review */}
       {mostLiked && !compact && (
-        <View style={st.section}>
+        <View style={section}>
           <View style={st.sectionHeader}>
             <FontAwesome name="heart" size={12} color={colors.tint} />
-            <Text style={[st.sectionTitle, { color: colors.text }]}>Most liked review</Text>
+            <Text style={heading}>Most liked review</Text>
           </View>
           <Pressable
             onPress={() => onAlbumPress(mostLiked.review.album)}
