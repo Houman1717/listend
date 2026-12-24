@@ -12,6 +12,8 @@ import {
   ActivityIndicator,
   Linking,
   Alert,
+  PixelRatio,
+  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView, SafeAreaProvider } from 'react-native-safe-area-context';
 import { Image as ExpoImage } from 'expo-image';
@@ -71,6 +73,10 @@ function stripHtml(html: string): string {
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
     .trim();
+}
+
+function sameText(a?: string | null, b?: string | null): boolean {
+  return (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
 }
 
 function formatDuration(ms: number): string {
@@ -181,7 +187,7 @@ function sortReviews(reviews: CommunityReview[], sort: ReviewSort): CommunityRev
 // ─── Rating picker ────────────────────────────────────────────────────────────
 
 const BAR_HEIGHTS = [6, 9, 12, 15, 18, 22, 26, 30, 34, 38];
-const MINI_BAR_HEIGHTS = BAR_HEIGHTS.map(h => Math.round(h * 0.55));
+const MINE_BAR_HEIGHTS = [7, 11, 15, 18, 22, 26, 30, 34, 38, 42];
 
 function RatingPicker({ rating, onChange, isDark, color = '#D4A017', offColor }: { rating: number; onChange: (r: number) => void; isDark: boolean; color?: string; offColor?: string }) {
   const [trackWidth, setTrackWidth] = useState(0);
@@ -245,14 +251,14 @@ function VolumeBadge({ rating, isDark, color = '#D4A017', offColor }: { rating: 
   );
 }
 
-// ─── Mini rating bar (read-only display) ─────────────────────────────────────
+// ─── Your own rating (read-only) ──────────────────────────────────────────────
 
-function MiniRatingBar({ rating, isDark, color: activeColor = '#D4A017', offColor }: { rating: number; isDark: boolean; color?: string; offColor?: string }) {
-  const inactiveColor = offColor ?? (isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT);
+function MyRating({ rating, color, offColor, textColor }: { rating: number; color: string; offColor: string; textColor: string }) {
   return (
-    <View style={s.miniBarRow}>
-      <VolumeBars rating={rating} activeColor={activeColor} inactiveColor={inactiveColor} heights={MINI_BAR_HEIGHTS} barWidth={4} gap={2} />
-      <Text style={[s.miniBarNum, { color: rating > 0 ? activeColor : inactiveColor }]}>{rating > 0 ? rating : '–'}</Text>
+    <View style={s.myRating}>
+      <VolumeBars rating={rating} activeColor={color} inactiveColor={offColor} heights={MINE_BAR_HEIGHTS} barWidth={12} gap={4} />
+      <Text style={[s.myRatingNum, { color: textColor }]}>{rating}</Text>
+      <Text style={[s.myRatingWord, { color: textColor }]} numberOfLines={1}>{RATING_LABELS[rating]}</Text>
     </View>
   );
 }
@@ -261,79 +267,34 @@ function MiniRatingBar({ rating, isDark, color: activeColor = '#D4A017', offColo
 
 const MIN_RATINGS_TO_SHOW = 5;
 
-function CommunityRatingSection({
-  isDark,
-  colors,
-  sectionBg,
-  borderColor,
-  ratings,
-  color: activeColor = '#D4A017',
-  offColor,
-}: {
-  color?: string;
-  offColor?: string;
-  isDark: boolean;
-  colors: { text: string; subtext: string; background: string };
-  sectionBg: string;
-  borderColor: string;
-  ratings: number[];
-}) {
-  if (ratings.length === 0) return null;
+const SCORE_BAR_MAX = 78;
 
+// The score under the album's name, and how many people gave each rating.
+function AlbumScore({ ratings, ready, colors, color }: { ratings: number[]; ready: boolean; colors: { text: string; subtext: string }; color: string }) {
+  // Holds its height while loading, so the panel below doesn't jump.
+  if (!ready) return <View style={s.score} />;
   if (ratings.length < MIN_RATINGS_TO_SHOW) {
     return (
-      <View style={[s.section, { backgroundColor: sectionBg, borderColor }]}>
-        <Text style={[s.sectionLabel, { color: colors.text, marginTop: 0 }]}>Ratings</Text>
-        <Text style={{ color: colors.subtext, fontSize: 13, lineHeight: 19, marginTop: 4 }}>
-          Ratings are revealed once more listeners have rated this album.
-        </Text>
-      </View>
+      <Text style={[s.scoreNote, { color: colors.subtext }]}>
+        {ratings.length === 0 ? 'No ratings yet.' : 'Ratings are revealed once more listeners have rated this album.'}
+      </Text>
     );
   }
-
-  const avg = ratings.reduce((a, b) => a + b, 0) / ratings.length;
-  const avgStr = avg.toFixed(1);
-  const fillLevel = avg;
-  const inactiveColor = offColor ?? (isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT);
-
+  const avg = (ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(1);
+  const votes = Array.from({ length: 10 }, () => 0);
+  for (const r of ratings) votes[Math.max(1, Math.min(10, Math.round(r))) - 1]++;
+  const most = Math.max(...votes);
   return (
-    <View style={[s.section, { backgroundColor: sectionBg, borderColor }]}>
-      <Text style={[s.sectionLabel, { color: colors.text, marginTop: 0 }]}>Ratings</Text>
-
-      <View style={s.communityRow}>
-        {/* Avg score */}
-        <View style={s.communityAvgBlock}>
-          <Text style={[s.communityAvg, { color: colors.text }]}>{avgStr}</Text>
-          <Text style={[s.communityAvgSub, { color: colors.subtext }]}>
-            {ratings.length} ratings
-          </Text>
-        </View>
-
-        {/* Volume bar — filled to avg, same visual language as the rating picker */}
-        <View style={s.communityVolumeWrap}>
-          <FontAwesome name="volume-up" size={18} color={activeColor} />
-          <View style={s.communityVolumeTrack}>
-            {BAR_HEIGHTS.map((h, i) => {
-              const scaledH = Math.round(h * 1.35);
-              const isActive  = i + 1 <= Math.floor(fillLevel);
-              const isPartial = i === Math.floor(fillLevel);
-              const frac = fillLevel % 1;
-              return (
-                <View
-                  key={i}
-                  style={[
-                    s.communityVolumeBar,
-                    {
-                      height: scaledH,
-                      backgroundColor: (isActive || isPartial) ? activeColor : inactiveColor,
-                      opacity: isPartial ? Math.max(0.25, frac) : 1,
-                    },
-                  ]}
-                />
-              );
-            })}
-          </View>
-        </View>
+    <View style={s.score} accessible accessibilityLabel={`${avg} out of 10 from ${ratings.length} ratings`}>
+      <View>
+        <Text style={[s.scoreAvg, { color: colors.text }]}>{avg}</Text>
+        <Text style={[s.scoreCount, { color: colors.subtext }]}>{ratings.length.toLocaleString()} ratings</Text>
+      </View>
+      <View style={s.scoreBars}>
+        {/* Lifted by the power, or a rating few people gave would hardly show. */}
+        {votes.map((v, i) => (
+          <View key={i} style={[s.scoreBar, { height: Math.max(2, Math.round(SCORE_BAR_MAX * (v / most) ** 0.65)), backgroundColor: color }]} />
+        ))}
       </View>
     </View>
   );
@@ -932,6 +893,10 @@ export default function AlbumDetailScreen() {
   const [highlightedReviewId, setHighlightedReviewId] = useState<string | null>(null);
   const scrollRef = useRef<ScrollView>(null);
   const editBlockYRef = useRef(0);
+  const panelYRef = useRef(0); // the edit block's y is measured inside the panel
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  // Capped by the height too, so the buttons stay in reach on small phones.
+  const artSize = Math.round(Math.min(windowWidth * 0.67, windowHeight * 0.3));
   const [keyboardHeight, setKeyboardHeight] = useState(0);
 
   // Android only — see the KeyboardAvoidingView below for why.
@@ -1263,7 +1228,12 @@ export default function AlbumDetailScreen() {
     const seedIds = tracks.slice(0, 2).map(t => `trackIds=${encodeURIComponent(t.id)}`).join('&');
     fetch(`${API_URL}/catalog/recommendations?${seedIds}&excludeAlbumId=${encodeURIComponent(albumId)}`)
       .then(r => r.ok ? r.json() : Promise.reject(`HTTP ${r.status}`))
-      .then(data => { if (!cancelled && Array.isArray(data) && data.length > 0) setSimilar(data); })
+      .then(data => {
+        if (cancelled || !Array.isArray(data)) return;
+        // Apple can suggest this same album under another of its ids.
+        const others = data.filter((a: SimilarAlbum) => !(sameText(a.title, albumTitle) && sameText(a.artist, albumArtist)));
+        if (others.length > 0) setSimilar(others);
+      })
       .catch(err => console.warn('[album-detail] recommendations error:', err));
     return () => { cancelled = true; };
   }, [tracks, albumId]);
@@ -1773,6 +1743,8 @@ export default function AlbumDetailScreen() {
     resetDraftFromLog();
     trackDraft.reset();
     setEditMode(true);
+    // The form opens low on the page, under the cover and score.
+    setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(panelYRef.current + editBlockYRef.current - 20, 0), animated: true }), 250);
   }
 
   function handleCancelEdit() {
@@ -1781,14 +1753,12 @@ export default function AlbumDetailScreen() {
     setEditMode(false);
   }
 
-  // Arrived from a review card's Edit: open edit mode once the log is known,
-  // and bring the editor into view.
+  // Arrived from a review card's Edit: open edit mode once the log is known.
   const autoEditDone = useRef(false);
   useEffect(() => {
     if (params.edit !== '1' || autoEditDone.current || !isLogged) return;
     autoEditDone.current = true;
     handleStartEdit();
-    setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(editBlockYRef.current - 20, 0), animated: true }), 400);
   }, [params.edit, isLogged]);
 
   function handleLog() {
@@ -1838,7 +1808,12 @@ export default function AlbumDetailScreen() {
 
   // The whole page is painted in the cover's colour.
   const { page, colors: pg, card: cardColors, sheet, accent, onAccent } = useCoverPage(albumArtwork);
-  const heroChip = page?.chip ?? (isDark ? '#2a1e14' : '#E6DDCF');
+  // Everything under the score sits on one panel in the card's shade, so what's
+  // a box on that panel (reviews, fields, tags) takes the page's shade instead.
+  const inner = cardColors.chip;
+  const myRating = loggedAlbum ? (loggedAlbum.lastRating ?? loggedAlbum.rating) : 0;
+  const pn = { ...pg, background: cardColors.bg, card: inner, surface: inner };
+  const innerCard: CoverColors = { ...cardColors, bg: inner, chip: cardColors.bg };
 
   return (
     // Same fix as dm-conversation. This screen stays mounted under log-album,
@@ -1923,7 +1898,7 @@ export default function AlbumDetailScreen() {
       )}
       <ScrollView
         ref={scrollRef}
-        style={{ backgroundColor: pg.background }}
+        style={{ backgroundColor: pn.background }}
         contentContainerStyle={s.container}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}>
@@ -1933,59 +1908,33 @@ export default function AlbumDetailScreen() {
         <View style={[s.hero, { backgroundColor: pg.background }]}>
         {/* ── 1. Header ─────────────────────────────────────────────────────── */}
         {albumArtwork ? (
-          <ExpoImage source={{ uri: albumArtwork }} style={s.artwork} contentFit="cover" cachePolicy="disk" transition={200} />
+          <ExpoImage source={{ uri: albumArtwork }} style={[s.artwork, { width: artSize, height: artSize }]} contentFit="cover" cachePolicy="disk" transition={200} />
         ) : (
-          <View style={[s.artwork, s.artworkPlaceholder, { backgroundColor: albumCoverColor }]}>
+          <View style={[s.artwork, s.artworkPlaceholder, { width: artSize, height: artSize, backgroundColor: albumCoverColor }]}>
             <Text style={s.artworkInitial}>{albumTitle.charAt(0)}</Text>
           </View>
         )}
 
-        <Text style={[s.title, { color: pg.text }]} numberOfLines={2}>{albumTitle}</Text>
+        <Text style={[s.title, albumTitle.length > 26 && s.titleLong, { color: pg.text }]} numberOfLines={3}>{albumTitle}</Text>
 
-        <Pressable onPress={handleArtistPress}>
+        <Pressable onPress={handleArtistPress} style={{ alignSelf: 'flex-start' }}>
           <Text style={[s.artist, { color: pg.subtext }]}>
-            {albumArtist}{albumYear > 0 ? ` · ${albumYear}` : ''}
+            {albumArtist}{albumYear > 0 ? `, ${albumYear}` : ''}
           </Text>
         </Pressable>
 
-        {albumTags.length > 0 ? (
-          <View style={s.metaRow}>
-            {albumTags.slice(0, 4).map(tag => (
-              <View key={tag} style={[s.pill, { backgroundColor: heroChip }]}>
-                <Text style={[s.pillText, { color: pg.text }]}>{tag}</Text>
-              </View>
-            ))}
-          </View>
-        ) : null}
-
+        <AlbumScore ratings={communityRatings} ready={ratingsReady} colors={pg} color={accent} />
         </View>
 
-        {/* ── 3b. Logged: Listen again + Listen on, in the same row the
-             Listen / Want to Listen buttons use before you've logged it.
-             Hidden while editing to cut clutter. ─────────────────────────── */}
-        {isLogged && !editMode && (
-          <View style={s.ctaRow}>
-            <Pressable
-              style={({ pressed }) => [s.listenBtn, s.ctaFlex, s.ctaCompact, { backgroundColor: accent, borderColor: accent, opacity: pressed ? 0.8 : 1 }]}
-              onPress={handleReListenPressed}>
-              <FontAwesome name="repeat" size={15} color={onAccent} />
-              <Text style={[s.listenBtnText, s.ctaCompactText, { color: onAccent }]}>Listen again</Text>
-            </Pressable>
-            <Pressable
-              style={({ pressed }) => [s.secondaryBtn, s.ctaFlex, s.ctaCompact, { borderColor: accent, opacity: pressed ? 0.7 : 1 }]}
-              onPress={handleStream}>
-              <FontAwesome name="music" size={14} color={pg.text} />
-              <Text style={[s.secondaryBtnText, { color: pg.text }]}>Listen on</Text>
-            </Pressable>
-          </View>
-        )}
-
+        <View
+          style={[s.panel, { backgroundColor: pn.background }]}
+          onLayout={e => { panelYRef.current = e.nativeEvent.layout.y; }}>
         {/* ── 3. Log / Save buttons ─────────────────────────────────────────── */}
         {isLogged ? (
           editMode ? (
             <View style={s.editBlock} onLayout={e => { editBlockYRef.current = e.nativeEvent.layout.y; }}>
               <Pressable
-                style={({ pressed }) => [s.editDateRow, { backgroundColor: pg.surface, opacity: pressed ? 0.7 : 1 }]}
+                style={({ pressed }) => [s.editDateRow, { backgroundColor: pn.surface, opacity: pressed ? 0.7 : 1 }]}
                 onPress={() => setShowEditDateModal(true)}>
                 <Text style={[s.editDateLabel, { color: pg.subtext }]}>
                   Listend {formatLoggedDate(loggedAlbum!.lastListenedAt ?? loggedAlbum!.dateLogged)}
@@ -1995,14 +1944,14 @@ export default function AlbumDetailScreen() {
                   <Text style={[s.editDateBtnText, { color: accent }]}>Edit Date</Text>
                 </View>
               </Pressable>
-              <Text style={[s.sectionLabel, { color: pg.text }]}>Rating</Text>
+              <Text style={[s.sectionLabel, { color: pg.text, marginTop: 0 }]}>Rating</Text>
               <RatingPicker color={accent} offColor={page?.off} rating={rating} onChange={setRating} isDark={pg.isDark} />
               <Text style={[s.sectionLabel, { color: pg.text, marginTop: 20 }]}>
                 Review <Text style={{ fontWeight: '400' }}>(optional)</Text>
               </Text>
               <MentionInput
-                colors={pg}
-                style={[s.reviewInput, { color: pg.text, backgroundColor: pg.surface }]}
+                colors={pn}
+                style={[s.reviewInput, { color: pg.text, backgroundColor: pn.surface }]}
                 placeholder="What did you think?"
                 placeholderTextColor={pg.subtext}
                 value={review}
@@ -2010,15 +1959,15 @@ export default function AlbumDetailScreen() {
                 multiline
                 textAlignVertical="top"
                 maxLength={1000}
-                onFocus={() => setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(editBlockYRef.current - 20, 0), animated: true }), 300)}
+                onFocus={() => setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(panelYRef.current + editBlockYRef.current - 20, 0), animated: true }), 300)}
               />
               {review.length > 0 && (
                 <Text style={[s.charCount, { color: pg.subtext }]}>{review.length}/1000</Text>
               )}
-              <TrackRatingsEditor draft={trackDraft} isDark={pg.isDark} colors={pg} page={page && { accent, off: page.off, background: page.bg }} />
+              <TrackRatingsEditor draft={trackDraft} isDark={pg.isDark} colors={pn} page={page && { accent, off: page.off, background: page.bg }} />
               <View style={s.editBtnRow}>
                 <Pressable
-                  style={[s.primaryBtn, s.editBtnFlex, { backgroundColor: accent, opacity: saving ? 0.6 : 1 }]}
+                  style={[s.primaryBtn, s.editBtnFlex, s.editBtnPill, { backgroundColor: accent, opacity: saving ? 0.6 : 1 }]}
                   onPress={handleSave}
                   disabled={saving}>
                   {saving
@@ -2026,14 +1975,14 @@ export default function AlbumDetailScreen() {
                     : <Text style={[s.primaryBtnText, { color: onAccent, fontWeight: '800' }]}>Save</Text>}
                 </Pressable>
                 <Pressable
-                  style={[s.secondaryBtn, s.editBtnFlex, { backgroundColor: pg.surface, borderWidth: 0 }]}
+                  style={[s.secondaryBtn, s.editBtnFlex, s.editBtnPill, { backgroundColor: pn.surface, borderWidth: 0 }]}
                   onPress={handleCancelEdit}>
                   <Text style={[s.secondaryBtnText, { color: pg.subtext }]}>Cancel</Text>
                 </Pressable>
               </View>
               {loggedAlbum?.isRelistened ? (
                 <Pressable
-                  style={({ pressed }) => [s.removeListendBtn, { backgroundColor: pg.surface, opacity: pressed ? 0.7 : 1 }]}
+                  style={({ pressed }) => [s.removeListendBtn, { backgroundColor: pn.surface, opacity: pressed ? 0.7 : 1 }]}
                   onPress={() => {
                     Alert.alert(
                       'Undo Last Re-listen',
@@ -2056,7 +2005,7 @@ export default function AlbumDetailScreen() {
                 </Pressable>
               ) : (
                 <Pressable
-                  style={({ pressed }) => [s.removeListendBtn, { backgroundColor: pg.surface, opacity: pressed ? 0.7 : 1 }]}
+                  style={({ pressed }) => [s.removeListendBtn, { backgroundColor: pn.surface, opacity: pressed ? 0.7 : 1 }]}
                   onPress={() => {
                     Alert.alert(
                       'Remove from Listend',
@@ -2080,43 +2029,39 @@ export default function AlbumDetailScreen() {
             // Everything about the listen you already logged lives in this
             // card — Edit changes what's in it. Logging a new listen is the
             // "Listen again" button below, with the other actions.
-            <View style={[s.yourListenCard, { backgroundColor: pg.card, borderColor: pg.border }]}>
+            <View style={s.yourListen}>
               <View style={s.yourListenHeader}>
-                <Text style={[s.yourListenLabel, { color: pg.text }]} numberOfLines={1}>
-                  {loggedAlbum?.isRelistened ? 'Latest listen' : 'Your listen'}
-                  <Text style={{ color: pg.subtext, fontWeight: '500' }}>{'  '}{formatLoggedDate(loggedAlbum!.lastListenedAt ?? loggedAlbum!.dateLogged)}</Text>
+                <Text style={[s.sectionLabel, s.yourListenLabel, { color: pg.text }]} numberOfLines={1}>
+                  {loggedAlbum?.isRelistened ? 'Latest listen' : myRating >= 1 ? 'Your rating' : 'Your listen'}
                 </Text>
-                {canShareReview && (
-                  <Pressable
-                    onPress={() => setShareOpen(true)}
-                    hitSlop={10}
-                    accessibilityLabel="Share your review"
-                    style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
-                    <ShareIcon size={17} color={accent} />
-                  </Pressable>
-                )}
+                <Text style={[s.yourListenDate, { color: pg.subtext }]}>{formatLoggedDate(loggedAlbum!.lastListenedAt ?? loggedAlbum!.dateLogged)}</Text>
               </View>
+              {myRating >= 1 && <MyRating rating={myRating} color={accent} offColor={cardColors.off} textColor={pg.text} />}
               <View style={s.yourListenRow}>
-                {(loggedAlbum!.lastRating ?? loggedAlbum!.rating) >= 1 ? (
-                  <View style={s.yourListenRating}>
-                    <MiniRatingBar color={accent} offColor={page?.off} rating={loggedAlbum!.lastRating ?? loggedAlbum!.rating} isDark={pg.isDark} />
-                    <Text style={[s.yourListenWord, { color: pg.text }]}>{RATING_LABELS[loggedAlbum!.lastRating ?? loggedAlbum!.rating]}</Text>
-                  </View>
+                {ownReview?.text ? (
+                  <Text style={[s.yourListenReview, { color: pg.text }]} numberOfLines={3}>{ownReview.text}</Text>
                 ) : (
-                  <Text style={[s.yourListenEmpty, { color: pg.subtext }]}>No rating yet</Text>
+                  <Text style={[s.yourListenReview, { color: pg.subtext }]}>{myRating >= 1 ? '' : 'No rating yet'}</Text>
                 )}
                 <Pressable
                   onPress={handleStartEdit}
                   hitSlop={10}
+                  accessibilityRole="button"
                   accessibilityLabel={loggedAlbum?.isRelistened ? 'Edit your latest listen' : 'Edit your listen'}
-                  style={({ pressed }) => [s.yourListenEdit, { opacity: pressed ? 0.6 : 1 }]}>
-                  <FontAwesome name="pencil" size={12} color={pg.subtext} />
-                  <Text style={[s.yourListenEditText, { color: pg.subtext }]}>Edit</Text>
+                  style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+                  <Text style={[s.yourListenAction, { color: pg.subtext }]}>Edit</Text>
                 </Pressable>
+                {canShareReview && (
+                  <Pressable
+                    onPress={() => setShareOpen(true)}
+                    hitSlop={10}
+                    accessibilityRole="button"
+                    accessibilityLabel="Share your review"
+                    style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+                    <Text style={[s.yourListenAction, { color: pg.subtext }]}>Share</Text>
+                  </Pressable>
+                )}
               </View>
-              {ownReview?.text ? (
-                <Text style={[s.yourListenReview, { color: pg.text }]} numberOfLines={3}>{ownReview.text}</Text>
-              ) : null}
               {loggedAlbum?.isRelistened && (
                 <Pressable
                   onPress={async () => {
@@ -2131,7 +2076,7 @@ export default function AlbumDetailScreen() {
                     else Alert.alert("Couldn't load your listens", 'Check your connection and try again.');
                   }}
                   hitSlop={8}
-                  style={({ pressed }) => [s.yourListenHistory, { borderTopColor: pg.border, opacity: pressed ? 0.6 : 1 }]}>
+                  style={({ pressed }) => [s.yourListenHistory, { backgroundColor: inner, opacity: pressed ? 0.6 : 1 }]}>
                   <FontAwesome name="repeat" size={12} color={accent} />
                   <Text style={[s.yourListenHistoryText, { color: accent }]}>
                     {(loggedAlbum.reListenCount ?? 0) + 1} listens · See history
@@ -2144,7 +2089,7 @@ export default function AlbumDetailScreen() {
             </View>
           )
         ) : (
-          <View style={s.ctaRow}>
+          <View style={[s.ctaRow, { marginTop: 0 }]}>
             <Pressable
               style={({ pressed }) => [s.listenBtn, s.ctaFlex, s.ctaCompact, { backgroundColor: accent, borderColor: accent, opacity: pressed ? 0.8 : 1 }]}
               onPress={handleLog}>
@@ -2162,6 +2107,25 @@ export default function AlbumDetailScreen() {
           </View>
         )}
 
+        {/* ── 3b. Logged: Listen again + Listen on, under your own listen.
+             Hidden while editing to cut clutter. ─────────────────────────── */}
+        {isLogged && !editMode && (
+          <View style={s.ctaRow}>
+            <Pressable
+              style={({ pressed }) => [s.listenBtn, s.ctaFlex, s.ctaCompact, { backgroundColor: accent, borderColor: accent, opacity: pressed ? 0.8 : 1 }]}
+              onPress={handleReListenPressed}>
+              <FontAwesome name="repeat" size={15} color={onAccent} />
+              <Text style={[s.listenBtnText, s.ctaCompactText, { color: onAccent }]}>Listen again</Text>
+            </Pressable>
+            <Pressable
+              style={({ pressed }) => [s.secondaryBtn, s.ctaFlex, s.ctaCompact, { borderColor: accent, opacity: pressed ? 0.7 : 1 }]}
+              onPress={handleStream}>
+              <FontAwesome name="music" size={14} color={pg.text} />
+              <Text style={[s.secondaryBtnText, { color: pg.text }]}>Listen on</Text>
+            </Pressable>
+          </View>
+        )}
+
         {/* ── 3c. Not logged: Listen on under Listen / Want to Listen ─────── */}
         {!isLogged && (
           <Pressable
@@ -2174,7 +2138,7 @@ export default function AlbumDetailScreen() {
 
         {/* ── 3d. About this album — hidden when no source has anything ─────── */}
         {about ? (
-          <View style={[s.section, { backgroundColor: pg.card }]}>
+          <View style={s.section}>
             <Text style={[s.sectionLabel, { color: pg.text, marginTop: 0 }]}>About this album</Text>
             <Text style={[s.aboutText, { color: pg.text }]} numberOfLines={aboutOpen ? undefined : 3}>
               {about.text}
@@ -2194,16 +2158,15 @@ export default function AlbumDetailScreen() {
           </View>
         ) : null}
 
-        {/* ── 4. Community Rating — right above Reviews ──────────────────────── */}
-        <CommunityRatingSection
-          color={accent}
-          offColor={page?.off}
-          isDark={pg.isDark}
-          colors={pg}
-          sectionBg={pg.card}
-          borderColor={pg.border}
-          ratings={ratingsReady ? communityRatings : []}
-        />
+        {albumTags.length > 0 ? (
+          <View style={[s.metaRow, !about && { marginTop: 28 }]}>
+            {albumTags.slice(0, 4).map(tag => (
+              <View key={tag} style={[s.pill, { backgroundColor: inner }]}>
+                <Text style={[s.pillText, { color: pg.text }]}>{tag}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
 
         {/* ── 5. Reviews ────────────────────────────────────────────────────── */}
         <View style={s.reviewsSection}>
@@ -2233,9 +2196,9 @@ export default function AlbumDetailScreen() {
                 commentCount={commentsMap.has(item.id) ? (commentsMap.get(item.id)?.length ?? 0) : item.commentCount}
                 currentLikeCount={reviewLikesMap.get(item.id)?.count ?? item.likeCount}
                 isDark={pg.isDark}
-                colors={pg}
+                colors={pn}
                 borderColor={pg.border}
-                cover={page && cardColors}
+                cover={innerCard}
               />
             )}
             ListFooterComponent={
@@ -2243,7 +2206,7 @@ export default function AlbumDetailScreen() {
                 style={({ pressed }) => [
                   s.reviewCard,
                   s.showMoreCard,
-                  { backgroundColor: pg.card, borderWidth: 0, opacity: pressed ? 0.7 : 1 },
+                  { backgroundColor: pn.card, borderWidth: 0, opacity: pressed ? 0.7 : 1 },
                 ]}
                 onPress={() => setShowAllReviews(true)}>
                 <FontAwesome name="comments" size={22} color={page ? pg.text : pg.subtext} />
@@ -2255,12 +2218,12 @@ export default function AlbumDetailScreen() {
 
         {/* ── 6. Friends ────────────────────────────────────────────────────── */}
         {friendActivity.length > 0 && (
-          <View style={[s.section, { backgroundColor: pg.card, borderColor: pg.border }]}>
+          <View style={s.section}>
             <Text style={[s.sectionLabel, { color: pg.text, marginTop: 0, marginBottom: 12 }]}>
               Friends
             </Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -6, marginTop: -6 }}>
-              <View style={{ flexDirection: 'row', gap: 16, paddingHorizontal: 6, paddingTop: 6, paddingBottom: 2 }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20, marginTop: -6 }}>
+              <View style={{ flexDirection: 'row', gap: 16, paddingHorizontal: 20, paddingTop: 6, paddingBottom: 2 }}>
                 {friendActivity.map((friend, fi) => {
                   const initials = friend.username.slice(0, 2).toUpperCase();
                   const isWant   = friend.status === 'wantToListen';
@@ -2309,7 +2272,7 @@ export default function AlbumDetailScreen() {
                       style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1, alignItems: 'center', gap: 6 })}>
                       {/* Avatar */}
                       <View style={{ position: 'relative' }}>
-                        <ProRing who={friend.userId} size={48} on={pg.card}>
+                        <ProRing who={friend.userId} size={48} on={pn.background}>
                           <View style={[
                             s.friendAvatar,
                             { backgroundColor: avatarColor(friend.username), overflow: 'hidden' },
@@ -2361,7 +2324,7 @@ export default function AlbumDetailScreen() {
         )}
 
         {/* ── 7. Tracklist ──────────────────────────────────────────────────── */}
-        <View style={[s.section, { backgroundColor: pg.card, borderColor: pg.border }]}>
+        <View style={s.section}>
           <View style={s.tracklistHeader}>
             <View>
               <Text style={[s.sectionLabel, { color: pg.text, marginTop: 0, marginBottom: 0 }]}>Tracklist</Text>
@@ -2372,7 +2335,7 @@ export default function AlbumDetailScreen() {
               )}
             </View>
             {tracks && tracks.length > 0 && (
-              <View style={[s.trackToggle, { borderColor: pg.border }]}>
+              <View style={[s.trackToggle, { backgroundColor: inner }]}>
                 {(['listend', 'mine'] as const).map(k => {
                   const active = trackView === k;
                   return (
@@ -2481,10 +2444,10 @@ export default function AlbumDetailScreen() {
           const hasMore = allRows.length > PREVIEW;
 
           return (
-            <View style={[s.section, { backgroundColor: pg.card, borderColor: pg.border }]}>
+            <View style={s.section}>
               <Text style={[s.sectionLabel, { color: pg.text, marginTop: 0 }]}>Credits</Text>
               {visibleRows.map((row, i) => (
-                <View key={i} style={[s.creditRow, i < visibleRows.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: pg.border }]}>
+                <View key={i} style={s.creditRow}>
                   <Text style={[s.creditLabel, { color: pg.subtext }]}>{row.label}</Text>
                   <Text style={[s.creditValue, { color: pg.text }]}>{row.artists.join(', ')}</Text>
                 </View>
@@ -2502,9 +2465,9 @@ export default function AlbumDetailScreen() {
 
         {/* ── Similar Albums ────────────────────────────────────────────────── */}
         {similar && similar.length > 0 && (
-          <View style={[s.section, { backgroundColor: pg.card, borderColor: pg.border }]}>
+          <View style={s.section}>
             <Text style={[s.sectionLabel, { color: pg.text, marginTop: 0 }]}>Similar Albums</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -4 }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}>
               {similar.map(album => (
                 <Pressable
                   key={album.id}
@@ -2516,7 +2479,7 @@ export default function AlbumDetailScreen() {
                   {album.artworkUrl ? (
                     <ExpoImage source={{ uri: album.artworkUrl }} style={s.similarArt} contentFit="cover" cachePolicy="disk" transition={200} />
                   ) : (
-                    <View style={[s.similarArt, { backgroundColor: heroChip, justifyContent: 'center', alignItems: 'center' }]}>
+                    <View style={[s.similarArt, { backgroundColor: inner, justifyContent: 'center', alignItems: 'center' }]}>
                       <FontAwesome name="music" size={20} color="#7a5535" />
                     </View>
                   )}
@@ -2527,7 +2490,7 @@ export default function AlbumDetailScreen() {
             </ScrollView>
           </View>
         )}
-
+        </View>
       </ScrollView>
 
       {/* ── Single review modal (focused, home-page style) ───────────────────── */}
@@ -2743,18 +2706,21 @@ export default function AlbumDetailScreen() {
 }
 
 const s = StyleSheet.create({
-  container: { alignItems: 'center', paddingHorizontal: 20, paddingBottom: 48 },
+  container: { flexGrow: 1 },
+  panel: { flexGrow: 1, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 20, paddingTop: 24, paddingBottom: 48 },
 
   // Header
-  hero: { alignSelf: 'stretch', alignItems: 'center', marginHorizontal: -20, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 22 },
+  // Runs on under the panel's rounded top corners.
+  hero: { alignItems: 'center', paddingHorizontal: 20, paddingTop: 6, paddingBottom: 52, marginBottom: -28 },
   heroOverscroll: { position: 'absolute', left: 0, right: 0, top: -1000, height: 1001 },
-  artwork: { width: 210, height: 210, borderRadius: 10 },
+  artwork: { borderRadius: 14 },
   artworkPlaceholder: { justifyContent: 'center', alignItems: 'center' },
   artworkInitial: { color: 'rgba(255,255,255,0.7)', fontSize: 60, fontWeight: '700' },
-  title: { marginTop: 16, fontSize: 24, fontWeight: '800', textAlign: 'center', letterSpacing: -0.6 },
-  artist: { marginTop: 4, fontSize: 15, fontWeight: '600', textAlign: 'center' },
+  title: { alignSelf: 'stretch', marginTop: 24, fontSize: 32, lineHeight: 36, fontWeight: '900', letterSpacing: -1.2 },
+  titleLong: { fontSize: 25, lineHeight: 29, letterSpacing: -0.8 },
+  artist: { marginTop: 4, fontSize: 16, fontWeight: '600' },
 
-  metaRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: 12 },
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 14 },
   pill: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 100 },
   pillText: { fontSize: 12, fontWeight: '600' },
 
@@ -2766,12 +2732,12 @@ const s = StyleSheet.create({
   aboutFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
   aboutToggle: { fontSize: 13, fontWeight: '700' },
   aboutSource: { fontSize: 12 },
-  section: { width: '100%', marginTop: 14, borderRadius: 14, padding: 16 },
+  section: { width: '100%', marginTop: 32 },
 
   // Log / Edit buttons
   ctaRow: { flexDirection: 'row', gap: 10, width: '100%', marginTop: 20 },
   // Listen / Want to Listen / Listen again / Listen on — slimmer than the old 50pt blocks.
-  ctaCompact: { height: 46, borderRadius: 12, borderWidth: 1.5 },
+  ctaCompact: { height: 46, borderRadius: 23, borderWidth: 1.5 },
   ctaCompactText: { fontSize: 15, fontWeight: '800' },
   ctaFlex: { flex: 1, marginTop: 0 },
   primaryBtn: { marginTop: 20, width: '100%', height: 50, borderRadius: 12, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 },
@@ -2786,20 +2752,17 @@ const s = StyleSheet.create({
   // Listend badge (logged)
 
   // Logged / edit
-  yourListenCard: { width: '100%', marginTop: 14, borderRadius: 14, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 14, gap: 10 },
+  yourListen: { gap: 12 },
   yourListenHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  yourListenLabel: { flexShrink: 1, fontSize: 15, fontWeight: '700' },
-  yourListenWord: { fontSize: 14, fontWeight: '700', lineHeight: 18 },
-  yourListenRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  yourListenRating: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
-  yourListenEmpty: { fontSize: 14 },
-  yourListenEdit: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 4 },
-  yourListenEditText: { fontSize: 14, fontWeight: '500' },
-  yourListenReview: { fontSize: 15, fontWeight: '500', lineHeight: 21 },
-  yourListenHistory: { flexDirection: 'row', alignItems: 'center', gap: 7, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10, marginTop: 2 },
+  yourListenLabel: { flexShrink: 1, marginTop: 0, marginBottom: 0 },
+  yourListenDate: { fontSize: 13 },
+  yourListenRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 16 },
+  yourListenReview: { flex: 1, fontSize: 15, fontWeight: '500', lineHeight: 21 },
+  yourListenAction: { fontSize: 14, fontWeight: '700', lineHeight: 21 },
+  yourListenHistory: { flexDirection: 'row', alignItems: 'center', gap: 7, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12 },
   yourListenHistoryText: { color: '#D4A017', fontSize: 13, fontWeight: '600' },
 
-  editBlock: { width: '100%', marginTop: 16 },
+  editBlock: { width: '100%' },
   editDateRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingVertical: 10, paddingHorizontal: 12,
@@ -2810,6 +2773,7 @@ const s = StyleSheet.create({
   editDateBtnText: { fontSize: 13, fontWeight: '700', color: '#D4A017' },
   editBtnRow: { flexDirection: 'row', gap: 10, marginTop: 16 },
   editBtnFlex: { flex: 1, marginTop: 0 },
+  editBtnPill: { height: 48, borderRadius: 24 },
   removeListendBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 12, height: 48, borderRadius: 24 },
   removeListendBtnText: { fontWeight: '700', fontSize: 15 },
 
@@ -2826,22 +2790,22 @@ const s = StyleSheet.create({
   reviewInput: { width: '100%', minHeight: 90, marginTop: 10, borderRadius: 18, padding: 14, fontSize: 15, lineHeight: 22 },
   charCount: { alignSelf: 'flex-end', fontSize: 12, marginTop: 4 },
 
-  // Mini rating bar (logged date row)
-  miniBarRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 6 },
-  miniBarNum: { fontSize: 19, fontWeight: '800', lineHeight: 21 },
+  // Your own rating
+  myRating: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
+  myRatingNum: { fontSize: 36, lineHeight: 36, fontWeight: '900', letterSpacing: -1.5, marginBottom: -5 },
+  myRatingWord: { flexShrink: 1, fontSize: 17, lineHeight: 20, fontWeight: '800' },
 
-  // Community Rating (volume bar style)
-  communityRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 16 },
-  communityAvgBlock: { alignItems: 'flex-start', minWidth: 52 },
-  communityAvg: { fontSize: 38, fontWeight: '800', letterSpacing: -1, lineHeight: 44 },
-  communityAvgSub: { fontSize: 11, marginTop: 2 },
-  communityVolumeWrap: { flex: 1, flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
-  communityVolumeTrack: { flex: 1, flexDirection: 'row', alignItems: 'flex-end', gap: 4 },
-  communityVolumeBar: { flex: 1, borderRadius: 2 },
+  // The score under the title
+  score: { alignSelf: 'stretch', minHeight: SCORE_BAR_MAX + 6, marginTop: 18, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
+  scoreAvg: { fontSize: 64, lineHeight: 66, fontWeight: '900', letterSpacing: -3 },
+  scoreCount: { fontSize: 13, fontWeight: '600' },
+  scoreBars: { flexDirection: 'row', alignItems: 'flex-end', gap: PixelRatio.roundToNearestPixel(4.5), marginBottom: 3 },
+  scoreBar: { width: PixelRatio.roundToNearestPixel(15), borderTopLeftRadius: 3, borderTopRightRadius: 3 },
+  scoreNote: { alignSelf: 'stretch', marginTop: 14, fontSize: 14, lineHeight: 20 },
 
   // Reviews
   // Full width, so the row of cards runs off the edge of the screen.
-  reviewsSection: { alignSelf: 'stretch', marginHorizontal: -20, marginTop: 24, marginBottom: 6 },
+  reviewsSection: { marginHorizontal: -20, marginTop: 32 },
   reviewsScroll: { paddingHorizontal: 20, gap: 10 },
   reviewCard: {
     width: 236,
@@ -2898,7 +2862,7 @@ const s = StyleSheet.create({
   tracklistHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
   runtimeText: { fontSize: 11, fontWeight: '500' },
   trackRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10 },
-  trackNumber: { width: 24, fontSize: 13, textAlign: 'right', marginRight: 12 },
+  trackNumber: { width: 26, fontSize: 13 },
   trackInfo: { flex: 1, gap: 2 },
   trackTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   trackTitle: { fontSize: 14, fontWeight: '500', flexShrink: 1 },
@@ -2906,7 +2870,7 @@ const s = StyleSheet.create({
   trackMyRating: { marginLeft: 10, width: 54, alignItems: 'flex-end' },
   trackReviewCount: { flexDirection: 'row', alignItems: 'center', gap: 3, flexShrink: 0 },
   trackReviewCountText: { fontSize: 12, fontWeight: '600' },
-  trackToggle: { flexDirection: 'row', borderWidth: StyleSheet.hairlineWidth, borderRadius: 999, padding: 2 },
+  trackToggle: { flexDirection: 'row', borderRadius: 999, padding: 2 },
   trackToggleBtn: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999 },
   trackToggleText: { fontSize: 12, fontWeight: '700' },
   trackHint: { fontSize: 12, marginBottom: 6 },
@@ -2922,8 +2886,8 @@ const s = StyleSheet.create({
   creditsToggleText: { color: '#D4A017', fontSize: 13, fontWeight: '500' },
 
   // Similar Albums
-  similarCard:   { width: 110, marginHorizontal: 4, gap: 4 },
-  similarArt:    { width: 110, height: 110, borderRadius: 8 },
+  similarCard:   { width: 122, gap: 4 },
+  similarArt:    { width: 122, height: 122, borderRadius: 12 },
   similarTitle:  { fontSize: 12, fontWeight: '600' },
   similarArtist: { fontSize: 11 },
 
