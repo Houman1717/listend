@@ -4,6 +4,7 @@ import Animated, { useSharedValue, useAnimatedStyle, withTiming, withSpring, run
 import { Image as ExpoImage } from 'expo-image';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { textOn } from '@/lib/coverColor';
 import { SearchToggle } from '@/components/ListChrome';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useAuth } from '@/context/AuthContext';
@@ -13,8 +14,6 @@ import { ProRing } from '@/components/ProRing';
 import { DMAlbum, DMFriend, fetchDMFriends, sendAlbumMessage, sendSongMessage } from '@/lib/directMessages';
 import { useSongReviews } from '@/context/SongReviewsContext';
 import type { SongMeta } from '@/lib/songReviews';
-
-const ACCENT = '#D4A017';
 
 type SendState = 'sending' | 'sent' | 'failed';
 
@@ -26,11 +25,15 @@ type Props = {
   song?: SongMeta;
   isDark: boolean;
   colors: { text: string; subtext: string; border: string; tint: string; surface: string };
+  /** The sheet's own colour, on a page painted in a cover's colour. */
+  sheetBg?: string;
   onClose: () => void;
 };
 
 /** Bottom sheet listing your friends (mutual follows with DMs on); tap Send to DM them the album or song. */
-export function SendAlbumSheet({ visible, album, song, isDark, colors, onClose }: Props) {
+export function SendAlbumSheet({ visible, album, song, isDark, colors, sheetBg: ownSheetBg, onClose }: Props) {
+  const accent = colors.tint;
+  const onAccent = textOn(accent);
   const { user } = useAuth();
   const { loggedAlbums } = useAlbums();
   const { getSongReview } = useSongReviews();
@@ -109,11 +112,11 @@ export function SendAlbumSheet({ visible, album, song, isDark, colors, onClose }
     setSendState(prev => ({ ...prev, [friend.id]: ok ? 'sent' : 'failed' }));
   }
 
-  const sheetBg = isDark ? '#1A110B' : '#F2EBE0';
+  const sheetBg = ownSheetBg ?? (isDark ? '#1A110B' : '#F2EBE0');
 
   let body;
   if (friends === null && !loadFailed) {
-    body = <ActivityIndicator style={{ marginVertical: 32 }} color={ACCENT} />;
+    body = <ActivityIndicator style={{ marginVertical: 32 }} color={accent} />;
   } else if (loadFailed && friends === null) {
     body = <Text style={[s.empty, { color: colors.subtext }]}>Couldn't load your friends. Try again in a moment.</Text>;
   } else if (friends && friends.length === 0) {
@@ -140,7 +143,7 @@ export function SendAlbumSheet({ visible, album, song, isDark, colors, onClose }
           const sent = state === 'sent';
           return (
             <View style={s.row}>
-              <ProRing who={item.id} size={40}>
+              <ProRing who={item.id} size={40} on={sheetBg}>
                 {item.avatarUrl ? (
                   <ExpoImage source={{ uri: item.avatarUrl }} style={s.avatar} contentFit="cover" cachePolicy="disk" />
                 ) : (
@@ -166,18 +169,18 @@ export function SendAlbumSheet({ visible, album, song, isDark, colors, onClose }
                   s.sendBtn,
                   sent
                     ? { backgroundColor: colors.surface }
-                    : { backgroundColor: ACCENT },
+                    : { backgroundColor: accent },
                   { opacity: pressed ? 0.7 : 1 },
                 ]}>
                 {state === 'sending' ? (
-                  <ActivityIndicator size="small" color="#1A0F0A" />
+                  <ActivityIndicator size="small" color={onAccent} />
                 ) : sent ? (
                   <>
-                    <FontAwesome name="check" size={11} color={ACCENT} />
-                    <Text style={[s.sendText, { color: ACCENT }]}>Sent</Text>
+                    <FontAwesome name="check" size={11} color={accent} />
+                    <Text style={[s.sendText, { color: accent }]}>Sent</Text>
                   </>
                 ) : (
-                  <Text style={[s.sendText, { color: '#1A0F0A' }]}>{state === 'failed' ? 'Retry' : 'Send'}</Text>
+                  <Text style={[s.sendText, { color: onAccent }]}>{state === 'failed' ? 'Retry' : 'Send'}</Text>
                 )}
               </Pressable>
             </View>
@@ -195,7 +198,7 @@ export function SendAlbumSheet({ visible, album, song, isDark, colors, onClose }
         <Animated.View style={[s.sheet, searchOpen ? s.sheetSearching : s.sheetResting, { backgroundColor: sheetBg }, dragStyle]}>
           <GestureDetector gesture={swipeDown}>
             <View>
-              <View style={s.handle} />
+              <View style={[s.handle, ownSheetBg ? { backgroundColor: colors.border } : null]} />
               <View style={s.titleRow}>
                 <View style={s.titleText}>
                   <Text style={[s.title, { color: colors.text }]}>Send to a Friend</Text>

@@ -35,8 +35,8 @@ import { fetchAllRows, fetchAllRowsIn } from '@/lib/supabaseQuery';
 import { handleOrName } from '@/lib/userHandle';
 import { ReviewComment, CommentsSection, avatarColor } from '@/components/ReviewComments';
 import { useAndroidKeyboardHeight } from '@/hooks/useAndroidKeyboardHeight';
-import { useCoverColors } from '@/hooks/useCoverColors';
-import { coverPage, type CoverColors } from '@/lib/coverColor';
+import { useCoverPage } from '@/hooks/useCoverPage';
+import type { CoverColors } from '@/lib/coverColor';
 import { CoverStatusBar } from '@/components/CoverStatusBar';
 import { navigateToProfile } from '@/lib/navigateToProfile';
 import { MentionText } from '@/components/MentionText';
@@ -1836,23 +1836,8 @@ export default function AlbumDetailScreen() {
     });
   }
 
-  // The whole page is painted in the cover's colour, with its cards a shade off
-  // it, so it never clashes with light mode, dark mode or a Pro theme. Gold
-  // can't be read on most covers, so buttons and ratings use the text colour.
-  // Until the colour is known (or if it isn't an Apple cover) it's a normal page.
-  const coverColors = useCoverColors(albumArtwork);
-  const page = coverColors && coverPage(coverColors, isDark);
-  const accent   = page ? page.text : '#D4A017';
-  const onAccent = page ? page.bg : '#1A0F0A';
-  const pg = page
-    ? { ...colors, background: page.bg, text: page.text, subtext: page.subtext, tint: page.text, card: page.card, surface: page.card, border: page.off, isDark: page.isDark }
-    : { ...colors, card: isDark ? '#241811' : '#fff', border: isDark ? '#3a2820' : '#E6DDCF', isDark };
-  const cardColors: CoverColors = {
-    bg: pg.card, text: pg.text, subtext: pg.subtext, isDark: pg.isDark,
-    // Boxes inside a card take the page's shade: `chip` is too close to `card`.
-    chip: page?.bg ?? (isDark ? '#3a2820' : '#F2EBE0'),
-    off: page?.off ?? (isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT),
-  };
+  // The whole page is painted in the cover's colour.
+  const { page, colors: pg, card: cardColors, sheet, accent, onAccent } = useCoverPage(albumArtwork);
   const heroChip = page?.chip ?? (isDark ? '#2a1e14' : '#E6DDCF');
 
   return (
@@ -1913,8 +1898,8 @@ export default function AlbumDetailScreen() {
       {listenHistory && (
         <AlbumListenHistoryModal
           data={listenHistory}
-          isDark={isDark}
-          colors={colors}
+          isDark={pg.isDark}
+          colors={pg}
           onClose={() => setListenHistory(null)}
           onAlbumPress={() => setListenHistory(null)}
           onDeleteEntry={(entry) => {
@@ -2662,9 +2647,9 @@ export default function AlbumDetailScreen() {
       {/* ── Streaming links sheet ────────────────────────────────────────────── */}
       <Modal visible={showStreamSheet} transparent animationType="slide" onRequestClose={() => setShowStreamSheet(false)}>
         <Pressable style={s.modalOverlay} onPress={() => setShowStreamSheet(false)}>
-          <Pressable style={[s.modalSheet, { backgroundColor: isDark ? '#1A110B' : '#F2EBE0' }]} onPress={() => {}}>
-            <View style={s.modalHandle} />
-            <Text style={[s.modalTitle, { color: colors.text }]}>Listen on…</Text>
+          <Pressable style={[s.modalSheet, { backgroundColor: page?.card ?? (isDark ? '#1A110B' : '#F2EBE0') }]} onPress={() => {}}>
+            <View style={[s.modalHandle, page && { backgroundColor: page.off }]} />
+            <Text style={[s.modalTitle, { color: pg.text }]}>Listen on…</Text>
             {([
               { key: 'appleMusic'   as const, label: 'Apple Music',   icon: 'apple'        as const, color: '#FC3C44' },
               { key: 'spotify'      as const, label: 'Spotify',       icon: 'spotify'      as const, color: '#1DB954' },
@@ -2683,11 +2668,15 @@ export default function AlbumDetailScreen() {
                   key={platform.key}
                   style={({ pressed }) => [s.streamPlatformRow, { opacity: pressed ? 0.6 : 1 }]}
                   onPress={onPress}>
-                  <FontAwesome name={platform.icon} size={20} color={platform.color} />
-                  <Text style={[s.streamPlatformLabel, { color: colors.text }]}>{platform.label}</Text>
+                  {/* The logos keep their own colours, on white: a red one would
+                      vanish on a red album. */}
+                  <View style={page && s.streamPlatformLogo}>
+                    <FontAwesome name={platform.icon} size={page ? 18 : 20} color={platform.color} />
+                  </View>
+                  <Text style={[s.streamPlatformLabel, { color: pg.text }]}>{platform.label}</Text>
                   {loading
-                    ? <ActivityIndicator size="small" color={platform.color} />
-                    : <FontAwesome name="chevron-right" size={13} color={colors.subtext} />}
+                    ? <ActivityIndicator size="small" color={page ? pg.text : platform.color} />
+                    : <FontAwesome name="chevron-right" size={13} color={pg.subtext} />}
                 </Pressable>
               );
             })}
@@ -2699,12 +2688,12 @@ export default function AlbumDetailScreen() {
       <Modal visible={showPlaylists} transparent animationType="slide" onRequestClose={() => setShowPlaylists(false)}>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={s.modalOverlay}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowPlaylists(false)} />
-          <View style={[s.modalSheet, { backgroundColor: isDark ? '#1A110B' : '#F2EBE0' }]}>
-            <View style={s.modalHandle} />
-            <Text style={[s.modalTitle, { color: colors.text }]}>Add to Playlist</Text>
+          <View style={[s.modalSheet, { backgroundColor: page?.card ?? (isDark ? '#1A110B' : '#F2EBE0') }]}>
+            <View style={[s.modalHandle, page && { backgroundColor: page.off }]} />
+            <Text style={[s.modalTitle, { color: pg.text }]}>Add to Playlist</Text>
             {playlists.length === 0 ? (
               <View style={s.modalEmpty}>
-                <Text style={[s.modalEmptyText, { color: colors.subtext }]}>
+                <Text style={[s.modalEmptyText, { color: pg.subtext }]}>
                   No playlists yet. Create one from the Playlists tab.
                 </Text>
               </View>
@@ -2717,11 +2706,11 @@ export default function AlbumDetailScreen() {
                     onPress={() => { inPlaylist ? removeAlbumFromPlaylist(playlist.id, myAlbumId) : addAlbumToPlaylist(playlist.id, myAlbumId, { title: albumTitle, artist: albumArtist, year: albumYear, artworkUrl: albumArtwork }); }}
                     style={({ pressed }) => [s.playlistRow, { opacity: pressed ? 0.6 : 1 }]}>
                     <View style={s.playlistRowText}>
-                      <Text style={[s.playlistRowName, { color: colors.text }]} numberOfLines={1}>{playlist.name}</Text>
-                      <Text style={[s.playlistRowCount, { color: colors.subtext }]}>{playlist.albumIds.length} albums</Text>
+                      <Text style={[s.playlistRowName, { color: pg.text }]} numberOfLines={1}>{playlist.name}</Text>
+                      <Text style={[s.playlistRowCount, { color: pg.subtext }]}>{playlist.albumIds.length} albums</Text>
                     </View>
-                    <View style={[s.checkBox, inPlaylist && s.checkBoxActive]}>
-                      {inPlaylist && <FontAwesome name="check" size={11} color="#1A0F0A" />}
+                    <View style={[s.checkBox, page && { borderColor: page.subtext }, inPlaylist && s.checkBoxActive, inPlaylist && { backgroundColor: accent, borderColor: accent }]}>
+                      {inPlaylist && <FontAwesome name="check" size={11} color={onAccent} />}
                     </View>
                   </Pressable>
                 );
@@ -2734,8 +2723,9 @@ export default function AlbumDetailScreen() {
       <SendAlbumSheet
         visible={showSendSheet}
         album={{ id: albumId, title: albumTitle, artist: albumArtist, artworkUrl: albumArtwork, ...(albumYear ? { year: albumYear } : {}) }}
-        isDark={isDark}
-        colors={colors}
+        isDark={pg.isDark}
+        colors={sheet}
+        sheetBg={page?.card}
         onClose={() => setShowSendSheet(false)}
       />
 
@@ -2743,8 +2733,8 @@ export default function AlbumDetailScreen() {
       {showEditDateModal && loggedAlbum && (
         <EditListenDateModal
           album={loggedAlbum}
-          isDark={isDark}
-          colors={colors}
+          isDark={pg.isDark}
+          colors={sheet}
           onClose={() => setShowEditDateModal(false)}
         />
       )}
@@ -2945,6 +2935,7 @@ const s = StyleSheet.create({
 
   // Streaming sheet
   streamPlatformRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20, paddingVertical: 16 },
+  streamPlatformLogo: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   streamPlatformLabel: { flex: 1, fontSize: 16, fontWeight: '500' },
 
   // Stream button

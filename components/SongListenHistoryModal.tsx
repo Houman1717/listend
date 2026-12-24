@@ -6,7 +6,7 @@ import { useRouter } from 'expo-router';
 import { MentionText } from '@/components/MentionText';
 import { navigateToProfile } from '@/lib/navigateToProfile';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { textOn } from '@/lib/coverColor';
+import { textOn, dangerOn } from '@/lib/coverColor';
 import { useSongReviews } from '@/context/SongReviewsContext';
 import { firstListenView, type SongReview, type SongReListen } from '@/lib/songReviews';
 
@@ -88,7 +88,7 @@ export function SongListenHistoryModal({
     },
   ];
 
-  const muted  = isDark ? '#A08060' : '#6B4C35';
+  const muted  = colors.subtext;
 
   function confirmDelete(entry: Entry) {
     if (!entry.reListenId) return;
@@ -167,7 +167,7 @@ export function SongListenHistoryModal({
                     hitSlop={10}
                     accessibilityLabel={`Delete ${entry.label}`}
                     style={({ pressed }) => [st.trashBtn, { opacity: pressed ? 0.5 : 1 }]}>
-                    <FontAwesome name="trash" size={13} color={isDark ? '#E07A6E' : '#8B1A1A'} />
+                    <FontAwesome name="trash" size={13} color={dangerOn(colors.surface, isDark, colors.text)} />
                   </Pressable>
                 )}
               </View>

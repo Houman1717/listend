@@ -6,7 +6,7 @@ import { useRouter } from 'expo-router';
 import { MentionText } from '@/components/MentionText';
 import { navigateToProfile } from '@/lib/navigateToProfile';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { textOn } from '@/lib/coverColor';
+import { textOn, dangerOn } from '@/lib/coverColor';
 import { supabase } from '@/lib/supabase';
 
 // Every listen of one album — the first log plus each re-listen — newest
@@ -192,7 +192,7 @@ export function AlbumListenHistoryModal({
         {/* Header */}
         <View style={hm.header}>
           <Pressable onPress={onClose} hitSlop={12}>
-            <FontAwesome name="chevron-down" size={16} color={isDark ? '#A08060' : '#6B4C35'} />
+            <FontAwesome name="chevron-down" size={16} color={colors.subtext} />
           </Pressable>
           <Text style={[hm.headerTitle, { color: colors.text }]}>Listen History</Text>
           <View style={{ width: 24 }} />
@@ -212,7 +212,7 @@ export function AlbumListenHistoryModal({
             )}
             <View style={{ flex: 1, gap: 4 }}>
               <Text style={[hm.albumTitle, { color: colors.text }]} numberOfLines={2}>{album.title}</Text>
-              <Text style={[hm.albumArtist, { color: isDark ? '#A08060' : '#6B4C35' }]} numberOfLines={1}>
+              <Text style={[hm.albumArtist, { color: colors.subtext }]} numberOfLines={1}>
                 {album.artist}{album.year > 0 ? ` · ${album.year}` : ''}
               </Text>
               <View style={hm.listenCountBadge}>
@@ -239,7 +239,7 @@ export function AlbumListenHistoryModal({
                   <Text style={[hm.entryLabel, { color: colors.text }]}>
                     {entry.isOriginal ? 'First listen' : `Re-listen #${entry.reListenIndex}`}
                   </Text>
-                  <Text style={[hm.entryDate, { color: isDark ? '#A08060' : '#6B4C35' }]}>
+                  <Text style={[hm.entryDate, { color: colors.subtext }]}>
                     {formatDate(entry.listenedAt)}
                   </Text>
                   {entry.review ? (
@@ -261,7 +261,7 @@ export function AlbumListenHistoryModal({
                     onPress={() => onDeleteEntry(entry)}
                     hitSlop={10}
                     style={({ pressed }) => [hm.trashBtn, { opacity: pressed ? 0.5 : 1 }]}>
-                    <FontAwesome name="trash" size={13} color={isDark ? '#E07A6E' : '#8B1A1A'} />
+                    <FontAwesome name="trash" size={13} color={dangerOn(colors.surface, isDark, colors.text)} />
                   </Pressable>
                 )}
               </View>

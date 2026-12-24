@@ -14,18 +14,20 @@ const SIZES = {
   lg: { heights: [8, 12, 16, 20, 24, 30, 35, 41, 46, 51], bar: 0, gap: 4, icon: 18, font: 15 },
 } as const;
 
-export function AverageVolume({ avg, isDark, size = 'sm', color = '#D4A017', numberColor, showNumber = true }: {
+export function AverageVolume({ avg, isDark, size = 'sm', color = '#D4A017', offColor, numberColor, showNumber = true }: {
   avg: number;
   isDark: boolean;
   /** lg stretches its bars to fill the row, like the album page's Ratings block. */
   size?: keyof typeof SIZES;
   color?: string;
+  /** Unlit bars, on a page painted in a cover's colour. */
+  offColor?: string;
   numberColor?: string;
   showNumber?: boolean;
 }) {
   const stretch = size === 'lg';
   const cfg = SIZES[size];
-  const inactive = isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT;
+  const inactive = offColor ?? (isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT);
   const full = Math.floor(avg);
   const frac = avg - full;
   return (

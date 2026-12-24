@@ -5,6 +5,7 @@ import { Image as ExpoImage } from 'expo-image';
 import { ProRing } from '@/components/ProRing';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useCoverCard } from '@/hooks/useCoverColors';
+import type { CoverColors } from '@/lib/coverColor';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Colors, { VOLUME_EMPTY_DARK, VOLUME_EMPTY_LIGHT } from '@/constants/Colors';
 import VolumeBars from '@/components/VolumeBars';
@@ -38,7 +39,7 @@ export type SongReviewEntry = SongReviewAuthor & {
  * Lives in a Modal, so navigation goes through callbacks.
  */
 export function SongReviewDetailModal({
-  song, entry, onClose, onUserPress, onUsernamePress, onSongPress, onEdit, isDark, colors: colorsProp,
+  song, entry, onClose, onUserPress, onUsernamePress, onSongPress, onEdit, isDark, colors: colorsProp, card,
   engagement: sharedEngagement, openComments = false, highlightCommentId,
 }: {
   song:         SongMeta;
@@ -53,6 +54,8 @@ export function SongReviewDetailModal({
   onEdit?:      () => void;
   isDark:       boolean;
   colors?:      any;
+  /** Colours of the review's card, on a page painted in the cover's colour. */
+  card?:        CoverColors;
   /** The Song page's likes/comments, so counts stay in step with its cards. Loaded here when absent. */
   engagement?:  ReviewEngagement;
   /** Open with the comments expanded (a comment notification). */
@@ -69,7 +72,8 @@ export function SongReviewDetailModal({
   const [commentsOpen, setCommentsOpen] = useState(openComments);
   useEffect(() => { setCommentsOpen(openComments); }, [targetId, openComments]);
   useEffect(() => { if (targetId && commentsOpen) engagement.loadComments(targetId); }, [targetId, commentsOpen]);
-  const c = useCoverCard(song.artworkUrl, isDark);
+  const coverCard = useCoverCard(song.artworkUrl, isDark);
+  const c = card ?? coverCard;
   if (!entry) return null;
 
   const isOwn    = entry.userId === user?.id;
@@ -147,7 +151,7 @@ export function SongReviewDetailModal({
             style={s.authorRow}
             disabled={!onUserPress || isOwn}
             onPress={() => onUserPress?.(entry.userId)}>
-            <ProRing who={entry.userId} size={36}>
+            <ProRing who={entry.userId} size={36} on={c.bg}>
               {entry.avatarUrl ? (
                 <ExpoImage source={{ uri: entry.avatarUrl }} style={s.avatar} contentFit="cover" cachePolicy="disk" />
               ) : (
@@ -221,6 +225,7 @@ export function SongReviewDetailModal({
               comments={comments}
               isDark={isDark}
               colors={colors}
+              accent={card ? accent : undefined}
               onAddComment={(body, parentId, u, rtu, av, h) => engagement.addComment(targetId, body, parentId, u, rtu, av, h)}
               onUsernamePress={onUsernamePress}
               highlightCommentId={highlightCommentId}

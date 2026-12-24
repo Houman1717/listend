@@ -25,8 +25,6 @@ import { fetchArtistTopSongs, ArtistTopSongs } from '@/lib/songReviews';
 import { openSongPage } from '@/lib/openSong';
 import { CompactRating } from '@/components/CompactRating';
 import { ListendMark } from '@/components/AlbumGridCard';
-import { useCoverColors } from '@/hooks/useCoverColors';
-import { CoverStatusBar } from '@/components/CoverStatusBar';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080';
 
@@ -127,16 +125,14 @@ function SectionHeader({ label, color }: { label: string; color: string }) {
 }
 
 function TrackRow({
-  index, last, title, sub, artworkUrl, right, onPress, borderColor, textColor, subColor,
+  index, title, sub, artworkUrl, right, onPress, textColor, subColor,
 }: {
   index: number;
-  last?: boolean;
   title: string;
   sub?: string;
   artworkUrl?: string;
   right: React.ReactNode;
   onPress?: () => void;
-  borderColor: string;
   textColor: string;
   subColor: string;
 }) {
@@ -144,7 +140,7 @@ function TrackRow({
     <Pressable
       onPress={onPress}
       disabled={!onPress}
-      style={({ pressed }) => [sc.trackRow, last && { borderBottomWidth: 0 }, { borderBottomColor: borderColor, opacity: pressed ? 0.6 : 1 }]}>
+      style={({ pressed }) => [sc.trackRow, { opacity: pressed ? 0.6 : 1 }]}>
       <Text style={[sc.trackNum, { color: index === 0 ? '#D4A017' : subColor }]}>{index + 1}</Text>
       {artworkUrl ? (
         <ExpoImage source={{ uri: artworkUrl }} style={sc.trackArt} contentFit="cover" cachePolicy="disk" />
@@ -273,13 +269,6 @@ export default function ArtistDetailScreen() {
   const sectionBg   = isDark ? '#241811' : '#fff';
   const borderColor = isDark ? '#3a2820' : '#E6DDCF';
   const mutedText   = colors.subtext;
-  // The top takes its colour from the artist photo; until that's known (or if
-  // the photo isn't Apple's) it's just the normal background.
-  const photoColors = useCoverColors(artworkUrl);
-  const hero = photoColors ?? {
-    bg: colors.background, text: colors.text, subtext: colors.subtext, chip: sectionBg, off: borderColor, isDark,
-  };
-
   const GRID_PAD = 20;
   const CARD_SIZE = 120;
 
@@ -590,18 +579,14 @@ export default function ArtistDetailScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-    <CoverStatusBar cover={photoColors} />
-    <Stack.Screen options={{ headerStyle: { backgroundColor: hero.bg }, headerTintColor: hero.text, headerShadowVisible: false }} />
+    <Stack.Screen options={{ headerStyle: { backgroundColor: colors.background }, headerTintColor: colors.text, headerShadowVisible: false }} />
     <ScrollView
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={[sc.container, { paddingHorizontal: GRID_PAD }]}
       showsVerticalScrollIndicator={false}>
 
-      {/* Carries the colour on when the page is pulled down past its top. */}
-      <View style={[sc.heroOverscroll, { backgroundColor: hero.bg }]} />
-
       {/* ── 1. Artist header ─────────────────────────────────────────────────── */}
-      <View style={[sc.header, { backgroundColor: hero.bg }]}>
+      <View style={sc.header}>
         <Pressable
           style={sc.heartBtn}
           onPress={handleToggleLike}
@@ -609,10 +594,10 @@ export default function ArtistDetailScreen() {
           <FontAwesome
             name={liked ? 'heart' : 'heart-o'}
             size={22}
-            color={hero.text}
+            color={liked ? '#D4A017' : colors.text}
           />
           {artistLikeCount !== null && (
-            <Text style={[sc.heartCount, { color: hero.text }]}>
+            <Text style={[sc.heartCount, { color: colors.text }]}>
               {artistLikeCount}
             </Text>
           )}
@@ -624,7 +609,7 @@ export default function ArtistDetailScreen() {
             <Text style={sc.avatarInitial}>{(artistName || '?').charAt(0)}</Text>
           </View>
         )}
-        <Text style={[sc.name, { color: hero.text }]}>{artistName}</Text>
+        <Text style={[sc.name, { color: colors.text }]}>{artistName}</Text>
         {/* Two stats side by side: what the community thinks of this artist on
             the left, how much of them you've heard on the right. Stacked, the
             two figures read as the same kind of number. The bar under them is
@@ -633,33 +618,33 @@ export default function ArtistDetailScreen() {
           <View style={sc.statsRow}>
             {hasScore && (
               <View style={sc.statCol}>
-                <Text style={[sc.statValue, { color: hero.text }]}>{artistRating!.score!.toFixed(1)}</Text>
-                <Text style={[sc.statLabel, { color: hero.subtext }]}>Discography score</Text>
+                <Text style={[sc.statValue, { color: colors.text }]}>{artistRating!.score!.toFixed(1)}</Text>
+                <Text style={[sc.statLabel, { color: colors.subtext }]}>Discography score</Text>
               </View>
             )}
-            {hasScore && hasListened && <View style={[sc.statDivider, { backgroundColor: hero.off }]} />}
+            {hasScore && hasListened && <View style={[sc.statDivider, { backgroundColor: borderColor }]} />}
             {hasListened && (
               <View style={sc.statCol}>
-                <Text style={[sc.statValue, { color: hero.text }]}>{listenedCount} of {totalAlbums}</Text>
-                <Text style={[sc.statLabel, { color: hero.subtext }]}>You've Listend</Text>
+                <Text style={[sc.statValue, { color: colors.text }]}>{listenedCount} of {totalAlbums}</Text>
+                <Text style={[sc.statLabel, { color: colors.subtext }]}>You've Listend</Text>
               </View>
             )}
           </View>
         )}
         {hasListened && (
           <View
-            style={[sc.progressTrack, { backgroundColor: hero.off }]}
+            style={[sc.progressTrack, { backgroundColor: borderColor }]}
             accessibilityLabel={`You've listened to ${listenedPct}% of their albums`}>
-            <View style={[sc.progressFill, { width: `${listenedPct}%`, backgroundColor: hero.text }]} />
+            <View style={[sc.progressFill, { width: `${listenedPct}%`, backgroundColor: colors.text }]} />
           </View>
         )}
         {!hasScore && artistRating && artistRating.ratedAlbumCount > 0 ? (
-          <Text style={[sc.ratingLocked, { color: hero.subtext }]}>
+          <Text style={[sc.ratingLocked, { color: colors.subtext }]}>
             {`Discography score unlocks once ${artistRating.minAlbums} of their albums have ${artistRating.minAlbumRatings}+ ratings`}
           </Text>
         ) : null}
         {aboutLoading ? (
-          <ActivityIndicator size="small" color={hero.text} style={{ marginTop: 8 }} />
+          <ActivityIndicator size="small" color={colors.text} style={{ marginTop: 8 }} />
         ) : null}
       </View>
 
@@ -705,7 +690,6 @@ export default function ArtistDetailScreen() {
             <TrackRow
               key={song.songId}
               index={i}
-              last={i === listendSongs.length - 1}
               title={song.title}
               sub={song.albumTitle}
               artworkUrl={song.artworkUrl}
@@ -721,7 +705,6 @@ export default function ArtistDetailScreen() {
                 artworkUrl: song.artworkUrl,
                 durationMs: song.durationMs,
               })}
-              borderColor={borderColor}
               textColor={colors.text}
               subColor={colors.subtext}
             />
@@ -735,7 +718,6 @@ export default function ArtistDetailScreen() {
             <TrackRow
               key={track.id}
               index={i}
-              last={i === Math.min(topTracks.length, 5) - 1}
               title={track.title}
               sub={track.albumTitle}
               artworkUrl={track.artworkUrl}
@@ -748,7 +730,6 @@ export default function ArtistDetailScreen() {
                 artworkUrl: track.artworkUrl,
                 durationMs: track.durationMs,
               })}
-              borderColor={borderColor}
               textColor={colors.text}
               subColor={colors.subtext}
             />
@@ -859,8 +840,7 @@ const sc = StyleSheet.create({
   container: { paddingTop: 0, paddingBottom: 48 },
 
   // Header
-  header: { alignItems: 'center', marginHorizontal: -20, paddingHorizontal: 20, paddingTop: 4, paddingBottom: 24, marginBottom: 22 },
-  heroOverscroll: { position: 'absolute', left: 0, right: 0, top: -1000, height: 1001 },
+  header: { alignItems: 'center', marginHorizontal: -20, paddingHorizontal: 20, paddingTop: 4, marginBottom: 26 },
   heartBtn: { position: 'absolute', top: 4, right: 20, zIndex: 10, padding: 4, flexDirection: 'row', alignItems: 'center', gap: 7 },
   heartCount: { fontSize: 15, fontWeight: '700' },
 
@@ -902,16 +882,16 @@ const sc = StyleSheet.create({
   errorText: { fontSize: 12, paddingVertical: 8, lineHeight: 17 },
 
   // Sections
-  section: { width: '100%', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 14, marginBottom: 24 },
+  section: { width: '100%', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 14, marginBottom: 24 },
   // No card: rows run off the edge of the screen.
   openSection: { marginHorizontal: -20, marginBottom: 24 },
   sectionLabel: { fontSize: 18, fontWeight: '800', letterSpacing: -0.3, marginBottom: 10 },
   empty: { fontSize: 13, paddingVertical: 12 },
 
   // Tracks
-  trackRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
+  trackRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8 },
   trackNum: { width: 18, fontSize: 15, fontWeight: '800', marginRight: 10 },
-  trackArt: { width: 42, height: 42, borderRadius: 5, marginRight: 12 },
+  trackArt: { width: 46, height: 46, borderRadius: 9, marginRight: 12 },
   trackInfo: { flex: 1, gap: 2 },
   trackTitle: { fontSize: 15, fontWeight: '700' },
   trackSub: { fontSize: 12 },
@@ -929,7 +909,7 @@ const sc = StyleSheet.create({
   discGroupLabel: { fontSize: 12, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 10 },
   albumRowContent: { paddingLeft: 20, paddingRight: 8 },
   albumCard: { width: 120, marginRight: 12 },
-  albumArt: { width: 120, height: 120, borderRadius: 8 },
+  albumArt: { width: 120, height: 120, borderRadius: 12 },
   // Same headset mark as the Listend badge on every other album grid.
   albumTitle: { fontSize: 13, fontWeight: '700', marginTop: 7, lineHeight: 17 },
   albumYear: { fontSize: 12, marginTop: 2 },
@@ -946,8 +926,8 @@ const sc = StyleSheet.create({
 
   // Similar artists
   similarScroll: { paddingHorizontal: 16 },
-  similarChip: { width: 80, alignItems: 'center', marginHorizontal: 4, gap: 6 },
-  similarAvatar: { width: 56, height: 56, borderRadius: 28 },
-  similarInitial: { fontSize: 20, fontWeight: '700' },
-  similarName: { fontSize: 11, textAlign: 'center', lineHeight: 14 },
+  similarChip: { width: 96, alignItems: 'center', marginHorizontal: 4, gap: 8 },
+  similarAvatar: { width: 88, height: 88, borderRadius: 44 },
+  similarInitial: { fontSize: 30, fontWeight: '700' },
+  similarName: { fontSize: 13, fontWeight: '600', textAlign: 'center', lineHeight: 17 },
 });

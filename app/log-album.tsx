@@ -11,16 +11,17 @@ import {
 import { Image as ExpoImage } from 'expo-image';
 import { GestureDetector, Gesture } from 'react-native-gesture-handler';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { useRouter } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { MentionInput } from '@/components/MentionInput';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors, { VOLUME_EMPTY_DARK, VOLUME_EMPTY_LIGHT } from '@/constants/Colors';
+import { VOLUME_EMPTY_DARK, VOLUME_EMPTY_LIGHT } from '@/constants/Colors';
 import { useAlbums } from '@/context/AlbumsContext';
 import { useFlip } from '@/context/FlipContext';
 import { capture } from '@/lib/analytics';
+import { useCoverPage } from '@/hooks/useCoverPage';
+import { CoverStatusBar } from '@/components/CoverStatusBar';
 import { useAndroidKeyboardHeight } from '@/hooks/useAndroidKeyboardHeight';
 import { TrackRatingsEditor, useTrackRatingsDraft } from '@/components/TrackRatingsEditor';
 import { RATING_LABELS } from '@/components/VolumeRatingPicker';
@@ -35,16 +36,15 @@ function RatingBar({
   rating,
   onRatingChange,
   containerWidth,
-  isDark,
+  activeColor,
+  inactiveColor,
 }: {
   rating: number;
   onRatingChange: (r: number) => void;
   containerWidth: number;
-  isDark: boolean;
+  activeColor: string;
+  inactiveColor: string;
 }) {
-  const activeColor   = '#D4A017';
-  const inactiveColor = isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT;
-
   const tap = Gesture.Tap()
     .runOnJS(true)
     .onEnd((e) => {
@@ -84,10 +84,17 @@ function RatingBar({
 
 // ─── Outer wrapper — layout measurement + full row ────────────────────────────
 
-function RatingPicker({ rating, onChange, isDark }: { rating: number; onChange: (r: number) => void; isDark: boolean }) {
+function RatingPicker({ rating, onChange, isDark, color, offColor }: {
+  rating: number;
+  onChange: (r: number) => void;
+  isDark: boolean;
+  /** Lit and unlit bars on a page painted in a cover's colour. */
+  color?: string;
+  offColor?: string;
+}) {
   const [barWidth, setBarWidth] = useState(0);
-  const activeColor   = '#D4A017';
-  const inactiveColor = isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT;
+  const activeColor   = color ?? '#D4A017';
+  const inactiveColor = offColor ?? (isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT);
 
   return (
     <View style={styles.ratingContainer}>
@@ -99,7 +106,8 @@ function RatingPicker({ rating, onChange, isDark }: { rating: number; onChange: 
               rating={rating}
               onRatingChange={onChange}
               containerWidth={barWidth}
-              isDark={isDark}
+              activeColor={activeColor}
+              inactiveColor={inactiveColor}
             />
           )}
         </View>
@@ -109,7 +117,7 @@ function RatingPicker({ rating, onChange, isDark }: { rating: number; onChange: 
           </Text>
         </View>
       </View>
-      <Text style={[styles.ratingHint, { color: isDark ? '#a07850' : '#a07850' }]}>
+      <Text style={[styles.ratingHint, { color: color ?? '#a07850' }]}>
         {rating > 0 ? RATING_LABELS[rating] : ' '}
       </Text>
     </View>
@@ -117,11 +125,12 @@ function RatingPicker({ rating, onChange, isDark }: { rating: number; onChange: 
 }
 
 export default function LogAlbumScreen() {
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
   const router = useRouter();
   const { pendingAlbum, logAlbum, reListenMode, setReListenMode } = useAlbums();
   const { markLogged } = useFlip();
+  // The same colours as the album's own page.
+  const { page, colors, accent, onAccent } = useCoverPage(pendingAlbum?.artworkUrl);
+  const isDark = colors.isDark;
   const [rating, setRating] = useState(0);
   const [review, setReview] = useState('');
   const [logDate, setLogDate] = useState(new Date());
@@ -198,9 +207,15 @@ export default function LogAlbumScreen() {
     router.dismiss();
   }
 
-  const isDark = colorScheme === 'dark';
-
   return (
+    <>
+    <Stack.Screen options={{
+      contentStyle: { backgroundColor: colors.background },
+      headerStyle: { backgroundColor: colors.background },
+      headerTintColor: colors.text,
+      headerShadowVisible: false,
+    }} />
+    <CoverStatusBar cover={page} />
     <ScrollView
       ref={scrollRef}
       style={{ backgroundColor: colors.background }}
@@ -251,8 +266,8 @@ export default function LogAlbumScreen() {
           Listend {logDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
         </Text>
         <View style={styles.dateEditBtn}>
-          <FontAwesome name="pencil" size={11} color="#D4A017" />
-          <Text style={styles.dateEditBtnText}>Edit Date</Text>
+          <FontAwesome name="pencil" size={11} color={accent} />
+          <Text style={[styles.dateEditBtnText, { color: accent }]}>Edit Date</Text>
         </View>
       </Pressable>
       {Platform.OS === 'ios' && showDatePicker && (
@@ -263,7 +278,7 @@ export default function LogAlbumScreen() {
           maximumDate={new Date()}
           onChange={(_, d) => { if (d) setLogDate(d); }}
           themeVariant={isDark ? 'dark' : 'light'}
-          accentColor="#D4A017"
+          accentColor={accent}
           style={{ width: '100%', marginTop: 10 }}
         />
       )}
@@ -271,7 +286,7 @@ export default function LogAlbumScreen() {
       <Text style={[styles.sectionLabel, { color: colors.text }]}>
         Your rating <Text style={{ fontWeight: '400' }}>(optional)</Text>
       </Text>
-      <RatingPicker rating={rating} onChange={setRating} isDark={isDark} />
+      <RatingPicker rating={rating} onChange={setRating} isDark={isDark} color={page?.text} offColor={page?.off} />
 
       <Text style={[styles.sectionLabel, { color: colors.text, marginTop: 28 }]}>
         Review <Text style={{ fontWeight: '400' }}>(optional)</Text>
@@ -306,13 +321,13 @@ export default function LogAlbumScreen() {
         </Text>
       )}
 
-      <TrackRatingsEditor draft={trackDraft} isDark={isDark} colors={colors} />
+      <TrackRatingsEditor draft={trackDraft} isDark={isDark} colors={colors} page={page && { accent, off: page.off, background: page.bg }} />
 
       <Pressable
-        style={[styles.logButton, { backgroundColor: '#D4A017', opacity: saving ? 0.6 : 1 }]}
+        style={[styles.logButton, { backgroundColor: accent, opacity: saving ? 0.6 : 1 }]}
         disabled={saving}
         onPress={handleLog}>
-        <Text style={[styles.logButtonText, { color: '#1A0F0A' }]}>
+        <Text style={[styles.logButtonText, { color: onAccent }]}>
           Log Album
         </Text>
       </Pressable>
@@ -321,6 +336,7 @@ export default function LogAlbumScreen() {
         <Text style={[styles.cancelText, { color: colors.subtext }]}>Cancel</Text>
       </Pressable>
     </ScrollView>
+    </>
   );
 }
 

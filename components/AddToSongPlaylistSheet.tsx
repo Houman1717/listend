@@ -4,19 +4,22 @@ import { useState } from 'react';
 import { useSongPlaylists } from '@/context/SongPlaylistsContext';
 import { SongPlaylistMosaic } from '@/components/SongPlaylistsTab';
 import type { SongMeta } from '@/lib/songReviews';
-import { textOn } from '@/lib/coverColor';
+import { textOn, dangerOn } from '@/lib/coverColor';
 
 /**
  * Bottom sheet listing your song playlists; tap one to add (or remove) the
  * song. Rendered as a Modal, so navigation (if any) goes through callbacks.
  */
-export function AddToSongPlaylistSheet({ song, visible, onClose, isDark, colors }: {
+export function AddToSongPlaylistSheet({ song, visible, onClose, isDark, colors, sheetBg: ownSheetBg }: {
   song:    SongMeta;
   visible: boolean;
   onClose: () => void;
   isDark:  boolean;
   colors:  { text: string; subtext: string; border: string; tint: string };
+  /** The sheet's own colour, on a page painted in a cover's colour. */
+  sheetBg?: string;
 }) {
+  const sheetBg = ownSheetBg ?? (isDark ? '#1A110B' : '#F2EBE0');
   const { songPlaylists, songPlaylistsLoaded, addSongsToPlaylist, removeSongFromPlaylist } = useSongPlaylists();
   const [busy, setBusy] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -33,7 +36,7 @@ export function AddToSongPlaylistSheet({ song, visible, onClose, isDark, colors 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={s.backdrop} onPress={onClose} />
-      <View style={[s.sheet, { backgroundColor: isDark ? '#1A110B' : '#F2EBE0' }]}>
+      <View style={[s.sheet, { backgroundColor: sheetBg }]}>
         <View style={[s.handle, { backgroundColor: colors.border }]} />
         <Text style={[s.title, { color: colors.text }]}>Add to Playlist</Text>
         <Text style={[s.subtitle, { color: colors.subtext }]} numberOfLines={1}>{song.title} · {song.artist}</Text>
@@ -55,7 +58,7 @@ export function AddToSongPlaylistSheet({ song, visible, onClose, isDark, colors 
                   <SongPlaylistMosaic playlist={pl} size={40} fallbackColor={isDark ? '#3a2820' : '#EDE9E3'} />
                   <View style={{ flex: 1 }}>
                     <Text style={[s.name, { color: colors.text }]} numberOfLines={1}>{pl.name}</Text>
-                    <Text style={[s.meta, { color: failed === pl.id ? '#8B1A1A' : colors.subtext }]}>
+                    <Text style={[s.meta, { color: failed === pl.id ? dangerOn(sheetBg, isDark, colors.text) : colors.subtext }]}>
                       {failed === pl.id ? "Couldn't update — tap to retry" : `${pl.songs.length} song${pl.songs.length === 1 ? '' : 's'}`}
                     </Text>
                   </View>

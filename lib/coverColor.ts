@@ -292,6 +292,12 @@ export function accentHero(colors: { tint: string; background: string; text: str
   return { bg: hex(bg), text: hex(text), subtext: hex(subtext), isDark: light };
 }
 
+/** Red for a delete button on `bg`, or `text` where red wouldn't show up. */
+export function dangerOn(bg: string, isDark: boolean, text: string): string {
+  const red = isDark ? '#E07A6E' : '#8B1A1A';
+  return contrast(rgb(bg), rgb(red)) < 3 ? text : red;
+}
+
 /** Readable text for a solid `bg` (a gold or Pro-tinted chip): ink or white. */
 export function textOn(bg: string): string {
   const c = rgb(bg);
