@@ -19,12 +19,14 @@ type Picks = {
 };
 
 const storageKey = (userId: string) => `search_picks:${userId}`;
-const same = (a: { title: string; artist: string }) => `${a.title}|${a.artist}`.toLowerCase();
+/** Any edition of an album counts as the same one: "Abbey Road (Super Deluxe)" is "Abbey Road". */
+const same = (a: { title: string; artist: string }) =>
+  `${a.title.replace(/(\S)\s*[([].*$/, '$1')}|${a.artist}`.toLowerCase();
 
 /** The Search tab's album grid. Last time's shows at once; refreshed every half hour. */
 export function useSearchPicks(): { kind: Picks['kind']; albums: CatalogAlbum[] } {
   const { user } = useAuth();
-  const { loggedAlbums, wantToListen } = useAlbums();
+  const { loggedAlbums, wantToListen, topAlbums } = useAlbums();
   const [picks, setPicks] = useState<Picks | null>(null);
   const userId = user?.id;
 
@@ -53,12 +55,12 @@ export function useSearchPicks(): { kind: Picks['kind']; albums: CatalogAlbum[] 
 
   const albums = useMemo(() => {
     if (!picks || picks.userId !== userId) return [];
-    // Logged or saved since the list was made.
-    const known = new Set([...loggedAlbums, ...wantToListen].flatMap(a => [a.id, same(a)]));
+    // Logged or saved since the list was made, or in their Top 5 without being logged.
+    const known = new Set([...loggedAlbums, ...wantToListen, ...topAlbums.filter(a => !!a)].flatMap(a => [a.id, same(a)]));
     const left = picks.albums.filter(a => !known.has(a.id) && !known.has(same(a)));
     // Whole rows only, so the grid never ends on a gap.
     return left.slice(0, Math.min(MAX_SHOWN, left.length - (left.length % 3)));
-  }, [picks, userId, loggedAlbums, wantToListen]);
+  }, [picks, userId, loggedAlbums, wantToListen, topAlbums]);
 
   return { kind: picks?.kind ?? 'gems', albums };
 }
