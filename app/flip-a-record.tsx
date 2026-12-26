@@ -1,43 +1,39 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
   Dimensions,
   Easing,
-  FlatList,
   Linking,
   Modal,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
-import { useRouter, useNavigation, Stack } from 'expo-router';
+import { useRouter, Stack } from 'expo-router';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
 import { preloadCoverColors } from '@/hooks/useCoverColors';
 import { useCoverPage } from '@/hooks/useCoverPage';
 import { MyRating } from '@/components/CoverPageParts';
 import { CoverStatusBar } from '@/components/CoverStatusBar';
 import { contrast, rgb, textOn } from '@/lib/coverColor';
+import { ensurePoolCacheLoaded, fetchAlbumData, poolCache, scheduleStorageFlush, type AlbumData } from '@/lib/flipArtwork';
 import { useDailyCover } from '@/lib/dailyRecord';
 import { fetchFlipInfo, type FlipInfo } from '@/lib/flipInfo';
-import { libraryFinder, libraryMatcher } from '@/lib/albumMatch';
+import { libraryFinder } from '@/lib/albumMatch';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LOG_SETTLES_MS, useFlip, FlipStatus, FlippedRecord } from '@/context/FlipContext';
+import { LOG_SETTLES_MS, useFlip } from '@/context/FlipContext';
 import { useAlbums } from '@/context/AlbumsContext';
 import { useAuth } from '@/context/AuthContext';
 import { usePro } from '@/context/ProContext';
 import { supabase } from '@/lib/supabase';
 import { handleOrName } from '@/lib/userHandle';
-import { FLIP_POOL, FlipAlbum } from '@/constants/FlipPool';
+import { FLIP_POOL } from '@/constants/FlipPool';
 import { ShareCardSheet } from '@/components/share/ShareCardSheet';
 import { StreakCard as StreakShareCard, useOwnCardColors } from '@/components/share/ShareCards';
 import { ShareIcon } from '@/components/share/ShareIcon';
@@ -55,70 +51,6 @@ const COVER_DISC = COVER * 0.94;
 // The record before a flip: wider than the screen, with its top cut off.
 const BIG_DISC  = Math.min(SCREEN_W, 440) * 1.2;
 const THUMB     = (SCREEN_W - PAGE_PAD * 2 - 20) / 3;
-
-// ─── Shared fetch helper ──────────────────────────────────────────────────────
-
-type AlbumData = {
-  spotifyId: string;
-  artworkUrl: string;
-  /** The catalog's own version is the plain album, not a live, deluxe or other record. */
-  sameAlbum?: boolean;
-};
-
-const OTHER_EDITION = /\b(deluxe|expanded|anniversary|super|collector|complete|bonus|legacy|box set|single|EP)\b/i;
-
-// Loose match so punctuation/case/spacing differences between the pool entry
-// and the catalog don't count as a mismatch ("Blood, Sweat & Tears" vs
-// "Blood Sweat & Tears").
-const searchKey = (s: string) => (s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
-
-async function fetchAlbumDataOnce(title: string, artist: string, names: string[]): Promise<AlbumData> {
-  // Starred-out words find nothing: "KE*A*H** (Psalm 69)".
-  const plain = title.replace(/\S*\*\S*/g, '').trim() || title;
-  const q   = encodeURIComponent(`${plain} ${artist}`);
-  const res = await fetch(`${API_URL}/search?q=${q}&type=album`);
-  if (!res.ok) return { spotifyId: '', artworkUrl: '' };
-  const data: { id: string; artist?: string; title?: string; artworkUrl: string }[] = await res.json();
-
-  // Album titles are not unique — "Blood, Sweat & Tears" is a 1969 record by
-  // Blood, Sweat & Tears and a 2011 one by Ace Hood, and Apple's ranking can
-  // put either first. Taking data[0] blindly pinned the wrong album's ID and
-  // artwork onto the flip. Trust the artist, and only fall back to the top hit
-  // when nothing in the results is by them.
-  const ak = searchKey(artist);
-  const tk = searchKey(title);
-  const byArtist = data.filter(r => searchKey(r.artist ?? '') === ak);
-  const hit =
-    byArtist.find(r => searchKey(r.title ?? '') === tk) ??
-    byArtist.find(r => searchKey(r.title ?? '').startsWith(tk)) ??
-    byArtist[0] ??
-    data[0];
-
-  // Bracketed extras are what the matcher ignores: "(Deluxe Edition)", "[Live]".
-  const found = hit?.title ?? '';
-  const extra = found.match(/[([].*$/)?.[0] ?? '';
-  const isOther = OTHER_EDITION.test(extra) || (/\blive\b/i.test(extra) && !/\blive\b/i.test(title));
-  return {
-    spotifyId:  hit?.id ?? '',
-    artworkUrl: hit?.artworkUrl ?? '',
-    sameAlbum:  !!hit && !isOther && names.some(n => libraryMatcher([{ title: found, artist: hit.artist }])({ title: n, artist })),
-  };
-}
-
-// A transient network blip here previously meant a permanent fake `flip-XXXX`
-// ID + no artwork got written to the log with no way to recover — retry once
-// before giving up.
-async function fetchAlbumData(title: string, artist: string, names: string[] = [title]): Promise<AlbumData> {
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const result = await fetchAlbumDataOnce(title, artist, names);
-      if (result.spotifyId) return result;
-    } catch {
-      // fall through to retry
-    }
-  }
-  return { spotifyId: '', artworkUrl: '' };
-}
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -236,301 +168,6 @@ const va = StyleSheet.create({
   letter: { color: 'rgba(255,255,255,0.85)', fontWeight: '800', letterSpacing: 1 },
 });
 
-// ─── Pool artwork cache + loader ─────────────────────────────────────────────
-
-const POOL_ARTWORK_KEY = '@listend:poolArtworks';
-const poolCache: Record<string, string> = {};
-const poolInFlight = new Set<string>();
-const poolListeners: Record<string, Array<(u: string) => void>> = {};
-let poolCacheLoaded = false;
-let poolFlushTimer: ReturnType<typeof setTimeout> | null = null;
-
-function scheduleStorageFlush() {
-  if (poolFlushTimer) return;
-  poolFlushTimer = setTimeout(() => {
-    poolFlushTimer = null;
-    AsyncStorage.setItem(POOL_ARTWORK_KEY, JSON.stringify(poolCache)).catch(() => {});
-  }, 1500);
-}
-
-async function ensurePoolCacheLoaded() {
-  if (poolCacheLoaded) return;
-  poolCacheLoaded = true;
-  try {
-    const raw = await AsyncStorage.getItem(POOL_ARTWORK_KEY);
-    if (raw) Object.assign(poolCache, JSON.parse(raw));
-  } catch {}
-}
-
-function requestPoolArtwork(id: string, title: string, artist: string, onReady: (url: string) => void) {
-  if (poolCache[id]) { onReady(poolCache[id]); return; }
-  if (poolInFlight.has(id)) { (poolListeners[id] ??= []).push(onReady); return; }
-  poolInFlight.add(id);
-  (poolListeners[id] ??= []).push(onReady);
-  fetchAlbumData(title, artist)
-    .then(({ artworkUrl }) => {
-      poolInFlight.delete(id);
-      if (artworkUrl) { poolCache[id] = artworkUrl; scheduleStorageFlush(); }
-      const url = artworkUrl || '';
-      (poolListeners[id] ?? []).forEach(fn => fn(url));
-      delete poolListeners[id];
-    })
-    .catch(() => { poolInFlight.delete(id); delete poolListeners[id]; });
-}
-
-// ─── Listened row ─────────────────────────────────────────────────────────────
-
-type ListenedStatus = FlipStatus | 'library';
-
-function ListenedRow({
-  id, title, artist, year, coverColor, status, colors, onClose,
-}: {
-  id: string;
-  title: string;
-  artist: string;
-  year: number;
-  coverColor: string;
-  status: ListenedStatus;
-  colors: AppColors;
-  onClose?: () => void;
-}) {
-  const [artworkUrl, setArtworkUrl] = useState(poolCache[id] ?? '');
-  const router = useRouter();
-
-  useEffect(() => {
-    let live = true;
-    requestPoolArtwork(id, title, artist, (url) => { if (live && url) setArtworkUrl(url); });
-    return () => { live = false; };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
-
-  function handleAlbumPress() {
-    onClose?.();
-    router.push({ pathname: '/album-detail', params: { id, title, artist, year: String(year), artworkUrl } } as any);
-  }
-
-  function handleArtistPress() {
-    onClose?.();
-    router.push({ pathname: '/artist-detail', params: { name: artist } } as any);
-  }
-
-  return (
-    <Pressable
-      style={({ pressed }) => [sfl.row, { opacity: pressed ? 0.7 : 1 }]}
-      onPress={handleAlbumPress}>
-      <View style={[sfl.thumb, { backgroundColor: coverColor }]}>
-        {artworkUrl ? (
-          <ExpoImage source={{ uri: artworkUrl }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
-        ) : (
-          <Text style={sfl.thumbLetter}>{title.charAt(0).toUpperCase()}</Text>
-        )}
-      </View>
-      <View style={sfl.info}>
-        <Text style={[sfl.itemTitle, { color: colors.text }]} numberOfLines={1}>{title}</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}>
-          <Pressable onPress={handleArtistPress} hitSlop={8}>
-            <Text style={[sfl.itemSub, { color: colors.subtext }]} numberOfLines={1}>{artist}</Text>
-          </Pressable>
-          <Text style={[sfl.itemSub, { color: colors.subtext }]}> · {year}</Text>
-        </View>
-      </View>
-      {status === 'logged' && (
-        <View style={{ width: 28, height: 28 }}>
-          <View style={[sfl.statusDot, { backgroundColor: colors.tint }]}>
-            <Ionicons name="checkmark" size={14} color={colors.onTint} />
-          </View>
-          {/* Marks this as an album you actually flipped (not just a library match) */}
-          <View style={[sfl.flipBadge, { backgroundColor: colors.text, borderColor: colors.background }]}>
-            <FontAwesome name="random" size={8} color={colors.background} />
-          </View>
-        </View>
-      )}
-      {status === 'library' && (
-        <View style={[sfl.statusDot, { backgroundColor: colors.tint }]}>
-          <Ionicons name="checkmark" size={14} color={colors.onTint} />
-        </View>
-      )}
-      {status === 'pending' && (
-        <View style={[sfl.statusDot, { backgroundColor: colors.elevated }]}>
-          <Ionicons name="time-outline" size={14} color={colors.text} />
-        </View>
-      )}
-      {status === 'didnt_listen' && (
-        <View style={[sfl.statusDot, { backgroundColor: colors.surface }]}>
-          <Ionicons name="close" size={14} color={colors.subtext} />
-        </View>
-      )}
-    </Pressable>
-  );
-}
-
-// ─── PoolRow — pool list item on main screen ─────────────────────────────────
-
-type PoolItem = { id: string; title: string; artist: string; year: number; coverColor: string };
-
-function PoolRow({ item, status, libraryLogged, colors, onClose }: {
-  item: PoolItem;
-  status: FlipStatus | null;
-  libraryLogged: boolean;
-  colors: AppColors;
-  onClose?: () => void;
-}) {
-  const resolvedStatus: ListenedStatus | null = status ?? (libraryLogged ? 'library' : null);
-  if (!resolvedStatus) return null;
-  return (
-    <ListenedRow
-      id={item.id}
-      title={item.title}
-      artist={item.artist}
-      year={item.year}
-      coverColor={item.coverColor}
-      status={resolvedStatus}
-      colors={colors}
-      onClose={onClose}
-    />
-  );
-}
-
-// ─── HistoryThumb ─────────────────────────────────────────────────────────────
-
-function HistoryThumb({ artworkUrl, coverColor, letter }: { artworkUrl: string; coverColor?: string; letter: string }) {
-  const colors = useAppColors();
-  return (
-    <View style={[sfl.thumb, { backgroundColor: coverColor ?? colors.placeholder }]}>
-      {artworkUrl
-        ? <ExpoImage source={{ uri: artworkUrl }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
-        : <Text style={sfl.thumbLetter}>{letter.toUpperCase()}</Text>
-      }
-    </View>
-  );
-}
-
-// ─── ProgressModal — alias for FullPoolModal ──────────────────────────────────
-
-function ProgressModal(props: { visible: boolean; onClose: () => void; history: any[] }) {
-  return <FullPoolModal {...props} />;
-}
-
-// ─── Full Pool Modal ──────────────────────────────────────────────────────────
-
-function FullPoolModal({
-  visible, onClose, history,
-}: {
-  visible: boolean;
-  onClose: () => void;
-  history: FlippedRecord[];
-}) {
-  const colorScheme = useColorScheme();
-  const colors      = useAppColors();
-
-  const { libraryLoggedIds } = useFlip();
-
-  // Deduplicate history by id, keeping most recent entry per album
-  const seenIds = new Set<string>();
-  const dedupedHistory: FlippedRecord[] = [];
-  for (const r of history) {
-    if (!seenIds.has(r.id)) { seenIds.add(r.id); dedupedHistory.push(r); }
-  }
-
-  const total            = FLIP_POOL.length;
-  const loggedCount      = libraryLoggedIds.size;
-  const listenedPct      = total > 0 ? Math.round(loggedCount / total * 100) : 0;
-  const flippedCount     = dedupedHistory.length;
-  const flipLoggedCount  = dedupedHistory.filter(r => r.status === 'logged').length;
-
-  // Pool albums logged some other way (search, etc.) without ever being
-  // flipped — shown below the real flips so you can see the full picture of
-  // what's covered, but they don't count toward the flipped %/count above.
-  const libraryOnlyEntries: FlippedRecord[] = FLIP_POOL
-    .filter(a => libraryLoggedIds.has(a.id) && !seenIds.has(a.id))
-    .map(a => ({ id: a.id, title: a.title, artist: a.artist, year: a.year, coverColor: a.coverColor, genre: a.genre, flippedAt: 0, status: 'logged' as FlipStatus }));
-
-  const rows = [...dedupedHistory, ...libraryOnlyEntries];
-
-  const bg        = colors.background;
-
-  return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <SafeAreaView style={[sfl.container, { backgroundColor: bg }]}>
-        <View style={sfl.header}>
-          <Text style={[sfl.title, { color: colors.text }]}>My Flipped Records</Text>
-          <TouchableOpacity onPress={onClose} hitSlop={12}>
-            <Ionicons name="close" size={24} color={colors.text} />
-          </TouchableOpacity>
-        </View>
-
-        {rows.length > 0 ? (
-          <>
-            <View style={sfl.summary}>
-              <View style={sfl.summaryRow}>
-                <Text style={[sfl.summaryCount, { color: colors.subtext }]}>
-                  <Text style={{ color: colors.text, fontWeight: '800' }}>{flippedCount}</Text>
-                  {' flipped, '}
-                  <Text style={{ color: colors.text, fontWeight: '800' }}>{flipLoggedCount}</Text>
-                  {' logged'}
-                </Text>
-              </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <FontAwesome name="headphones" size={13} color={colors.tint} />
-                <Text style={[sfl.summaryCount, sfl.summarySubCount, { color: colors.subtext }]}>
-                  {loggedCount}/{total} listened ({listenedPct}%)
-                </Text>
-              </View>
-              <View style={[sfl.track, { backgroundColor: colors.surface }]}>
-                <View style={[sfl.fill, { backgroundColor: colors.tint }, { width: `${Math.max(listenedPct, listenedPct > 0 ? 2 : 0)}%` as any }]} />
-              </View>
-            </View>
-
-            <FlatList
-              data={rows}
-              keyExtractor={item => item.id}
-              showsVerticalScrollIndicator={false}
-              renderItem={({ item }) => (
-                <PoolRow
-                  item={item}
-                  status={seenIds.has(item.id) ? item.status : null}
-                  libraryLogged={libraryLoggedIds.has(item.id)}
-                  colors={colors}
-                  onClose={onClose}
-                />
-              )}
-            />
-          </>
-        ) : (
-          <View style={sfl.emptyWrap}>
-            <FontAwesome name="random" size={36} color={colors.tint} />
-            <Text style={[sfl.emptyText, { color: colors.subtext }]}>
-              Flip your first record to start building your history.
-            </Text>
-          </View>
-        )}
-      </SafeAreaView>
-    </Modal>
-  );
-}
-
-const sfl = StyleSheet.create({
-  container:   { flex: 1 },
-  header:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 16 },
-  title:       { fontSize: 22, fontWeight: '800', letterSpacing: -0.6 },
-  summary:     { paddingHorizontal: 20, paddingVertical: 14, gap: 10 },
-  summaryRow:  { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  summaryCount:{ fontSize: 13 },
-  summarySubCount:{ fontSize: 11, opacity: 0.75 },
-  track:       { height: 8, borderRadius: 4, overflow: 'hidden' },
-  fill:        { height: 8, borderRadius: 4, backgroundColor: '#D4A017' },
-  row:         { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingVertical: 11 },
-  thumb:       { width: 52, height: 52, borderRadius: 10, overflow: 'hidden', flexShrink: 0, justifyContent: 'center', alignItems: 'center' },
-  thumbLetter: { color: 'rgba(255,255,255,0.75)', fontSize: 18, fontWeight: '700' },
-  info:        { flex: 1, gap: 3 },
-  itemTitle:   { fontSize: 15, fontWeight: '700' },
-  itemSub:     { fontSize: 13 },
-  statusDot:   { width: 28, height: 28, borderRadius: 14, justifyContent: 'center', alignItems: 'center', flexShrink: 0 },
-  flipBadge:   { position: 'absolute', bottom: -2, right: -2, width: 14, height: 14, borderRadius: 7, justifyContent: 'center', alignItems: 'center', borderWidth: 1.5 },
-  emptyWrap:   { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, paddingHorizontal: 40 },
-  emptyText:   { fontSize: 14, textAlign: 'center', lineHeight: 22 },
-});
-
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function FlipARecordScreen() {
@@ -539,7 +176,6 @@ export default function FlipARecordScreen() {
   const vinyl       = vinylOn(colors);
   const isDark      = colorScheme === 'dark';
   const router      = useRouter();
-  const navigation  = useNavigation();
   // The record on the Discover card, which is the one spinning here.
   const discoverCover = useDailyCover();
 
@@ -553,7 +189,6 @@ export default function FlipARecordScreen() {
   const remainingMs    = cooldownActive ? cooldownUntil - now : 0;
   // The album stays up once it's logged, until the next flip is ready.
   const currentFlip = pendingFlip ?? (cooldownActive && history[0]?.status === 'logged' ? history[0] : null);
-  const [fullListVisible, setFullListVisible]  = useState(false);
   const [artworkUrl, setArtworkUrl]            = useState('');
   const { page, colors: pg, card, sheet: pageSheet } = useCoverPage(artworkUrl);
   const insets = useSafeAreaInsets();
@@ -1011,12 +646,6 @@ export default function FlipARecordScreen() {
         </Pressable>
       </Modal>
 
-      <ProgressModal
-        visible={fullListVisible}
-        onClose={() => setFullListVisible(false)}
-        history={history}
-      />
-
       {!isLoaded || (hasPending && !hasAlbum && !spinning) ? (
         <View style={{ flex: 1, backgroundColor: colors.background }} />
       ) : (
@@ -1187,7 +816,7 @@ export default function FlipARecordScreen() {
                       ))}
                     </View>
                     <Text style={[sf.heardText, { color: pg.text }]} numberOfLines={1}>
-                      {albumInfo.friends.length === 1 ? `${albumInfo.friends[0].handle} has listened` : `${albumInfo.friends.length} friends have listened`}
+                      {albumInfo.friends.length === 1 ? `${albumInfo.friends[0].handle} has listend` : `${albumInfo.friends.length} friends have listend`}
                     </Text>
                   </Pressable>
                 )}
@@ -1262,14 +891,14 @@ export default function FlipARecordScreen() {
           {!poolExhausted && (() => {
             const total           = FLIP_POOL.length;
             const flipped         = new Set(history.map(r => r.id)).size;
-            const flipLoggedCount = new Set(history.filter(r => r.status === 'logged').map(r => r.id)).size;
+            const flipLoggedCount = new Set(history.filter(r => r.status === 'logged' || libraryLoggedIds.has(r.id)).map(r => r.id)).size;
             const listened        = libraryLoggedIds.size;
             // The one on the page now is already the biggest thing on it.
             const past            = history.filter((r, i) => !(hasPending && r.id === currentFlip?.id) && history.findIndex(x => x.id === r.id) === i).slice(0, 3);
             return (
               <>
                 <Pressable
-                  onPress={() => setFullListVisible(true)}
+                  onPress={() => router.push('/my-flips' as any)}
                   hitSlop={6}
                   accessibilityRole="button"
                   style={({ pressed }) => [sf.lowerHead, { opacity: pressed ? 0.6 : 1 }]}>
@@ -1300,8 +929,8 @@ export default function FlipARecordScreen() {
                     })}
                   </View>
                 )}
-                <Pressable onPress={() => setFullListVisible(true)} style={({ pressed }) => ({ marginTop: 16, gap: 8, opacity: pressed ? 0.7 : 1 })}>
-                  <Text style={[sf.progressText, { color: look.text }]}>{listened.toLocaleString()} of {total.toLocaleString()} listened</Text>
+                <Pressable onPress={() => router.push({ pathname: '/my-flips', params: { tab: 'heard' } } as any)} style={({ pressed }) => ({ marginTop: 16, gap: 8, opacity: pressed ? 0.7 : 1 })}>
+                  <Text style={[sf.progressText, { color: look.text }]}>{listened.toLocaleString()} of {total.toLocaleString()} listend</Text>
                   <View style={[sf.track, { backgroundColor: look.surface }]}>
                     <View style={[sf.fill, { backgroundColor: look.tint, width: `${listened > 0 ? Math.max(2, listened / total * 100) : 0}%` }]} />
                   </View>
