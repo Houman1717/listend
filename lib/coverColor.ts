@@ -25,9 +25,14 @@ const MIN_CONTRAST = 4.5;
 
 const SIZED_FILE = /\/\d+x\d+[^/]*\.(?:jpe?g|png|webp)$/i;
 
-/** The tiny version of an Apple cover, or null for images hosted elsewhere. */
+// Covers of albums Listend carries itself: our server shrinks those (tinyCover.js).
+const OWN_COVER = /^https:\/\/(?:coverartarchive\.org\/release|i\.scdn\.co\/image\/|listend-production\.up\.railway\.app\/static\/albums\/)/;
+
+/** A cover at 24×24, or null for images nobody shrinks for us. */
 export function tinyCoverUrl(url?: string | null): string | null {
-  if (!url || !/^https:\/\/[^/]*mzstatic\.com\//.test(url) || !SIZED_FILE.test(url)) return null;
+  if (!url) return null;
+  if (OWN_COVER.test(url)) return `${process.env.EXPO_PUBLIC_API_URL}/tiny-cover?url=${encodeURIComponent(url)}`;
+  if (!/^https:\/\/[^/]*mzstatic\.com\//.test(url) || !SIZED_FILE.test(url)) return null;
   return url.replace(SIZED_FILE, '/24x24bb.png');
 }
 

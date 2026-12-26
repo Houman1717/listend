@@ -19,6 +19,8 @@ const {
   MANUAL_ALBUMS, MANUAL_ARTISTS, manualAlbumById, manualTrackById,
   manualArtistById, manualAlbumsByArtist, manualAlbumAsArtistItem,
 } = require('./manualAlbums');
+const { pickReplacement } = require('./replacedAlbum');
+const { tinyCoverSource, makeTinyCover } = require('./tinyCover');
 const { handleOrName } = require('./userHandle');
 const { GENRE_ALBUMS } = require('./genreData');
 const { DECADE_ALBUMS } = require('./decadeData');
@@ -30,8 +32,52 @@ async function amFetch(path) {
   const resp = await fetch(`https://api.music.apple.com/v1${path}`, {
     headers: { Authorization: `Bearer ${generateAppleToken()}` },
   });
-  if (!resp.ok) throw new Error(`Apple Music ${path} → ${resp.status}`);
+  if (!resp.ok) throw Object.assign(new Error(`Apple Music ${path} → ${resp.status}`), { status: resp.status });
   return resp.json();
+}
+
+// One album (or `/tracks`, `/artists` of it) by id. When Apple has dropped the
+// id because the record was re-issued, answers from the new one instead: people's
+// logs keep the id they were made with, so it has to go on working.
+async function amAlbum(id, part = '') {
+  try {
+    return await amFetch(`/catalog/${storefrontFor(id)}/albums/${id}${part}`);
+  } catch (err) {
+    if (err.status !== 404) throw err;
+    const newId = await replacementAlbumId(id);
+    if (!newId) throw err;
+    return amFetch(`/catalog/us/albums/${newId}${part}`);
+  }
+}
+
+async function replacementAlbumId(id) {
+  const CACHE_KEY = `album_replacement_${id}`;
+  const mem = cacheGet(CACHE_KEY);
+  if (mem) return mem.id;
+  const db = await getCached(CACHE_KEY, TTL_7D);
+  if (db) { cacheSet(CACHE_KEY, db, TTL_6H); return db.id; }
+
+  // Apple no longer says what the id was, but whoever saved it does.
+  let want = null;
+  for (const table of ['user_albums', 'want_to_listen']) {
+    const { data, error } = await supabase.from(table).select('title, artist, year').eq('spotify_id', id).limit(1);
+    if (error) console.warn(`[replacement] ${table}:`, error.message);
+    if (data?.[0]) { want = { id, ...data[0] }; break; }
+  }
+  if (!want) return null;
+
+  // Apple sometimes finds nothing for the two together, but does for the title.
+  let hit = null;
+  for (const term of [`${want.artist} ${want.title}`, want.title]) {
+    const found = await amFetch(`/catalog/us/search?term=${encodeURIComponent(term)}&types=albums&limit=25`);
+    hit = pickReplacement(want, found.results?.albums?.data ?? [], normalizeKey);
+    if (hit) break;
+  }
+  const result = { id: hit?.id ?? null };
+  console.log(`[replacement] ${id} "${want.title}" → ${result.id ?? 'nothing'}`);
+  cacheSet(CACHE_KEY, result, TTL_6H);
+  await setCache(CACHE_KEY, result);
+  return result.id;
 }
 
 const amArtwork = raw => (raw?.url ?? '').replace('{w}x{h}', '500x500');
@@ -2632,6 +2678,29 @@ app.use('/static', (req, res, next) => {
   fallthrough: false,
 }));
 
+// A 24×24 PNG of a cover that isn't on Apple's CDN, for the app's cover colours.
+app.get('/tiny-cover', [
+  query('url').trim().isLength({ min: 1, max: 300 }),
+  validate,
+], async (req, res) => {
+  const source = tinyCoverSource(req.query.url, PUBLIC_BASE_URL);
+  if (!source) return res.status(400).json({ error: 'Unsupported cover' });
+  const CACHE_KEY = `tiny_cover_${source}`;
+  try {
+    let png = cacheGet(CACHE_KEY);
+    if (!png) {
+      const db = await getCached(CACHE_KEY, TTL_7D);
+      png = db?.png ?? (await makeTinyCover(source)).toString('base64');
+      cacheSet(CACHE_KEY, png, TTL_7D);
+      if (!db) await setCache(CACHE_KEY, { png });
+    }
+    res.set('Cache-Control', 'public, max-age=604800').type('png').send(Buffer.from(png, 'base64'));
+  } catch (err) {
+    console.error('[/tiny-cover]', source, err.message ?? err);
+    res.status(502).json({ error: 'Cover unavailable' });
+  }
+});
+
 // Counts only — no user data — so the artist image sync can be checked without
 // a secret. Declared here, below `const app`, not beside the sync itself.
 app.get('/api/artist-image-sync', (req, res) => res.json(lastArtistImageSync));
@@ -3479,7 +3548,7 @@ const CLASSIC_IDS = [
   1538081586,  // What's Going On – Marvin Gaye
   1065973699,  // The Dark Side of the Moon – Pink Floyd
   1441164426,  // Abbey Road – The Beatles
-  1440788438,  // Songs in the Key of Life – Stevie Wonder
+  6829015491,  // Songs in the Key of Life – Stevie Wonder
   594061854,   // Rumours – Fleetwood Mac
   1039796877,  // The Rise and Fall of Ziggy Stardust – David Bowie
   1746833068,  // Purple Rain – Prince
@@ -3618,7 +3687,7 @@ const TOP_RATED_IDS = [
   1500642838,  // Let It Bleed – The Rolling Stones
   715864097,   // Blue Lines – Massive Attack
   1445669062,  // Live at the Apollo – James Brown
-  1440788438,  // Songs in the Key of Life – Stevie Wonder
+  6829015491,  // Songs in the Key of Life – Stevie Wonder
   1440949853,  // Automatic for the People – R.E.M.
   1746833068,  // Purple Rain – Prince
   1440806790,  // Innervisions – Stevie Wonder
@@ -5848,7 +5917,7 @@ async function fetchAppleMusicGenres(amId) {
   if (!amId || manualAlbumById(amId)) return []; // an album we carry ourselves has no AM entry
 
   try {
-    const data = await amFetch(`/catalog/${storefrontFor(amId)}/albums/${amId}`);
+    const data = await amAlbum(amId);
     return (data?.data?.[0]?.attributes?.genreNames ?? []).filter(g => g !== 'Music');
   } catch { return []; }
 }
@@ -6284,7 +6353,7 @@ async function albumArtists(id) {
   if (mem) return mem;
   const db = await getCached(CACHE_KEY, TTL_24H);
   if (db?.length) { cacheSet(CACHE_KEY, db, TTL_6H); return db; }
-  const data = await amFetch(`/catalog/${storefrontFor(id)}/albums/${id}/artists`);
+  const data = await amAlbum(id, '/artists');
   const artists = (data.data ?? []).map(a => ({ id: a.id, name: a.attributes?.name ?? '' }));
   if (artists.length) {
     cacheSet(CACHE_KEY, artists, TTL_6H);
@@ -6316,7 +6385,7 @@ app.get(['/catalog/album/:id/tracks', '/spotify/album/:id/tracks'], [
   if (tracksComplete(db)) { cacheSet(CACHE_KEY, db, TTL_6H); return res.json(fixTracklist(id, db)); }
 
   try {
-    const data = await amFetch(`/catalog/${storefrontFor(id)}/albums/${id}/tracks`);
+    const data = await amAlbum(id, '/tracks');
     const tracks = (data.data ?? []).map((t, i) => ({
       number: t.attributes?.trackNumber ?? i + 1,
       id: t.id,
@@ -8439,7 +8508,7 @@ async function resolveAlbumDurationMs(id) {
   }
   if (!tracks) {
     try {
-      const data = await amFetch(`/catalog/${storefrontFor(id)}/albums/${id}/tracks`);
+      const data = await amAlbum(id, '/tracks');
       tracks = (data.data ?? []).map((t, i) => ({
         number: t.attributes?.trackNumber ?? i + 1,
         id: t.id,
@@ -10111,7 +10180,7 @@ app.get('/api/albums/streaming-links', [
   if (manual) return res.json({ amazonMusic: amazonMusicSearchUrl(manual.title, manual.artist) });
 
   try {
-    const data = await amFetch(`/catalog/${storefrontFor(appleId)}/albums/${appleId}`);
+    const data = await amAlbum(appleId);
     const attrs = data.data?.[0]?.attributes;
     if (!attrs?.name) return res.json({ amazonMusic: null });
 
