@@ -29,6 +29,7 @@ import { CompactRating } from '@/components/CompactRating';
 import { useAlbums } from '@/context/AlbumsContext';
 import { useAuth } from '@/context/AuthContext';
 import { usePro } from '@/context/ProContext';
+import { formatDuration } from '@/lib/formatDuration';
 import { reportContent } from '@/lib/reports';
 import { supabase } from '@/lib/supabase';
 import { fetchAllRows, fetchAllRowsIn } from '@/lib/supabaseQuery';
@@ -77,11 +78,6 @@ function stripHtml(html: string): string {
 
 function sameText(a?: string | null, b?: string | null): boolean {
   return (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
-}
-
-function formatDuration(ms: number): string {
-  const s = Math.floor(ms / 1000);
-  return `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`;
 }
 
 function formatRuntime(totalMs: number): string {

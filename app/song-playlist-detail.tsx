@@ -15,6 +15,7 @@ import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { CompactRating } from '@/components/CompactRating';
 import { usePro } from '@/context/ProContext';
+import { formatDuration } from '@/lib/formatDuration';
 import { getProTheme, themeToColors } from '@/lib/proThemes';
 import { useAuth } from '@/context/AuthContext';
 import { useSongPlaylists } from '@/context/SongPlaylistsContext';
@@ -26,12 +27,6 @@ import { supabase } from '@/lib/supabase';
 import { handleOrName } from '@/lib/userHandle';
 import { fetchSongPlaylist, fetchSongPlaylistLikes, setSongPlaylistLiked, totalDurationMs, type SongPlaylist } from '@/lib/songPlaylists';
 import type { SongMeta } from '@/lib/songReviews';
-
-function formatDuration(ms?: number): string {
-  if (!ms) return '';
-  const total = Math.round(ms / 1000);
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
-}
 
 function formatRuntime(ms: number): string {
   const mins = Math.round(ms / 60000);

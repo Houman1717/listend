@@ -30,6 +30,7 @@ import { AddToSongPlaylistSheet } from '@/components/AddToSongPlaylistSheet';
 import { SendAlbumSheet } from '@/components/SendAlbumSheet';
 import { useAuth } from '@/context/AuthContext';
 import { useSongReviews } from '@/context/SongReviewsContext';
+import { formatDuration } from '@/lib/formatDuration';
 import { handleOrName } from '@/lib/userHandle';
 import { navigateToProfile } from '@/lib/navigateToProfile';
 import { MentionText } from '@/components/MentionText';
@@ -195,7 +196,7 @@ export default function SongDetailScreen() {
   const { user } = useAuth();
   const { getSongReview } = useSongReviews();
 
-  const [fetched, setFetched] = useState<{ albumId?: string; albumTitle?: string; artist?: string; releaseDate?: string } | null>(null);
+  const [fetched, setFetched] = useState<{ albumId?: string; albumTitle?: string; artist?: string; releaseDate?: string; durationMs?: number } | null>(null);
   const [stats, setStats] = useState<SongRatingStats | undefined>(undefined);
   const [statsReady, setStatsReady] = useState(false);
   const [reviews, setReviews] = useState<CommunitySongReview[] | null>(null);
@@ -235,21 +236,21 @@ export default function SongDetailScreen() {
     artworkUrl: params.artworkUrl || undefined,
     albumId:    params.albumId || fetched?.albumId || undefined,
     albumTitle: params.albumTitle || fetched?.albumTitle || undefined,
-    durationMs: params.durationMs ? Number(params.durationMs) : undefined,
+    durationMs: params.durationMs ? Number(params.durationMs) : fetched?.durationMs || undefined,
   };
   const releaseDate = params.releaseDate || fetched?.releaseDate || '';
   // Your log of this song — this version or another one (single vs album).
   const mine = getSongReview({ id: params.id, title: params.title ?? '', artist: params.artist || fetched?.artist || '' });
 
-  // Fill in album / artist / date the caller didn't have.
+  // Fill in album / artist / date / length the caller didn't have.
   useEffect(() => {
-    if (!params.id || (params.albumId && params.albumTitle && params.artist && params.releaseDate)) return;
+    if (!params.id || (params.albumId && params.albumTitle && params.artist && params.releaseDate && params.durationMs)) return;
     let cancelled = false;
     fetch(`${API_URL}/catalog/track/${params.id}`)
       .then(r => (r.ok ? r.json() : null))
       .then(data => {
         if (cancelled || !data) return;
-        setFetched({ albumId: data.albumId, albumTitle: data.albumTitle, artist: data.artist, releaseDate: data.releaseDate });
+        setFetched({ albumId: data.albumId, albumTitle: data.albumTitle, artist: data.artist, releaseDate: data.releaseDate, durationMs: data.durationMs ?? undefined });
       })
       .catch(() => {});
     return () => { cancelled = true; };
@@ -398,6 +399,7 @@ export default function SongDetailScreen() {
   const muted     = colors.subtext;
 
   const year = releaseDate.slice(0, 4);
+  const length = formatDuration(song.durationMs);
 
   // One review, opened from the page or from the See all list. Leaving for a
   // profile closes the list first (router pushes don't land from inside a Modal).
@@ -445,7 +447,7 @@ export default function SongDetailScreen() {
             disabled={!song.artist}
             style={{ alignSelf: 'flex-start' }}
             onPress={() => router.push({ pathname: '/artist-detail', params: artistId ? { id: artistId, name: song.artist } : { name: song.artist } })}>
-            <Text style={[s.artist, { color: colors.subtext }]}>{song.artist}{year ? `, ${year}` : ''}</Text>
+            <Text style={[s.artist, { color: colors.subtext }]}>{song.artist}{year ? `, ${year}` : ''}{length ? ` · ${length}` : ''}</Text>
           </Pressable>
           <CoverScore
             ratings={allRatings}

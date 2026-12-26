@@ -20,6 +20,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColorScheme } from '@/components/useColorScheme';
 import { useLikedArtists } from '@/context/LikedArtistsContext';
 import { useAlbums } from '@/context/AlbumsContext';
+import { formatDuration } from '@/lib/formatDuration';
 import { supabase } from '@/lib/supabase';
 import { SortSheet, applySort, sortLabel, SortKey, COMMUNITY_SORTS, DURATION_SORTS } from '@/components/SortSheet';
 import { fetchCommunityStats, communityStatsKey, CommunityStats } from '@/lib/communityStats';
@@ -60,11 +61,6 @@ function editionlessTitle(title: string): string {
     if (next === t || !next) return t.toLowerCase();
     t = next;
   }
-}
-
-function formatDuration(ms: number): string {
-  const s = Math.floor(ms / 1000);
-  return `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`;
 }
 
 function formatListeners(n: number): string {

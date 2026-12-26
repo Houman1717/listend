@@ -178,6 +178,8 @@ type AlbumsContextType = {
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
+const TOP5_RETRY_MS = [2000, 5000, 15000, 30000, 60000];
+
 function padTo5<T>(arr: (T | null)[]): (T | null)[] {
   const out = arr.slice(0, 5).map(x => x ?? null);
   while (out.length < 5) out.push(null);
@@ -586,37 +588,49 @@ export function AlbumsProvider({ children }: { children: ReactNode }) {
       }
 
       // 3d. Top Favourites from profiles JSONB columns
-      const { data: profData, error: profErr } = await supabase
-        .from('profiles')
-        .select('top_albums, top_songs, top_artists')
-        .eq('id', uid)
-        .single();
-
-      if (!cancelled) {
-        if (profErr && profErr.code !== 'PGRST116') {
-          console.error('[AlbumsContext] profiles top5 sync error:', profErr.message);
-        } else if (profData) {
-          console.log('[Top5] loading for user:', uid, profData);
-          // Don't let an empty/missing remote list overwrite populated local
-          // picks — a transient profiles read returning blank top-5 columns used
-          // to wipe them. Slot edits persist directly, so a real "cleared all
-          // slots" is already reflected locally and in the cache.
-          const syncTop = (remote: any, setter: (v: any) => void, cachedHad: boolean, key: string) => {
-            if (!Array.isArray(remote)) return;
-            const remoteHasAny = remote.some((x: any) => x != null);
-            if (!remoteHasAny && cachedHad) {
-              console.warn(`[AlbumsContext] ${key} returned empty but cache had data — keeping cached picks`);
-              return;
-            }
-            setter(padTo5(remote));
-            AsyncStorage.setItem(sk(key, uid), JSON.stringify(remote)).catch(() => {});
-          };
-          syncTop(profData.top_albums,  setTopAlbums,  cached.topAlbums,  KEY.TOP_ALBUMS);
-          syncTop(profData.top_songs,   setTopSongs,   cached.topSongs,   KEY.TOP_SONGS);
-          syncTop(profData.top_artists, setTopArtists, cached.topArtists, KEY.TOP_ARTISTS);
-          setTopFavouritesLoaded(true);
+      const loadTop = async (): Promise<boolean> => {
+        const { data: profData, error: profErr } = await supabase
+          .from('profiles')
+          .select('top_albums, top_songs, top_artists')
+          .eq('id', uid)
+          .single();
+        if (cancelled) return true;
+        // No row counts as failed too: every account gets one when it's made.
+        if (profErr || !profData) {
+          console.warn('[AlbumsContext] profiles top5 sync error:', profErr?.message);
+          return false;
         }
-        setIsRemoteLoaded(true);
+        console.log('[Top5] loading for user:', uid, profData);
+        // Don't let an empty/missing remote list overwrite populated local
+        // picks — a transient profiles read returning blank top-5 columns used
+        // to wipe them. Slot edits persist directly, so a real "cleared all
+        // slots" is already reflected locally and in the cache.
+        const syncTop = (remote: any, setter: (v: any) => void, cachedHad: boolean, key: string) => {
+          if (!Array.isArray(remote)) return;
+          const remoteHasAny = remote.some((x: any) => x != null);
+          if (!remoteHasAny && cachedHad) {
+            console.warn(`[AlbumsContext] ${key} returned empty but cache had data — keeping cached picks`);
+            return;
+          }
+          setter(padTo5(remote));
+          AsyncStorage.setItem(sk(key, uid), JSON.stringify(remote)).catch(() => {});
+        };
+        syncTop(profData.top_albums,  setTopAlbums,  cached.topAlbums,  KEY.TOP_ALBUMS);
+        syncTop(profData.top_songs,   setTopSongs,   cached.topSongs,   KEY.TOP_SONGS);
+        syncTop(profData.top_artists, setTopArtists, cached.topArtists, KEY.TOP_ARTISTS);
+        setTopFavouritesLoaded(true);
+        return true;
+      };
+      let topLoaded = await loadTop();
+      if (cancelled) return;
+      setIsRemoteLoaded(true);
+
+      // Until it's read, the Top 5 can't be added to or saved, so keep asking.
+      for (const wait of TOP5_RETRY_MS) {
+        if (topLoaded) break;
+        await new Promise(done => setTimeout(done, wait));
+        if (cancelled) return;
+        topLoaded = await loadTop();
       }
     })();
 

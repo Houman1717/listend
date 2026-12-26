@@ -29,7 +29,7 @@ type Snapshot = { albums: (TopAlbum | null)[]; songs: (TopSong | null)[]; artist
  */
 export function FavoritesSyncer() {
   const { user } = useAuth();
-  const { topAlbums, topSongs, topArtists, isRemoteLoaded } = useAlbums();
+  const { topAlbums, topSongs, topArtists, topFavouritesLoaded } = useAlbums();
 
   // Debounce writes — wait 800 ms after the last change before hitting Supabase
   const debounceRef    = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -45,7 +45,9 @@ export function FavoritesSyncer() {
   }, [user?.id]);
 
   useEffect(() => {
-    if (!user || !isRemoteLoaded) return;
+    // Not isRemoteLoaded, which is also true after a failed read: saving then put
+    // an empty Top 5 over the real one on a phone with no copy of its own.
+    if (!user || !topFavouritesLoaded) return;
 
     if (debounceRef.current) clearTimeout(debounceRef.current);
 
@@ -146,7 +148,7 @@ export function FavoritesSyncer() {
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [topAlbums, topSongs, topArtists, user?.id, isRemoteLoaded]);
+  }, [topAlbums, topSongs, topArtists, user?.id, topFavouritesLoaded]);
 
   return null;
 }

@@ -6215,6 +6215,7 @@ app.get(['/catalog/track/:id', '/spotify/track/:id'], [
       albumId:     manualTrack.album.id,
       albumTitle:  manualTrack.album.title,
       releaseDate: String(manualTrack.album.year),
+      durationMs:  manualTrack.durationMs ?? null,
     });
   }
 
@@ -6224,7 +6225,8 @@ app.get(['/catalog/track/:id', '/spotify/track/:id'], [
   if (mem) return res.json(mem);
 
   const db = await getCached(CACHE_KEY, TTL_24H);
-  if (db) { cacheSet(CACHE_KEY, db, TTL_6H); return res.json(db); }
+  // Copies from before lengths were sent are asked for again.
+  if (db && 'durationMs' in db) { cacheSet(CACHE_KEY, db, TTL_6H); return res.json(db); }
 
   try {
     const data = await amFetch(`/catalog/${storefrontFor(id)}/songs/${id}`);
@@ -6237,6 +6239,7 @@ app.get(['/catalog/track/:id', '/spotify/track/:id'], [
       albumId:     t?.relationships?.albums?.data?.[0]?.id ?? '',
       albumTitle:  t?.attributes?.albumName ?? '',
       releaseDate: t?.attributes?.releaseDate ?? '',
+      durationMs:  t?.attributes?.durationInMillis ?? null,
     };
     cacheSet(CACHE_KEY, payload, TTL_6H);
     await setCache(CACHE_KEY, payload);
