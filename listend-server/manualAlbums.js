@@ -2203,6 +2203,33 @@ const MANUAL_ALBUMS = [
       { number: 9, id: 'lst-discard-of-the-sower-t9', title: '"Today, I learned how to fly again."', durationMs: 582000 },
     ],
   },
+  {
+    // Pulled from Apple Music everywhere. Keeps its old Apple id, which is what
+    // everyone's logs of it hold.
+    id: '416318858',
+    title: 'Take Me to Your Leader',
+    artist: 'King Geedorah',
+    artistId: '3864739',
+    year: 2003,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/8d/90/7e/8d907ef8-b448-849d-5858-238ac35a2063/dj.nwgymcvg.jpg/500x500bb.jpg',
+    musicbrainzReleaseId: 'e21c3566-03b6-43a2-974c-a8859be391ba',
+    trackCount: 13,
+    tracks: [
+      { number: 1, id: 'lst-take-me-to-your-leader-t1', title: 'Fazers', durationMs: 197133 },
+      { number: 2, id: 'lst-take-me-to-your-leader-t2', title: 'Fastlane', durationMs: 188813 },
+      { number: 3, id: 'lst-take-me-to-your-leader-t3', title: 'Krazy World', durationMs: 283920 },
+      { number: 4, id: 'lst-take-me-to-your-leader-t4', title: 'The Final Hour', durationMs: 49080 },
+      { number: 5, id: 'lst-take-me-to-your-leader-t5', title: 'Monster Zero', durationMs: 315373 },
+      { number: 6, id: 'lst-take-me-to-your-leader-t6', title: 'Next Levels', durationMs: 229000 },
+      { number: 7, id: 'lst-take-me-to-your-leader-t7', title: 'No Snakes Alive', durationMs: 212493 },
+      { number: 8, id: 'lst-take-me-to-your-leader-t8', title: 'Anti-Matter (feat. Mr Fantastik)', durationMs: 206946 },
+      { number: 9, id: 'lst-take-me-to-your-leader-t9', title: 'Take Me to Your Leader', durationMs: 128666 },
+      { number: 10, id: 'lst-take-me-to-your-leader-t10', title: 'Lockjaw', durationMs: 63000 },
+      { number: 11, id: 'lst-take-me-to-your-leader-t11', title: 'I Wonder (feat. Hassan Chop)', durationMs: 218773 },
+      { number: 12, id: 'lst-take-me-to-your-leader-t12', title: 'One Smart N****r', durationMs: 159226 },
+      { number: 13, id: 'lst-take-me-to-your-leader-t13', title: 'The Fine Print', durationMs: 269360 },
+    ],
+  },
 ];
 
 // ── Manually curated artists ──────────────────────────────────────────────────
@@ -2298,7 +2325,51 @@ const manualAlbumAsArtistItem = a => ({
   type: 'album',
 });
 
+// Records Apple has dropped whose songs are all still there on other releases,
+// so the page keeps working songs and previews: [song id, title, ms].
+const REMOVED_ALBUM_SONGS = {
+  // David Bowie — Best of Bowie (2002, the 20-track US edition). Order and
+  // lengths from Apple's own page for it, archived in 2019.
+  '697650603': [
+    ["1676421247", "Space Oddity", 316000],
+    ["1676421575", "Changes", 214000],
+    ["1039797287", "Suffragette City", 207000],
+    ["1676421723", "Ziggy Stardust", 193000],
+    ["1676422066", "The Jean Genie", 246000],
+    ["1676422095", "Rebel Rebel", 269000],
+    ["1676422312", "Young Americans (Single Version)", 194000],
+    ["1676422318", "Fame", 251000],
+    ["1676422324", "Golden Years (Single Version)", 209000],
+    ["1676422547", "Heroes (Single Version)", 217000],
+    ["693126807", "Ashes to Ashes (Single Version)", 216000],
+    ["693126969", "Fashion (Single Version)", 207000],
+    ["1676422878", "Under Pressure", 237000],
+    ["693126806", "Let's Dance (Single Version)", 245000],
+    ["693126971", "China Girl (Single Version)", 257000],
+    ["1475002921", "Modern Love", 288000],
+    ["693126981", "Blue Jean", 192000],
+    ["726125362", "Dancing In the Street", 204000],
+    ["693126977", "This Is Not America", 231000],
+    ["1676423348", "I'm Afraid of Americans (V1) [Radio Edit of Trent Reznor Mix]", 265000],
+  ],
+  // Phoebe Bridgers — Anything (2026), the single followed by the So Much Wine
+  // EP. The lengths add up to the one saved with people's logs of it.
+  '6836585808': [
+    ["6835952380", "Anything", 215428],
+    ["1651920825", "So Much Wine", 243601],
+    ["1651921370", "Day After Tomorrow", 365142],
+    ["1651921373", "If We Make It Through December", 179075],
+    ["1651921374", "7 O'Clock News / Silent Night (feat. Fiona Apple & Matt Berninger)", 120427],
+    ["1651921375", "Christmas Song", 221907],
+    ["1651921394", "Have Yourself a Merry Little Christmas", 179369],
+  ],
+};
+const removedAlbumTracks = id => REMOVED_ALBUM_SONGS[id]?.map(([songId, title, durationMs], i) => ({
+  number: i + 1, id: songId, title, durationMs, featuredArtists: [],
+})) ?? null;
+
 module.exports = {
+  removedAlbumTracks,
   MANUAL_ALBUMS,
   MANUAL_ARTISTS,
   manualArtistById,

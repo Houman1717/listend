@@ -948,6 +948,9 @@ function AlbumDetail() {
   // Streaming links
   const [showStreamSheet, setShowStreamSheet] = useState(false);
   const [amazonMusicUrl, setAmazonMusicUrl]   = useState<string | null>(null);
+  // The server's word on Apple's link: re-issued albums have a new one, and null
+  // means Apple has dropped the record. Undefined until it answers.
+  const [appleMusicUrl, setAppleMusicUrl] = useState<string | null | undefined>(undefined);
   const [amazonFetching, setAmazonFetching]   = useState(false);
   const [amazonFetched, setAmazonFetched]     = useState(false);
   const [amazonTapped, setAmazonTapped]       = useState(false);
@@ -958,7 +961,7 @@ function AlbumDetail() {
   const isManualAlbum = albumId.startsWith('lst-');
 
   const streamLinks = {
-    appleMusic:   isManualAlbum ? null : `https://music.apple.com/us/album/${albumId}`,
+    appleMusic:   isManualAlbum ? null : appleMusicUrl !== undefined ? appleMusicUrl : `https://music.apple.com/us/album/${albumId}`,
     spotify:      `https://open.spotify.com/search/${encodeURIComponent(`${albumTitle} ${albumArtist}`)}`,
     youtubeMusic: `https://music.youtube.com/search?q=${encodeURIComponent(`${albumTitle} ${albumArtist}`)}`,
     // The server's link, else a search like Spotify's — Odesli, which used to
@@ -1755,7 +1758,10 @@ function AlbumDetail() {
     setAmazonFetching(true);
     fetch(`${API_URL}/api/albums/streaming-links?appleId=${encodeURIComponent(albumId)}`)
       .then(r => r.ok ? r.json() : null)
-      .then(data => { if (data?.amazonMusic) setAmazonMusicUrl(data.amazonMusic); })
+      .then(data => {
+        if (data?.amazonMusic) setAmazonMusicUrl(data.amazonMusic);
+        if (data) setAppleMusicUrl(data.appleMusic);
+      })
       .catch(err => console.warn('[album-detail] amazon music link error:', err))
       .finally(() => { setAmazonFetched(true); setAmazonFetching(false); });
   }
@@ -2561,7 +2567,7 @@ function AlbumDetail() {
               { key: 'youtubeMusic' as const, label: 'YouTube Music', icon: 'youtube-play' as const, color: '#FF0000' },
               { key: 'amazonMusic'  as const, label: 'Amazon Music',  icon: 'amazon'       as const, color: '#00A8E1' },
             ])
-              .filter(p => p.key !== 'appleMusic'  || !isManualAlbum)
+              .filter(p => p.key !== 'appleMusic'  || !!streamLinks.appleMusic)
               .map(platform => {
               const isAmazon  = platform.key === 'amazonMusic';
               const loading   = isAmazon && (amazonFetching || amazonTapped);

@@ -639,6 +639,9 @@ export default function FlipARecordScreen() {
   // Streaming sheet
   const [showStreamSheet, setShowStreamSheet] = useState(false);
   const [amazonMusicUrl, setAmazonMusicUrl]   = useState<string | null>(null);
+  // The server's word on Apple's link: re-issued albums have a new one, and null
+  // means Apple has dropped the record. Undefined until it answers.
+  const [appleMusicUrl, setAppleMusicUrl] = useState<string | null | undefined>(undefined);
   const [amazonFetching, setAmazonFetching]   = useState(false);
   const [amazonFetched, setAmazonFetched]     = useState(false);
   const [amazonTapped, setAmazonTapped]       = useState(false);
@@ -657,6 +660,7 @@ export default function FlipARecordScreen() {
     setArtworkUrl('');
     setSpotifyId('');
     setAmazonMusicUrl(null);
+    setAppleMusicUrl(undefined);
     setAmazonFetched(false);
     const savedFlip = currentFlip;
     // A slower lookup for a previous flip must not land on this one — that
@@ -889,7 +893,7 @@ export default function FlipARecordScreen() {
   }, [currentFlip, isAlreadyLogged, markLogged]);
 
   const flipStreamLinks = currentFlip ? {
-    appleMusic:   detailId ? `https://music.apple.com/us/album/${detailId}` : null,
+    appleMusic:   appleMusicUrl !== undefined ? appleMusicUrl : detailId ? `https://music.apple.com/us/album/${detailId}` : null,
     spotify:      `https://open.spotify.com/search/${encodeURIComponent(`${currentFlip.title} ${currentFlip.artist}`)}`,
     youtubeMusic: `https://music.youtube.com/search?q=${encodeURIComponent(`${currentFlip.title} ${currentFlip.artist}`)}`,
     // Server link, else a search — see album-detail's streamLinks.
@@ -902,7 +906,10 @@ export default function FlipARecordScreen() {
     setAmazonFetching(true);
     fetch(`${API_URL}/api/albums/streaming-links?appleId=${encodeURIComponent(detailId)}`)
       .then(r => r.ok ? r.json() : null)
-      .then(data => { if (data?.amazonMusic) setAmazonMusicUrl(data.amazonMusic); })
+      .then(data => {
+        if (data?.amazonMusic) setAmazonMusicUrl(data.amazonMusic);
+        if (data) setAppleMusicUrl(data.appleMusic);
+      })
       .catch(err => console.warn('[flip-a-record] amazon music link error:', err))
       .finally(() => { setAmazonFetched(true); setAmazonFetching(false); });
   }
@@ -959,7 +966,7 @@ export default function FlipARecordScreen() {
               { key: 'spotify'      as const, label: 'Spotify',       icon: 'spotify'      as const, color: '#1DB954' },
               { key: 'youtubeMusic' as const, label: 'YouTube Music', icon: 'youtube-play' as const, color: '#FF0000' },
               { key: 'amazonMusic'  as const, label: 'Amazon Music',  icon: 'amazon'       as const, color: '#00A8E1' },
-            ]).map(platform => {
+            ]).filter(p => p.key !== 'appleMusic' || !!flipStreamLinks.appleMusic).map(platform => {
               const isAmazon = platform.key === 'amazonMusic';
               const loading  = isAmazon && (amazonFetching || amazonTapped);
               return (

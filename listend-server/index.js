@@ -17,7 +17,7 @@ const path = require('path');
 const generateAppleToken = require('./utils/appleToken');
 const {
   MANUAL_ALBUMS, MANUAL_ARTISTS, manualAlbumById, manualTrackById,
-  manualArtistById, manualAlbumsByArtist, manualAlbumAsArtistItem,
+  manualArtistById, manualAlbumsByArtist, manualAlbumAsArtistItem, removedAlbumTracks,
 } = require('./manualAlbums');
 const { pickReplacement } = require('./replacedAlbum');
 const { tinyCoverSource, makeTinyCover } = require('./tinyCover');
@@ -50,19 +50,29 @@ async function amAlbum(id, part = '') {
   }
 }
 
+function mostCommon(rows) {
+  const counts = new Map();
+  for (const r of rows) {
+    const key = `${r.artist}|${r.title}|${r.year}`;
+    counts.set(key, { row: r, n: (counts.get(key)?.n ?? 0) + 1 });
+  }
+  return [...counts.values()].sort((a, b) => b.n - a.n)[0].row;
+}
+
 async function replacementAlbumId(id) {
   const CACHE_KEY = `album_replacement_${id}`;
   const mem = cacheGet(CACHE_KEY);
   if (mem) return mem.id;
   const db = await getCached(CACHE_KEY, TTL_7D);
-  if (db) { cacheSet(CACHE_KEY, db, TTL_6H); return db.id; }
+  if (db?.id) { cacheSet(CACHE_KEY, db, TTL_6H); return db.id; }
 
-  // Apple no longer says what the id was, but whoever saved it does.
+  // Apple no longer says what the id was, but whoever saved it does. Go by most
+  // of them: a couple of logs of a shared record credit only one of the artists.
   let want = null;
   for (const table of ['user_albums', 'want_to_listen']) {
-    const { data, error } = await supabase.from(table).select('title, artist, year').eq('spotify_id', id).limit(1);
+    const { data, error } = await supabase.from(table).select('title, artist, year').eq('spotify_id', id).limit(50);
     if (error) console.warn(`[replacement] ${table}:`, error.message);
-    if (data?.[0]) { want = { id, ...data[0] }; break; }
+    if (data?.length) { want = { id, ...mostCommon(data) }; break; }
   }
   if (!want) return null;
 
@@ -75,8 +85,9 @@ async function replacementAlbumId(id) {
   }
   const result = { id: hit?.id ?? null };
   console.log(`[replacement] ${id} "${want.title}" → ${result.id ?? 'nothing'}`);
+  // A miss is only kept for a while, so it's looked for again.
   cacheSet(CACHE_KEY, result, TTL_6H);
-  await setCache(CACHE_KEY, result);
+  if (result.id) await setCache(CACHE_KEY, result);
   return result.id;
 }
 
@@ -6375,6 +6386,8 @@ app.get(['/catalog/album/:id/tracks', '/spotify/album/:id/tracks'], [
 
   const manual = manualAlbumById(id);
   if (manual) return res.json(manual.tracks.map(t => ({ ...t, featuredArtists: [] })));
+  const removed = removedAlbumTracks(id);
+  if (removed) return res.json(removed);
 
   const CACHE_KEY = `catalog_album_tracks_${id}`;
 
@@ -8501,7 +8514,7 @@ async function resolveAlbumDurationMs(id) {
   }
 
   const CACHE_KEY = `catalog_album_tracks_${id}`;
-  let tracks = cacheGet(CACHE_KEY);
+  let tracks = removedAlbumTracks(id) ?? cacheGet(CACHE_KEY);
   if (!tracks) {
     const db = await getCached(CACHE_KEY, TTL_24H);
     if (tracksComplete(db)) tracks = db;
@@ -10168,7 +10181,7 @@ app.get('/api/albums/streaming-links', [
   validate,
 ], async (req, res) => {
   const { appleId } = req.query;
-  const CACHE_KEY = `streaming_links:${appleId}`;
+  const CACHE_KEY = `streaming_links2:${appleId}`;
 
   const mem = cacheGet(CACHE_KEY);
   if (mem?.amazonMusic) return res.json(mem);
@@ -10177,18 +10190,21 @@ app.get('/api/albums/streaming-links', [
   if (db?.amazonMusic) { cacheSet(CACHE_KEY, db, TTL_6H); return res.json(db); }
 
   const manual = manualAlbumById(appleId);
-  if (manual) return res.json({ amazonMusic: amazonMusicSearchUrl(manual.title, manual.artist) });
+  if (manual) return res.json({ appleMusic: null, amazonMusic: amazonMusicSearchUrl(manual.title, manual.artist) });
 
   try {
     const data = await amAlbum(appleId);
     const attrs = data.data?.[0]?.attributes;
     if (!attrs?.name) return res.json({ amazonMusic: null });
 
-    const payload = { amazonMusic: amazonMusicSearchUrl(attrs.name, attrs.artistName ?? '') };
+    // Apple's current id: the one asked for may be a re-issued album's old one.
+    const payload = { appleMusic: `https://music.apple.com/us/album/${data.data[0].id}`, amazonMusic: amazonMusicSearchUrl(attrs.name, attrs.artistName ?? '') };
     cacheSet(CACHE_KEY, payload, TTL_6H);
     await setCache(CACHE_KEY, payload);
     res.json(payload);
   } catch (err) {
+    // Gone from Apple altogether: say so, so the app doesn't offer a dead link.
+    if (err.status === 404) return res.json({ appleMusic: null, amazonMusic: null });
     console.error('[/api/albums/streaming-links]', err.message ?? err);
     res.status(500).json({ error: 'Internal server error' });
   }
