@@ -29,8 +29,9 @@ import { navigateToProfile } from '@/lib/navigateToProfile';
 import { openSongPage } from '@/lib/openSong';
 import {
   FriendActivityItem, FriendEntry, HomeListKey, VolumeBadge,
-  fetchFriendsActivity, fetchFriendsRecentListened, friendActivityLook, getHomeLists, openFriendActivity,
+  fetchFriendsActivity, fetchFriendsRecentListened, friendActivityLook, getHomeLists, keepFriends, openFriendActivity,
 } from './(tabs)/index';
+import { PullRecord, pullControl, usePullRefresh } from '@/components/PullRefresh';
 import { useAppColors } from '@/hooks/useAppColors';
 
 // The pages behind Home's "See all" links, laid out like Discover's.
@@ -72,17 +73,27 @@ function HomeList({ list }: { list: HomeListKey }) {
     return () => { cancelled = true; };
   }, [list, user?.id]);
 
+  // The charts are a week's worth, so only the friends pages have anything newer.
+  const pull = usePullRefresh(async () => {
+    if (!user?.id) return;
+    const rows = await fetchList(list, user.id);
+    keepFriends(user.id, list === 'friends' ? { friendsListened: rows as FriendEntry[] } : { friendsActivity: rows as FriendActivityItem[] });
+    setItems(rows);
+  });
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <Stack.Screen options={{ title: TITLES[list], headerStyle: { backgroundColor: colors.background }, headerTintColor: colors.text, headerShadowVisible: false }} />
       {!items ? <ActivityIndicator color={colors.tint} style={{ marginTop: 48 }} />
         : items.length === 0 ? <Text style={[s.empty, { color: colors.subtext }]}>Nothing here yet.</Text>
-        : list === 'friends' ? <FriendsList friends={items as FriendEntry[]} userId={user?.id} />
-        : list === 'activity' ? <ActivityList items={items as FriendActivityItem[]} />
+        : list === 'friends' ? <FriendsList friends={items as FriendEntry[]} userId={user?.id} pull={pull} />
+        : list === 'activity' ? <ActivityList items={items as FriendActivityItem[]} pull={pull} />
         : <ChartGrid list={list} items={items as ChartItem[]} />}
     </View>
   );
 }
+
+type Pull = ReturnType<typeof usePullRefresh>;
 
 // ─── Charts ───────────────────────────────────────────────────────────────────
 
@@ -163,7 +174,8 @@ function ChartGrid({ list, items }: { list: 'albums' | 'songs' | 'artists'; item
 
 // ─── Friends Recent Listend ───────────────────────────────────────────────────
 
-function FriendsList({ friends, userId }: { friends: FriendEntry[]; userId?: string }) {
+function FriendsList({ friends, userId, pull }: { friends: FriendEntry[]; userId?: string; pull: Pull }) {
+  const colors = useAppColors();
   const scheme = useColorScheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -182,6 +194,9 @@ function FriendsList({ friends, userId }: { friends: FriendEntry[]; userId?: str
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 48 }}
+        refreshControl={pullControl(pull, colors.tint)}
+        ListHeaderComponent={<PullRecord refreshing={pull.refreshing} disc={colors.text} label={colors.tint} inList={{ top: 16 }} />}
+        ListHeaderComponentStyle={{ marginBottom: -14 }}
         renderItem={({ item }) => <FriendRow friend={item} social={social} isDark={scheme === 'dark'} router={router} />}
       />
     </KeyboardAvoidingView>
@@ -327,7 +342,7 @@ function stackTitle(items: FriendActivityItem[]): string {
     : `${friend.handle} wants to hear ${n} albums`;
 }
 
-function ActivityList({ items }: { items: FriendActivityItem[] }) {
+function ActivityList({ items, pull }: { items: FriendActivityItem[]; pull: Pull }) {
   const colors = useAppColors();
   const router = useRouter();
   const [opened, setOpened] = useState<Set<string>>(new Set());
@@ -339,6 +354,8 @@ function ActivityList({ items }: { items: FriendActivityItem[] }) {
       keyExtractor={r => r.key}
       showsVerticalScrollIndicator={false}
       contentContainerStyle={{ paddingVertical: 8, paddingBottom: 48 }}
+      refreshControl={pullControl(pull, colors.tint)}
+      ListHeaderComponent={<PullRecord refreshing={pull.refreshing} disc={colors.text} label={colors.tint} inList={{ top: 8 }} />}
       renderItem={({ item: r, index }) => {
         if (r.row === 'day') return <DayHeading label={r.label} colors={colors} first={index === 0} />;
         if (r.row === 'stack') {

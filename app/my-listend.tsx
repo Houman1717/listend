@@ -433,7 +433,8 @@ export default function MyListendScreen() {
         <SortBar
           sortKey={sortKey}
           count={filteredAlbums.length}
-          noun={filterLabel ? `${filterLabel} albums` : 'albums'}
+          noun={filteredAlbums.length === 1 ? 'album' : 'albums'}
+          filters={filters}
           isDark={isDark}
           onPress={() => setSheetOpen(true)}
           onSearchPress={() => {

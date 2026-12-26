@@ -10,13 +10,13 @@ import {
   SafeAreaView,
   Linking,
   Platform,
-  RefreshControl,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, SharedValue } from 'react-native-reanimated';
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useRouter, useNavigation, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { PullRecord, pullControl, usePullRefresh } from '@/components/PullRefresh';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -912,7 +912,6 @@ export default function ListendScreen() {
   const [profileUsername,    setProfileUsername]    = useState('');
   const [profileAvatarUrl,   setProfileAvatarUrl]   = useState<string | null>(null);
   const [profileBio,         setProfileBio]         = useState('');
-  const [refreshing,         setRefreshing]         = useState(false);
   const [refreshKey,         setRefreshKey]         = useState(0);
 
   // "This Year" count — derived from loggedAlbums so it updates live when new albums are logged
@@ -960,9 +959,8 @@ export default function ListendScreen() {
     }, [user])
   );
 
-  const onRefresh = useCallback(async () => {
+  const pull = usePullRefresh(async () => {
     if (!user) return;
-    setRefreshing(true);
     try {
       const { data } = await supabase
         .from('profiles')
@@ -977,9 +975,8 @@ export default function ListendScreen() {
       }
     } finally {
       setRefreshKey(k => k + 1);
-      setRefreshing(false);
     }
-  }, [user]);
+  });
 
   // Inject DMs + bell + hamburger into the tab header, and sync header bg to the active pro theme
   const openSettings = useCallback(() => setSettingsVisible(true), []);
@@ -1084,13 +1081,12 @@ export default function ListendScreen() {
       style={[s.container, { backgroundColor: colors.background }]}
       contentContainerStyle={s.content}
       showsVerticalScrollIndicator={false}
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={hero.text} colors={[colors.tint]} />
-      }>
+      refreshControl={pullControl(pull, colors.tint)}>
 
       <CoverStatusBar cover={hero} />
       {/* Carries the colour on when the page is pulled down past its top. */}
       <View style={[s.heroOverscroll, { backgroundColor: hero.bg }]} />
+      <PullRecord refreshing={pull.refreshing} disc={hero.text} label={hero.bg} />
 
       {/* Profile header */}
       <ProfileHeader

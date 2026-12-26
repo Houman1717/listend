@@ -1143,7 +1143,8 @@ export default function MyReviewsScreen() {
             <SortBar
               sortKey={sortKey}
               count={filteredReviews.length}
-              noun={filterLabel ? `${filterLabel} reviews` : 'reviews'}
+              noun={filteredReviews.length === 1 ? 'review' : 'reviews'}
+              filters={filters}
               isDark={isDark}
               onPress={() => setSheetOpen(true)}
               onSearchPress={() => {

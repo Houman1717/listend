@@ -5,12 +5,14 @@ import {
   Pressable,
   FlatList,
   ActivityIndicator,
+  ScrollView,
   Alert,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { ProRing } from '@/components/ProRing';
 import { useRouter, Stack } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
+import { PullRecord, pullControl, usePullRefresh } from '@/components/PullRefresh';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/context/NotificationsContext';
@@ -213,9 +215,11 @@ export default function NotificationsScreen() {
     markAllRead();
   }, [user?.id]);
 
-  async function load() {
+  const pull = usePullRefresh(async () => { await load(true); markAllRead(); });
+
+  async function load(quiet = false) {
     if (!user) return;
-    setLoading(true);
+    if (!quiet) setLoading(true);
 
     const fetchRows = (columns: string) => supabase
       .from('notifications')
@@ -244,13 +248,16 @@ export default function NotificationsScreen() {
 
     const actorIds = [...new Set(rows.map((r: any) => r.actor_id).filter(Boolean))];
     const targetIds = [...new Set(rows.map((row: any) => row.target_id as string | null).filter((id): id is string => !!id))];
-    const [{ data: profiles }, covers] = await Promise.all([
+    const [{ data: profiles, error: profErr }, covers] = await Promise.all([
       supabase
         .from('profiles')
         .select('id, display_name, username, avatar_url')
         .in('id', actorIds),
       fetchCovers(targetIds).catch(() => new Map<string, { url: string | null; title: string }>()),
     ]);
+
+    // Refreshing: keep the names already up rather than turn everyone into "User".
+    if (quiet && profErr) return;
 
     const profileMap = new Map((profiles ?? []).map((p: any) => [p.id, p]));
 
@@ -293,13 +300,17 @@ export default function NotificationsScreen() {
     return (
       <>
         <Stack.Screen options={{ title: 'Notifications', headerStyle: { backgroundColor: colors.background }, headerTintColor: colors.text, headerShadowVisible: false }} />
-        <View style={[n.emptyWrap, { backgroundColor: colors.background }]}>
+        <ScrollView
+          style={{ flex: 1, backgroundColor: colors.background }}
+          contentContainerStyle={n.emptyWrap}
+          refreshControl={pullControl(pull, colors.tint)}>
+          <PullRecord refreshing={pull.refreshing} disc={colors.text} label={colors.tint} />
           <View style={[n.emptyRing, { backgroundColor: colors.surface }]}>
             <FontAwesome name="bell-o" size={32} color={colors.tint} />
           </View>
           <Text style={[n.emptyTitle, { color: colors.text }]}>No notifications yet</Text>
           <Text style={[n.emptySub, { color: colors.subtext }]}>You'll see follows, follow requests, messages, and likes here.</Text>
-        </View>
+        </ScrollView>
       </>
     );
   }
@@ -312,6 +323,8 @@ export default function NotificationsScreen() {
         keyExtractor={r => r.key}
         style={{ flex: 1, backgroundColor: colors.background }}
         contentContainerStyle={n.list}
+        refreshControl={pullControl(pull, colors.tint)}
+        ListHeaderComponent={<PullRecord refreshing={pull.refreshing} disc={colors.text} label={colors.tint} inList={{ top: 8 }} />}
         showsVerticalScrollIndicator={false}
         renderItem={({ item: r, index }) => {
           if ('heading' in r) return <DayHeading label={r.heading} colors={colors} first={index === 0} />;
@@ -390,7 +403,7 @@ const n = StyleSheet.create({
 
 
   emptyWrap: {
-    flex: 1,
+    flexGrow: 1,
     alignItems: 'center', justifyContent: 'center', paddingHorizontal: 40,
   },
   emptyRing: {

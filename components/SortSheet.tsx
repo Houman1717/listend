@@ -162,6 +162,7 @@ export function SortBar({
   onSearchPress,
   searchActive,
   filterActive,
+  filters = [],
   tint: tintProp,
   bg,
   surface: surfaceProp,
@@ -176,6 +177,8 @@ export function SortBar({
   onSearchPress?: () => void;
   searchActive?: boolean;
   filterActive?: boolean;
+  /** The same ones the sheet gets: what's picked shows under the count, each with a cross to drop it. */
+  filters?: FilterSection[];
   tint?: string;
   bg?: string;
   surface?: string;
@@ -188,8 +191,10 @@ export function SortBar({
   const surface    = surfaceProp  ?? app.surface;
   const barBg      = bg           ?? app.background;
   const labelColor = labelColorProp ?? app.text;
+  const picked = filters.filter(f => f.active !== null);
   return (
-    <View style={[sb.bar, { backgroundColor: barBg }]}>
+    <View style={{ backgroundColor: barBg }}>
+    <View style={sb.bar}>
       <Text style={[sb.count, { color: labelColor }]} numberOfLines={1}>{count} {noun}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         {onSearchPress && (
@@ -210,6 +215,23 @@ export function SortBar({
           <Ionicons name="chevron-down" size={11} color={subtext} />
         </Pressable>
       </View>
+    </View>
+    {picked.length > 0 && (
+      <View style={sb.picked}>
+        {picked.map(f => (
+          <Pressable
+            key={f.title}
+            onPress={() => f.onSelect(null)}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel={`Remove ${f.active} filter`}
+            style={({ pressed }) => [sb.chip, { backgroundColor: tint, opacity: pressed ? 0.7 : 1 }]}>
+            <Text style={[sb.chipText, { color: textOn(tint) }]} numberOfLines={1}>{f.active}</Text>
+            <Ionicons name="close" size={14} color={textOn(tint)} />
+          </Pressable>
+        ))}
+      </View>
+    )}
     </View>
   );
 }
@@ -419,6 +441,9 @@ const sb = StyleSheet.create({
   count:   { fontSize: 17, fontWeight: '800', letterSpacing: -0.4, flexShrink: 1, marginRight: 8 },
   btn:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 36, minWidth: 36, paddingHorizontal: 11, borderRadius: 18 },
   btnText: { fontSize: 13, fontWeight: '700', maxWidth: 180 },
+  picked:  { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, paddingBottom: 8 },
+  chip:    { flexDirection: 'row', alignItems: 'center', gap: 5, height: 32, paddingLeft: 13, paddingRight: 10, borderRadius: 16, maxWidth: '100%' },
+  chipText:{ flexShrink: 1, fontSize: 13, fontWeight: '700' },
 });
 
 const ss = StyleSheet.create({

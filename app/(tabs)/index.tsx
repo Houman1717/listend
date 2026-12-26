@@ -11,7 +11,6 @@ import {
   SafeAreaView,
   KeyboardAvoidingView,
   Platform,
-  RefreshControl,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { useRouter, useFocusEffect } from 'expo-router';
@@ -62,6 +61,7 @@ import { useCoverPage } from '@/hooks/useCoverPage';
 import { CoverStatusBar } from '@/components/CoverStatusBar';
 import { SectionTitle } from '@/components/SectionTitle';
 import type { CoverColors } from '@/lib/coverColor';
+import { PullRecord, pullControl, usePullRefresh } from '@/components/PullRefresh';
 import { useAppColors, useAppStyles, type AppColors } from '@/hooks/useAppColors';
 
 // ─── Placeholder friends ──────────────────────────────────────────────────────
@@ -139,6 +139,10 @@ export function getHomePopularReviews(userId?: string): PopularReview[] | undefi
   return cache.userId === userId ? cache.popularReviews : undefined;
 }
 
+export function keepPopularReviews(userId: string | undefined, reviews: PopularReview[]) {
+  if (cache.userId === userId) cache.popularReviews = reviews;
+}
+
 // The lists behind Home's "See all" links. Each page opens on what Home is
 // showing, so the two always line up.
 export type HomeListKey = 'albums' | 'songs' | 'artists' | 'friends' | 'activity';
@@ -154,7 +158,7 @@ export function getHomeLists(userId?: string) {
   };
 }
 
-function keepFriends(userId: string, lists: { friendsListened?: FriendEntry[]; friendsActivity?: FriendActivityItem[] }) {
+export function keepFriends(userId: string, lists: { friendsListened?: FriendEntry[]; friendsActivity?: FriendActivityItem[] }) {
   if (cache.friendsUserId !== userId) { cache.friendsListened = undefined; cache.friendsActivity = undefined; }
   cache.friendsUserId = userId;
   Object.assign(cache, lists);
@@ -830,23 +834,26 @@ function faDateLabel(iso: string) {
 }
 
 export async function fetchFriendsActivity(uid: string): Promise<FriendActivityItem[]> {
-  const [{ data: outRows }, { data: inRows }] = await Promise.all([
+  const [{ data: outRows, error: outErr }, { data: inRows, error: inErr }] = await Promise.all([
     supabase.from('follows').select('following_id').eq('follower_id', uid),
     supabase.from('follows').select('follower_id').eq('following_id', uid),
   ]);
+  // Thrown, not empty: a dropped connection isn't "no friends", and the caller
+  // keeps what it's showing.
+  if (outErr || inErr) throw outErr ?? inErr;
   if (!outRows?.length || !inRows?.length) return [];
   const inSet = new Set((inRows as any[]).map(r => r.follower_id as string));
   const friendIds = [...new Set((outRows as any[]).filter(r => inSet.has(r.following_id)).map(r => r.following_id as string))];
   if (friendIds.length === 0) return [];
 
-  const { data: profiles } = await supabase.from('profiles').select('id, username, display_name, avatar_url, is_pro').in('id', friendIds);
+  const { data: profiles, error: profErr } = await supabase.from('profiles').select('id, username, display_name, avatar_url, is_pro').in('id', friendIds);
+  if (profErr) throw profErr;
   const profileMap = new Map<string, FriendProfile>();
   for (const p of (profiles ?? []) as any[]) profileMap.set(p.id, { id: p.id, username: p.username, handle: handleOrName(p.username, p.display_name, p.id), avatarUrl: p.avatar_url, isPro: !!(p.is_pro) });
 
   const items: FriendActivityItem[] = [];
 
-  const [{ data: top5Rows }, { data: likedArtistRows }, { data: allLikedPlRows }, { data: createdPlRows }, { data: wantRows }, { data: flipRows }, { data: createdSongPlRows }] =
-    await Promise.all([
+  const feeds = await Promise.all([
       supabase.from('top5_changes').select('id, user_id, category, item_id, item_name, item_image_url, position, changed_at').in('user_id', friendIds).order('changed_at', { ascending: false }).limit(60),
       supabase.from('liked_artists').select('user_id, artist_id, name, artwork_url, created_at').in('user_id', friendIds).order('created_at', { ascending: false }).limit(60),
       supabase.from('likes').select('user_id, target_id, created_at').in('user_id', friendIds).eq('target_type', 'playlist').not('target_id', 'ilike', 'featured:%').order('created_at', { ascending: false }).limit(60),
@@ -856,6 +863,9 @@ export async function fetchFriendsActivity(uid: string): Promise<FriendActivityI
       // The feed keeps 30 items, so older ones than that can never show.
       supabase.from('song_playlists').select('id').in('user_id', friendIds).order('created_at', { ascending: false }).limit(30),
     ]);
+  // One missing kind is fine; all of them missing is a dropped connection.
+  if (feeds.every(f => f.error)) throw feeds[0].error;
+  const [{ data: top5Rows }, { data: likedArtistRows }, { data: allLikedPlRows }, { data: createdPlRows }, { data: wantRows }, { data: flipRows }, { data: createdSongPlRows }] = feeds;
 
   // Song playlist likes carry a 'song:' prefix and live in song_playlists.
   const likedPlRows     = ((allLikedPlRows ?? []) as any[]).filter(r => !isSongPlaylistLikeId(r.target_id));
@@ -934,20 +944,24 @@ export async function fetchFriendsActivity(uid: string): Promise<FriendActivityI
 }
 
 export async function fetchFriendsRecentListened(uid: string): Promise<FriendEntry[]> {
-  const [{ data: outRows }, { data: inRows }] = await Promise.all([
+  const [{ data: outRows, error: outErr }, { data: inRows, error: inErr }] = await Promise.all([
     supabase.from('follows').select('following_id').eq('follower_id', uid),
     supabase.from('follows').select('follower_id').eq('following_id', uid),
   ]);
+  // Thrown, not empty: a dropped connection isn't "no friends", and the caller
+  // keeps what it's showing.
+  if (outErr || inErr) throw outErr ?? inErr;
   if (!outRows?.length || !inRows?.length) return [];
   const inSet = new Set((inRows as any[]).map(r => r.follower_id as string));
   const friendIds = [...new Set((outRows as any[]).filter(r => inSet.has(r.following_id)).map(r => r.following_id as string))];
   if (friendIds.length === 0) return [];
 
-  const { data: profiles } = await supabase.from('profiles').select('id, username, display_name, avatar_url, is_pro').in('id', friendIds);
+  const { data: profiles, error: profErr } = await supabase.from('profiles').select('id, username, display_name, avatar_url, is_pro').in('id', friendIds);
+  if (profErr) throw profErr;
   const profileMap = new Map<string, { username: string | null; handle: string; avatarUrl: string | null; isPro: boolean }>();
   for (const p of (profiles ?? []) as any[]) profileMap.set(p.id, { username: p.username, handle: handleOrName(p.username, p.display_name, p.id), avatarUrl: p.avatar_url, isPro: !!(p.is_pro) });
 
-  const [{ data: rows }, { data: reListenRows }] = await Promise.all([
+  const [{ data: rows, error: rowsErr }, { data: reListenRows }] = await Promise.all([
     supabase
       .from('user_albums')
       .select('user_id, spotify_id, title, artist, year, artwork_url, rating, review, listened_at')
@@ -963,6 +977,8 @@ export async function fetchFriendsRecentListened(uid: string): Promise<FriendEnt
       .order('listened_at', { ascending: false })
       .limit(30),
   ]);
+
+  if (rowsErr) throw rowsErr;
 
   // Build tagged entries so we can sort by raw ISO timestamp before formatting
   const tagged: { entry: FriendEntry; ts: number }[] = [];
@@ -1152,7 +1168,6 @@ export default function HomeScreen() {
   const [artists,        setArtists]        = useState<CatalogArtist[]>(cache.artists       ?? []);
   const [popularReviews, setPopularReviews] = useState<PopularReview[]>(cache.popularReviews ?? []);
   const [loading,        setLoading]        = useState(!cache.albums);
-  const [refreshing,     setRefreshing]     = useState(false);
   const [friendsListened,        setFriendsListened]        = useState<FriendEntry[]>([]);
   const [friendsListenedLoading, setFriendsListenedLoading] = useState(false);
   const [likedReviews, setLikedReviews] = useState<Set<string>>(new Set());
@@ -1320,6 +1335,7 @@ export default function HomeScreen() {
     setFriendsActivityLoading(true);
     fetchFriendsActivity(user.id)
       .then(list => { keepFriends(user.id, { friendsActivity: list }); setFriendsActivity(list); })
+      .catch(err => console.warn('[Home] friends activity failed:', err?.message))
       .finally(() => setFriendsActivityLoading(false));
   }, [user?.id]);
 
@@ -1328,11 +1344,19 @@ export default function HomeScreen() {
     setFriendsListenedLoading(true);
     fetchFriendsRecentListened(user.id)
       .then(list => { keepFriends(user.id, { friendsListened: list }); setFriendsListened(list); })
+      .catch(err => console.warn('[Home] friends listend failed:', err?.message))
       .finally(() => setFriendsListenedLoading(false));
   }, [user?.id]);
 
   useFocusEffect(
     useCallback(() => {
+      // A "See all" page may have refreshed these since.
+      if (user?.id && cache.friendsUserId === user.id) {
+        if (cache.friendsActivity) setFriendsActivity(cache.friendsActivity);
+        if (cache.friendsListened) setFriendsListened(cache.friendsListened);
+      }
+      if (cache.userId === user?.id && cache.popularReviews) setPopularReviews(cache.popularReviews);
+
       const fresh =
         cache.fetchedAt != null &&
         cache.userId === user?.id &&
@@ -1353,10 +1377,9 @@ export default function HomeScreen() {
     }, [user?.id])
   );
 
-  const onRefresh = useCallback(() => {
+  const pull = usePullRefresh(() => {
     if (!user?.id) return;
-    setRefreshing(true);
-    Promise.allSettled([
+    return Promise.allSettled([
       fetchHomeThisWeek(user.id),
       fetchFriendsActivity(user.id),
       fetchFriendsRecentListened(user.id),
@@ -1372,9 +1395,8 @@ export default function HomeScreen() {
         }
         if (activity.status === 'fulfilled') { keepFriends(user.id, { friendsActivity: activity.value }); setFriendsActivity(activity.value); }
         if (listened.status === 'fulfilled') { keepFriends(user.id, { friendsListened: listened.value }); setFriendsListened(listened.value); }
-      })
-      .finally(() => setRefreshing(false));
-  }, [user?.id]);
+      });
+  });
 
   function openList(list: HomeListKey) {
     router.push({ pathname: '/home-list', params: { list } } as any);
@@ -1404,9 +1426,8 @@ export default function HomeScreen() {
       style={{ flex: 1, backgroundColor: colors.background }}
       contentContainerStyle={s.content}
       showsVerticalScrollIndicator={false}
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.tint} colors={[colors.tint]} />
-      }>
+      refreshControl={pullControl(pull, colors.tint)}>
+      <PullRecord refreshing={pull.refreshing} disc={colors.text} label={colors.tint} />
 
       {/* Top cards share one slot of the content's 32pt gap: stacked straight
           in the ScrollView, two cards in a row sat ~80pt apart. The -32 cancels

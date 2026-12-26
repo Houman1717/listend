@@ -192,7 +192,8 @@ export function ChartListGrid({ kind, label, title }: { kind: ChartKind; label: 
                   <SortBar
                     sortKey={sortKey}
                     count={filtered.length}
-                    noun={filterLabel ? `${filterLabel} albums` : 'albums'}
+                    noun={filtered.length === 1 ? 'album' : 'albums'}
+                    filters={shownFilters}
                     isDark={isDark}
                     onPress={() => setSheetOpen(true)}
                     onSearchPress={() => {

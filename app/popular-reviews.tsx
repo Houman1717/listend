@@ -9,6 +9,7 @@ import {
   Platform,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
+import { PullRecord, pullControl, usePullRefresh } from '@/components/PullRefresh';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { Stack, useRouter } from 'expo-router';
 import { useColorScheme } from '@/components/useColorScheme';
@@ -16,7 +17,7 @@ import { useCoverCard } from '@/hooks/useCoverColors';
 import type { CoverColors } from '@/lib/coverColor';
 import VolumeBars from '@/components/VolumeBars';
 import { PopularReview, fetchPopularReviews } from '@/lib/homeData';
-import { getHomePopularReviews } from './(tabs)/index';
+import { getHomePopularReviews, keepPopularReviews } from './(tabs)/index';
 import { ReviewComment, CommentsSection, avatarColor } from '@/components/ReviewComments';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAndroidKeyboardHeight } from '@/hooks/useAndroidKeyboardHeight';
@@ -194,6 +195,14 @@ export default function PopularReviewsScreen() {
     fetchPopularReviews(user?.id).then(setReviews);
   }, [user?.id]);
 
+  const pull = usePullRefresh(async () => {
+    const list = await fetchPopularReviews(user?.id);
+    if (!list?.length) return;
+    keepPopularReviews(user?.id, list);
+    setReviews(list);
+    setCommentsMap(new Map());
+  });
+
   const reviewIdsKey = reviews.map(r => r.id).join(',');
   useEffect(() => {
     if (!user?.id || reviews.length === 0) return;
@@ -324,6 +333,9 @@ export default function PopularReviewsScreen() {
         keyExtractor={item => item.id}
         style={{ backgroundColor: colors.background }}
         contentContainerStyle={[s.list, { paddingBottom: 40 }]}
+        refreshControl={pullControl(pull, colors.tint)}
+        ListHeaderComponent={<PullRecord refreshing={pull.refreshing} disc={colors.text} label={colors.tint} inList={{ top: 16 }} />}
+        ListHeaderComponentStyle={{ marginBottom: -14 }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         renderItem={({ item }) => (

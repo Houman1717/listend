@@ -7,7 +7,6 @@ import {
   FlatList,
   Pressable,
   ActivityIndicator,
-  RefreshControl,
   AppState,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
@@ -16,6 +15,7 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useColorScheme } from '@/components/useColorScheme';
 import { CatalogAlbum, CatalogTrack, CatalogArtist } from '@/context/CatalogService';
 import { discoverSections } from '@/context/discoverSections';
+import { PullRecord, pullControl, usePullRefresh } from '@/components/PullRefresh';
 import { dailyCover } from '@/lib/dailyRecord';
 import { openSongPage } from '@/lib/openSong';
 import { useAlbums } from '@/context/AlbumsContext';
@@ -369,7 +369,6 @@ export default function DiscoverScreen() {
     () => new Set(SECTION_KEYS.filter(k => discoverSections[k].length === 0)));
   // Rows whose last request failed and still have nothing to show.
   const [failed, setFailed] = useState<Set<SectionKey>>(new Set());
-  const [refreshing, setRefreshing] = useState(false);
 
   const loadSections = useCallback((keys: SectionKey[]) => {
     const setters: Record<SectionKey, (v: any[]) => void> = {
@@ -416,11 +415,7 @@ export default function DiscoverScreen() {
     return () => sub.remove();
   }, [loadSections]);
 
-  const onRefresh = useCallback(() => {
-    setRefreshing(true);
-    Promise.allSettled([loadSections(SECTION_KEYS), loadFeatured()])
-      .finally(() => setRefreshing(false));
-  }, [loadSections, loadFeatured]);
+  const pull = usePullRefresh(() => Promise.allSettled([loadSections(SECTION_KEYS), loadFeatured()]));
 
   function goToAlbum(album: CatalogAlbum) {
     router.push({ pathname: '/album-detail', params: { id: album.id, title: album.title, artist: album.artist, year: String(album.year), artworkUrl: album.artworkUrl } } as any);
@@ -436,9 +431,8 @@ export default function DiscoverScreen() {
       style={{ flex: 1, backgroundColor: colors.background }}
       contentContainerStyle={s.content}
       showsVerticalScrollIndicator={false}
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.tint} colors={[colors.tint]} />
-      }>
+      refreshControl={pullControl(pull, colors.tint)}>
+      <PullRecord refreshing={pull.refreshing} disc={colors.text} label={colors.tint} />
 
       {/* ── Flip a Record entry ── */}
       <View style={{ paddingHorizontal: 16 }}>

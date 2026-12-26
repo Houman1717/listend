@@ -9,6 +9,7 @@ import {
 import { Image as ExpoImage } from 'expo-image';
 import { useRouter, Stack, useFocusEffect } from 'expo-router';
 import { useState, useCallback, useEffect, useRef } from 'react';
+import { PullRecord, pullControl, usePullRefresh } from '@/components/PullRefresh';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/context/NotificationsContext';
@@ -58,9 +59,12 @@ export default function DMsScreen() {
   // Partner → when they last liked one of your messages, while still unread.
   const [unreadLikeAt, setUnreadLikeAt] = useState<Map<string, string>>(new Map());
 
+  const hasList = useRef(false);
+  const pull = usePullRefresh(() => loadConversations(true));
   useFocusEffect(
     useCallback(() => {
-      loadConversations();
+      // Quiet once there's a list, so coming back from a chat doesn't blank it.
+      loadConversations(hasList.current);
     }, [user])
   );
 
@@ -129,6 +133,8 @@ export default function DMsScreen() {
       supabase.from('blocked_users').select('blocked_id').eq('blocker_id', user.id),
       supabase.from('blocked_users').select('blocker_id').eq('blocked_id', user.id),
     ]);
+    // Refreshing: a failed read mustn't bring blocked people back or lose names.
+    if (silent && (blockedByMe.error || blockedByThem.error)) return;
     const blockedIds = new Set<string>([
       ...(blockedByMe.data ?? []).map((r: any) => r.blocked_id as string),
       ...(blockedByThem.data ?? []).map((r: any) => r.blocker_id as string),
@@ -148,6 +154,7 @@ export default function DMsScreen() {
       .in('id', partnerIds);
 
     if (profErr) console.error('[DMs] profiles fetch error:', profErr);
+    if (profErr && silent) return;
 
     const profileMap = new Map((profiles ?? []).map(p => [p.id, p]));
 
@@ -168,6 +175,7 @@ export default function DMsScreen() {
         new Date(a.lastMessage.created_at).getTime()
       );
 
+    hasList.current = true;
     setConversations(convs);
     setLoading(false);
   }
@@ -210,6 +218,8 @@ export default function DMsScreen() {
       data={conversations}
       keyExtractor={item => item.partnerId}
       contentContainerStyle={conversations.length === 0 ? s.centerContent : { paddingBottom: 40 }}
+      refreshControl={pullControl(pull, colors.tint)}
+      ListHeaderComponent={<PullRecord refreshing={pull.refreshing} disc={colors.text} label={colors.tint} inList={{}} />}
       ListEmptyComponent={() => (
         <View style={s.emptyWrap}>
           <View style={[s.emptyIconRing, { backgroundColor: colors.surface }]}>

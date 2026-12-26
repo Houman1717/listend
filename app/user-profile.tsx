@@ -16,7 +16,8 @@ import {
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { PullRecord, pullControl, usePullRefresh } from '@/components/PullRefresh';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
@@ -454,15 +455,18 @@ export default function UserProfileScreen() {
   const [userAlbums, setUserAlbums] = useState<any[]>([]);
   const [selectedTopAlbum, setSelectedTopAlbum] = useState<LoggedAlbum | null>(null);
 
+  const reload = useRef<() => Promise<void>>(async () => {});
+  const pull = usePullRefresh(() => reload.current());
+
   // ── Load all data ────────────────────────────────────────────────────────────
   useEffect(() => {
     if (!userId) return;
 
     const currentUserId = user?.id ?? null;
 
-    async function load() {
-      setLoading(true);
-      setLoadError(false);
+    // Quiet: a pull to refresh, with the page still up and staying up if it fails.
+    async function load(quiet = false) {
+      if (!quiet) { setLoading(true); setLoadError(false); }
       try {
         const { data: prof, error: profErr } = await supabase
           .from('profiles')
@@ -474,15 +478,16 @@ export default function UserProfileScreen() {
         // error instead of leaving the screen on a dead spinner.
         if (profErr) {
           console.error('[UserProfile] profile fetch error:', profErr);
-          setLoadError(true);
+          if (!quiet) setLoadError(true);
           return;
         }
         if (prof) {
-          const { data: favData } = await supabase
+          const { data: favData, error: favErr } = await supabase
             .from('profiles')
             .select('top_albums, top_songs, top_artists')
             .eq('id', viewedUserId)
             .maybeSingle();
+          if (quiet && favErr) return;
 
           setProfile({
             ...prof,
@@ -515,9 +520,11 @@ export default function UserProfileScreen() {
             .select('id')
             .match({ follower_id: currentUserId, following_id: viewedUserId })
             .single();
+          // PGRST116 is "no such row"; anything else is a failed read, not an unfollow.
+          if (quiet && outErr && outErr.code !== 'PGRST116') return;
           const currentFollowsViewed = !!outgoing && !outErr;
           setIsFollowing(currentFollowsViewed);
-          setBellPrefs(null);
+          if (!quiet) setBellPrefs(null);
           // Not awaited — the bell is a small extra, it shouldn't hold up the profile.
           if (currentFollowsViewed) fetchFriendActivityBell(currentUserId, viewedUserId).then(setBellPrefs);
 
@@ -609,12 +616,13 @@ export default function UserProfileScreen() {
 
       } catch (e) {
         console.error('[UserProfile] unexpected load error:', e);
-        setLoadError(true);
+        if (!quiet) setLoadError(true);
       } finally {
         setLoading(false);
       }
     }
 
+    reload.current = () => load(true);
     load();
     // `navigation` and `user` are object identities that change on unrelated
     // re-renders — depending on them re-ran this whole load in a loop, which
@@ -934,11 +942,13 @@ export default function UserProfileScreen() {
     <ScrollView
       style={[s.container, { backgroundColor: colors.background }]}
       contentContainerStyle={s.content}
+      refreshControl={pullControl(pull, colors.tint)}
       showsVerticalScrollIndicator={false}>
 
       <CoverStatusBar cover={hero} />
       {/* Carries the colour on when the page is pulled down past its top. */}
       <View style={[s.heroOverscroll, { backgroundColor: hero.bg }]} />
+      <PullRecord refreshing={pull.refreshing} disc={hero.text} label={hero.bg} />
 
       {/* ── Profile body ───────────────────────────────────────────────────── */}
       <View style={[s.profileBody, s.profileBodyNoCover, { backgroundColor: hero.bg }]}>

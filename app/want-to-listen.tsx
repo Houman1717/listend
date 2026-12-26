@@ -302,7 +302,8 @@ export default function WantToListenScreen() {
         <SortBar
           sortKey={sortKey}
           count={filteredList.length}
-          noun={filterLabel ? `${filterLabel} albums` : 'albums'}
+          noun={filteredList.length === 1 ? 'album' : 'albums'}
+          filters={filters}
           isDark={isDark}
           onPress={() => setSheetOpen(true)}
           onSearchPress={() => {
