@@ -17,7 +17,8 @@ import { usePro } from '@/context/ProContext';
 import { getProTheme, themeToColors } from '@/lib/proThemes';
 import { useMemo, useState, useEffect, useRef } from 'react';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { useCoverCard } from '@/hooks/useCoverColors';
+import { useReviewSheet } from '@/hooks/useReviewSheet';
+import { CoverStatusBar } from '@/components/CoverStatusBar';
 import { useAlbums } from '@/context/AlbumsContext';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
@@ -523,7 +524,7 @@ async function fetchFlipsForUser(uid: string): Promise<FlipItem[]> {
 
 function ReviewCardModal({
   item,
-  colors,
+  colors: theme,
   isDark,
   reviewerUsername,
   reviewerHandle,
@@ -552,7 +553,7 @@ function ReviewCardModal({
   reviewerId?: string | null;
 }) {
   const router = useRouter();
-  const c = useCoverCard(item.artworkUrl, isDark);
+  const { page, colors, card: c, accent } = useReviewSheet(item.artworkUrl, theme, isDark);
   const inactive = isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT;
   const [commentsExpanded, setCommentsExpanded] = useState(false);
   const [localComments, setLocalComments] = useState<ReviewComment[]>([]);
@@ -579,6 +580,7 @@ function ReviewCardModal({
 
   return (
     <Modal visible animationType="slide" onRequestClose={onClose}>
+      <CoverStatusBar cover={page} />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1, backgroundColor: colors.background, paddingBottom: keyboardPad }}>
@@ -587,7 +589,7 @@ function ReviewCardModal({
           {/* Header */}
           <View style={rm.header}>
             <Pressable onPress={onClose} hitSlop={12}>
-              <FontAwesome name="chevron-down" size={16} color={isDark ? '#A08060' : '#6B4C35'} />
+              <FontAwesome name="chevron-down" size={16} color={colors.subtext} />
             </Pressable>
             <Text style={[rm.headerTitle, { color: colors.text }]}>Review</Text>
             <View style={{ width: 24 }} />
@@ -679,9 +681,9 @@ function ReviewCardModal({
                   <FontAwesome
                     name={likeState.liked ? 'heart' : 'heart-o'}
                     size={15}
-                    color={likeState.liked ? colors.tint : (isDark ? '#A08060' : '#6B4C35')}
+                    color={likeState.liked ? colors.tint : colors.subtext}
                   />
-                  <Text style={[rm.likeCount, { color: likeState.liked ? colors.tint : (isDark ? '#A08060' : '#6B4C35') }]}>
+                  <Text style={[rm.likeCount, { color: likeState.liked ? colors.tint : colors.subtext }]}>
                     {likeState.count}
                   </Text>
                 </Pressable>
@@ -721,6 +723,7 @@ function ReviewCardModal({
                 comments={localComments}
                 isDark={isDark}
                 colors={colors}
+                accent={accent}
                 onAddComment={handleAddComment}
                 onUsernamePress={(username) => { onClose(); navigateToProfile(username, router); }}
               />

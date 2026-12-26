@@ -60,7 +60,6 @@ function ReviewRow({
   onAddComment,
   onCommentsToggle,
   isDark,
-  colors,
 }: {
   item: PopularReview;
   liked: boolean;
@@ -72,7 +71,6 @@ function ReviewRow({
   onAddComment: (body: string, parentId?: string | null, username?: string, replyToUsername?: string, avatarUrl?: string | null) => void;
   onCommentsToggle?: () => void;
   isDark: boolean;
-  colors: any;
 }) {
   const [commentsExpanded, setCommentsExpanded] = useState(false);
   const displayCount = item.likeCount + (liked ? 1 : 0);
@@ -152,16 +150,15 @@ function ReviewRow({
 
       {/* Comments section */}
       {commentsExpanded && (
-        <View style={[s.comments, { backgroundColor: colors.background }]}>
         <CommentsSection
           comments={comments}
           isDark={isDark}
-          colors={colors}
+          colors={{ text: c.text, subtext: c.subtext, background: c.bg, surface: c.chip }}
+          accent={c.text}
           onAddComment={onAddComment}
           onUsernamePress={onUsernamePress}
           large
         />
-        </View>
       )}
     </View>
   );
@@ -341,7 +338,6 @@ export default function PopularReviewsScreen() {
             onAddComment={(body, parentId, u, rtu, av) => handleAddComment(item.id, body, parentId, u, rtu, av)}
             onCommentsToggle={() => ensureCommentsLoaded(item.id)}
             isDark={isDark}
-            colors={colors}
           />
         )}
       />
@@ -412,5 +408,4 @@ const s = StyleSheet.create({
   footerActions: { flexDirection: 'row', alignItems: 'center', gap: 18 },
   actionBtn: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   actionCount: { fontSize: 14, fontWeight: '700' },
-  comments: { borderRadius: 14, overflow: 'hidden' },
 });

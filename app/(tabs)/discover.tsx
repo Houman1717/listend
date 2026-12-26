@@ -25,6 +25,7 @@ import { SongChartList } from '@/components/SongChartList';
 import { RankCorner } from '@/components/ListChrome';
 import { CoverHand, handCovers } from '@/components/PlaylistLook';
 import { useCoverCard } from '@/hooks/useCoverColors';
+import { SectionTitle } from '@/components/SectionTitle';
 
 // ─── Backend URL ──────────────────────────────────────────────────────────────
 
@@ -145,12 +146,7 @@ function Section({ title, onSeeAll, children }: { title: string; onSeeAll?: () =
   return (
     <View style={s.section}>
       <View style={s.sectionHeader}>
-        <Text style={[s.sectionLabel, { color: colors.text }]}>{title}</Text>
-        {onSeeAll && (
-          <Pressable onPress={onSeeAll} hitSlop={12} accessibilityRole="button" accessibilityLabel={`See all ${title}`} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
-            <Text style={[s.seeAll, { color: colorScheme === 'dark' ? '#D4A017' : '#805E00' }]}>See all</Text>
-          </Pressable>
-        )}
+        <SectionTitle title={title} colors={colors} onSeeAll={onSeeAll} />
       </View>
       {children}
     </View>
@@ -556,7 +552,7 @@ export default function DiscoverScreen() {
       {/* ── Featured Playlists ── */}
       <View style={s.section}>
         <View style={fp.sectionHeader}>
-          <Text style={[s.sectionLabel, { color: colors.text }]}>Featured Playlists</Text>
+          <SectionTitle title="Featured Playlists" colors={colors} />
           <View style={fp.badge}><Text style={fp.badgeText}>✦ by Listend</Text></View>
         </View>
         {featuredLoading && featuredPlaylists.length === 0 ? (
@@ -616,9 +612,7 @@ const s = StyleSheet.create({
   retryRow:     { marginHorizontal: 16, height: 88, borderRadius: 10, alignItems: 'center', justifyContent: 'center', gap: 4 },
   retryText:    { fontSize: 13 },
   retryAction:  { fontSize: 13, fontWeight: '700', color: '#D4A017' },
-  sectionLabel: { fontSize: 18, fontWeight: '800', letterSpacing: -0.4 },
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 },
-  seeAll:       { fontSize: 14, fontWeight: '700' },
+  sectionHeader: { paddingHorizontal: 16 },
   loader:       { height: CARD_SIZE, justifyContent: 'center', alignItems: 'center' },
   row:          { paddingHorizontal: 16, gap: 12 },
 

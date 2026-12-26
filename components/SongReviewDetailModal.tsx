@@ -4,7 +4,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image as ExpoImage } from 'expo-image';
 import { ProRing } from '@/components/ProRing';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { useCoverCard } from '@/hooks/useCoverColors';
+import { useReviewSheet } from '@/hooks/useReviewSheet';
+import { CoverStatusBar } from '@/components/CoverStatusBar';
 import type { CoverColors } from '@/lib/coverColor';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Colors, { VOLUME_EMPTY_DARK, VOLUME_EMPTY_LIGHT } from '@/constants/Colors';
@@ -62,7 +63,6 @@ export function SongReviewDetailModal({
   openComments?: boolean;
   highlightCommentId?: string;
 }) {
-  const colors = colorsProp ?? Colors[isDark ? 'dark' : 'light'];
   const insets = useSafeAreaInsets();
   const keyboardHeight = useAndroidKeyboardHeight();
   const { user } = useAuth();
@@ -72,8 +72,12 @@ export function SongReviewDetailModal({
   const [commentsOpen, setCommentsOpen] = useState(openComments);
   useEffect(() => { setCommentsOpen(openComments); }, [targetId, openComments]);
   useEffect(() => { if (targetId && commentsOpen) engagement.loadComments(targetId); }, [targetId, commentsOpen]);
-  const coverCard = useCoverCard(song.artworkUrl, isDark);
-  const c = card ?? coverCard;
+  // From the Song page (`card`) it's already in the cover's colours.
+  const theme = colorsProp ?? Colors[isDark ? 'dark' : 'light'];
+  const sheet = useReviewSheet(song.artworkUrl, theme, isDark);
+  const page = card ? null : sheet.page;
+  const colors = card ? theme : sheet.colors;
+  const c = card ?? sheet.card;
   if (!entry) return null;
 
   const isOwn    = entry.userId === user?.id;
@@ -94,6 +98,7 @@ export function SongReviewDetailModal({
 
   return (
     <Modal visible animationType="slide" onRequestClose={onClose}>
+      <CoverStatusBar cover={page} />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1, backgroundColor: colors.background, paddingBottom: keyboardHeight }}>
@@ -225,7 +230,7 @@ export function SongReviewDetailModal({
               comments={comments}
               isDark={isDark}
               colors={colors}
-              accent={card ? accent : undefined}
+              accent={card || page ? accent : undefined}
               onAddComment={(body, parentId, u, rtu, av, h) => engagement.addComment(targetId, body, parentId, u, rtu, av, h)}
               onUsernamePress={onUsernamePress}
               highlightCommentId={highlightCommentId}

@@ -5,7 +5,8 @@ import {
 import { Image as ExpoImage } from 'expo-image';
 import { ProRing } from '@/components/ProRing';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { useCoverCard } from '@/hooks/useCoverColors';
+import { useReviewSheet } from '@/hooks/useReviewSheet';
+import { CoverStatusBar } from '@/components/CoverStatusBar';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { MentionText } from '@/components/MentionText';
@@ -23,8 +24,8 @@ import VolumeBars from '@/components/VolumeBars';
 import { ReviewTrackRatings } from '@/components/ReviewTrackRatings';
 import { ReviewShareButton } from '@/components/share/ReviewShareButton';
 
-function VolumeBadge({ rating, isDark, tint = '#D4A017' }: { rating: number; isDark?: boolean; tint?: string }) {
-  const inactive = isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT;
+function VolumeBadge({ rating, isDark, tint = '#D4A017', offColor }: { rating: number; isDark?: boolean; tint?: string; offColor?: string }) {
+  const inactive = offColor ?? (isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
       <FontAwesome name="volume-up" size={9} color={tint} />
@@ -45,7 +46,7 @@ export function AlbumReviewModal({
   onAlbumPress,
   onUsernamePress,
   isDark: isDarkProp,
-  colors,
+  colors: theme,
   isOwner = false,
   onUndoReListen,
   onDelete,
@@ -73,7 +74,7 @@ export function AlbumReviewModal({
 }) {
   // The theme knows whether it's dark. Some callers pass the phone's light/dark
   // setting instead, which put near-black text on a dark pro theme.
-  const isDark: boolean = colors?.isDark ?? isDarkProp;
+  const isDark: boolean = theme?.isDark ?? isDarkProp;
   const { user } = useAuth();
   const router = useRouter();
   // Close first: router pushes don't land from inside a Modal.
@@ -93,7 +94,9 @@ export function AlbumReviewModal({
 
   const insets = useSafeAreaInsets();
   const keyboardHeight = useAndroidKeyboardHeight();
-  const c = useCoverCard(album.artworkUrl, isDark);
+  const { page, colors, card: c, accent } = useReviewSheet(album.artworkUrl, theme, isDark);
+  // Red can't be read on a red cover, so it's only used on a plain page.
+  const danger = page ? colors.text : isDark ? '#E07A6E' : '#8B1A1A';
   const dateStr = album.dateLogged
     ? new Date(album.dateLogged).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
     : '';
@@ -174,6 +177,7 @@ export function AlbumReviewModal({
 
   return (
     <Modal visible animationType="slide" onRequestClose={onClose}>
+      <CoverStatusBar cover={page} />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1, backgroundColor: colors.background, paddingBottom: keyboardHeight }}>
@@ -182,9 +186,9 @@ export function AlbumReviewModal({
           {/* Header */}
           <View style={s.header}>
             <Pressable onPress={onClose} hitSlop={12} style={s.headerSide}>
-              <FontAwesome name="chevron-down" size={16} color={isDark ? '#A08060' : '#6B4C35'} />
+              <FontAwesome name="chevron-down" size={16} color={colors.subtext} />
             </Pressable>
-            <Text style={[s.headerTitle, { color: isDark ? '#f5e6c8' : '#1A0F0A' }]}>Review</Text>
+            <Text style={[s.headerTitle, { color: colors.text }]}>Review</Text>
             {/* Share (anyone's public review, credited to its author) + Report (others' only) */}
             <View style={s.headerActions}>
               <ReviewShareButton
@@ -195,7 +199,7 @@ export function AlbumReviewModal({
                 color={colors.tint} />
               {!isOwner && onReport && reviewUserId !== user?.id ? (
                 <Pressable onPress={onReport} hitSlop={12}>
-                  <FontAwesome name="flag-o" size={15} color={isDark ? '#A08060' : '#6B4C35'} />
+                  <FontAwesome name="flag-o" size={15} color={colors.subtext} />
                 </Pressable>
               ) : null}
             </View>
@@ -225,7 +229,7 @@ export function AlbumReviewModal({
                 </Text>
                 {(album.lastRating ?? album.rating) > 0 && (
                   <View style={s.ratingRow}>
-                    <VolumeBadge rating={album.lastRating ?? album.rating} isDark={c.isDark} tint={c.text} />
+                    <VolumeBadge rating={album.lastRating ?? album.rating} isDark={c.isDark} tint={c.text} offColor={c.off} />
                   </View>
                 )}
                 {album.isRelistened && (
@@ -286,9 +290,9 @@ export function AlbumReviewModal({
                 <FontAwesome
                   name={liked ? 'heart' : 'heart-o'}
                   size={15}
-                  color={liked ? colors.tint : (isDark ? '#A08060' : '#6B4C35')}
+                  color={liked ? colors.tint : colors.subtext}
                 />
-                <Text style={[s.likeCount, { color: liked ? colors.tint : (isDark ? '#A08060' : '#6B4C35') }]}>
+                <Text style={[s.likeCount, { color: liked ? colors.tint : colors.subtext }]}>
                   {likeCount}
                 </Text>
               </Pressable>
@@ -321,6 +325,7 @@ export function AlbumReviewModal({
                 comments={localComments}
                 isDark={isDark}
                 colors={colors}
+                accent={accent}
                 onAddComment={handleAddComment}
                 onUsernamePress={onUsernamePress}
               />
@@ -338,16 +343,16 @@ export function AlbumReviewModal({
               <Pressable
                 onPress={onUndoReListen}
                 style={({ pressed }) => [s.undoRelistenBtn, onEdit && { marginTop: 10 }, { backgroundColor: colors.surface, opacity: pressed ? 0.7 : 1 }]}>
-                <FontAwesome name="undo" size={13} color={isDark ? '#E07A6E' : '#8B1A1A'} />
-                <Text style={[s.undoRelistenBtnText, { color: isDark ? '#E07A6E' : '#8B1A1A' }]}>Undo Last Re-listen</Text>
+                <FontAwesome name="undo" size={13} color={danger} />
+                <Text style={[s.undoRelistenBtnText, { color: danger }]}>Undo Last Re-listen</Text>
               </Pressable>
             )}
             {isOwner && onDelete && !album.isRelistened && (
               <Pressable
                 onPress={onDelete}
                 style={({ pressed }) => [s.deleteBtn, onEdit && { marginTop: 10 }, { backgroundColor: colors.surface, opacity: pressed ? 0.7 : 1 }]}>
-                <FontAwesome name="trash" size={13} color={isDark ? '#E07A6E' : '#8B1A1A'} />
-                <Text style={[s.deleteBtnText, { color: isDark ? '#E07A6E' : '#8B1A1A' }]}>Remove from Listend</Text>
+                <FontAwesome name="trash" size={13} color={danger} />
+                <Text style={[s.deleteBtnText, { color: danger }]}>Remove from Listend</Text>
               </Pressable>
             )}
           </ScrollView>

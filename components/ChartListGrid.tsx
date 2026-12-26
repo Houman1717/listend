@@ -5,15 +5,15 @@ import {
   Text,
   TextInput,
   FlatList,
-  ActivityIndicator,
   useWindowDimensions,
 } from 'react-native';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { Stack, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
-import { AlbumGridCard, cardWidth, GAP, PADDING } from '@/components/AlbumGridCard';
+import { AlbumGridCard, AlbumGridCardPlaceholder, cardWidth, GAP, PADDING } from '@/components/AlbumGridCard';
 import { ListendProgress } from '@/components/ListChrome';
+import { PlaylistBar, PlaylistHero, usePlaylistTop, handCovers, playlistPanel } from '@/components/PlaylistLook';
 import { SortBar, SortSheet, applySort, SortKey, DURATION_SORTS } from '@/components/SortSheet';
 import { fetchAlbumDurations } from '@/lib/albumDurations';
 import { useAlbums } from '@/context/AlbumsContext';
@@ -23,7 +23,8 @@ import { ChartAlbum, ChartKind, cachedChartLists, loadChartLists } from '@/lib/c
 
 // The Genre and By Decade list screens: one stat-ranked list (most-listend
 // first, hand-picked albums topping up thin lists), with My Listend's Sort &
-// Filter sheet to re-order by rating, release date and so on.
+// Filter sheet to re-order by rating, release date and so on. The top is a
+// playlist page's: three covers on the first one's colour.
 
 // When *you* added an album means nothing on a list you didn't build.
 const EXCLUDED_SORTS: SortKey[] = ['date_new', 'date_old'];
@@ -139,6 +140,18 @@ export function ChartListGrid({ kind, label, title }: { kind: ChartKind; label: 
     return filtered.filter((a) => a.title.toLowerCase().includes(q) || a.artist.toLowerCase().includes(q));
   }, [filtered, query]);
 
+  // The top keeps the list's own leaders whatever the sort, one per artist.
+  const covers = useMemo(() => {
+    const artists = new Set<string>();
+    return handCovers(applySort(source, 'num_ratings_high').filter((a) => {
+      const key = norm(a.artist);
+      if (!a.artworkUrl || artists.has(key)) return false;
+      artists.add(key);
+      return true;
+    }).map((a) => a.artworkUrl));
+  }, [source]);
+  const { page, top } = usePlaylistTop(covers[0], colors);
+
   // Listened share is of the whole list, whatever the filter.
   const loggedCount = source.filter((a) => a.logged).length;
 
@@ -156,74 +169,82 @@ export function ChartListGrid({ kind, label, title }: { kind: ChartKind; label: 
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <Stack.Screen options={{ title, headerStyle: { backgroundColor: colors.background }, headerTintColor: colors.text, headerShadowVisible: false }} />
+      <PlaylistBar page={page} top={top} />
 
-      {loading ? (
-        <View style={s.centered}>
-          <ActivityIndicator color="#D4A017" size="large" />
-        </View>
-      ) : (
-        <>
-          <SortBar
-            sortKey={sortKey}
-            count={filtered.length}
-            noun={filterLabel ? `${filterLabel} albums` : 'albums'}
-            isDark={isDark}
-            onPress={() => setSheetOpen(true)}
-            onSearchPress={() => {
-              const next = !searchOpen;
-              setSearchOpen(next);
-              if (!next) setQuery('');
-              else setTimeout(() => searchInputRef.current?.focus(), 50);
-            }}
-            searchActive={searchOpen}
-            filterActive={filterActive}
-            tint={colors.tint}
-            bg={colors.background}
-            surface={colors.surface}
-            subtext={colors.subtext}
-            labelColor={colors.text}
-          />
-          {searchOpen && (
-            <View style={[s.searchBar, { backgroundColor: colors.surface }]}>
-              <FontAwesome name="search" size={14} color={colors.subtext} />
-              <TextInput
-                ref={searchInputRef}
-                style={[s.searchInput, { color: colors.text }]}
-                value={query}
-                onChangeText={setQuery}
-                placeholder="Search albums…"
-                placeholderTextColor={colors.subtext}
-                autoCorrect={false}
-                autoCapitalize="none"
-                returnKeyType="search"
-                clearButtonMode="while-editing"
-              />
+      <FlatList
+        data={display}
+        renderItem={renderItem}
+        keyExtractor={(item) => item.id}
+        numColumns={3}
+        columnWrapperStyle={s.row}
+        contentContainerStyle={s.gridWrap}
+        initialNumToRender={12}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        ListHeaderComponent={
+          <>
+            {/* Out of the way while searching, so results aren't behind the keyboard. */}
+            {!searchOpen && <PlaylistHero name={title} covers={covers} icon="music" top={top} />}
+            <View style={[playlistPanel, s.panel, searchOpen && s.panelFlat, { backgroundColor: colors.background }]}>
+              {!loading && (
+                <>
+                  <SortBar
+                    sortKey={sortKey}
+                    count={filtered.length}
+                    noun={filterLabel ? `${filterLabel} albums` : 'albums'}
+                    isDark={isDark}
+                    onPress={() => setSheetOpen(true)}
+                    onSearchPress={() => {
+                      const next = !searchOpen;
+                      setSearchOpen(next);
+                      if (!next) setQuery('');
+                      else setTimeout(() => searchInputRef.current?.focus(), 50);
+                    }}
+                    searchActive={searchOpen}
+                    filterActive={filterActive}
+                    tint={colors.tint}
+                    bg={colors.background}
+                    surface={colors.surface}
+                    subtext={colors.subtext}
+                    labelColor={colors.text}
+                  />
+                  {searchOpen && (
+                    <View style={[s.searchBar, { backgroundColor: colors.surface }]}>
+                      <FontAwesome name="search" size={14} color={colors.subtext} />
+                      <TextInput
+                        ref={searchInputRef}
+                        style={[s.searchInput, { color: colors.text }]}
+                        value={query}
+                        onChangeText={setQuery}
+                        placeholder={`Search ${title} albums…`}
+                        placeholderTextColor={colors.subtext}
+                        autoCorrect={false}
+                        autoCapitalize="none"
+                        returnKeyType="search"
+                        clearButtonMode="while-editing"
+                      />
+                    </View>
+                  )}
+                  {!searchOpen && source.length > 0 && (
+                    <View style={s.progress}>
+                      <ListendProgress done={loggedCount} total={source.length} text={colors.text} subtext={colors.subtext} fill={colors.text} track={colors.border} />
+                    </View>
+                  )}
+                </>
+              )}
             </View>
-          )}
-          <FlatList
-            data={display}
-            renderItem={renderItem}
-            keyExtractor={(item) => item.id}
-            numColumns={3}
-            columnWrapperStyle={s.row}
-            contentContainerStyle={s.gridWrap}
-            initialNumToRender={12}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-            ListHeaderComponent={
-              <View style={[s.statsHeader, { backgroundColor: colors.surface }]}>
-                <ListendProgress done={loggedCount} total={source.length} text={colors.text} subtext={colors.subtext} fill={colors.tint} track={colors.background} />
-              </View>
-            }
-            ListEmptyComponent={
-              <Text style={[s.emptyText, { color: colors.subtext }]}>
-                {query.trim() ? `No albums matching "${query}"` : 'No albums here yet.'}
-              </Text>
-            }
-          />
-        </>
-      )}
+          </>
+        }
+        ListEmptyComponent={loading ? (
+          <View style={s.placeholders}>
+            {Array.from({ length: 9 }).map((_, i) => <AlbumGridCardPlaceholder key={i} width={cw} isDark={isDark} />)}
+          </View>
+        ) : (
+          <Text style={[s.emptyText, { color: colors.subtext }]}>
+            {query.trim() ? `No albums matching "${query}"` : 'No albums here yet.'}
+          </Text>
+        )}
+      />
 
       <SortSheet
         visible={sheetOpen}
@@ -241,10 +262,12 @@ export function ChartListGrid({ kind, label, title }: { kind: ChartKind; label: 
 }
 
 const s = StyleSheet.create({
-  centered:    { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  gridWrap:    { padding: PADDING, paddingTop: 12, paddingBottom: 48 },
-  row:         { gap: GAP, marginBottom: GAP },
-  statsHeader: { borderRadius: 16, padding: 14, marginBottom: 16 },
+  gridWrap:     { paddingBottom: 48 },
+  row:          { gap: GAP, marginBottom: GAP, paddingHorizontal: PADDING },
+  panel:        { paddingTop: 14 },
+  panelFlat:    { marginTop: 0, paddingTop: 6, borderTopLeftRadius: 0, borderTopRightRadius: 0 },
+  progress:     { marginHorizontal: PADDING, marginTop: 6, marginBottom: 20 },
+  placeholders: { flexDirection: 'row', flexWrap: 'wrap', gap: GAP, paddingHorizontal: PADDING, paddingTop: 8 },
   searchBar: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
     marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 14,

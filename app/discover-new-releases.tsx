@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
 import { StyleSheet, View, ScrollView, useWindowDimensions } from 'react-native';
-import { Stack, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { AlbumGridCard, AlbumGridCardPlaceholder, cardWidth, GAP, PADDING } from '@/components/AlbumGridCard';
+import { PlaylistBar, PlaylistHero, usePlaylistTop, handCovers, playlistPanel } from '@/components/PlaylistLook';
 import { CatalogAlbum } from '@/context/CatalogService';
 import { discoverSections } from '@/context/discoverSections';
 import { useAlbums } from '@/context/AlbumsContext';
@@ -32,14 +33,15 @@ export default function DiscoverNewReleasesScreen() {
       .catch(console.error);
   }, []);
 
+  const covers = handCovers(albums.map(a => a.artworkUrl));
+  const { page, top } = usePlaylistTop(covers[0], colors);
+
   return (
-    <>
-      <Stack.Screen options={{ title: 'New Releases', headerStyle: { backgroundColor: colors.background }, headerTintColor: colors.text, headerShadowVisible: false }} />
-      <ScrollView
-        style={{ flex: 1, backgroundColor: colors.background }}
-        contentContainerStyle={s.gridWrap}
-        showsVerticalScrollIndicator={false}>
-        <View style={s.grid}>
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <PlaylistBar page={page} top={top} />
+      <ScrollView showsVerticalScrollIndicator={false}>
+        <PlaylistHero name="New Releases" covers={covers} icon="music" top={top} />
+        <View style={[playlistPanel, s.panel, { backgroundColor: colors.background }]}>
           {albums.length === 0
             ? Array.from({ length: PLACEHOLDER_COUNT }).map((_, i) => (
                 <AlbumGridCardPlaceholder key={i} width={cw} isDark={isDark} />
@@ -59,11 +61,10 @@ export default function DiscoverNewReleasesScreen() {
           }
         </View>
       </ScrollView>
-    </>
+    </View>
   );
 }
 
 const s = StyleSheet.create({
-  gridWrap: { padding: PADDING, paddingBottom: 48 },
-  grid:     { flexDirection: 'row', flexWrap: 'wrap', gap: GAP },
+  panel: { flexDirection: 'row', flexWrap: 'wrap', gap: GAP, paddingHorizontal: PADDING, paddingBottom: 48 },
 });

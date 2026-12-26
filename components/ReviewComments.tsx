@@ -147,7 +147,7 @@ export function CommentBubble({
             <Pressable onPress={() => onUsernamePress?.(comment.username)} hitSlop={4} disabled={!onUsernamePress}>
               <Text style={[cms.commentUsername, { fontSize: usernameSz }, accent && { color: accent }]}>{comment.handle ?? `@${comment.username}`}</Text>
             </Pressable>
-            {comment.isPro && <ProBadge size="xs" />}
+            {comment.isPro && <ProBadge size="xs" color={accent} />}
           </View>
           <Text style={[cms.commentDate, { color: colors.subtext, fontSize: dateSz }]}>{comment.createdAt}</Text>
         </View>

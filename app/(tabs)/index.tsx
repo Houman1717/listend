@@ -12,7 +12,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   RefreshControl,
-  useWindowDimensions,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { useRouter, useFocusEffect } from 'expo-router';
@@ -50,8 +49,7 @@ import { fetchReviewComments, insertReviewComment } from '@/lib/reviewComments';
 import { ProBadge } from '@/components/ProBadge';
 import { ProRing } from '@/components/ProRing';
 import { SongChartList } from '@/components/SongChartList';
-import { ChartHero, RankCorner, SheetHeader } from '@/components/ListChrome';
-import { AlbumGridCard } from '@/components/AlbumGridCard';
+import { RankCorner } from '@/components/ListChrome';
 import { MentionText } from '@/components/MentionText';
 import { ProHomeCard } from '@/components/ProHomeCard';
 import { UpdateHomeCard } from '@/components/UpdateHomeCard';
@@ -60,6 +58,9 @@ import { FirstAlbumsHomeCard } from '@/components/FirstAlbumsHomeCard';
 import { usePro } from '@/context/ProContext';
 import { ListendMark } from '@/components/AlbumGridCard';
 import { useCoverCard } from '@/hooks/useCoverColors';
+import { useCoverPage } from '@/hooks/useCoverPage';
+import { CoverStatusBar } from '@/components/CoverStatusBar';
+import { SectionTitle } from '@/components/SectionTitle';
 import type { CoverColors } from '@/lib/coverColor';
 
 // ─── Placeholder friends ──────────────────────────────────────────────────────
@@ -105,23 +106,10 @@ const PLACEHOLDER_FRIENDS = [
 
 const AGO = ['2m ago', '14m ago', '1h ago', '2h ago', '3h ago', '5h ago'];
 
-type FriendEntry = typeof PLACEHOLDER_FRIENDS[number] & {
+export type FriendEntry = typeof PLACEHOLDER_FRIENDS[number] & {
   /** "@handle" when the account picked a username, else their display name. */
   handle?: string;
 };
-
-const FRIEND_COMMENTS: ReviewComment[] = [
-  { id: 'fc1',  reviewId: '1', userId: 'u1', username: 'vinyl_ghost',   body: 'Save Your Tears (Remix) was everywhere but the OG hits different.',       createdAt: '1h ago'    },
-  { id: 'fc2',  reviewId: '1', userId: 'u2', username: 'deepcut_dave',  body: 'Faith as the closer is genuinely haunting. Great listen.',                 createdAt: '30m ago'   },
-  { id: 'fc3',  reviewId: '2', userId: 'u3', username: 'tape_hiss',     body: 'seven is so underrated on this album. Perfect little track.',              createdAt: '2h ago'    },
-  { id: 'fc4',  reviewId: '2', parentCommentId: 'fc3', userId: 'u4', username: 'sara_k', body: 'Agreed! It feels like a secret you weren\'t supposed to hear.', createdAt: '1h ago' },
-  { id: 'fc5',  reviewId: '3', userId: 'u5', username: 'freq_check',    body: 'DUCKWORTH closing this out is one of the greatest album endings ever.',    createdAt: '3h ago'    },
-  { id: 'fc6',  reviewId: '3', userId: 'u6', username: 'bass_drop_bb',  body: 'Humble is peak but XXX is the real highlight for me.',                     createdAt: '2h ago'    },
-  { id: 'fc7',  reviewId: '4', userId: 'u7', username: 'moonrise_mix',  body: 'Kill Bill is a top 5 song of the decade no debate.',                       createdAt: '4h ago'    },
-  { id: 'fc8',  reviewId: '5', userId: 'u8', username: 'analog_kid',    body: 'Giorgio by Moroder is 9 minutes of absolute perfection.',                  createdAt: '5h ago'    },
-  { id: 'fc9',  reviewId: '5', parentCommentId: 'fc8', userId: 'u9', username: 'tomfitz', body: 'Giorgio knew what he was doing — legend.',              createdAt: '4h ago'    },
-  { id: 'fc10', reviewId: '6', userId: 'u10', username: 'lo_freq',      body: 'The Less I Know The Better never gets old. True indie-pop masterpiece.',   createdAt: '6h ago'    },
-];
 
 // ─── Module-level cache — persists across navigations ─────────────────────────
 
@@ -132,6 +120,9 @@ const cache: {
   popularReviews?: PopularReview[];
   userId?:         string;
   fetchedAt?:      number;
+  friendsListened?: FriendEntry[];
+  friendsActivity?: FriendActivityItem[];
+  friendsUserId?:   string;
 } = {};
 
 // How long the "This Week" home data stays fresh before a tab-focus refetch.
@@ -145,6 +136,27 @@ const HOME_CACHE_TTL = 3 * 60 * 1000;
 // screen opens on the same ranking instead of fetching one that may differ.
 export function getHomePopularReviews(userId?: string): PopularReview[] | undefined {
   return cache.userId === userId ? cache.popularReviews : undefined;
+}
+
+// The lists behind Home's "See all" links. Each page opens on what Home is
+// showing, so the two always line up.
+export type HomeListKey = 'albums' | 'songs' | 'artists' | 'friends' | 'activity';
+
+export function getHomeLists(userId?: string) {
+  const week = cache.userId === userId, friends = cache.friendsUserId === userId;
+  return {
+    albums:   week ? cache.albums : undefined,
+    songs:    week ? cache.songs : undefined,
+    artists:  week ? cache.artists : undefined,
+    friends:  friends ? cache.friendsListened : undefined,
+    activity: friends ? cache.friendsActivity : undefined,
+  };
+}
+
+function keepFriends(userId: string, lists: { friendsListened?: FriendEntry[]; friendsActivity?: FriendActivityItem[] }) {
+  if (cache.friendsUserId !== userId) { cache.friendsListened = undefined; cache.friendsActivity = undefined; }
+  cache.friendsUserId = userId;
+  Object.assign(cache, lists);
 }
 
 // Search's "Trending on Listend" grid: the same chart as Home's first row,
@@ -174,12 +186,7 @@ function Section({ title, loading, onSeeAll, children }: { title: string; loadin
   return (
     <View style={s.section}>
       <View style={s.sectionHeader}>
-        <Text style={[s.sectionLabel, { color: colors.text }]}>{title}</Text>
-        {onSeeAll && (
-          <Pressable onPress={onSeeAll} hitSlop={12} accessibilityRole="button" accessibilityLabel={`See all ${title}`} style={({ pressed }) => [s.seeAll, { opacity: pressed ? 0.6 : 1 }]}>
-            <Text style={[s.seeAllText, { color: colorScheme === 'dark' ? '#D4A017' : '#805E00' }]}>See all</Text>
-          </Pressable>
-        )}
+        <SectionTitle title={title} colors={colors} onSeeAll={onSeeAll} />
       </View>
       {loading ? (
         <View style={s.sectionLoader}>
@@ -202,7 +209,7 @@ function ArtFallback({ size, radius, label }: { size: number; radius: number; la
 
 const COVER_BARS = [4, 5, 6, 7, 8, 10, 11, 13, 14, 16];
 
-function VolumeBadge({ rating, showNumber, isDark, cover }: { rating: number; showNumber?: boolean; isDark?: boolean; /** On a cover-coloured card: bars in the card's own ink. */ cover?: CoverColors }) {
+export function VolumeBadge({ rating, showNumber, isDark, cover }: { rating: number; showNumber?: boolean; isDark?: boolean; /** On a cover-coloured card: bars in the card's own ink. */ cover?: CoverColors }) {
   const inactive = cover?.off ?? (isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT);
   const active = cover?.text ?? '#D4A017';
   return (
@@ -216,22 +223,6 @@ function VolumeBadge({ rating, showNumber, isDark, cover }: { rating: number; sh
   );
 }
 
-// Last tile of a row.
-function SeeMoreTile({ size, circle, stretch, isDark, onPress }: { size: number; circle?: boolean; stretch?: boolean; isDark: boolean; onPress: () => void }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => ({
-        width: size, borderRadius: circle ? size / 2 : 10,
-        ...(stretch ? { flex: 1 } : { height: size }),
-        justifyContent: 'center', alignItems: 'center',
-        backgroundColor: isDark ? '#241811' : '#FFFFFF',
-        opacity: pressed ? 0.7 : 1,
-      })}>
-      <Text style={{ fontSize: 14, fontWeight: '800', textAlign: 'center', letterSpacing: -0.2, color: isDark ? '#f5e6c8' : '#1A0F0A' }}>See{'\n'}More</Text>
-    </Pressable>
-  );
-}
 
 // ─── Album card ───────────────────────────────────────────────────────────────
 
@@ -399,7 +390,6 @@ function PopularReviewModal({
   liked,
   onLike,
   isDark,
-  colors,
 }: {
   review: PopularReview;
   comments: ReviewComment[];
@@ -414,12 +404,10 @@ function PopularReviewModal({
   liked: boolean;
   onLike: () => void;
   isDark: boolean;
-  colors: any;
 }) {
   const commentCount = comments.length;
-  const bg = isDark ? colors.background : colors.background;
-  const border = isDark ? '#3a2820' : '#DDD3C2';
-  const c = useCoverCard(review.artworkUrl, isDark);
+  // The whole pop-up takes the album's colour, like the album page's own.
+  const { page, colors, card: c, accent } = useCoverPage(review.artworkUrl);
 
   // RN's SafeAreaView is a no-op on Android, so add the nav bar on top.
   const insets = useSafeAreaInsets();
@@ -428,17 +416,18 @@ function PopularReviewModal({
 
   return (
     <Modal visible animationType="slide" onRequestClose={onClose}>
+      <CoverStatusBar cover={page} />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={{ flex: 1, backgroundColor: bg, paddingBottom: keyboardPad }}>
+        style={{ flex: 1, backgroundColor: colors.background, paddingBottom: keyboardPad }}>
         <SafeAreaView style={{ flex: 1 }}>
 
           {/* Header */}
           <View style={rm.header}>
             <Pressable onPress={onClose} hitSlop={12} style={rm.headerSide}>
-              <FontAwesome name="chevron-down" size={16} color={isDark ? '#A08060' : '#6B4C35'} />
+              <FontAwesome name="chevron-down" size={16} color={colors.subtext} />
             </Pressable>
-            <Text style={[rm.headerTitle, { color: isDark ? '#f5e6c8' : '#1A0F0A' }]}>Review</Text>
+            <Text style={[rm.headerTitle, { color: colors.text }]}>Review</Text>
             {/* Share (credited to the reviewer; hidden for private/blocked) + Report */}
             <View style={rm.headerActions}>
               <ReviewShareButton
@@ -449,7 +438,7 @@ function PopularReviewModal({
                 color={colors.tint} />
               {onReport ? (
                 <Pressable onPress={onReport} hitSlop={12}>
-                  <FontAwesome name="flag-o" size={15} color={isDark ? '#A08060' : '#6B4C35'} />
+                  <FontAwesome name="flag-o" size={15} color={colors.subtext} />
                 </Pressable>
               ) : null}
             </View>
@@ -512,27 +501,27 @@ function PopularReviewModal({
             />
 
             {/* Like + comment toggle row */}
-            <View style={[frm.likeCommentRow, { borderColor: border }]}>
+            <View style={frm.likeCommentRow}>
               <Pressable onPress={onLike} hitSlop={8} style={frm.likeBtn}>
                 <FontAwesome
                   name={liked ? 'heart' : 'heart-o'}
                   size={15}
-                  color={liked ? '#D4A017' : (isDark ? '#A08060' : '#6B4C35')}
+                  color={liked ? accent : colors.subtext}
                 />
-                <Text style={[frm.likeCount, { color: liked ? '#D4A017' : (isDark ? '#A08060' : '#6B4C35') }]}>
+                <Text style={[frm.likeCount, { color: liked ? accent : colors.subtext }]}>
                   {review.likeCount + (liked ? 1 : 0)}
                 </Text>
               </Pressable>
               <Pressable
                 onPress={onToggleComments}
                 hitSlop={8}
-                style={[rm.commentsToggle, { backgroundColor: isDark ? '#241811' : '#FFFFFF', flex: 1 }]}>
+                style={[rm.commentsToggle, { backgroundColor: c.bg, flex: 1 }]}>
                 <FontAwesome
                   name="comment-o"
                   size={13}
-                  color={isDark ? '#f5e6c8' : '#1A0F0A'}
+                  color={colors.text}
                 />
-                <Text style={[rm.commentsToggleText, { color: isDark ? '#f5e6c8' : '#1A0F0A' }]}>
+                <Text style={[rm.commentsToggleText, { color: colors.text }]}>
                   {commentCount === 0
                     ? 'No comments yet'
                     : `${commentCount} comment${commentCount !== 1 ? 's' : ''}`}
@@ -540,7 +529,7 @@ function PopularReviewModal({
                 <FontAwesome
                   name={commentsExpanded ? 'chevron-up' : 'chevron-down'}
                   size={10}
-                  color={isDark ? '#6B4C35' : '#A08060'}
+                  color={colors.subtext}
                   style={{ marginLeft: 'auto' }}
                 />
               </Pressable>
@@ -551,6 +540,7 @@ function PopularReviewModal({
                 comments={comments}
                 isDark={isDark}
                 colors={colors}
+                accent={page ? accent : undefined}
                 onAddComment={onAddComment}
                 onUsernamePress={(username) => { onClose(); onUsernamePress?.(username); }}
               />
@@ -559,128 +549,6 @@ function PopularReviewModal({
         </SafeAreaView>
       </KeyboardAvoidingView>
     </Modal>
-  );
-}
-
-// ─── Friend full row (used in See More list — popular-review style) ───────────
-
-// ─── Friend full row (used in See More list — popular-review style) ───────────
-
-function FriendFullRow({
-  friend,
-  isDark,
-  colors,
-  onAlbumPress,
-  onUsernamePress,
-  onMentionPress,
-  liked: likedProp,
-  onLike,
-}: {
-  friend: FriendEntry;
-  isDark: boolean;
-  colors: any;
-  onAlbumPress: () => void;
-  onUsernamePress?: () => void;
-  onMentionPress: (username: string) => void;
-  liked?: boolean;
-  onLike?: () => void;
-}) {
-  const router = useRouter();
-  const [likedLocal,       setLikedLocal]       = useState(false);
-  const liked = likedProp ?? likedLocal;
-  const [likeCount,        setLikeCount]        = useState(friend.likeCount);
-  const [commentsExpanded, setCommentsExpanded] = useState(false);
-  const [localComments,    setLocalComments]    = useState(
-    FRIEND_COMMENTS.filter(c => c.reviewId === friend.id)
-  );
-
-  const c = useCoverCard(friend.artworkUrl, isDark);
-
-  function handleAddComment(body: string, parentId?: string | null, commenterUsername?: string, replyToUsername?: string, avatarUrl?: string | null, commenterHandle?: string) {
-    setLocalComments(prev => [...prev, {
-      id: `ffc_${Date.now()}`, reviewId: friend.id,
-      userId: 'me', username: commenterUsername ?? 'me', handle: commenterHandle ?? '@me', body,
-      parentCommentId: parentId ?? undefined,
-      replyToUsername: replyToUsername ?? null,
-      avatarUrl: avatarUrl ?? null,
-      createdAt: 'just now',
-    }]);
-  }
-
-  return (
-    <View style={[flr.card, { backgroundColor: c.bg }]}>
-      {/* Album row */}
-      <Pressable onPress={onAlbumPress} style={({ pressed }) => [flr.topRow, { opacity: pressed ? 0.7 : 1 }]}>
-        <ExpoImage source={{ uri: friend.artworkUrl }} style={flr.art} contentFit="cover" cachePolicy="disk" transition={200} />
-        <View style={flr.albumInfo}>
-          <Text style={[flr.albumTitle, { color: c.text }]} numberOfLines={2}>{friend.album}</Text>
-          <Text style={[flr.albumArtist, { color: c.subtext }]} numberOfLines={1}>{friend.artist} · {friend.year}</Text>
-          {friend.rating != null && (
-            <View style={flr.ratingRow}>
-              <VolumeBadge rating={friend.rating} showNumber cover={c} />
-            </View>
-          )}
-        </View>
-      </Pressable>
-
-      {/* Review text */}
-      {friend.review ? (
-        <Text style={[flr.reviewText, { color: c.text }]}>
-          <MentionText text={friend.review} onPress={onMentionPress} color={c.text} />
-        </Text>
-      ) : (
-        <Text style={[flr.reviewText, { color: c.subtext }]}>
-          No written review.
-        </Text>
-      )}
-
-      {/* Footer */}
-      <View style={flr.footer}>
-        <Pressable
-          style={flr.userRow}
-          onPress={onUsernamePress}
-          hitSlop={6}>
-          <ProRing who={friend.user} size={26} on={c.bg}>
-            <View style={[flr.avatar, { backgroundColor: avatarColor(friend.user), overflow: 'hidden' }]}>
-              {friend.avatarUrl
-                ? <ExpoImage source={{ uri: friend.avatarUrl }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
-                : <Text style={flr.avatarLetter}>{(friend.handle ?? friend.user).replace(/^@/, '')[0]?.toUpperCase() ?? '?'}</Text>
-              }
-            </View>
-          </ProRing>
-          <View>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <Text style={[flr.username, { color: c.text }]}>{friend.handle ?? `@${friend.user}`}</Text>
-              {friend.isPro && <ProBadge size="xs" color={c.text} />}
-            </View>
-            <Text style={[flr.listenedDate, { color: c.subtext }]}>Listend {friend.loggedDate}</Text>
-          </View>
-        </Pressable>
-        <View style={flr.footerActions}>
-          <Pressable onPress={() => setCommentsExpanded(p => !p)} hitSlop={8} style={flr.actionBtn}>
-            <FontAwesome name="comment-o" size={16} color={c.text} />
-            <Text style={[flr.actionCount, { color: c.text }]}>{localComments.length}</Text>
-          </Pressable>
-          <Pressable onPress={() => { if (onLike) { onLike(); } else { setLikedLocal(p => !p); } setLikeCount(n => liked ? n - 1 : n + 1); }} hitSlop={8} style={flr.actionBtn}>
-            <FontAwesome name={liked ? 'heart' : 'heart-o'} size={16} color={c.text} />
-            <Text style={[flr.actionCount, { color: c.text }]}>{likeCount}</Text>
-          </Pressable>
-        </View>
-      </View>
-
-      {commentsExpanded && (
-        <View style={{ paddingHorizontal: 14, paddingBottom: 4, backgroundColor: isDark ? '#241811' : '#FFFFFF' }}>
-          <CommentsSection
-            comments={localComments}
-            isDark={isDark}
-            colors={colors}
-            onAddComment={handleAddComment}
-            onUsernamePress={(username) => navigateToProfile(username, router)}
-            large
-          />
-        </View>
-      )}
-    </View>
   );
 }
 
@@ -748,7 +616,6 @@ function FriendReviewModal({
   onLike,
   onAddComment,
   isDark,
-  colors,
   onClose,
   onAlbumPress,
   onUsernamePress,
@@ -760,7 +627,6 @@ function FriendReviewModal({
   onLike: () => void;
   onAddComment: (body: string, parentId?: string | null, username?: string, replyToUsername?: string, avatarUrl?: string | null) => void;
   isDark: boolean;
-  colors: any;
   onClose: () => void;
   onAlbumPress: () => void;
   onUsernamePress?: (username: string) => void;
@@ -768,9 +634,8 @@ function FriendReviewModal({
 }) {
   const [commentsExpanded, setCommentsExpanded] = useState(false);
 
-  const bg     = isDark ? colors.background : colors.background;
-  const border = isDark ? '#3a2820' : '#DDD3C2';
-  const c = useCoverCard(friend.artworkUrl, isDark);
+  // The whole pop-up takes the album's colour, like the album page's own.
+  const { page, colors, card: c, accent } = useCoverPage(friend.artworkUrl);
 
   // RN's SafeAreaView is a no-op on Android, so add the nav bar on top.
   const insets = useSafeAreaInsets();
@@ -779,17 +644,18 @@ function FriendReviewModal({
 
   return (
     <Modal visible animationType="slide" onRequestClose={onClose}>
+      <CoverStatusBar cover={page} />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={{ flex: 1, backgroundColor: bg, paddingBottom: keyboardPad }}>
+        style={{ flex: 1, backgroundColor: colors.background, paddingBottom: keyboardPad }}>
         <SafeAreaView style={{ flex: 1 }}>
 
           {/* Header */}
           <View style={rm.header}>
             <Pressable onPress={onClose} hitSlop={12} style={rm.headerSide}>
-              <FontAwesome name="chevron-down" size={16} color={isDark ? '#A08060' : '#6B4C35'} />
+              <FontAwesome name="chevron-down" size={16} color={colors.subtext} />
             </Pressable>
-            <Text style={[rm.headerTitle, { color: isDark ? '#f5e6c8' : '#1A0F0A' }]}>Listen</Text>
+            <Text style={[rm.headerTitle, { color: colors.text }]}>Listen</Text>
             {/* Share (credited to the reviewer; hidden for private/blocked) + Report */}
             <View style={rm.headerActions}>
               <ReviewShareButton
@@ -800,7 +666,7 @@ function FriendReviewModal({
                 color={colors.tint} />
               {onReport ? (
                 <Pressable onPress={onReport} hitSlop={12}>
-                  <FontAwesome name="flag-o" size={15} color={isDark ? '#A08060' : '#6B4C35'} />
+                  <FontAwesome name="flag-o" size={15} color={colors.subtext} />
                 </Pressable>
               ) : null}
             </View>
@@ -879,14 +745,14 @@ function FriendReviewModal({
             />
 
             {/* Like + comment toggle row */}
-            <View style={[frm.likeCommentRow, { borderColor: border }]}>
+            <View style={frm.likeCommentRow}>
               <Pressable onPress={onLike} hitSlop={8} style={frm.likeBtn}>
                 <FontAwesome
                   name={liked ? 'heart' : 'heart-o'}
                   size={15}
-                  color={liked ? '#D4A017' : (isDark ? '#A08060' : '#6B4C35')}
+                  color={liked ? accent : colors.subtext}
                 />
-                <Text style={[frm.likeCount, { color: liked ? '#D4A017' : (isDark ? '#A08060' : '#6B4C35') }]}>
+                <Text style={[frm.likeCount, { color: liked ? accent : colors.subtext }]}>
                   {friend.likeCount + (liked ? 1 : 0)}
                 </Text>
               </Pressable>
@@ -894,13 +760,13 @@ function FriendReviewModal({
               <Pressable
                 onPress={() => setCommentsExpanded(prev => !prev)}
                 hitSlop={8}
-                style={[rm.commentsToggle, { backgroundColor: isDark ? '#241811' : '#FFFFFF', flex: 1 }]}>
+                style={[rm.commentsToggle, { backgroundColor: c.bg, flex: 1 }]}>
                 <FontAwesome
                   name="comment-o"
                   size={13}
-                  color={isDark ? '#f5e6c8' : '#1A0F0A'}
+                  color={colors.text}
                 />
-                <Text style={[rm.commentsToggleText, { color: isDark ? '#f5e6c8' : '#1A0F0A' }]}>
+                <Text style={[rm.commentsToggleText, { color: colors.text }]}>
                   {comments.length === 0
                     ? 'No comments yet'
                     : `${comments.length} comment${comments.length !== 1 ? 's' : ''}`}
@@ -908,7 +774,7 @@ function FriendReviewModal({
                 <FontAwesome
                   name={commentsExpanded ? 'chevron-up' : 'chevron-down'}
                   size={10}
-                  color={isDark ? '#6B4C35' : '#A08060'}
+                  color={colors.subtext}
                   style={{ marginLeft: 'auto' }}
                 />
               </Pressable>
@@ -919,6 +785,7 @@ function FriendReviewModal({
                 comments={comments}
                 isDark={isDark}
                 colors={colors}
+                accent={page ? accent : undefined}
                 onAddComment={onAddComment}
                 onUsernamePress={(username) => { onClose(); onUsernamePress?.(username); }}
               />
@@ -934,7 +801,7 @@ function FriendReviewModal({
 
 type FriendProfile = { id: string; username: string | null; handle: string; avatarUrl: string | null; isPro: boolean };
 
-type FriendActivityItem =
+export type FriendActivityItem =
   | { kind: 'top5';            key: string; friend: FriendProfile; category: string; itemId: string; itemName: string; itemImageUrl: string | null; position: number; dateMs: number; dateLabel: string }
   | { kind: 'likedArtist';     key: string; friend: FriendProfile; artistId: string; name: string; artworkUrl: string | null; dateMs: number; dateLabel: string }
   | { kind: 'likedPlaylist';   key: string; friend: FriendProfile; targetId: string; ownerId: string | null; ownerHandle: string | null; name: string; count: string | null; artworkUrls: string[]; dateMs: number; dateLabel: string }
@@ -951,7 +818,7 @@ function faDateLabel(iso: string) {
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-async function fetchFriendsActivity(uid: string): Promise<FriendActivityItem[]> {
+export async function fetchFriendsActivity(uid: string): Promise<FriendActivityItem[]> {
   const [{ data: outRows }, { data: inRows }] = await Promise.all([
     supabase.from('follows').select('following_id').eq('follower_id', uid),
     supabase.from('follows').select('follower_id').eq('following_id', uid),
@@ -1055,7 +922,7 @@ async function fetchFriendsActivity(uid: string): Promise<FriendActivityItem[]> 
   return items.slice(0, 30);
 }
 
-async function fetchFriendsRecentListened(uid: string): Promise<FriendEntry[]> {
+export async function fetchFriendsRecentListened(uid: string): Promise<FriendEntry[]> {
   const [{ data: outRows }, { data: inRows }] = await Promise.all([
     supabase.from('follows').select('following_id').eq('follower_id', uid),
     supabase.from('follows').select('follower_id').eq('following_id', uid),
@@ -1141,7 +1008,7 @@ async function fetchFriendsRecentListened(uid: string): Promise<FriendEntry[]> {
   return tagged.slice(0, 30).map(t => t.entry);
 }
 
-const FA_PILL: Record<string, { label: string; icon: string }> = {
+export const FA_PILL: Record<string, { label: string; icon: string }> = {
   top5:            { label: 'Top 5',            icon: 'list-ol'  },
   likedArtist:     { label: 'Liked Artist',     icon: 'heart'    },
   likedPlaylist:   { label: 'Liked Playlist',   icon: 'heart'    },
@@ -1151,7 +1018,7 @@ const FA_PILL: Record<string, { label: string; icon: string }> = {
 };
 
 // What the friend did: a small solid tag, never an outline.
-function ActivityTag({ icon, label, isDark }: { icon: string; label: string; isDark: boolean }) {
+export function ActivityTag({ icon, label, isDark }: { icon: string; label: string; isDark: boolean }) {
   const ink = isDark ? '#F5ECD8' : '#1A0F0A';
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 4, borderRadius: 11, height: 22, paddingHorizontal: 7, marginTop: 2, backgroundColor: isDark ? '#3A2820' : '#EBDDB9' }}>
@@ -1236,6 +1103,40 @@ function FriendActivityCard({
   );
 }
 
+// What a friend's activity opens, here and on its See all page.
+export function openFriendActivity(router: ReturnType<typeof useRouter>, item: FriendActivityItem) {
+  if (item.kind === 'top5') {
+    if (item.category === 'albums') {
+      router.push({ pathname: '/album-detail', params: { id: item.itemId, title: item.itemName, artworkUrl: item.itemImageUrl ?? '' } } as any);
+    } else if (item.category === 'artists') {
+      router.push({ pathname: '/artist-detail', params: { id: item.itemId, name: item.itemName } });
+    } else {
+      // Songs have no dedicated detail screen — go to the friend's profile
+      // so their actual Top 5 songs are visible, instead of misusing the
+      // artist-detail screen with a song's id/title.
+      router.push({ pathname: '/user-profile', params: { userId: item.friend.id } });
+    }
+  } else if (item.kind === 'likedArtist') {
+    router.push({ pathname: '/artist-detail', params: { id: item.artistId, name: item.name } });
+  } else if (item.kind === 'likedPlaylist') {
+    if (item.targetId.startsWith('featured:')) {
+      router.push({ pathname: '/discover-featured-playlist', params: { id: item.targetId.replace('featured:', ''), name: item.name } } as any);
+    } else if (isSongPlaylistLikeId(item.targetId)) {
+      router.push({ pathname: '/song-playlist-detail', params: { id: item.targetId.slice(SONG_PLAYLIST_LIKE_PREFIX.length) } });
+    } else {
+      router.push({ pathname: '/playlist-detail', params: { id: item.targetId, ...(item.ownerId ? { userId: item.ownerId } : {}) } });
+    }
+  } else if (item.kind === 'createdPlaylist') {
+    router.push(item.isSongPlaylist
+      ? { pathname: '/song-playlist-detail', params: { id: item.playlistId } }
+      : { pathname: '/playlist-detail', params: { id: item.playlistId, userId: item.friend.id } });
+  } else if (item.kind === 'wantToListen') {
+    navigateToAlbum(router, { id: item.albumId, title: item.title, artist: item.artist, artworkUrl: item.artworkUrl ?? '' });
+  } else if (item.kind === 'flippedRecord') {
+    router.push('/flip-a-record' as any);
+  }
+}
+
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function HomeScreen() {
@@ -1243,9 +1144,6 @@ export default function HomeScreen() {
   const colors = Colors[colorScheme ?? 'light'];
   const isDark = colorScheme === 'dark';
   const router = useRouter();
-  const { width } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
-  const keyboardHeight = useAndroidKeyboardHeight();
 
   const { user } = useAuth();
   const { showPaywall } = usePro();
@@ -1274,49 +1172,38 @@ export default function HomeScreen() {
 
   const [friendsActivity,        setFriendsActivity]        = useState<FriendActivityItem[]>([]);
   const [friendsActivityLoading, setFriendsActivityLoading] = useState(false);
-  const [showAllFriendActivity,  setShowAllFriendActivity]  = useState(false);
-  const [showAllAlbums,          setShowAllAlbums]          = useState(false);
-  const [showAllSongs,           setShowAllSongs]           = useState(false);
-  const [showAllArtists,         setShowAllArtists]         = useState(false);
 
   // Friend review modal state
   const [expandedFriend, setExpandedFriend] = useState<FriendEntry | null>(null);
-  const [showAllFriends, setShowAllFriends] = useState(false);
 
   // Comments state for popular reviews
   const [expandedReview,     setExpandedReview]     = useState<PopularReview | null>(null);
   const [expandedCommentsId, setExpandedCommentsId] = useState<string | null>(null);
   const [commentsMap, setCommentsMap] = useState<Map<string, ReviewComment[]>>(new Map());
 
-  const popularReviewIdsKey = popularReviews.map(r => r.id).join(',');
-  useEffect(() => {
-    if (!user?.id || popularReviews.length === 0) return;
-    const ids = popularReviews.map(r => r.id);
+  // Read again whenever Home comes back into view: the See all pages like and
+  // unlike the same reviews.
+  const reviewIdsKey = [...popularReviews, ...friendsListened].map(r => r.id).join(',');
+  useFocusEffect(useCallback(() => {
+    if (!user?.id || !reviewIdsKey) return;
+    let cancelled = false;
+    const ids = [...new Set(reviewIdsKey.split(','))];
     supabase.from('likes').select('target_id')
       .eq('target_type', 'review').eq('user_id', user.id).in('target_id', ids)
       .then(({ data }) => {
+        if (cancelled || !data) return;
+        const mine = new Set((data as { target_id: string }[]).map(r => r.target_id));
         setLikedReviews(prev => {
           const next = new Set(prev);
-          for (const r of (data ?? []) as any[]) next.add(r.target_id as string);
+          for (const id of ids) {
+            if (pendingLikeToggles.current.has(id)) continue;
+            if (mine.has(id)) next.add(id); else next.delete(id);
+          }
           return next;
         });
       });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [popularReviewIdsKey, user?.id]);
-
-  useEffect(() => {
-    if (!user?.id || friendsListened.length === 0) return;
-    const ids = friendsListened.map(r => r.id);
-    supabase.from('likes').select('target_id')
-      .eq('target_type', 'review').eq('user_id', user.id).in('target_id', ids)
-      .then(({ data }) => {
-        setLikedReviews(prev => {
-          const next = new Set(prev);
-          for (const r of (data ?? []) as any[]) next.add(r.target_id as string);
-          return next;
-        });
-      });
-  }, [friendsListened.length, user?.id]);
+    return () => { cancelled = true; };
+  }, [reviewIdsKey, user?.id]));
 
   function handleLikeReview(id: string) {
     if (!user) return;
@@ -1443,7 +1330,7 @@ export default function HomeScreen() {
     if (!user?.id) return;
     setFriendsActivityLoading(true);
     fetchFriendsActivity(user.id)
-      .then(setFriendsActivity)
+      .then(list => { keepFriends(user.id, { friendsActivity: list }); setFriendsActivity(list); })
       .finally(() => setFriendsActivityLoading(false));
   }, [user?.id]);
 
@@ -1451,7 +1338,7 @@ export default function HomeScreen() {
     if (!user?.id) return;
     setFriendsListenedLoading(true);
     fetchFriendsRecentListened(user.id)
-      .then(setFriendsListened)
+      .then(list => { keepFriends(user.id, { friendsListened: list }); setFriendsListened(list); })
       .finally(() => setFriendsListenedLoading(false));
   }, [user?.id]);
 
@@ -1494,43 +1381,14 @@ export default function HomeScreen() {
           if (pr) { cache.popularReviews = pr; setPopularReviews(pr); }
           if (a || s || ar || pr) { cache.userId = user.id; cache.fetchedAt = Date.now(); }
         }
-        if (activity.status === 'fulfilled') setFriendsActivity(activity.value);
-        if (listened.status === 'fulfilled') setFriendsListened(listened.value);
+        if (activity.status === 'fulfilled') { keepFriends(user.id, { friendsActivity: activity.value }); setFriendsActivity(activity.value); }
+        if (listened.status === 'fulfilled') { keepFriends(user.id, { friendsListened: listened.value }); setFriendsListened(listened.value); }
       })
       .finally(() => setRefreshing(false));
   }, [user?.id]);
 
-  function handleFriendActivityPress(item: FriendActivityItem) {
-    if (item.kind === 'top5') {
-      if (item.category === 'albums') {
-        router.push({ pathname: '/album-detail', params: { id: item.itemId, title: item.itemName, artworkUrl: item.itemImageUrl ?? '' } } as any);
-      } else if (item.category === 'artists') {
-        router.push({ pathname: '/artist-detail', params: { id: item.itemId, name: item.itemName } });
-      } else {
-        // Songs have no dedicated detail screen — go to the friend's profile
-        // so their actual Top 5 songs are visible, instead of misusing the
-        // artist-detail screen with a song's id/title.
-        router.push({ pathname: '/user-profile', params: { userId: item.friend.id } });
-      }
-    } else if (item.kind === 'likedArtist') {
-      router.push({ pathname: '/artist-detail', params: { id: item.artistId, name: item.name } });
-    } else if (item.kind === 'likedPlaylist') {
-      if (item.targetId.startsWith('featured:')) {
-        router.push({ pathname: '/discover-featured-playlist', params: { id: item.targetId.replace('featured:', ''), name: item.name } } as any);
-      } else if (isSongPlaylistLikeId(item.targetId)) {
-        router.push({ pathname: '/song-playlist-detail', params: { id: item.targetId.slice(SONG_PLAYLIST_LIKE_PREFIX.length) } });
-      } else {
-        router.push({ pathname: '/playlist-detail', params: { id: item.targetId, ...(item.ownerId ? { userId: item.ownerId } : {}) } });
-      }
-    } else if (item.kind === 'createdPlaylist') {
-      router.push(item.isSongPlaylist
-        ? { pathname: '/song-playlist-detail', params: { id: item.playlistId } }
-        : { pathname: '/playlist-detail', params: { id: item.playlistId, userId: item.friend.id } });
-    } else if (item.kind === 'wantToListen') {
-      navigateToAlbum(router, { id: item.albumId, title: item.title, artist: item.artist, artworkUrl: item.artworkUrl ?? '' });
-    } else if (item.kind === 'flippedRecord') {
-      router.push('/flip-a-record' as any);
-    }
+  function openList(list: HomeListKey) {
+    router.push({ pathname: '/home-list', params: { list } } as any);
   }
 
   function handleAlbumPress(item: CatalogAlbum) {
@@ -1594,7 +1452,7 @@ export default function HomeScreen() {
       </View>
 
       {/* 1 — Most Listend Albums This Week */}
-      <Section title="Most Listend Albums This Week" loading={loading}>
+      <Section title="Most Listend Albums This Week" loading={loading} onSeeAll={albums.length > 10 ? () => openList('albums') : undefined}>
         <FlatList
           horizontal
           data={albums.slice(0, 10)}
@@ -1604,16 +1462,11 @@ export default function HomeScreen() {
           renderItem={({ item, index }) => (
             <AlbumCard item={item} rank={index + 1} isDark={isDark} isLogged={loggedIds.has(item.id)} onPress={() => handleAlbumPress(item)} />
           )}
-          ListFooterComponent={
-            albums.length > 10 ? (
-              <SeeMoreTile size={ALBUM_CARD} isDark={isDark} onPress={() => setShowAllAlbums(true)} />
-            ) : null
-          }
         />
       </Section>
 
       {/* 2 — Popular Reviews This Week */}
-      <Section title="Popular Reviews This Week" loading={loading}>
+      <Section title="Popular Reviews This Week" loading={loading} onSeeAll={popularReviews.length > 0 ? () => router.push('/popular-reviews') : undefined}>
         <FlatList
           horizontal
           data={popularReviews.slice(0, 10)}
@@ -1635,16 +1488,13 @@ export default function HomeScreen() {
               onMentionPress={(username) => navigateToProfile(username, router)}
             />
           )}
-          ListFooterComponent={
-            <SeeMoreTile size={120} stretch isDark={isDark} onPress={() => router.push('/popular-reviews')} />
-          }
         />
       </Section>
 
       {/* 3 — Friends Recent Listend. Hidden while empty (new accounts have no
           mutual friends yet), so People to Follow sits right under Popular Reviews. */}
       {(friendsListenedLoading || friendsListened.length > 0) && (
-      <Section title="Friends Recent Listend" loading={friendsListenedLoading}>
+      <Section title="Friends Recent Listend" loading={friendsListenedLoading} onSeeAll={() => openList('friends')}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[s.row, { alignItems: 'stretch' }]}>
           {friendsListened.slice(0, 10).map((item) => (
             <FriendCard
@@ -1656,7 +1506,6 @@ export default function HomeScreen() {
               onUsernamePress={() => navigateToProfile(item.user, router)}
             />
           ))}
-          <SeeMoreTile size={FRIEND_CARD} isDark={isDark} onPress={() => setShowAllFriends(true)} />
         </ScrollView>
       </Section>
       )}
@@ -1666,7 +1515,7 @@ export default function HomeScreen() {
 
       {/* 4 — Friends Recent Activity */}
       {(friendsActivityLoading || friendsActivity.length > 0) && (
-        <Section title="Friends Recent Activity" loading={friendsActivityLoading}>
+        <Section title="Friends Recent Activity" loading={friendsActivityLoading} onSeeAll={friendsActivity.length > 10 ? () => openList('activity') : undefined}>
           <FlatList
             horizontal
             data={friendsActivity.slice(0, 10)}
@@ -1679,117 +1528,12 @@ export default function HomeScreen() {
                 isDark={isDark}
                 colors={colors}
                 onUsernamePress={() => navigateToProfile(item.friend.username ?? '', router)}
-                onPress={() => handleFriendActivityPress(item)}
+                onPress={() => openFriendActivity(router, item)}
               />
             )}
-            ListFooterComponent={
-              friendsActivity.length > 10 ? (
-                <SeeMoreTile size={120} stretch isDark={isDark} onPress={() => setShowAllFriendActivity(true)} />
-              ) : null
-            }
           />
         </Section>
       )}
-
-      {/* Friends Recent Activity — full list modal */}
-      <Modal visible={showAllFriendActivity} animationType="slide" onRequestClose={() => setShowAllFriendActivity(false)}>
-        <View style={{ flex: 1, backgroundColor: colors.background }}>
-          <SafeAreaView style={{ flex: 1 }}>
-            <SheetHeader title="Friends Recent Activity" onClose={() => setShowAllFriendActivity(false)} colors={colors} />
-            <FlatList
-              data={friendsActivity}
-              keyExtractor={item => item.key}
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={{ paddingVertical: 8, paddingBottom: 48 }}
-              renderItem={({ item }) => {
-                let imageUrl: string | null = null;
-                let isCircle = false;
-                let mosaicUrls: string[] | null = null;
-                let itemName = '';
-                let itemSub: string | null = null;
-                const pill = FA_PILL[item.kind];
-
-                if (item.kind === 'top5') {
-                  imageUrl = item.itemImageUrl; isCircle = item.category === 'artists'; itemName = item.itemName;
-                  const cat = item.category.charAt(0).toUpperCase() + item.category.slice(1);
-                  itemSub = `Top 5 ${cat} · #${item.position}`;
-                } else if (item.kind === 'likedArtist') {
-                  imageUrl = item.artworkUrl; isCircle = true; itemName = item.name;
-                } else if (item.kind === 'likedPlaylist') {
-                  mosaicUrls = item.artworkUrls; itemName = item.name;
-                  if (item.targetId.startsWith('featured:')) itemSub = 'by Listend';
-                  else itemSub = [item.ownerHandle && `by ${item.ownerHandle}`, item.count].filter(Boolean).join(' · ') || null;
-                } else if (item.kind === 'createdPlaylist') {
-                  mosaicUrls = item.artworkUrls; itemName = item.name; itemSub = item.count;
-                } else if (item.kind === 'wantToListen') {
-                  imageUrl = item.artworkUrl; itemName = item.title; itemSub = item.artist;
-                } else if (item.kind === 'flippedRecord') {
-                  imageUrl = item.artworkUrl; itemName = item.albumTitle; itemSub = item.albumArtist;
-                }
-
-                const fallback = isDark ? '#3a2820' : '#E6DDCF';
-                return (
-                  <Pressable
-                    style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10, gap: 14, opacity: pressed ? 0.72 : 1 })}
-                    onPress={() => { setShowAllFriendActivity(false); handleFriendActivityPress(item); }}>
-                    {mosaicUrls !== null ? (
-                      <PlaylistThumb urls={mosaicUrls} size={68} colors={{ fill: fallback, ink: colors.subtext }} />
-                    ) : imageUrl ? (
-                      <ExpoImage source={{ uri: imageUrl }} style={{ width: 68, height: 68, borderRadius: isCircle ? 34 : 10, flexShrink: 0 }} contentFit="cover" cachePolicy="disk" />
-                    ) : (
-                      <View style={{ width: 68, height: 68, borderRadius: isCircle ? 34 : 10, backgroundColor: fallback, justifyContent: 'center', alignItems: 'center', flexShrink: 0 }}>
-                        <Text style={{ color: isDark ? '#7a5535' : '#a07850', fontSize: 18, fontWeight: '700' }}>{itemName.charAt(0)}</Text>
-                      </View>
-                    )}
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <Pressable onPress={() => { setShowAllFriendActivity(false); navigateToProfile(item.friend.username ?? '', router); }} hitSlop={6}>
-                        <Text style={{ color: colors.subtext, fontSize: 13 }} numberOfLines={1}>
-                          <Text style={{ color: colors.text, fontWeight: '700' }}>{item.friend.handle}</Text> · {item.dateLabel}
-                        </Text>
-                      </Pressable>
-                      <Text style={{ color: colors.text, fontSize: 16, fontWeight: '700', letterSpacing: -0.2 }} numberOfLines={1}>{itemName}</Text>
-                      {itemSub ? <Text style={{ color: colors.subtext, fontSize: 13 }} numberOfLines={1}>{itemSub}</Text> : null}
-                      <ActivityTag icon={pill.icon} label={pill.label} isDark={isDark} />
-                    </View>
-                  </Pressable>
-                );
-              }}
-            />
-          </SafeAreaView>
-        </View>
-      </Modal>
-
-      {/* All friends list modal */}
-      <Modal visible={showAllFriends} animationType="slide" onRequestClose={() => setShowAllFriends(false)}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={{ flex: 1, backgroundColor: colors.background, paddingBottom: keyboardHeight > 0 ? keyboardHeight + insets.bottom : 0 }}>
-          <SafeAreaView style={{ flex: 1 }}>
-            <SheetHeader title="Friends Recent Listend" onClose={() => setShowAllFriends(false)} colors={colors} />
-            <FlatList
-              data={friendsListened}
-              keyExtractor={item => item.id}
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 48 }}
-              renderItem={({ item }) => (
-                <FriendFullRow
-                  friend={item}
-                  liked={likedReviews.has(item.id)}
-                  onLike={() => handleLikeReview(item.id)}
-                  isDark={isDark}
-                  colors={colors}
-                  onAlbumPress={() => {
-                    setShowAllFriends(false);
-                    navigateToAlbum(router, { id: item.albumId, title: item.album, artist: item.artist, year: item.year, artworkUrl: item.artworkUrl });
-                  }}
-                  onUsernamePress={() => { setShowAllFriends(false); navigateToProfile(item.user, router); }}
-                  onMentionPress={(username) => { setShowAllFriends(false); navigateToProfile(username, router); }}
-                />
-              )}
-            />
-          </SafeAreaView>
-        </KeyboardAvoidingView>
-      </Modal>
 
       {/* Friend review modal */}
       {expandedFriend && (
@@ -1800,7 +1544,6 @@ export default function HomeScreen() {
           onLike={() => handleLikeReview(expandedFriend.id)}
           onAddComment={(body, parentId, u, rtu, av) => handleAddComment(expandedFriend.id, body, parentId, u, rtu, av)}
           isDark={isDark}
-          colors={colors}
           onClose={() => setExpandedFriend(null)}
           onAlbumPress={() => {
             setExpandedFriend(null);
@@ -1844,12 +1587,11 @@ export default function HomeScreen() {
             label: 'review',
           }) : undefined}
           isDark={isDark}
-          colors={colors}
         />
       )}
 
       {/* 4 — Most Listend Artists This Week */}
-      <Section title="Most Listend Artists This Week" loading={loading}>
+      <Section title="Most Listend Artists This Week" loading={loading} onSeeAll={artists.length > 10 ? () => openList('artists') : undefined}>
         <FlatList
           horizontal
           data={artists.slice(0, 10)}
@@ -1859,138 +1601,15 @@ export default function HomeScreen() {
           renderItem={({ item }) => (
             <ArtistCard item={item} isDark={isDark} onPress={() => handleArtistPress(item)} />
           )}
-          ListFooterComponent={
-            artists.length > 10 ? (
-              <SeeMoreTile size={ARTIST_CARD} circle isDark={isDark} onPress={() => setShowAllArtists(true)} />
-            ) : null
-          }
         />
       </Section>
 
       {/* Most Listend Songs This Week */}
-      <Section title="Most Listend Songs This Week" loading={loading} onSeeAll={songs.length > 5 ? () => setShowAllSongs(true) : undefined}>
+      <Section title="Most Listend Songs This Week" loading={loading} onSeeAll={songs.length > 5 ? () => openList('songs') : undefined}>
         <SongChartList songs={songs} isDark={isDark} onPress={handleSongPress} />
       </Section>
 
     </ScrollView>
-
-      {/* Albums — 3-col grid modal */}
-      <Modal visible={showAllAlbums} animationType="slide" onRequestClose={() => setShowAllAlbums(false)}>
-        <View style={{ flex: 1, backgroundColor: colors.background }}>
-          <SafeAreaView style={{ flex: 1 }}>
-            <SheetHeader title="Most Listend Albums This Week" onClose={() => setShowAllAlbums(false)} colors={colors} />
-            <FlatList
-              data={albums.slice(1)}
-              keyExtractor={item => item.id}
-              numColumns={3}
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 48 }}
-              columnWrapperStyle={{ gap: 12 }}
-              ListHeaderComponent={albums[0] ? (
-                <ChartHero
-                  title={albums[0].title}
-                  subtitle={albums[0].artist}
-                  artworkUrl={albums[0].artworkUrl}
-                  isDark={isDark}
-                  onPress={() => { setShowAllAlbums(false); handleAlbumPress(albums[0]); }}
-                />
-              ) : null}
-              renderItem={({ item, index }) => (
-                <AlbumGridCard
-                  album={item}
-                  width={(width - 32 - 24) / 3}
-                  rank={index + 2}
-                  isDark={isDark}
-                  textColor={colors.text}
-                  subColor={colors.subtext}
-                  onPress={() => { setShowAllAlbums(false); handleAlbumPress(item); }}
-                />
-              )}
-            />
-          </SafeAreaView>
-        </View>
-      </Modal>
-
-      {/* Songs — 3-col grid modal */}
-      <Modal visible={showAllSongs} animationType="slide" onRequestClose={() => setShowAllSongs(false)}>
-        <View style={{ flex: 1, backgroundColor: colors.background }}>
-          <SafeAreaView style={{ flex: 1 }}>
-            <SheetHeader title="Most Listend Songs This Week" onClose={() => setShowAllSongs(false)} colors={colors} />
-            <FlatList
-              data={songs.slice(1)}
-              keyExtractor={item => item.id}
-              numColumns={3}
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 48 }}
-              columnWrapperStyle={{ gap: 12 }}
-              ListHeaderComponent={songs[0] ? (
-                <ChartHero
-                  title={songs[0].title}
-                  subtitle={songs[0].artist}
-                  artworkUrl={songs[0].artworkUrl}
-                  isDark={isDark}
-                  onPress={() => { setShowAllSongs(false); handleSongPress(songs[0]); }}
-                />
-              ) : null}
-              renderItem={({ item, index }) => (
-                <AlbumGridCard
-                  album={item}
-                  width={(width - 32 - 24) / 3}
-                  rank={index + 2}
-                  isDark={isDark}
-                  textColor={colors.text}
-                  subColor={colors.subtext}
-                  onPress={() => { setShowAllSongs(false); handleSongPress(item); }}
-                />
-              )}
-            />
-          </SafeAreaView>
-        </View>
-      </Modal>
-
-      {/* Artists — 3-col grid modal */}
-      <Modal visible={showAllArtists} animationType="slide" onRequestClose={() => setShowAllArtists(false)}>
-        <View style={{ flex: 1, backgroundColor: colors.background }}>
-          <SafeAreaView style={{ flex: 1 }}>
-            <SheetHeader title="Most Listend Artists This Week" onClose={() => setShowAllArtists(false)} colors={colors} />
-            <FlatList
-              data={artists.slice(1)}
-              keyExtractor={item => item.id}
-              numColumns={3}
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 48 }}
-              columnWrapperStyle={{ gap: 12 }}
-              ListHeaderComponent={artists[0] ? (
-                <ChartHero
-                  circle
-                  title={artists[0].name}
-                  subtitle={artists[0].genre}
-                  artworkUrl={artists[0].artworkUrl}
-                  isDark={isDark}
-                  onPress={() => { setShowAllArtists(false); handleArtistPress(artists[0]); }}
-                />
-              ) : null}
-              renderItem={({ item, index }) => {
-                const cardW = (width - 32 - 24) / 3;
-                return (
-                  <Pressable
-                    style={({ pressed }) => ({ width: cardW, opacity: pressed ? 0.7 : 1, gap: 5, alignItems: 'center' })}
-                    onPress={() => { setShowAllArtists(false); handleArtistPress(item); }}>
-                    <View>
-                      {item.artworkUrl
-                        ? <ExpoImage source={{ uri: item.artworkUrl }} style={{ width: cardW, height: cardW, borderRadius: cardW / 2 }} contentFit="cover" cachePolicy="disk" />
-                        : <ArtFallback size={cardW} radius={cardW / 2} label={item.name} />}
-                      <RankCorner rank={index + 2} round />
-                    </View>
-                    <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700', textAlign: 'center' }} numberOfLines={1}>{item.name}</Text>
-                    {item.genre ? <Text style={{ color: colors.subtext, fontSize: 12, textAlign: 'center' }} numberOfLines={1}>{item.genre}</Text> : null}
-                  </Pressable>
-                );
-              }}
-            />
-          </SafeAreaView>
-        </View>
-      </Modal>
     </>
   );
 }
@@ -2001,10 +1620,7 @@ const s = StyleSheet.create({
   content: { paddingTop: 20, paddingBottom: 48, gap: 32 },
 
   section:      { gap: 12 },
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  seeAll:        { marginRight: 16 },
-  seeAllText:    { fontSize: 14, fontWeight: '700' },
-  sectionLabel: { fontSize: 18, fontWeight: '800', letterSpacing: -0.4, paddingHorizontal: 16 },
+  sectionHeader: { paddingHorizontal: 16 },
   sectionLoader:{ height: ALBUM_CARD, justifyContent: 'center', alignItems: 'center' },
   row:          { paddingHorizontal: 16, gap: 12 },
 
@@ -2159,23 +1775,4 @@ const frm = StyleSheet.create({
   likeCount:      { fontSize: 13, fontWeight: '600' },
 });
 
-const flr = StyleSheet.create({
-  card:         { borderRadius: 18, overflow: 'hidden' },
-  topRow:       { flexDirection: 'row', gap: 12, padding: 14, paddingBottom: 10 },
-  art:          { width: 84, height: 84, borderRadius: 8, flexShrink: 0 },
-  albumInfo:    { flex: 1, gap: 4, paddingTop: 2 },
-  albumTitle:   { fontSize: 15, fontWeight: '700', lineHeight: 20 },
-  albumArtist:  { fontSize: 13 },
-  ratingRow:    { marginTop: 2 },
-  reviewText:   { fontSize: 15, lineHeight: 21, fontWeight: '500', paddingHorizontal: 14, paddingBottom: 10 },
-  footer:       { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, paddingBottom: 14, paddingTop: 2 },
-  userRow:      { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  avatar:       { width: 26, height: 26, borderRadius: 13, justifyContent: 'center', alignItems: 'center' },
-  avatarLetter: { color: '#fff', fontSize: 11, fontWeight: '700' },
-  username:     { color: '#D4A017', fontSize: 13, fontWeight: '600' },
-  listenedDate: { fontSize: 11, marginTop: 1 },
-  footerActions:{ flexDirection: 'row', gap: 18 },
-  actionBtn:    { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  actionCount:  { fontSize: 14 },
-});
 

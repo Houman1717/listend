@@ -12,10 +12,9 @@ import {
   ActivityIndicator,
   Linking,
   Alert,
-  PixelRatio,
   useWindowDimensions,
 } from 'react-native';
-import { SafeAreaView, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView, SafeAreaProvider } from 'react-native-safe-area-context';
 import { Image as ExpoImage } from 'expo-image';
 import { GestureDetector, Gesture } from 'react-native-gesture-handler';
 import { useRouter, useLocalSearchParams, Stack, useFocusEffect } from 'expo-router';
@@ -36,7 +35,7 @@ import { fetchAllRows, fetchAllRowsIn } from '@/lib/supabaseQuery';
 import { handleOrName } from '@/lib/userHandle';
 import { ReviewComment, CommentsSection, avatarColor } from '@/components/ReviewComments';
 import { useAndroidKeyboardHeight } from '@/hooks/useAndroidKeyboardHeight';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import { CoverScore, CoverTopBar, MyRating, ReviewSortBar, type ReviewSort } from '@/components/CoverPageParts';
 import { useCoverPage } from '@/hooks/useCoverPage';
 import type { CoverColors } from '@/lib/coverColor';
 import { CoverStatusBar } from '@/components/CoverStatusBar';
@@ -146,7 +145,6 @@ function reviewHandle(r: Pick<CommunityReview, 'username' | 'displayName' | 'use
   return handleOrName(r.username, r.displayName, r.userId);
 }
 
-type ReviewSort = 'popular' | 'newest';
 type ReviewTab  = 'all' | 'friends' | 'own';
 
 type FriendActivity = {
@@ -186,7 +184,6 @@ function sortReviews(reviews: CommunityReview[], sort: ReviewSort): CommunityRev
 // ─── Rating picker ────────────────────────────────────────────────────────────
 
 const BAR_HEIGHTS = [6, 9, 12, 15, 18, 22, 26, 30, 34, 38];
-const MINE_BAR_HEIGHTS = [7, 11, 15, 18, 22, 26, 30, 34, 38, 42];
 
 function RatingPicker({ rating, onChange, isDark, color = '#D4A017', offColor }: { rating: number; onChange: (r: number) => void; isDark: boolean; color?: string; offColor?: string }) {
   const [trackWidth, setTrackWidth] = useState(0);
@@ -250,69 +247,8 @@ function VolumeBadge({ rating, isDark, color = '#D4A017', offColor }: { rating: 
   );
 }
 
-// ─── Your own rating (read-only) ──────────────────────────────────────────────
-
-function MyRating({ rating, color, offColor, textColor }: { rating: number; color: string; offColor: string; textColor: string }) {
-  return (
-    <View style={s.myRating}>
-      <FontAwesome name="volume-up" size={22} color={color} />
-      <VolumeBars rating={rating} activeColor={color} inactiveColor={offColor} heights={MINE_BAR_HEIGHTS} barWidth={11} gap={4} />
-      <Text style={[s.myRatingNum, { color: textColor }]}>{rating}</Text>
-      <Text style={[s.myRatingWord, { color: textColor }]} numberOfLines={1}>{RATING_LABELS[rating]}</Text>
-    </View>
-  );
-}
-
-// ─── Community Rating ─────────────────────────────────────────────────────────
-
+// Votes before an album's score shows.
 const MIN_RATINGS_TO_SHOW = 5;
-
-const SCORE_BAR_MAX = 78;
-// Votes one rating needs before its bar can reach full height. Below that the
-// bars stay low, so two people don't look like a crowd.
-const FULL_BAR_VOTES = 10;
-
-// Rises into place when the page opens, each bar just after the one before it.
-// Already up when the phone is set to reduce motion.
-function ScoreBar({ index, height, color }: { index: number; height: number; color: string }) {
-  const hidden = useSharedValue(1);
-  useEffect(() => {
-    hidden.value = withDelay(150 + index * 45, withTiming(0, { duration: 450, easing: Easing.out(Easing.cubic) }));
-  }, [hidden, index]);
-  const rise = useAnimatedStyle(() => ({ transform: [{ translateY: hidden.value * height }] }));
-  return <Animated.View style={[s.scoreBar, { height, backgroundColor: color }, rise]} />;
-}
-
-// The score under the album's name, and how many people gave each rating.
-function AlbumScore({ ratings, ready, colors, color }: { ratings: number[]; ready: boolean; colors: { text: string; subtext: string }; color: string }) {
-  // Holds its height while loading, so the panel below doesn't jump.
-  if (!ready) return <View style={s.score} />;
-  if (ratings.length < MIN_RATINGS_TO_SHOW) {
-    return (
-      <Text style={[s.scoreNote, { color: colors.subtext }]}>
-        {ratings.length === 0 ? 'No ratings yet.' : 'Ratings are revealed once more listeners have rated this album.'}
-      </Text>
-    );
-  }
-  const avg = (ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(1);
-  const votes = Array.from({ length: 10 }, () => 0);
-  for (const r of ratings) votes[Math.max(1, Math.min(10, Math.round(r))) - 1]++;
-  const most = Math.max(FULL_BAR_VOTES, ...votes);
-  return (
-    <View style={s.score} accessible accessibilityLabel={`${avg} out of 10 from ${ratings.length} ratings`}>
-      <View>
-        <Text style={[s.scoreAvg, { color: colors.text }]}>{avg}</Text>
-        <Text style={[s.scoreCount, { color: colors.subtext }]}>{ratings.length.toLocaleString()} ratings</Text>
-      </View>
-      <View style={s.scoreBars}>
-        {/* Lifted by the power, or a rating few people gave would hardly show. */}
-        {votes.map((v, i) => (
-          <ScoreBar key={i} index={i} height={Math.max(2, Math.round(SCORE_BAR_MAX * (v / most) ** 0.65))} color={color} />
-        ))}
-      </View>
-    </View>
-  );
-}
 
 // ─── Review Card ──────────────────────────────────────────────────────────────
 
@@ -833,7 +769,6 @@ function AlbumDetail() {
   const colors       = Colors[colorScheme ?? 'light'];
   const isDark       = colorScheme === 'dark';
   const router       = useRouter();
-  const insets = useSafeAreaInsets();
 
   const params = useLocalSearchParams<{
     id: string; title?: string; artist?: string; year?: string; artworkUrl?: string; reviewId?: string; openComments?: string; highlightCommentId?: string;
@@ -935,12 +870,10 @@ function AlbumDetail() {
   const [commentsMap, setCommentsMap] = useState<Map<string, ReviewComment[]>>(new Map());
   const [reviewSort, setReviewSort] = useState<ReviewSort>('popular');
   const [reviewTab,  setReviewTab]  = useState<ReviewTab>('all');
-  // Only reviews with this rating. Null shows all. The 1–10 row it's picked
-  // from stays away until the Rating chip is tapped.
+  // Only reviews with this rating. Null shows all.
   const [reviewRating, setReviewRating] = useState<number | null>(null);
-  const [ratingRowOpen, setRatingRowOpen] = useState(false);
   useEffect(() => {
-    if (!showAllReviews) { setReviewRating(null); setRatingRowOpen(false); }
+    if (!showAllReviews) setReviewRating(null);
   }, [showAllReviews]);
   const [friendIds,       setFriendIds]       = useState<Set<string>>(new Set());
   const [friendActivity,  setFriendActivity]  = useState<FriendActivity[]>([]);
@@ -1870,36 +1803,7 @@ function AlbumDetail() {
         }}
       />
       <CoverStatusBar cover={page} />
-      {/* Our own bar: iOS draws header buttons as glass in the phone's light or
-          dark, which left white icons on pale glass over a dark cover. */}
-      <View style={[s.topBar, { height: insets.top + 56, paddingTop: insets.top + 4 }]}>
-        <Pressable
-          onPress={() => router.back()}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          style={({ pressed }) => [s.topBtn, { backgroundColor: cardColors.bg, opacity: pressed ? 0.7 : 1 }]}>
-          <Ionicons name="chevron-back" size={24} color={pg.text} style={{ marginLeft: -2 }} />
-        </Pressable>
-        <View style={s.topBarRight}>
-          <Pressable
-            onPress={() => setShowSendSheet(true)}
-            hitSlop={{ top: 8, bottom: 8, left: 8 }}
-            accessibilityRole="button"
-            accessibilityLabel="Send to a friend"
-            style={({ pressed }) => [s.topBtn, { backgroundColor: cardColors.bg, opacity: pressed ? 0.7 : 1 }]}>
-            <FontAwesome name="paper-plane-o" size={17} color={pg.text} style={{ marginLeft: -2 }} />
-          </Pressable>
-          <Pressable
-            onPress={() => setShowPlaylists(true)}
-            hitSlop={{ top: 8, bottom: 8, right: 8 }}
-            accessibilityRole="button"
-            accessibilityLabel="Add to a playlist"
-            style={({ pressed }) => [s.topBtn, { backgroundColor: cardColors.bg, opacity: pressed ? 0.7 : 1 }]}>
-            <FontAwesome name="list" size={17} color={pg.text} />
-          </Pressable>
-        </View>
-      </View>
+      <CoverTopBar text={pg.text} chip={cardColors.bg} onSend={() => setShowSendSheet(true)} onAddToPlaylist={() => setShowPlaylists(true)} />
       {canShareReview && (
         <ShareCardSheet
           visible={shareOpen}
@@ -1969,7 +1873,7 @@ function AlbumDetail() {
           </Text>
         </Pressable>
 
-        <AlbumScore ratings={communityRatings} ready={ratingsReady} colors={pg} color={accent} />
+        <CoverScore ratings={communityRatings} minimum={MIN_RATINGS_TO_SHOW} noun="album" ready={ratingsReady} colors={pg} color={accent} />
         </View>
 
         <View
@@ -2585,59 +2489,18 @@ function AlbumDetail() {
             onChange={(k) => setReviewTab(k as ReviewTab)}
             colors={pg} />
 
-          {/* Sort bar — hidden on "Your Review" tab */}
+          {/* Hidden on the "Your Review" tab */}
           {reviewTab !== 'own' && (
-            <View style={s.reviewSortRow}>
-              {(['popular', 'newest'] as ReviewSort[]).map(sort => {
-                const labels: Record<ReviewSort, string> = { popular: 'Most Popular', newest: 'Newest' };
-                const active = reviewSort === sort;
-                return (
-                  <Pressable
-                    key={sort}
-                    onPress={() => setReviewSort(sort)}
-                    style={[s.reviewSortChip, { backgroundColor: active ? accent : pg.surface }]}>
-                    <Text style={[s.reviewSortText, { color: active ? onAccent : pg.text }]}>{labels[sort]}</Text>
-                  </Pressable>
-                );
-              })}
-              <Pressable
-                onPress={() => {
-                  if (reviewRating === null) { setRatingRowOpen(o => !o); return; }
-                  setExpandedCommentsId(null);
-                  setReviewRating(null);
-                }}
-                accessibilityRole="button"
-                accessibilityState={{ expanded: ratingRowOpen }}
-                accessibilityLabel={reviewRating === null ? 'Pick a rating' : `Only ${reviewRating} out of 10. Show all ratings`}
-                style={[s.reviewSortChip, s.reviewRatingPick, { backgroundColor: reviewRating !== null ? accent : pg.surface }]}>
-                <Text style={[s.reviewSortText, { color: reviewRating !== null ? onAccent : pg.text }]}>
-                  {reviewRating === null ? 'Rating' : `${reviewRating}/10`}
-                </Text>
-                <FontAwesome name={reviewRating !== null ? 'times' : ratingRowOpen ? 'chevron-up' : 'chevron-down'} size={reviewRating !== null ? 12 : 9} color={reviewRating !== null ? onAccent : pg.text} />
-              </Pressable>
-            </View>
-          )}
-
-          {/* One rating at a time — ratings nobody here gave are faded */}
-          {reviewTab !== 'own' && ratingRowOpen && (
-            <View style={s.reviewRatingRow}>
-              {Array.from({ length: 10 }, (_, i) => i + 1).map(n => {
-                const empty = !ratingsInTab.has(n);
-                return (
-                  <Pressable
-                    key={n}
-                    disabled={empty}
-                    onPress={() => { setExpandedCommentsId(null); setReviewRating(n); setRatingRowOpen(false); }}
-                    hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
-                    accessibilityRole="button"
-                    accessibilityState={{ disabled: empty }}
-                    accessibilityLabel={`Only ${n} out of 10`}
-                    style={[s.reviewRatingChip, { backgroundColor: pg.surface, opacity: empty ? 0.4 : 1 }]}>
-                    <Text style={[s.reviewRatingText, { color: pg.text }]}>{n}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+            <ReviewSortBar
+              sort={reviewSort}
+              onSort={setReviewSort}
+              rating={reviewRating}
+              onRating={(n) => { setExpandedCommentsId(null); setReviewRating(n); }}
+              available={ratingsInTab}
+              colors={pg}
+              accent={accent}
+              onAccent={onAccent}
+            />
           )}
 
           {/* Virtualised: a popular album has 700+ reviews, and mounting every
@@ -2869,19 +2732,6 @@ const s = StyleSheet.create({
   reviewInput: { width: '100%', minHeight: 90, marginTop: 10, borderRadius: 18, padding: 14, fontSize: 15, lineHeight: 22 },
   charCount: { alignSelf: 'flex-end', fontSize: 12, marginTop: 4 },
 
-  // Your own rating
-  myRating: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
-  myRatingNum: { fontSize: 36, lineHeight: 36, fontWeight: '900', letterSpacing: -1.5, marginBottom: -5 },
-  myRatingWord: { flexShrink: 1, fontSize: 17, lineHeight: 20, fontWeight: '800' },
-
-  // The score under the title
-  score: { alignSelf: 'stretch', minHeight: SCORE_BAR_MAX + 6, marginTop: 18, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
-  scoreAvg: { fontSize: 64, lineHeight: 66, fontWeight: '900', letterSpacing: -3 },
-  scoreCount: { fontSize: 13, fontWeight: '600' },
-  scoreBars: { overflow: 'hidden', flexDirection: 'row', alignItems: 'flex-end', gap: PixelRatio.roundToNearestPixel(4.5), marginBottom: 3 },
-  scoreBar: { width: PixelRatio.roundToNearestPixel(15), borderTopLeftRadius: 3, borderTopRightRadius: 3 },
-  scoreNote: { alignSelf: 'stretch', marginTop: 14, fontSize: 14, lineHeight: 20 },
-
   // Reviews
   // Full width, so the row of cards runs off the edge of the screen.
   reviewsSection: { marginHorizontal: -20, marginTop: 32 },
@@ -2923,14 +2773,7 @@ const s = StyleSheet.create({
   // Review tabs
 
   // Sort chips
-  reviewSortRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingVertical: 10 },
   reviewsHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, marginBottom: 12 },
-  reviewRatingRow: { flexDirection: 'row', gap: 5, paddingHorizontal: 16, paddingBottom: 12 },
-  reviewRatingChip: { flex: 1, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  reviewRatingText: { fontSize: 13, fontWeight: '700' },
-  reviewRatingPick: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  reviewSortChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20 },
-  reviewSortText: { fontSize: 12, fontWeight: '600' },
   allReviewRow: { paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: StyleSheet.hairlineWidth, gap: 6 },
   allReviewTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   allReviewUsername: { fontSize: 14, fontWeight: '700' },
@@ -2989,9 +2832,6 @@ const s = StyleSheet.create({
   // Streaming sheet
 
   // Header button
-  topBar: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 16 },
-  topBarRight: { flexDirection: 'row', gap: 10 },
-  topBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
 
   // Playlist modal
   modalOverlay: { flex: 1, justifyContent: 'flex-end' },

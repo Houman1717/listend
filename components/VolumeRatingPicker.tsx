@@ -58,7 +58,7 @@ export function VolumeRatingPicker({ rating, onChange, isDark, tint = ACCENT }: 
           </Text>
         </View>
       </View>
-      <Text style={[s.hint, { color: '#a07850' }]}>
+      <Text style={[s.hint, { color: tint === ACCENT ? '#a07850' : tint }]}>
         {rating > 0 ? RATING_LABELS[rating] : ' '}
       </Text>
     </View>

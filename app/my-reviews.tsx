@@ -18,6 +18,8 @@ import { usePro } from '@/context/ProContext';
 import { getProTheme, themeToColors } from '@/lib/proThemes';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useCoverCard } from '@/hooks/useCoverColors';
+import { useReviewSheet } from '@/hooks/useReviewSheet';
+import { CoverStatusBar } from '@/components/CoverStatusBar';
 import { useState, useEffect, useMemo, useCallback, useRef, memo } from 'react';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors, { type ColorsShape, VOLUME_EMPTY_DARK, VOLUME_EMPTY_LIGHT } from '@/constants/Colors';
@@ -237,7 +239,7 @@ function ReviewDetailModal({
   album,
   reviewId,
   isDark,
-  colors,
+  colors: theme,
   reviewerUsername,
   reviewerHandle,
   reviewerIsPro = false,
@@ -279,7 +281,7 @@ function ReviewDetailModal({
   const shareColors = useOwnCardColors();
   const [commentsExpanded, setCommentsExpanded] = useState(false);
   const [localComments,    setLocalComments]    = useState<ReviewComment[]>([]);
-  const c = useCoverCard(album.artworkUrl, isDark);
+  const { page, colors, card: c, accent } = useReviewSheet(album.artworkUrl, theme, isDark);
   const dateStr = album.dateLogged
     ? new Date(album.dateLogged).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
     : '';
@@ -317,6 +319,7 @@ function ReviewDetailModal({
 
   return (
     <Modal visible animationType="slide" onRequestClose={onClose}>
+      <CoverStatusBar cover={page} />
       {canShare && (
         <ShareCardSheet
           visible={shareOpen}
@@ -341,9 +344,9 @@ function ReviewDetailModal({
           {/* Header */}
           <View style={mrd.header}>
             <Pressable onPress={onClose} hitSlop={12}>
-              <FontAwesome name="chevron-down" size={16} color={isDark ? '#A08060' : '#6B4C35'} />
+              <FontAwesome name="chevron-down" size={16} color={colors.subtext} />
             </Pressable>
-            <Text style={[mrd.headerTitle, { color: isDark ? '#f5e6c8' : '#1A0F0A' }]}>Review</Text>
+            <Text style={[mrd.headerTitle, { color: colors.text }]}>Review</Text>
             {canShare ? (
               <Pressable onPress={() => setShareOpen(true)} hitSlop={12}>
                 <ShareIcon size={19} color={colors.tint} />
@@ -360,7 +363,7 @@ function ReviewDetailModal({
                 )}
                 {onReport && (
                   <Pressable onPress={onReport} hitSlop={12}>
-                    <FontAwesome name="flag-o" size={15} color={isDark ? '#A08060' : '#6B4C35'} />
+                    <FontAwesome name="flag-o" size={15} color={colors.subtext} />
                   </Pressable>
                 )}
               </View>
@@ -453,9 +456,9 @@ function ReviewDetailModal({
                   <FontAwesome
                     name={likeState.liked ? 'heart' : 'heart-o'}
                     size={15}
-                    color={likeState.liked ? colors.tint : (isDark ? '#A08060' : '#6B4C35')}
+                    color={likeState.liked ? colors.tint : colors.subtext}
                   />
-                  <Text style={[mrd.likeCount, { color: likeState.liked ? colors.tint : (isDark ? '#A08060' : '#6B4C35') }]}>
+                  <Text style={[mrd.likeCount, { color: likeState.liked ? colors.tint : colors.subtext }]}>
                     {likeState.count}
                   </Text>
                 </Pressable>
@@ -495,6 +498,7 @@ function ReviewDetailModal({
                 comments={localComments}
                 isDark={isDark}
                 colors={colors}
+                accent={accent}
                 onAddComment={handleAddComment}
                 onUsernamePress={(username) => { onClose(); navigateToProfile(username, router); }}
               />
