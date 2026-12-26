@@ -292,6 +292,15 @@ export function accentHero(colors: { tint: string; background: string; text: str
   return { bg: hex(bg), text: hex(text), subtext: hex(subtext), isDark: light };
 }
 
+/** A cover's colour as a bar standing on `page`, nudged until its edges show, and the number on it. */
+export function coverBar(cover: CoverColors, page: string): { bg: string; text: string } {
+  const behind = rgb(page);
+  let bg = rgb(cover.bg);
+  const away: RGB = luminance(behind) > 0.4 ? [0, 0, 0] : [255, 255, 255];
+  for (let i = 0; i < 12 && contrast(bg, behind) < 1.5; i++) bg = mix(bg, away, 0.05);
+  return { bg: hex(bg), text: textOn(hex(bg)) };
+}
+
 /** Red for a delete button on `bg`, or `text` where red wouldn't show up. */
 export function dangerOn(bg: string, isDark: boolean, text: string): string {
   const red = isDark ? '#E07A6E' : '#8B1A1A';

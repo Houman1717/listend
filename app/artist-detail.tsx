@@ -4,15 +4,19 @@ import {
   Text,
   Pressable,
   ScrollView,
+  FlatList,
+  useWindowDimensions,
   ActivityIndicator,
   Animated,
   Linking,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
-import { Stack, useRouter, useLocalSearchParams } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import Reanimated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useLikedArtists } from '@/context/LikedArtistsContext';
@@ -20,10 +24,13 @@ import { useAlbums } from '@/context/AlbumsContext';
 import { supabase } from '@/lib/supabase';
 import { SortSheet, applySort, sortLabel, SortKey, COMMUNITY_SORTS, DURATION_SORTS } from '@/components/SortSheet';
 import { fetchCommunityStats, communityStatsKey, CommunityStats } from '@/lib/communityStats';
+import { isCreditedTo } from '@/lib/artistCredit';
 import { fetchAlbumDurations } from '@/lib/albumDurations';
 import { fetchArtistTopSongs, ArtistTopSongs } from '@/lib/songReviews';
 import { openSongPage } from '@/lib/openSong';
-import { CompactRating } from '@/components/CompactRating';
+import { CoverStatusBar, useInSheet } from '@/components/CoverStatusBar';
+import { useCoverColors } from '@/hooks/useCoverColors';
+import { coverBar } from '@/lib/coverColor';
 import { ListendMark } from '@/components/AlbumGridCard';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080';
@@ -90,6 +97,8 @@ type CatalogTrack = {
 type CatalogAlbum = {
   id: string;
   title: string;
+  /** As credited, which can be a different name: DONDA 2 is by "Ye". */
+  artist?: string;
   artworkUrl: string;
   year: number;
   type: string;
@@ -118,10 +127,77 @@ type DiscTab = typeof DISC_TABS[number]['key'];
 // catalogue — no Date Added, Artist or My Rating.
 const DISC_EXCLUDED_SORTS: SortKey[] = ['date_new', 'artist_az', 'my_rating_high'];
 
+// How far the panel slides up over the photo.
+const PANEL_LAP = 28;
+
+// Album bars: how tall a score stands. They start at 4, since nearly every
+// album scores above that and from 0 they'd all look the same height.
+const BAR_W = 78;
+const BAR_GAP = 10;
+const BAR_UNSCORED = 26;
+const barHeight = (score: number | null) => (score === null ? BAR_UNSCORED : Math.round(36 + Math.max(score - 4, 0.2) * 31));
+
+/** Apple serves any size asked for; the one passed in is often a thumbnail. */
+const largePhoto = (url: string) =>
+  /mzstatic\.com\//.test(url) ? url.replace(/\/\d+x\d+([a-z]*)\.(\w+)$/i, '/1200x1200$1.$2') : url;
+
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
 function SectionHeader({ label, color }: { label: string; color: string }) {
   return <Text style={[sc.sectionLabel, { color }]}>{label}</Text>;
+}
+
+// One release: its cover standing on a bar in its own colour, as tall as its
+// score. The bar comes up from below; the box it's in cuts off the rest.
+function AlbumBar({ index, title, year, artworkUrl, score, tallest, logged, colors, plain, onPress }: {
+  index: number;
+  title: string;
+  year: number;
+  artworkUrl: string;
+  /** Null when too few people have rated it. */
+  score: number | null;
+  tallest: number;
+  logged: boolean;
+  colors: { text: string; subtext: string; background: string };
+  /** Bar with no score, or whose cover colour isn't known. */
+  plain: string;
+  onPress: () => void;
+}) {
+  const cover = useCoverColors(artworkUrl);
+  const bar = score !== null && cover ? coverBar(cover, colors.background) : { bg: plain, text: colors.text };
+  const height = barHeight(score);
+  const down = useSharedValue(1);
+  useEffect(() => {
+    down.value = withDelay(120 + Math.min(index, 5) * 60, withTiming(0, { duration: 550, easing: Easing.out(Easing.cubic) }));
+  }, [down, index]);
+  const rise = useAnimatedStyle(() => ({ transform: [{ translateY: down.value * height }] }));
+
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}${year > 0 ? `, ${year}` : ''}, ${score === null ? 'not enough ratings yet' : `${score.toFixed(1)} out of 10`}${logged ? ', in your Listend' : ''}`}
+      style={({ pressed }) => [sc.barCol, { opacity: pressed ? 0.7 : 1 }]}>
+      <View style={[sc.barBox, { height: BAR_W + 5 + tallest }]}>
+        <Reanimated.View style={rise}>
+          {artworkUrl ? (
+            <ExpoImage source={{ uri: artworkUrl }} style={sc.barArt} contentFit="cover" cachePolicy="disk" transition={200} />
+          ) : (
+            <View style={[sc.barArt, { backgroundColor: plain, justifyContent: 'center', alignItems: 'center' }]}>
+              <FontAwesome name="music" size={20} color={colors.subtext} />
+            </View>
+          )}
+          <View style={[sc.bar, { height, backgroundColor: bar.bg }]}>
+            {score !== null && <Text style={[sc.barScore, { color: bar.text }]}>{score.toFixed(1)}</Text>}
+          </View>
+        </Reanimated.View>
+      </View>
+      <Text style={[sc.barTitle, { color: colors.text }]} numberOfLines={2}>{title}</Text>
+      <Text style={[sc.barYear, { color: colors.subtext }]}>
+        {logged && <ListendMark size={11} />}{year > 0 ? year : ''}
+      </Text>
+    </Pressable>
+  );
 }
 
 function TrackRow({
@@ -164,6 +240,8 @@ type ArtistRating = {
   ratedAlbumCount: number;
   minAlbums: number;
   minAlbumRatings: number;
+  /** Average per release id, for those with enough ratings. */
+  averages?: Record<string, number>;
 };
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
@@ -193,7 +271,6 @@ export default function ArtistDetailScreen() {
 
   // Bio + similar artists
   const [about, setAbout]               = useState<ArtistAbout | null>(null);
-  const [aboutLoading, setAboutLoading] = useState(true);
 
   // Catalog state
   const [topTracks, setTopTracks]         = useState<CatalogTrack[] | null>(null);
@@ -205,6 +282,7 @@ export default function ArtistDetailScreen() {
   const [albumsError, setAlbumsError]     = useState('');
 
   const [artistRating, setArtistRating]   = useState<ArtistRating | null>(null);
+  const [ratingDone, setRatingDone]       = useState(false);
 
   // Top songs from Listend logs. Apple Music's top songs are only the
   // fallback, for an artist with too few songs logged on Listend.
@@ -215,7 +293,7 @@ export default function ArtistDetailScreen() {
 
   const [bioExpanded, setBioExpanded]     = useState(false);
   const [activeDiscTab, setActiveDiscTab] = useState<DiscTab>('albums');
-  const [discSortKey, setDiscSortKey]     = useState<SortKey>('release_new');
+  const [discSortKey, setDiscSortKey]     = useState<SortKey>('release_old');
   const [discSortOpen, setDiscSortOpen]   = useState(false);
   const [discStats, setDiscStats]         = useState<Map<string, CommunityStats> | null>(null);
   const [discDurations, setDiscDurations] = useState<Record<string, number> | null>(null);
@@ -253,10 +331,9 @@ export default function ArtistDetailScreen() {
   const loggedMatch = useMemo(() => {
     const ids = new Set<string>();
     const titles = new Set<string>();
-    const artistLower = artistName.toLowerCase();
     for (const logged of loggedAlbums) {
       ids.add(logged.id);
-      if (logged.artist.toLowerCase() === artistLower) titles.add(editionlessTitle(logged.title));
+      if (isCreditedTo(logged.artist, artistName)) titles.add(editionlessTitle(logged.title));
     }
     return (album: { id: string; title: string }) => ids.has(album.id) || titles.has(editionlessTitle(album.title));
   }, [loggedAlbums, artistName]);
@@ -270,7 +347,6 @@ export default function ArtistDetailScreen() {
   const borderColor = isDark ? '#3a2820' : '#E6DDCF';
   const mutedText   = colors.subtext;
   const GRID_PAD = 20;
-  const CARD_SIZE = 120;
 
   // ── Discography sort data — same sources as My Listend / Want to Listen ────
   // Every release across all four tabs, so switching tab never re-asks.
@@ -278,21 +354,27 @@ export default function ArtistDetailScreen() {
     ? [...discography.albums, ...discography.epsAndMixtapes, ...discography.collections, ...discography.live]
     : [], [discography]);
 
+  // The bars' scores come with the artist's rating. If that failed, or the
+  // server is too old to send them, they're worked out here with the stats below.
+  const averages = artistRating?.averages;
+  const statsWanted = COMMUNITY_SORTS.has(discSortKey) || (ratingDone && !averages);
+
   // Community avg rating + popularity, loaded the first time one of those sorts
-  // is picked. Keyed on the discography so pushing a new artist re-asks.
+  // is picked (or the bars need it). Keyed on the discography so pushing a new artist re-asks.
   const statsFor = useRef<CatalogDiscography | null>(null);
   useEffect(() => {
-    if (!COMMUNITY_SORTS.has(discSortKey) || !discography || statsFor.current === discography) return;
+    if (!statsWanted || !discography || statsFor.current === discography) return;
     if (allReleases.length === 0) return;
     statsFor.current = discography;
     let cancelled = false, done = false;
-    fetchCommunityStats(allReleases.map(a => ({ title: a.title, artist: artistName })))
+    fetchCommunityStats(allReleases.map(a => ({ title: a.title, artist: a.artist || artistName })))
       .then(map => { done = true; if (!cancelled) setDiscStats(map); })
-      .catch(() => { statsFor.current = null; });
+      // Unscored bars rather than none at all.
+      .catch(() => { statsFor.current = null; if (!cancelled) setDiscStats(new Map()); });
     // Only a fetch cut off mid-flight needs to run again.
     return () => { cancelled = true; if (!done) statsFor.current = null; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [discSortKey, discography]);
+  }, [statsWanted, discography]);
 
   const durationsFor = useRef<CatalogDiscography | null>(null);
   useEffect(() => {
@@ -315,7 +397,7 @@ export default function ArtistDetailScreen() {
   useEffect(() => {
     setDiscStats(null);
     setDiscDurations(null);
-    setDiscSortKey('release_new');
+    setDiscSortKey('release_old');
   }, [artistName]);
 
   const discSortLoading =
@@ -324,12 +406,12 @@ export default function ArtistDetailScreen() {
 
   const sortedDiscItems = useMemo(() => {
     const items = (discography?.[activeDiscTab] ?? []).map(a => {
-      const stats = discStats?.get(communityStatsKey(a.title, artistName));
+      const stats = discStats?.get(communityStatsKey(a.title, a.artist || artistName));
       return {
         ...a,
         artist: artistName,
         durationMs: discDurations?.[a.id],
-        communityAvgRating: stats?.avg,
+        communityAvgRating: averages?.[a.id] ?? stats?.avg,
         communityRatingCount: stats?.count,
       };
     });
@@ -337,7 +419,9 @@ export default function ArtistDetailScreen() {
     // stat sort puts last) still read in release order.
     items.sort((a, b) => b.year - a.year);
     return applySort(items, discSortKey);
-  }, [discography, activeDiscTab, discSortKey, discStats, discDurations, artistName]);
+  }, [discography, activeDiscTab, discSortKey, discStats, discDurations, averages, artistName]);
+  const barsReady = !!averages || discStats !== null;
+  const tallestBar = Math.max(...sortedDiscItems.map(a => barHeight(a.communityAvgRating || null)));
 
   // ── Listend top songs (only needs artistName) ──────────────────────────────
   useEffect(() => {
@@ -366,7 +450,6 @@ export default function ArtistDetailScreen() {
   useEffect(() => {
     if (!artistName) return;
     let cancelled = false;
-    setAboutLoading(true);
     const url = `${API_URL}/lastfm/artist?artist=${encodeURIComponent(artistName)}${paramId ? `&id=${paramId}` : ''}`;
     fetch(url)
       .then(r => {
@@ -384,8 +467,7 @@ export default function ArtistDetailScreen() {
           similar:  data.similar ?? [],
         });
       })
-      .catch(err => console.warn('[artist-detail] about error:', String(err)))
-      .finally(() => { if (!cancelled) setAboutLoading(false); });
+      .catch(err => console.warn('[artist-detail] about error:', String(err)));
     return () => { cancelled = true; };
   }, [artistName]);
 
@@ -421,6 +503,7 @@ export default function ArtistDetailScreen() {
             setAlbumsError(`Could not find artist: ${msg}`);
             setTracksLoading(false);
             setAlbumsLoading(false);
+            setRatingDone(true);
           }
           return;
         }
@@ -479,7 +562,8 @@ export default function ArtistDetailScreen() {
           console.log('[artist-detail] rating:', data?.score, 'from', data?.albumCount, 'albums /', data?.ratingCount, 'ratings');
           if (!cancelled && data && typeof data === 'object') setArtistRating(data as ArtistRating);
         })
-        .catch(err => console.warn('[artist-detail] rating error:', String(err)));
+        .catch(err => console.warn('[artist-detail] rating error:', String(err)))
+        .finally(() => { if (!cancelled) setRatingDone(true); });
 
       // Albums (grouped discography)
       fetch(albumsUrl)
@@ -540,33 +624,32 @@ export default function ArtistDetailScreen() {
   }
 
   function renderAlbumRow(items: typeof sortedDiscItems) {
-    if (!items.length) return null;
     return (
-      <ScrollView
-        // Remount on a new tab or order so the row starts back at the first card.
+      <FlatList
+        // Remount on a new tab or order so the row starts back at the first bar.
         key={`${activeDiscTab}:${discSortKey}`}
         horizontal
+        data={items}
+        keyExtractor={album => album.id}
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={sc.albumRowContent}>
-        {items.map(album => (
-          <Pressable
-            key={album.id}
-            style={({ pressed }) => [sc.albumCard, { opacity: pressed ? 0.7 : 1 }]}
-            onPress={() => handleAlbumPress(album)}>
-            {album.artworkUrl ? (
-              <ExpoImage source={{ uri: album.artworkUrl }} style={sc.albumArt} contentFit="cover" cachePolicy="disk" transition={200} />
-            ) : (
-              <View style={[sc.albumArt, { backgroundColor: '#2a1e14', justifyContent: 'center', alignItems: 'center' }]}>
-                <FontAwesome name="music" size={24} color="#4a3020" />
-              </View>
-            )}
-            <Text style={[sc.albumTitle, { color: colors.text }]} numberOfLines={2}>
-              {loggedMatch(album) && <ListendMark size={12} />}{album.title}
-            </Text>
-            <Text style={[sc.albumYear, { color: colors.subtext }]}>{album.year > 0 ? album.year : ''}</Text>
-          </Pressable>
-        ))}
-      </ScrollView>
+        initialNumToRender={7}
+        getItemLayout={(_, index) => ({ length: BAR_W + BAR_GAP, offset: GRID_PAD + (BAR_W + BAR_GAP) * index, index })}
+        contentContainerStyle={{ paddingLeft: GRID_PAD, paddingRight: GRID_PAD - BAR_GAP }}
+        renderItem={({ item: album, index }) => (
+          <AlbumBar
+            index={index}
+            title={album.title}
+            year={album.year}
+            artworkUrl={album.artworkUrl}
+            score={album.communityAvgRating || null}
+            tallest={tallestBar}
+            logged={loggedMatch(album)}
+            colors={colors}
+            plain={borderColor}
+            onPress={() => handleAlbumPress(album)}
+          />
+        )}
+      />
     );
   }
 
@@ -577,108 +660,177 @@ export default function ArtistDetailScreen() {
     });
   }
 
+  // The photo stretches when pulled down, and once it has scrolled away a bar
+  // with the name takes its place, so the page doesn't run under the clock.
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const inSheet = useInSheet();
+  const photoH = Math.min(Math.round(width * 0.9), 460);
+  const barTop = inSheet ? 10 : insets.top;
+  const barH = barTop + 52;
+  const photoGone = photoH - PANEL_LAP - barH;
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const [pastPhoto, setPastPhoto] = useState(false);
+  const photoColors = useCoverColors(artworkUrl);
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-    <Stack.Screen options={{ headerStyle: { backgroundColor: colors.background }, headerTintColor: colors.text, headerShadowVisible: false }} />
-    <ScrollView
-      style={{ backgroundColor: colors.background }}
-      contentContainerStyle={[sc.container, { paddingHorizontal: GRID_PAD }]}
-      showsVerticalScrollIndicator={false}>
+    {/* A photo whose colour can't be read is more often dark than light. */}
+    <CoverStatusBar cover={pastPhoto || !artworkUrl ? { isDark } : photoColors ?? { isDark: true }} />
+    <Animated.ScrollView
+      contentContainerStyle={sc.container}
+      showsVerticalScrollIndicator={false}
+      scrollEventThrottle={16}
+      onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+        useNativeDriver: true,
+        listener: (e: any) => setPastPhoto(e.nativeEvent.contentOffset.y > photoGone),
+      })}>
 
-      {/* ── 1. Artist header ─────────────────────────────────────────────────── */}
-      <View style={sc.header}>
+      {/* ── 1. Photo, name and score ─────────────────────────────────────────── */}
+      <Animated.View
+        style={{
+          height: photoH,
+          backgroundColor: photoColors?.bg ?? borderColor,
+          transform: [
+            { translateY: scrollY.interpolate({ inputRange: [-photoH, 0], outputRange: [-photoH / 2, 0], extrapolateRight: 'clamp' }) },
+            { scale: scrollY.interpolate({ inputRange: [-photoH, 0], outputRange: [2, 1], extrapolateRight: 'clamp' }) },
+          ],
+        }}>
+        {artworkUrl ? (
+          <ExpoImage
+            source={{ uri: largePhoto(artworkUrl) }}
+            placeholder={{ uri: artworkUrl }}
+            placeholderContentFit="cover"
+            style={{ flex: 1 }}
+            contentFit="cover"
+            cachePolicy="disk"
+            transition={200}
+            accessibilityLabel={`Photo of ${artistName}`}
+          />
+        ) : (
+          <View style={sc.noPhoto}>
+            <Text style={[sc.noPhotoInitial, { color: colors.subtext }]}>{(artistName || '?').charAt(0)}</Text>
+          </View>
+        )}
+      </Animated.View>
+
+      <View style={[sc.panel, { backgroundColor: colors.background }]}>
+      <View style={sc.nameRow}>
+        <Text style={[sc.name, { color: colors.text }]} numberOfLines={3}>{artistName}</Text>
         <Pressable
           style={sc.heartBtn}
           onPress={handleToggleLike}
+          accessibilityRole="button"
+          accessibilityState={{ selected: liked }}
+          accessibilityLabel={liked ? 'Unlike this artist' : 'Like this artist'}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-          <FontAwesome
-            name={liked ? 'heart' : 'heart-o'}
-            size={22}
-            color={liked ? '#D4A017' : colors.text}
-          />
+          <FontAwesome name={liked ? 'heart' : 'heart-o'} size={22} color={liked ? '#D4A017' : colors.text} />
           {artistLikeCount !== null && (
-            <Text style={[sc.heartCount, { color: colors.text }]}>
-              {artistLikeCount}
-            </Text>
+            <Text style={[sc.heartCount, { color: colors.text }]}>{artistLikeCount}</Text>
           )}
         </Pressable>
-        {artworkUrl ? (
-          <ExpoImage source={{ uri: artworkUrl }} style={sc.avatar} contentFit="cover" cachePolicy="disk" transition={200} />
-        ) : (
-          <View style={[sc.avatar, sc.avatarPlaceholder]}>
-            <Text style={sc.avatarInitial}>{(artistName || '?').charAt(0)}</Text>
-          </View>
-        )}
-        <Text style={[sc.name, { color: colors.text }]}>{artistName}</Text>
-        {/* Two stats side by side: what the community thinks of this artist on
-            the left, how much of them you've heard on the right. Stacked, the
-            two figures read as the same kind of number. The bar under them is
-            how far through their albums you are. */}
-        {(hasScore || hasListened) && (
-          <View style={sc.statsRow}>
-            {hasScore && (
-              <View style={sc.statCol}>
-                <Text style={[sc.statValue, { color: colors.text }]}>{artistRating!.score!.toFixed(1)}</Text>
-                <Text style={[sc.statLabel, { color: colors.subtext }]}>Discography score</Text>
-              </View>
-            )}
-            {hasScore && hasListened && <View style={[sc.statDivider, { backgroundColor: borderColor }]} />}
-            {hasListened && (
-              <View style={sc.statCol}>
-                <Text style={[sc.statValue, { color: colors.text }]}>{listenedCount} of {totalAlbums}</Text>
-                <Text style={[sc.statLabel, { color: colors.subtext }]}>You've Listend</Text>
-              </View>
-            )}
-          </View>
-        )}
-        {hasListened && (
-          <View
-            style={[sc.progressTrack, { backgroundColor: borderColor }]}
-            accessibilityLabel={`You've listened to ${listenedPct}% of their albums`}>
-            <View style={[sc.progressFill, { width: `${listenedPct}%`, backgroundColor: colors.text }]} />
-          </View>
-        )}
-        {!hasScore && artistRating && artistRating.ratedAlbumCount > 0 ? (
-          <Text style={[sc.ratingLocked, { color: colors.subtext }]}>
-            {`Discography score unlocks once ${artistRating.minAlbums} of their albums have ${artistRating.minAlbumRatings}+ ratings`}
-          </Text>
-        ) : null}
-        {aboutLoading ? (
-          <ActivityIndicator size="small" color={colors.text} style={{ marginTop: 8 }} />
-        ) : null}
       </View>
 
-      {/* ── 2. About (collapsible bio) ────────────────────────────────────────── */}
-      {about?.bio ? (
-        <View style={[sc.section, { backgroundColor: sectionBg }]}>
-          <SectionHeader label="About" color={colors.text} />
-          <Text
-            style={[sc.bioText, { color: colors.text }]}
-            numberOfLines={bioExpanded ? undefined : 3}>
-            {about.bio}
-          </Text>
-          <View style={sc.bioFoot}>
-            <Pressable onPress={() => setBioExpanded(v => !v)} hitSlop={8}>
-              <Text style={[sc.bioToggle, { color: isDark ? '#D4A017' : '#805E00' }]}>{bioExpanded ? 'Show less' : 'Read more'}</Text>
-            </Pressable>
-            {bioExpanded && about.source && (
-              <Pressable disabled={!about.sourceUrl} onPress={() => about.sourceUrl && Linking.openURL(about.sourceUrl)} hitSlop={8}>
-                <Text style={{ fontSize: 12, color: colors.subtext }}>From {about.source}</Text>
-              </Pressable>
-            )}
-          </View>
+      {/* What the community thinks of them on the left, how much of them you've
+          heard on the right. Holds its height while loading. */}
+      {(hasScore || hasListened || !ratingDone) && (
+        <View style={[sc.statsRow, (hasScore || !ratingDone) && { minHeight: 82 }]}>
+          {hasScore && (
+            <View>
+              <Text style={[sc.score, { color: colors.text }]}>{artistRating!.score!.toFixed(1)}</Text>
+              <Text style={[sc.statLabel, { color: colors.subtext }]}>Discography score</Text>
+            </View>
+          )}
+          {hasListened && (
+            <View
+              style={[sc.listened, !hasScore && ratingDone && { width: '100%' }]}
+              accessible
+              accessibilityLabel={`You've Listend ${listenedCount} of their ${totalAlbums} albums`}>
+              <Text style={[sc.listenedCount, { color: colors.text }]}>{listenedCount} of {totalAlbums}</Text>
+              {totalAlbums <= 16 ? (
+                <View style={sc.dashes}>
+                  {albumsOnly.map((a, i) => (
+                    <View key={a.id} style={[sc.dash, { backgroundColor: i < listenedCount ? colors.text : borderColor }]} />
+                  ))}
+                </View>
+              ) : (
+                <View style={[sc.progressTrack, { backgroundColor: borderColor }]}>
+                  <View style={[sc.progressFill, { width: `${listenedPct ?? 0}%`, backgroundColor: colors.text }]} />
+                </View>
+              )}
+              <Text style={[sc.statLabel, { color: colors.subtext }]}>You've Listend</Text>
+            </View>
+          )}
         </View>
+      )}
+      {!hasScore && artistRating && artistRating.ratedAlbumCount > 0 ? (
+        <Text style={[sc.ratingLocked, { color: colors.subtext }]}>
+          {`Discography score unlocks once ${artistRating.minAlbums} of their albums have ${artistRating.minAlbumRatings}+ ratings`}
+        </Text>
       ) : null}
 
-      {/* ── 3. Top Tracks ────────────────────────────────────────────────────── */}
-      <SectionHeader label="Top Tracks" color={colors.text} />
-      <View style={[sc.section, { backgroundColor: sectionBg, paddingVertical: 6 }]}>
+      {/* ── 2. Discography ───────────────────────────────────────────────────── */}
+      <View style={sc.openSection}>
+        <View style={[sc.discHeader, { paddingHorizontal: GRID_PAD }]}>
+          <SectionHeader label="Discography" color={colors.text} />
+          {!albumsLoading && !albumsError && allReleases.length > 0 && (
+            <Pressable
+              onPress={() => setDiscSortOpen(true)}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel={`Sorted by ${discSortKey === 'release_old' ? 'year' : sortLabel(discSortKey)}. Change the order`}
+              style={({ pressed }) => [sc.discSortBtn, { opacity: pressed ? 0.6 : 1 }]}>
+              {discSortLoading && <ActivityIndicator size="small" color={colors.subtext} style={{ transform: [{ scale: 0.6 }], width: 12, height: 12 }} />}
+              <Text style={[sc.discSortText, { color: colors.subtext }]} numberOfLines={1}>{discSortKey === 'release_old' ? 'By year' : sortLabel(discSortKey)}</Text>
+              <Ionicons name="chevron-down" size={12} color={colors.subtext} />
+            </Pressable>
+          )}
+        </View>
+        {albumsLoading ? (
+          <ActivityIndicator size="small" color="#D4A017" style={{ marginVertical: 16 }} />
+        ) : albumsError ? (
+          <Text style={[sc.empty, { color: mutedText, paddingHorizontal: GRID_PAD }]}>Couldn't load this discography</Text>
+        ) : (
+          <>
+            {/* Tab pills */}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={[sc.discTabBar, { paddingHorizontal: GRID_PAD }]}
+              style={{ marginBottom: 14 }}>
+              {DISC_TABS.map(tab => {
+                const active = activeDiscTab === tab.key;
+                return (
+                  <Pressable
+                    key={tab.key}
+                    style={[sc.discTab, { backgroundColor: sectionBg }, active && sc.discTabActive]}
+                    onPress={() => setActiveDiscTab(tab.key)}>
+                    <Text style={[sc.discTabText, { color: colors.text }, active && sc.discTabTextActive]}>
+                      {tab.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+            {/* Content for active tab */}
+            {sortedDiscItems.length > 0
+              ? barsReady
+                ? renderAlbumRow(sortedDiscItems)
+                : <View style={sc.barsWaiting}><ActivityIndicator size="small" color="#D4A017" /></View>
+              : <Text style={[sc.empty, { color: mutedText, paddingHorizontal: GRID_PAD }]}>Nothing here yet</Text>}
+          </>
+        )}
+      </View>
+
+      {/* ── 3. Top tracks ────────────────────────────────────────────────────── */}
+      <SectionHeader label="Top tracks" color={colors.text} />
+      <View style={sc.section}>
         {trackTabs.length > 0 && (
-          <View style={[sc.discTabBar, { marginTop: 8, marginBottom: 4 }]}>
+          <View style={[sc.discTabBar, { marginBottom: 4 }]}>
             {trackTabs.map(([key, label]) => {
               const active = activeTrackTab?.[0] === key;
               return (
-                <Pressable key={key} style={[sc.discTab, { backgroundColor: isDark ? '#3a2820' : '#EFE7DA' }, active && sc.discTabActive]} onPress={() => setTracksView(key)}>
+                <Pressable key={key} style={[sc.discTab, { backgroundColor: sectionBg }, active && sc.discTabActive]} onPress={() => setTracksView(key)}>
                   <Text style={[sc.discTabText, { color: colors.text }, active && sc.discTabTextActive]}>{label}</Text>
                 </Pressable>
               );
@@ -694,7 +846,7 @@ export default function ArtistDetailScreen() {
               sub={song.albumTitle}
               artworkUrl={song.artworkUrl}
               right={activeTrackTab?.[0] === 'rated'
-                ? <View style={sc.trackRating}><CompactRating value={song.avg} average /></View>
+                ? <Text style={[sc.trackRating, { color: colors.text }]} accessibilityLabel={`${song.avg.toFixed(1)} out of 10`}>{song.avg.toFixed(1)}</Text>
                 : <Text style={[sc.trackDuration, { color: colors.subtext }]}>{song.durationMs ? formatDuration(song.durationMs) : ''}</Text>}
               onPress={() => openSongPage(router, {
                 id:         song.songId,
@@ -739,61 +891,32 @@ export default function ArtistDetailScreen() {
         )}
       </View>
 
-      {/* ── 4. Discography ───────────────────────────────────────────────────── */}
-      <View style={sc.openSection}>
-        <View style={[sc.discHeader, { paddingHorizontal: GRID_PAD }]}>
-          <SectionHeader label="Discography" color={colors.text} />
-          {!albumsLoading && !albumsError && allReleases.length > 0 && (
-            <Pressable
-              onPress={() => setDiscSortOpen(true)}
-              hitSlop={8}
-              style={({ pressed }) => [sc.discSortBtn, { backgroundColor: sectionBg, opacity: pressed ? 0.7 : 1 }]}>
-              {discSortLoading
-                ? <ActivityIndicator size="small" color="#D4A017" style={{ transform: [{ scale: 0.6 }], width: 12, height: 12 }} />
-                : <Ionicons name="funnel-outline" size={12} color="#D4A017" />}
-              <Text style={[sc.discSortText, { color: colors.text }]} numberOfLines={1}>{sortLabel(discSortKey)}</Text>
-              <Ionicons name="chevron-down" size={10} color={colors.subtext} />
+      {/* ── 4. About (collapsible bio) ────────────────────────────────────────── */}
+      {about?.bio ? (
+        <View style={sc.section}>
+          <SectionHeader label="About" color={colors.text} />
+          <Text
+            style={[sc.bioText, { color: colors.text }]}
+            numberOfLines={bioExpanded ? undefined : 3}>
+            {about.bio}
+          </Text>
+          <View style={sc.bioFoot}>
+            <Pressable onPress={() => setBioExpanded(v => !v)} hitSlop={8}>
+              <Text style={[sc.bioToggle, { color: colors.subtext }]}>{bioExpanded ? 'Show less' : 'Read more'}</Text>
             </Pressable>
-          )}
+            {bioExpanded && about.source && (
+              <Pressable disabled={!about.sourceUrl} onPress={() => about.sourceUrl && Linking.openURL(about.sourceUrl)} hitSlop={8}>
+                <Text style={{ fontSize: 12, color: colors.subtext }}>From {about.source}</Text>
+              </Pressable>
+            )}
+          </View>
         </View>
-        {albumsLoading ? (
-          <ActivityIndicator size="small" color="#D4A017" style={{ marginVertical: 16 }} />
-        ) : albumsError ? (
-          <Text style={[sc.empty, { color: mutedText, paddingHorizontal: GRID_PAD }]}>Couldn't load this discography</Text>
-        ) : (
-          <>
-            {/* Tab pills */}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={[sc.discTabBar, { paddingHorizontal: GRID_PAD }]}
-              style={{ marginBottom: 12 }}>
-              {DISC_TABS.map(tab => {
-                const active = activeDiscTab === tab.key;
-                return (
-                  <Pressable
-                    key={tab.key}
-                    style={[sc.discTab, { backgroundColor: sectionBg }, active && sc.discTabActive]}
-                    onPress={() => setActiveDiscTab(tab.key)}>
-                    <Text style={[sc.discTabText, { color: colors.text }, active && sc.discTabTextActive]}>
-                      {tab.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-            {/* Content for active tab */}
-            {sortedDiscItems.length > 0
-              ? renderAlbumRow(sortedDiscItems)
-              : <Text style={[sc.empty, { color: mutedText, paddingHorizontal: GRID_PAD }]}>Nothing here yet</Text>}
-          </>
-        )}
-      </View>
+      ) : null}
 
       {/* ── 5. Similar Artists ────────────────────────────────────────────────── */}
       {about?.similar && about.similar.length > 0 ? (
         <View style={sc.openSection}>
-          <View style={{ paddingHorizontal: GRID_PAD }}><SectionHeader label="Similar Artists" color={colors.text} /></View>
+          <View style={{ paddingHorizontal: GRID_PAD }}><SectionHeader label="Similar artists" color={colors.text} /></View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={sc.similarScroll}>
             {about.similar.map(sim => {
               const appleImageUrl = sim.imageUrl && !sim.imageUrl.includes('scdn.co') ? sim.imageUrl : null;
@@ -817,7 +940,27 @@ export default function ArtistDetailScreen() {
         </View>
       ) : null}
 
-    </ScrollView>
+      </View>
+    </Animated.ScrollView>
+
+    <Animated.View
+      pointerEvents="none"
+      style={[sc.topBar, {
+        height: barH,
+        paddingTop: barTop,
+        backgroundColor: colors.background,
+        opacity: scrollY.interpolate({ inputRange: [photoGone, photoGone + 24], outputRange: [0, 1], extrapolate: 'clamp' }),
+      }]}>
+      <Text style={[sc.topBarName, { color: colors.text }]} numberOfLines={1}>{artistName}</Text>
+    </Animated.View>
+    <Pressable
+      onPress={() => router.back()}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel="Back"
+      style={({ pressed }) => [sc.backBtn, { top: barTop + 4, backgroundColor: isDark ? '#3a2820' : '#FBF6EE', opacity: pressed ? 0.7 : 1 }]}>
+      <Ionicons name="chevron-back" size={24} color={colors.text} style={{ marginLeft: -2 }} />
+    </Pressable>
 
     <SortSheet
       visible={discSortOpen}
@@ -837,12 +980,19 @@ export default function ArtistDetailScreen() {
 }
 
 const sc = StyleSheet.create({
-  container: { paddingTop: 0, paddingBottom: 48 },
+  container: { paddingBottom: 48 },
 
-  // Header
-  header: { alignItems: 'center', marginHorizontal: -20, paddingHorizontal: 20, paddingTop: 4, marginBottom: 26 },
-  heartBtn: { position: 'absolute', top: 4, right: 20, zIndex: 10, padding: 4, flexDirection: 'row', alignItems: 'center', gap: 7 },
+  // Photo, and the panel over it
+  noPhoto: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  noPhotoInitial: { fontSize: 120, fontWeight: '900' },
+  panel: { marginTop: -PANEL_LAP, borderTopLeftRadius: PANEL_LAP, borderTopRightRadius: PANEL_LAP, paddingHorizontal: 20, paddingTop: 22 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  name: { flex: 1, fontSize: 32, lineHeight: 37, fontWeight: '900', letterSpacing: -1.2 },
+  heartBtn: { padding: 4, flexDirection: 'row', alignItems: 'center', gap: 7 },
   heartCount: { fontSize: 15, fontWeight: '700' },
+  topBar: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 72, alignItems: 'center', justifyContent: 'center' },
+  topBarName: { fontSize: 17, fontWeight: '800', letterSpacing: -0.3 },
+  backBtn: { position: 'absolute', left: 16, width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
 
   // Toast
   toast: {
@@ -858,34 +1008,26 @@ const sc = StyleSheet.create({
   },
   toastText: { color: '#f5e6c8', fontSize: 14, fontWeight: '500' },
 
-  avatar: { width: 150, height: 150, borderRadius: 75 },
-  avatarPlaceholder: { backgroundColor: '#2a1e14', justifyContent: 'center', alignItems: 'center' },
-  avatarInitial: { color: '#D4A017', fontSize: 44, fontWeight: '700' },
-  name: { marginTop: 14, fontSize: 30, fontWeight: '800', letterSpacing: -0.9, textAlign: 'center' },
-  // Each column takes exactly half the row via flex, rather than sizing to its
-  // own label — "DISCOGRAPHY SCORE" is much wider than "YOU'VE LISTEND", so
-  // content-sized columns put the divider off-centre and the whole header
-  // reads lopsided.
-  statsRow: { flexDirection: 'row', alignItems: 'flex-start', alignSelf: 'stretch', marginTop: 14, paddingHorizontal: 8 },
-  statCol:      { flex: 1, alignItems: 'center', gap: 3 },
-  statLabel: { fontSize: 13, fontWeight: '600', textAlign: 'center' },
-  statValue: { fontSize: 26, fontWeight: '800', letterSpacing: -0.8 },
-  progressTrack: { width: 270, maxWidth: '100%', height: 6, borderRadius: 3, marginTop: 14, overflow: 'hidden' },
-  progressFill: { height: 6, borderRadius: 3 },
-  // Fixed height, vertically centred: stretching it made it overhang the
-  // two-line left column with nothing beside it.
-  statDivider: { width: 1, height: 42, alignSelf: 'center' },
-  ratingLocked: { fontSize: 12, marginTop: 10, textAlign: 'center', paddingHorizontal: 24, lineHeight: 17 },
-  listeners: { marginTop: 4, fontSize: 13 },
+  // Score and how much of them you've heard
+  statsRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 14 },
+  score: { fontSize: 62, lineHeight: 64, fontWeight: '900', letterSpacing: -3 },
+  statLabel: { fontSize: 14, fontWeight: '600' },
+  listened: { width: 168, marginLeft: 'auto' },
+  listenedCount: { fontSize: 22, fontWeight: '800', letterSpacing: -0.6 },
+  dashes: { flexDirection: 'row', gap: 4, marginTop: 7, marginBottom: 7 },
+  dash: { flex: 1, height: 7, borderRadius: 3.5 },
+  progressTrack: { height: 7, borderRadius: 3.5, marginTop: 7, marginBottom: 7, overflow: 'hidden' },
+  progressFill: { height: 7, borderRadius: 3.5 },
+  ratingLocked: { fontSize: 13, marginTop: 12, lineHeight: 18 },
 
   // Error
   errorText: { fontSize: 12, paddingVertical: 8, lineHeight: 17 },
 
   // Sections
-  section: { width: '100%', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 14, marginBottom: 24 },
-  // No card: rows run off the edge of the screen.
-  openSection: { marginHorizontal: -20, marginBottom: 24 },
-  sectionLabel: { fontSize: 18, fontWeight: '800', letterSpacing: -0.3, marginBottom: 10 },
+  section: { width: '100%' },
+  // Rows run off the edge of the screen.
+  openSection: { marginHorizontal: -20 },
+  sectionLabel: { fontSize: 20, fontWeight: '800', letterSpacing: -0.4, marginTop: 32, marginBottom: 12 },
   empty: { fontSize: 13, paddingVertical: 12 },
 
   // Tracks
@@ -896,7 +1038,7 @@ const sc = StyleSheet.create({
   trackTitle: { fontSize: 15, fontWeight: '700' },
   trackSub: { fontSize: 12 },
   trackDuration: { fontSize: 13, marginLeft: 8 },
-  trackRating: { marginLeft: 8 },
+  trackRating: { fontSize: 15, fontWeight: '800', marginLeft: 8 },
 
   // Discography tabs
   discTabBar: { flexDirection: 'row', gap: 8 },
@@ -905,27 +1047,28 @@ const sc = StyleSheet.create({
   discTabText: { fontSize: 13, fontWeight: '700' },
   discTabTextActive: { color: '#1A0F0A' },
 
-  // Discography carousel
-  discGroupLabel: { fontSize: 12, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 10 },
-  albumRowContent: { paddingLeft: 20, paddingRight: 8 },
-  albumCard: { width: 120, marginRight: 12 },
-  albumArt: { width: 120, height: 120, borderRadius: 12 },
-  // Same headset mark as the Listend badge on every other album grid.
-  albumTitle: { fontSize: 13, fontWeight: '700', marginTop: 7, lineHeight: 17 },
-  albumYear: { fontSize: 12, marginTop: 2 },
+  // Album bars
+  barCol: { width: BAR_W, marginRight: BAR_GAP },
+  barBox: { justifyContent: 'flex-end', overflow: 'hidden', borderRadius: 12 },
+  barArt: { width: BAR_W, height: BAR_W, borderRadius: 12 },
+  bar: { marginTop: 5, borderRadius: 12, alignItems: 'center', paddingTop: 7 },
+  barScore: { fontSize: 19, lineHeight: 23, fontWeight: '900', letterSpacing: -0.5 },
+  barTitle: { fontSize: 12.5, lineHeight: 15.5, height: 31, fontWeight: '700', marginTop: 7 },
+  barYear: { fontSize: 12, marginTop: 2 },
+  barsWaiting: { height: 300, justifyContent: 'center' },
 
   // Discography sort button — sits on the section label's line
-  discHeader:   { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
-  discSortBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 11, height: 28, borderRadius: 14, marginTop: -3 },
-  discSortText: { fontSize: 12, fontWeight: '600', maxWidth: 170 },
+  discHeader: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
+  discSortBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 14 },
+  discSortText: { fontSize: 14, fontWeight: '700', maxWidth: 190 },
 
   // Bio
-  bioText: { fontSize: 14, lineHeight: 22 },
+  bioText: { fontSize: 15, lineHeight: 22 },
   bioFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
   bioToggle: { fontSize: 13, fontWeight: '700' },
 
   // Similar artists
-  similarScroll: { paddingHorizontal: 16 },
+  similarScroll: { paddingHorizontal: 12 },
   similarChip: { width: 96, alignItems: 'center', marginHorizontal: 4, gap: 8 },
   similarAvatar: { width: 88, height: 88, borderRadius: 44 },
   similarInitial: { fontSize: 30, fontWeight: '700' },

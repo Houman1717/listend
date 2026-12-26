@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { fetchAllRows } from '@/lib/supabaseQuery';
+import { isCreditedTo } from '@/lib/artistCredit';
 
 export type CommunityStats = { avg: number; count: number };
 
@@ -37,7 +38,8 @@ export async function fetchCommunityStats(
 
   // A 900-album library would put every title into one `.in(...)` filter, which
   // overruns the request URL and then caps at the first 1000 matching rows.
-  // Ask in chunks, and page each chunk, so the numbers stay whole.
+  // Ask in chunks, and page each chunk, so the numbers stay whole. Pages need a
+  // fixed order, or rows get counted twice or skipped between them.
   const chunks: string[][] = [];
   for (let i = 0; i < titles.length; i += TITLES_PER_QUERY) {
     chunks.push(titles.slice(i, i + TITLES_PER_QUERY));
@@ -49,12 +51,14 @@ export async function fetchCommunityStats(
       .select('title, artist, rating, user_id')
       .in('title', chunk)
       .not('listened_at', 'is', null)
+      .order('id')
       .range(from, to), MAX_PAGES_PER_CHUNK),
     fetchAllRows<any>((from, to) => supabase
       .from('re_listens')
       .select('title, artist, user_id')
       .in('title', chunk)
       .not('listened_at', 'is', null)
+      .order('id')
       .range(from, to), MAX_PAGES_PER_CHUNK),
   ]));
 
@@ -66,11 +70,14 @@ export async function fetchCommunityStats(
     for (const row of rows ?? []) target.push(row);
   });
 
-  const acc = new Map<string, { sum: number; ratedCount: number; baseUsers: Set<string>; relistenUsers: Set<string> }>();
+  // By title, then by the credit it was logged under.
+  type Entry = { sum: number; ratedCount: number; baseUsers: Set<string>; relistenUsers: Set<string> };
+  const acc = new Map<string, Map<string, Entry>>();
   const getEntry = (title: string, artist: string) => {
-    const key = communityStatsKey(title, artist);
-    let e = acc.get(key);
-    if (!e) { e = { sum: 0, ratedCount: 0, baseUsers: new Set(), relistenUsers: new Set() }; acc.set(key, e); }
+    const byCredit = acc.get(fold(title)) ?? new Map<string, Entry>();
+    acc.set(fold(title), byCredit);
+    let e = byCredit.get(fold(artist));
+    if (!e) { e = { sum: 0, ratedCount: 0, baseUsers: new Set(), relistenUsers: new Set() }; byCredit.set(fold(artist), e); }
     return e;
   };
 
@@ -85,12 +92,23 @@ export async function fetchCommunityStats(
     getEntry(row.title, row.artist).relistenUsers.add(row.user_id);
   }
 
+  // Asked for under one name, a joint album still counts what was logged under
+  // the full credit: Watch the Throne on Kanye's page is "JAY-Z & Kanye West".
   const result = new Map<string, CommunityStats>();
-  acc.forEach((e, key) => {
-    result.set(key, {
-      avg: e.ratedCount >= MIN_RATINGS ? e.sum / e.ratedCount : 0,
-      count: e.baseUsers.size + e.relistenUsers.size,
+  for (const { title, artist } of items) {
+    const key = communityStatsKey(title, artist);
+    if (result.has(key)) continue;
+    let sum = 0, ratedCount = 0;
+    const baseUsers = new Set<string>(), relistenUsers = new Set<string>();
+    acc.get(fold(title))?.forEach((e, credit) => {
+      if (!isCreditedTo(credit, artist)) return;
+      sum += e.sum;
+      ratedCount += e.ratedCount;
+      e.baseUsers.forEach(u => baseUsers.add(u));
+      e.relistenUsers.forEach(u => relistenUsers.add(u));
     });
-  });
+    if (baseUsers.size + relistenUsers.size === 0) continue;
+    result.set(key, { avg: ratedCount >= MIN_RATINGS ? sum / ratedCount : 0, count: baseUsers.size + relistenUsers.size });
+  }
   return result;
 }

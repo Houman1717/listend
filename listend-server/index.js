@@ -7610,6 +7610,7 @@ async function buildArtistDiscography(id, bust = false) {
     return {
       id:            item.id,
       title:         attrs.name ?? '',
+      artist:        attrs.artistName ?? '',
       artworkUrl:    amArtwork(attrs.artwork),
       year:          parseInt(attrs.releaseDate?.slice(0, 4) ?? '0', 10),
       isSingle:      attrs.isSingle      ?? null,
@@ -7989,6 +7990,86 @@ async function getAlbumRatingIndex() {
   return albumRatingIndexInflight;
 }
 
+// `totals` pools an album's editions. `editions` splits them back out by exact
+// title, only for albums logged under a title that isn't the plain one, since a
+// release's own page shows its own average and not the pooled one.
+function totalAlbumRatings(rows) {
+  const totals = Object.create(null);
+  const editions = Object.create(null);
+  let sum = 0;
+  let count = 0;
+  for (const r of rows) {
+    if (!r.title || !r.artist) continue;
+    const key = `${foldDiacritics(baseTitle(r.title))}::${foldDiacritics(r.artist)}`;
+    const e = totals[key] ?? (totals[key] = { total: 0, count: 0 });
+    e.total += r.rating;
+    e.count++;
+    const titles = editions[key] ?? (editions[key] = Object.create(null));
+    const full = foldDiacritics(r.title);
+    const own = titles[full] ?? (titles[full] = { total: 0, count: 0 });
+    own.total += r.rating;
+    own.count++;
+    sum += r.rating;
+    count++;
+  }
+  for (const [key, titles] of Object.entries(editions)) {
+    const names = Object.keys(titles);
+    if (names.length === 1 && key.startsWith(`${names[0]}::`)) { delete editions[key]; continue; }
+    // Too few to show either way, and it keeps the cached copy small.
+    for (const n of names) if (titles[n].count < ARTIST_RATING_MIN_ALBUM_RATINGS) delete titles[n];
+  }
+  return { totals, editions, sum, count };
+}
+
+const BETWEEN_NAMES = String.raw`\s*[,&+/;]\s*|\s+(?:x|and|with|vs\.?|feat\.?|ft\.?|featuring)\s+`;
+
+// Whether a credit names this artist, alone or among others: "JAY-Z & Kanye
+// West" is Kanye's too. Both already folded. Same rule as lib/artistCredit.ts.
+function isCreditedTo(credit, artistKey) {
+  if (!artistKey || credit === artistKey) return credit === artistKey;
+  if (!credit.includes(artistKey)) return false;
+  const name = artistKey.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?:^|${BETWEEN_NAMES})${name}(?:$|${BETWEEN_NAMES})`).test(credit);
+}
+
+// Every credit an album title was logged under. Worked out once per index.
+const creditsByTitle = new WeakMap();
+function creditsFor(index, base) {
+  let map = creditsByTitle.get(index);
+  if (!map) {
+    map = new Map();
+    for (const key of Object.keys(index.totals)) {
+      const cut = key.lastIndexOf('::');
+      const title = key.slice(0, cut);
+      if (map.has(title)) map.get(title).push(key.slice(cut + 2));
+      else map.set(title, [key.slice(cut + 2)]);
+    }
+    creditsByTitle.set(index, map);
+  }
+  return map.get(base) ?? [];
+}
+
+// This release's own average, or null when too few people have rated it. A joint
+// album is logged under everyone's names, so Watch the Throne has next to
+// nothing under "Kanye West" alone, and DONDA 2 is credited to "Ye".
+function releaseAverage(index, title, artistKey, releaseArtist) {
+  const own = (obj, key) => (obj && Object.prototype.hasOwnProperty.call(obj, key) ? obj[key] : undefined);
+  const base = foldDiacritics(baseTitle(title));
+  const releaseKey = foldDiacritics(releaseArtist);
+  let total = 0;
+  let count = 0;
+  for (const credit of creditsFor(index, base)) {
+    if (credit !== releaseKey && !isCreditedTo(credit, artistKey)) continue;
+    const key = `${base}::${credit}`;
+    const split = own(index.editions, key);
+    const entry = split ? own(split, foldDiacritics(title)) : own(index.totals, key);
+    if (!entry) continue;
+    total += entry.total;
+    count += entry.count;
+  }
+  return count >= ARTIST_RATING_MIN_ALBUM_RATINGS ? Math.round((total / count) * 100) / 100 : null;
+}
+
 async function buildAlbumRatingIndex() {
   // Walked by id rather than by page number: page 100 of an offset read makes the
   // database step over the 100,000 rows before it, about a second a page.
@@ -8006,20 +8087,9 @@ async function buildAlbumRatingIndex() {
   // Null prototype so an album literally titled "__proto__" can't collide with
   // Object.prototype. Survives the JSON round-trip through api_cache as a plain
   // object, which is why every read below goes through hasOwnProperty.
-  const totals = Object.create(null);
-  let sum = 0;
-  let count = 0;
-  for (const r of (rows ?? [])) {
-    if (!r.title || !r.artist) continue;
-    const key = `${foldDiacritics(baseTitle(r.title))}::${foldDiacritics(r.artist)}`;
-    const e = totals[key] ?? (totals[key] = { total: 0, count: 0 });
-    e.total += r.rating;
-    e.count++;
-    sum += r.rating;
-    count++;
-  }
+  const { totals, editions, sum, count } = totalAlbumRatings(rows);
 
-  const index = { totals, globalMean: count > 0 ? sum / count : 0, ratingCount: count };
+  const index = { totals, editions, globalMean: count > 0 ? sum / count : 0, ratingCount: count };
   console.log(`[artist-rating] built album rating index — ${count} ratings across ${Object.keys(totals).length} albums, mean ${index.globalMean.toFixed(2)}`);
   cacheSet(ALBUM_RATING_INDEX_KEY, index, TTL_30M);
   await setCache(ALBUM_RATING_INDEX_KEY, index);
@@ -8103,9 +8173,17 @@ app.get('/api/artist/:id/rating', [
       score = Math.round(shrunk * 10) / 10;
     }
 
+    // Each release's own average, for the album bars on the artist page.
+    const averages = {};
+    for (const release of [...releases, ...(disc.collections ?? []), ...(disc.live ?? [])]) {
+      const avg = releaseAverage(index, release.title, artistKey, release.artist);
+      if (avg !== null) averages[release.id] = avg;
+    }
+
     const payload = {
       score,
       eligible,
+      averages,
       // albumCount/ratingCount describe what actually fed the score, so they
       // only ever cover albums past the per-album floor. ratedAlbumCount counts
       // every release with any ratings at all — the client needs it to tell

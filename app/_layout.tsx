@@ -443,7 +443,7 @@ function ThemedApp() {
           <Stack.Screen name="first-albums" options={{ title: 'Log Albums', gestureEnabled: false }} />
           <Stack.Screen name="find-people" options={{ title: 'Find People', gestureEnabled: false }} />
           <Stack.Screen name="share-profile" options={{ title: 'Share Profile', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="artist-detail" options={{ title: '', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
+          <Stack.Screen name="artist-detail" options={{ headerShown: false }} />
           <Stack.Screen name="dms" options={{ title: 'Messages', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
           <Stack.Screen name="dm-conversation" options={{ title: '', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
           <Stack.Screen name="sessions" options={{ title: 'Sessions', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
