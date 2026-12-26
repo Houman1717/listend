@@ -246,6 +246,8 @@ type ArtistRating = {
   minAlbumRatings: number;
   /** Average per release id, for those with enough ratings. */
   averages?: Record<string, number>;
+  /** What to order them by: the average, held back when few people rated it. */
+  ranking?: Record<string, number>;
 };
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
@@ -362,6 +364,7 @@ export default function ArtistDetailScreen() {
   // The bars' scores come with the artist's rating. If that failed, or the
   // server is too old to send them, they're worked out here with the stats below.
   const averages = artistRating?.averages;
+  const ranking = artistRating?.ranking;
   const statsWanted = COMMUNITY_SORTS.has(discSortKey) || (ratingDone && !averages);
 
   // Community avg rating + popularity, loaded the first time one of those sorts
@@ -416,7 +419,10 @@ export default function ArtistDetailScreen() {
         ...a,
         artist: artistName,
         durationMs: discDurations?.[a.id],
-        communityAvgRating: averages?.[a.id] ?? stats?.avg,
+        // One source or the other: a release only the second knows would be
+        // ordered on its plain average among held-back ones.
+        communityAvgRating: averages ? averages[a.id] : stats?.avg,
+        communityRank: ranking?.[a.id],
         communityRatingCount: stats?.count,
       };
     });
@@ -424,7 +430,7 @@ export default function ArtistDetailScreen() {
     // stat sort puts last) still read in release order.
     items.sort((a, b) => b.year - a.year);
     return applySort(items, discSortKey);
-  }, [discography, activeDiscTab, discSortKey, discStats, discDurations, averages, artistName]);
+  }, [discography, activeDiscTab, discSortKey, discStats, discDurations, averages, ranking, artistName]);
   const barsReady = !!averages || discStats !== null;
   const tallestBar = Math.max(...sortedDiscItems.map(a => barHeight(a.communityAvgRating || null)));
 

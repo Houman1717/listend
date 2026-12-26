@@ -8131,10 +8131,10 @@ function creditsFor(index, base) {
   return map.get(base) ?? [];
 }
 
-// This release's own average, or null when too few people have rated it. A joint
+// This release's own ratings, or null when too few people have rated it. A joint
 // album is logged under everyone's names, so Watch the Throne has next to
 // nothing under "Kanye West" alone, and DONDA 2 is credited to "Ye".
-function releaseAverage(index, title, artistKey, releaseArtist) {
+function releaseRatings(index, title, artistKey, releaseArtist) {
   const own = (obj, key) => (obj && Object.prototype.hasOwnProperty.call(obj, key) ? obj[key] : undefined);
   const base = foldDiacritics(baseTitle(title));
   const releaseKey = foldDiacritics(releaseArtist);
@@ -8149,7 +8149,19 @@ function releaseAverage(index, title, artistKey, releaseArtist) {
     total += entry.total;
     count += entry.count;
   }
-  return count >= ARTIST_RATING_MIN_ALBUM_RATINGS ? Math.round((total / count) * 100) / 100 : null;
+  return count >= ARTIST_RATING_MIN_ALBUM_RATINGS ? { total, count } : null;
+}
+
+// What an artist's releases are ordered by when sorted on rating: the average
+// pulled toward an ordinary one, as on Discover's Highest Rated, so eight people
+// loving a hits package doesn't put it above Abbey Road.
+//
+// Ordinary is the lower of the site's mean and the artist's own. The site's alone
+// lifts the least-rated records of anyone who scores below it: Driving Rain, five
+// ratings averaging 6.2, went from 10th to 5th of Paul McCartney's.
+function releaseRank({ total, count }, siteMean, artistMean) {
+  const ordinary = Math.min(siteMean, artistMean ?? siteMean);
+  return (total + ordinary * ARTIST_RATING_PRIOR) / (count + ARTIST_RATING_PRIOR);
 }
 
 async function buildAlbumRatingIndex() {
@@ -8255,17 +8267,23 @@ app.get('/api/artist/:id/rating', [
       score = Math.round(shrunk * 10) / 10;
     }
 
-    // Each release's own average, for the album bars on the artist page.
+    // Each release's own average, for the album bars on the artist page, and what
+    // sorting them by rating goes on.
     const averages = {};
+    const ranking = {};
+    const artistMean = ratingCount > 0 ? rated.reduce((sum, e) => sum + e.total, 0) / ratingCount : null;
     for (const release of [...releases, ...(disc.collections ?? []), ...(disc.live ?? [])]) {
-      const avg = releaseAverage(index, release.title, artistKey, release.artist);
-      if (avg !== null) averages[release.id] = avg;
+      const own = releaseRatings(index, release.title, artistKey, release.artist);
+      if (!own) continue;
+      averages[release.id] = Math.round((own.total / own.count) * 100) / 100;
+      ranking[release.id] = Math.round(releaseRank(own, index.globalMean, artistMean) * 10000) / 10000;
     }
 
     const payload = {
       score,
       eligible,
       averages,
+      ranking,
       // albumCount/ratingCount describe what actually fed the score, so they
       // only ever cover albums past the per-album floor. ratedAlbumCount counts
       // every release with any ratings at all — the client needs it to tell

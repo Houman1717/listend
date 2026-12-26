@@ -85,11 +85,14 @@ export function applySort<T extends {
   dateAdded?: string;
   durationMs?: number;
   communityAvgRating?: number;
+  /** Orders by this instead, where the average alone would be unfair. */
+  communityRank?: number;
   communityRatingCount?: number;
 }>(arr: T[], key: SortKey): T[] {
   const a = [...arr];
   const dateOf   = (x: T) => x.lastListenedAt ?? x.dateLogged ?? x.dateAdded ?? '';
   const myRating = (x: T) => (x as any).lastRating ?? x.rating ?? 0;
+  const avgOf    = (x: T) => x.communityRank ?? x.communityAvgRating ?? 0;
   // Duration: treat 0 (no tracklist data) same as undefined — sort to end
   const durationOf = (x: T) => (x.durationMs && x.durationMs > 0) ? x.durationMs : null;
 
@@ -106,9 +109,9 @@ export function applySort<T extends {
     // Community average rating — falls back to 0 if not yet fetched, or if
     // the album hasn't hit the minimum-ratings threshold. Either way, 0 means
     // "no reliable rating" and should sort to the end, not read as "lowest rated".
-    case 'avg_rating_high': return a.sort((x, y) => (y.communityAvgRating ?? 0) - (x.communityAvgRating ?? 0));
+    case 'avg_rating_high': return a.sort((x, y) => avgOf(y) - avgOf(x));
     case 'avg_rating_low':  return a.sort((x, y) => {
-      const rx = x.communityAvgRating ?? 0, ry = y.communityAvgRating ?? 0;
+      const rx = avgOf(x), ry = avgOf(y);
       if (rx === 0 && ry === 0) return 0;
       if (rx === 0) return 1;
       if (ry === 0) return -1;
