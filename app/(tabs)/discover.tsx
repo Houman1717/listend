@@ -23,6 +23,7 @@ import { FLIP_POOL } from '@/constants/FlipPool';
 import { ListendMark } from '@/components/AlbumGridCard';
 import { SongChartList } from '@/components/SongChartList';
 import { RankCorner } from '@/components/ListChrome';
+import { CoverHand, handCovers } from '@/components/PlaylistLook';
 import { useCoverCard } from '@/hooks/useCoverColors';
 
 // ─── Backend URL ──────────────────────────────────────────────────────────────
@@ -118,8 +119,6 @@ function loadSection(key: SectionKey): Promise<boolean> {
 const CARD_SIZE   = 150;
 const NEW_COVER   = 136;
 const NEW_CARD    = NEW_COVER + 16;
-const STACK_COVER = 92;
-const STACK_STEP  = 65; // the third cover ends flush with the card's padding
 const ARTIST_SIZE = 90;
 const FALLBACK_BG = '#2e2018';
 
@@ -127,31 +126,11 @@ const PLACEHOLDER_COLORS = ['#2e2018', '#3a2818', '#2a1e14', '#1c1410', '#241808
 
 // ─── Featured Playlist card ───────────────────────────────────────────────────
 
-// Three covers fanned across the card, each behind the last, on the front cover's colour.
-function CoverStack({ urls }: { urls: string[] }) {
-  return (
-    <View style={{ height: STACK_COVER }}>
-      {urls.slice(0, 3).map((url, i) => {
-        const size = STACK_COVER - i * 12;
-        return (
-          <ExpoImage
-            key={i}
-            source={{ uri: url }}
-            style={{ position: 'absolute', left: i * STACK_STEP, top: i * 6, zIndex: 3 - i, width: size, height: size, borderRadius: 10, backgroundColor: FALLBACK_BG }}
-            contentFit="cover"
-            cachePolicy="disk"
-          />
-        );
-      })}
-    </View>
-  );
-}
-
 function FeaturedPlaylistCard({ playlist, isDark, onPress }: { playlist: FeaturedPlaylist; isDark: boolean; onPress: () => void }) {
   const c = useCoverCard(playlist.artworkUrls[0], isDark);
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [fp.card, { backgroundColor: c.bg, opacity: pressed ? 0.85 : 1 }]}>
-      <CoverStack urls={playlist.artworkUrls} />
+      <CoverHand urls={handCovers(playlist.artworkUrls)} size={116} />
       <Text style={[fp.name, { color: c.text }]} numberOfLines={1}>{playlist.name}</Text>
       <Text style={[fp.albumCount, { color: c.subtext }]}>{playlist.albumCount} albums</Text>
     </Pressable>

@@ -38,7 +38,7 @@ import { configureGoogleSignIn } from '@/lib/auth/googleAuth';
 
 // presentation: 'modal' screens open their own native nav controller and show
 // no back button — never give them one.
-const MODAL_ROUTES = new Set(['modal', 'log-album', 'album-detail', 'pick-item']);
+const MODAL_ROUTES = new Set(['modal', 'log-album', 'pick-item']);
 
 export {
   // Catch any errors thrown by the Layout component.
@@ -407,7 +407,7 @@ function ThemedApp() {
           <Stack.Screen name="reset-password" options={{ headerShown: false }} />
           <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
           <Stack.Screen name="log-album" options={{ presentation: 'modal', title: 'Log Album', headerStyle: { backgroundColor: colorScheme === 'dark' ? '#0F0A07' : '#F2EBE0' } }} />
-          <Stack.Screen name="album-detail" options={{ presentation: 'modal', title: 'Album' }} />
+          <Stack.Screen name="album-detail" options={{ headerShown: false }} />
           <Stack.Screen name="pick-item" options={{ presentation: 'modal', title: 'Search', headerStyle: { backgroundColor: colorScheme === 'dark' ? '#0F0A07' : '#F2EBE0' } }} />
           <Stack.Screen name="discover-results" options={{ headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
           <Stack.Screen name="discover-new-releases" options={{ title: 'New Releases', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
@@ -424,7 +424,7 @@ function ThemedApp() {
           <Stack.Screen name="discover-genre-grid" options={{ headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
           <Stack.Screen name="my-listend" options={{ title: 'My Listend', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
           <Stack.Screen name="my-playlists" options={{ title: 'My Playlists', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="playlist-detail" options={{ title: 'Playlist', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
+          <Stack.Screen name="playlist-detail" options={{ headerShown: false }} />
           <Stack.Screen name="playlist-add-albums" options={{ title: 'Add Albums', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
           <Stack.Screen name="my-stats" options={{ title: 'My Stats', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
           <Stack.Screen name="want-to-listen" options={{ title: 'Want to Listen', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
@@ -432,7 +432,7 @@ function ThemedApp() {
           <Stack.Screen name="my-reviews" options={{ title: 'My Reviews', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
           <Stack.Screen name="my-songs" options={{ title: 'My Songs', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
           <Stack.Screen name="song-detail" options={{ title: 'Song', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="song-playlist-detail" options={{ title: 'Playlist', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
+          <Stack.Screen name="song-playlist-detail" options={{ headerShown: false }} />
           <Stack.Screen name="song-playlist-add" options={{ title: 'Add Songs', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
           <Stack.Screen name="profile" options={{ title: 'Profile', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
           <Stack.Screen name="edit-profile" options={{ title: 'Edit Profile', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
@@ -451,7 +451,7 @@ function ThemedApp() {
           <Stack.Screen name="notifications" options={{ title: 'Notifications', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
           <Stack.Screen name="popular-reviews" options={{ title: 'Popular Reviews This Week', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
           <Stack.Screen name="liked-artists" options={{ title: 'Liked Artists', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="discover-featured-playlist" options={{ headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
+          <Stack.Screen name="discover-featured-playlist" options={{ headerShown: false }} />
           <Stack.Screen name="liked-featured-playlists" options={{ title: 'Liked Playlists', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
           <Stack.Screen name="privacy-settings" options={{ title: 'Privacy', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
           <Stack.Screen name="notification-settings" options={{ title: 'Notifications', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />

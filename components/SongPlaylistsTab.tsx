@@ -1,7 +1,7 @@
 import { View, Text, Pressable, ScrollView, StyleSheet, ActivityIndicator, Alert } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { textOn } from '@/lib/coverColor';
+import { PlaylistRow, NewPlaylistButton, handCovers } from '@/components/PlaylistLook';
 import { useEffect, useState } from 'react';
 import { usePro } from '@/context/ProContext';
 import { useSongPlaylists } from '@/context/SongPlaylistsContext';
@@ -86,31 +86,17 @@ export function SongPlaylistsTab({ viewingUserId, albumPlaylistCount, query, col
   return (
     <>
       {!viewingUserId && (
-        <View style={s.newRow}>
-          <Pressable
-            onPress={() => {
-              if (!isPro && atLimit) { showPaywall('song_playlist_limit'); return; }
-              setShowNew(true);
-            }}
-            style={({ pressed }) => [s.newBtn, { opacity: pressed ? 0.7 : 1 }]}>
-            <FontAwesome name="plus" size={13} color={colors.tint} />
-            <Text style={[s.newBtnText, { color: colors.tint }]}>New Song Playlist</Text>
-          </Pressable>
-          {proLoaded && !isPro && (
-            <Pressable
-              onPress={() => showPaywall('song_playlist_counter')}
-              hitSlop={8}
-              style={({ pressed }) => [s.limitChip, {
-                backgroundColor: atLimit ? colors.tint : colors.surface,
-                opacity: pressed ? 0.7 : 1,
-              }]}>
-              <Text style={{ fontSize: 13, fontWeight: '700', color: atLimit ? textOn(colors.tint) : colors.subtext }}>
-                {atLimit ? 'Go unlimited' : `${total}/${FREE_PLAYLIST_LIMIT} free`}
-              </Text>
-              <FontAwesome name="chevron-right" size={9} color={atLimit ? textOn(colors.tint) : colors.subtext} />
-            </Pressable>
-          )}
-        </View>
+        <NewPlaylistButton
+          label="New song playlist"
+          colors={colors}
+          onPress={() => {
+            if (!isPro && atLimit) { showPaywall('song_playlist_limit'); return; }
+            setShowNew(true);
+          }}
+          free={proLoaded && !isPro
+            ? { used: total, limit: FREE_PLAYLIST_LIMIT, onUpgrade: () => showPaywall('song_playlist_counter') }
+            : undefined}
+        />
       )}
 
       <ScrollView contentContainerStyle={s.list} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
@@ -130,22 +116,16 @@ export function SongPlaylistsTab({ viewingUserId, albumPlaylistCount, query, col
           </View>
         ) : (
           shown.map(pl => (
-            <Pressable
+            <PlaylistRow
               key={pl.id}
+              name={pl.name}
+              covers={handCovers(pl.songs.map(x => x.artworkUrl))}
+              count={pl.songs.length === 1 ? '1 song' : `${pl.songs.length} songs`}
+              description={pl.description}
+              icon="music"
+              colors={colors}
               onPress={() => onOpen(pl.id)}
-              style={({ pressed }) => [s.card, { backgroundColor: colors.surface, opacity: pressed ? 0.7 : 1 }]}>
-              <SongPlaylistMosaic playlist={pl} size={76} fallbackColor={isDark ? '#3a2820' : '#EDE9E3'} />
-              <View style={s.info}>
-                <Text style={[s.name, { color: colors.text }]} numberOfLines={1}>{pl.name}</Text>
-                <Text style={[s.meta, { color: colors.subtext }]}>
-                  {pl.songs.length === 1 ? '1 song' : `${pl.songs.length} songs`}
-                </Text>
-                {pl.description ? (
-                  <Text style={[s.meta, { color: colors.subtext }]} numberOfLines={1}>{pl.description}</Text>
-                ) : null}
-              </View>
-              <FontAwesome name="chevron-right" size={13} color={isDark ? '#4a3020' : '#a07850'} />
-            </Pressable>
+            />
           ))
         )}
       </ScrollView>
@@ -165,15 +145,7 @@ export function SongPlaylistsTab({ viewingUserId, albumPlaylistCount, query, col
 }
 
 const s = StyleSheet.create({
-  newRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: 16, marginTop: 14, marginBottom: 4 },
-  newBtn: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  newBtnText: { fontSize: 16, fontWeight: '800', letterSpacing: -0.2 },
-  limitChip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999 },
-  list: { padding: 16, paddingBottom: 48, gap: 10 },
-  card: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 12, borderRadius: 18 },
-  info: { flex: 1, gap: 3 },
-  name: { fontSize: 17, fontWeight: '800', letterSpacing: -0.3 },
-  meta: { fontSize: 13 },
+  list: { padding: 16, paddingBottom: 48, gap: 12 },
   emptyWrap: { alignItems: 'center', paddingTop: 80, gap: 10 },
   emptyTitle: { fontSize: 18, fontWeight: '800', marginTop: 8 },
   emptySub: { fontSize: 14, textAlign: 'center', lineHeight: 20 },

@@ -3,7 +3,7 @@ import { useIsFocused, useNavigationState, useRoute } from '@react-navigation/na
 import { StatusBar } from 'expo-status-bar';
 
 // The root Stack's `presentation: 'modal'` screens (see app/_layout.tsx).
-const SHEETS = new Set(['modal', 'log-album', 'album-detail', 'pick-item']);
+const SHEETS = new Set(['modal', 'log-album', 'pick-item']);
 
 /** On an iOS sheet, or a screen pushed inside one: its top isn't the phone's top. */
 export function useInSheet(): boolean {

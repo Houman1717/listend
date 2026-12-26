@@ -15,11 +15,10 @@ import {
   PixelRatio,
   useWindowDimensions,
 } from 'react-native';
-import { SafeAreaView, SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaView, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image as ExpoImage } from 'expo-image';
 import { GestureDetector, Gesture } from 'react-native-gesture-handler';
 import { useRouter, useLocalSearchParams, Stack, useFocusEffect } from 'expo-router';
-import { useHeaderHeight } from '@react-navigation/elements';
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { FilterTabs, SheetHeader } from '@/components/ListChrome';
@@ -834,7 +833,7 @@ function AlbumDetail() {
   const colors       = Colors[colorScheme ?? 'light'];
   const isDark       = colorScheme === 'dark';
   const router       = useRouter();
-  const headerHeight = useHeaderHeight();
+  const insets = useSafeAreaInsets();
 
   const params = useLocalSearchParams<{
     id: string; title?: string; artist?: string; year?: string; artworkUrl?: string; reviewId?: string; openComments?: string; highlightCommentId?: string;
@@ -1861,36 +1860,46 @@ function AlbumDetail() {
     // edge-to-edge means the window never resizes for the IME on its own.
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: pg.background, paddingBottom: keyboardHeight }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? headerHeight : 0}>
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Stack.Screen
         options={{
           // Paint the navigator's container in the theme so a stray gap can't
           // show React Navigation's light-grey default behind the screen.
           contentStyle: { backgroundColor: pg.background },
-          title: '',
-          headerStyle: { backgroundColor: pg.background },
-          headerTintColor: pg.text,
-          headerShadowVisible: false,
-          headerRight: () => (
-              <View style={s.headerBtnRow}>
-                <Pressable
-                  onPress={() => setShowSendSheet(true)}
-                  hitSlop={8}
-                  style={({ pressed }) => [s.headerBtn, { opacity: pressed ? 0.5 : 1 }]}>
-                  <FontAwesome name="paper-plane-o" size={18} color={pg.text} />
-                </Pressable>
-                <Pressable
-                  onPress={() => setShowPlaylists(true)}
-                  hitSlop={8}
-                  style={({ pressed }) => [s.headerBtn, { opacity: pressed ? 0.5 : 1 }]}>
-                  <FontAwesome name="list" size={18} color={pg.text} />
-                </Pressable>
-              </View>
-            ),
+          headerShown: false,
         }}
       />
       <CoverStatusBar cover={page} />
+      {/* Our own bar: iOS draws header buttons as glass in the phone's light or
+          dark, which left white icons on pale glass over a dark cover. */}
+      <View style={[s.topBar, { height: insets.top + 56, paddingTop: insets.top + 4 }]}>
+        <Pressable
+          onPress={() => router.back()}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+          style={({ pressed }) => [s.topBtn, { backgroundColor: cardColors.bg, opacity: pressed ? 0.7 : 1 }]}>
+          <Ionicons name="chevron-back" size={24} color={pg.text} style={{ marginLeft: -2 }} />
+        </Pressable>
+        <View style={s.topBarRight}>
+          <Pressable
+            onPress={() => setShowSendSheet(true)}
+            hitSlop={{ top: 8, bottom: 8, left: 8 }}
+            accessibilityRole="button"
+            accessibilityLabel="Send to a friend"
+            style={({ pressed }) => [s.topBtn, { backgroundColor: cardColors.bg, opacity: pressed ? 0.7 : 1 }]}>
+            <FontAwesome name="paper-plane-o" size={17} color={pg.text} style={{ marginLeft: -2 }} />
+          </Pressable>
+          <Pressable
+            onPress={() => setShowPlaylists(true)}
+            hitSlop={{ top: 8, bottom: 8, right: 8 }}
+            accessibilityRole="button"
+            accessibilityLabel="Add to a playlist"
+            style={({ pressed }) => [s.topBtn, { backgroundColor: cardColors.bg, opacity: pressed ? 0.7 : 1 }]}>
+            <FontAwesome name="list" size={17} color={pg.text} />
+          </Pressable>
+        </View>
+      </View>
       {canShareReview && (
         <ShareCardSheet
           visible={shareOpen}
@@ -2980,8 +2989,9 @@ const s = StyleSheet.create({
   // Streaming sheet
 
   // Header button
-  headerBtnRow: { flexDirection: 'row', alignItems: 'center' },
-  headerBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  topBar: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 16 },
+  topBarRight: { flexDirection: 'row', gap: 10 },
+  topBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
 
   // Playlist modal
   modalOverlay: { flex: 1, justifyContent: 'flex-end' },

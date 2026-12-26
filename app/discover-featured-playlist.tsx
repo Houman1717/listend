@@ -1,12 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
-import { StyleSheet, View, ScrollView, useWindowDimensions, TouchableOpacity, Text } from 'react-native';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { Image as ExpoImage } from 'expo-image';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { StyleSheet, View, ScrollView, useWindowDimensions } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { ListendProgress } from '@/components/ListChrome';
-import { useCoverCard } from '@/hooks/useCoverColors';
+import { PlaylistBar, PlaylistHero, usePlaylistTop, handCovers, playlistPanel } from '@/components/PlaylistLook';
 import { AlbumGridCard, AlbumGridCardPlaceholder, cardWidth, GAP, PADDING } from '@/components/AlbumGridCard';
 import { CatalogAlbum } from '@/context/CatalogService';
 import { useAlbums } from '@/context/AlbumsContext';
@@ -51,7 +49,7 @@ export default function FeaturedPlaylistScreen() {
   let passedCovers: string[] = [];
   try { passedCovers = JSON.parse(artworkUrlsJson ?? '[]'); } catch {}
   const covers = passedCovers.length ? passedCovers : albums.map(a => a.artworkUrl);
-  const c = useCoverCard(covers[0], isDark);
+  const { page, top } = usePlaylistTop(covers[0], colors);
 
   const liked = isLiked(id ?? '');
   const [playlistLikeCount, setPlaylistLikeCount] = useState<number | null>(null);
@@ -77,43 +75,23 @@ export default function FeaturedPlaylistScreen() {
   const loggedInPlaylist = albums.filter(a => isLogged(a)).length;
 
   return (
-    <>
-      <Stack.Screen options={{ title: name ?? 'Playlist', headerStyle: { backgroundColor: colors.background }, headerTintColor: colors.text, headerShadowVisible: false }} />
-      <ScrollView
-        style={{ flex: 1, backgroundColor: colors.background }}
-        contentContainerStyle={s.gridWrap}
-        showsVerticalScrollIndicator={false}>
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <PlaylistBar page={page} top={top} />
+      <ScrollView showsVerticalScrollIndicator={false}>
+        <PlaylistHero
+          name={name ?? 'Playlist'}
+          covers={handCovers(covers)}
+          description={description}
+          like={{ liked, count: playlistLikeCount, onPress: handleHeart }}
+          top={top}
+        />
 
-        <View style={[s.header, { backgroundColor: c.bg }]}>
-          <View style={s.headerTop}>
-            <View style={s.mosaic}>
-              {[0, 1, 2, 3].map(i => covers[i]
-                ? <ExpoImage key={i} source={{ uri: covers[i] }} style={s.mosaicTile} contentFit="cover" cachePolicy="disk" />
-                : <View key={i} style={[s.mosaicTile, { backgroundColor: c.chip }]} />)}
-            </View>
-            <View style={s.headerInfo}>
-              <Text style={[s.headerName, { color: c.text }]} numberOfLines={3}>{name}</Text>
-              <TouchableOpacity
-                onPress={handleHeart}
-                hitSlop={12}
-                accessibilityRole="button"
-                accessibilityLabel={liked ? 'Unlike playlist' : 'Like playlist'}
-                style={[s.heartBtn, { backgroundColor: c.chip }]}>
-                <FontAwesome name={liked ? 'heart' : 'heart-o'} size={15} color={c.text} />
-                {playlistLikeCount !== null && (
-                  <Text style={[s.heartCount, { color: c.text }]}>{playlistLikeCount}</Text>
-                )}
-              </TouchableOpacity>
-            </View>
+        <View style={[playlistPanel, s.panel, { backgroundColor: colors.background }]}>
+        {!loading && albums.length > 0 && (
+          <View style={s.progress}>
+            <ListendProgress done={loggedInPlaylist} total={albums.length} text={colors.text} subtext={colors.subtext} fill={colors.text} track={colors.border} />
           </View>
-          {!!description && (
-            <Text style={[s.description, { color: c.text }]}>{description}</Text>
-          )}
-          {!loading && albums.length > 0 && (
-            <ListendProgress done={loggedInPlaylist} total={albums.length} text={c.text} subtext={c.subtext} fill={c.text} track={c.chip} />
-          )}
-        </View>
-
+        )}
         <View style={s.grid}>
           {loading
             ? Array.from({ length: PLACEHOLDER_COUNT }).map((_, i) => (
@@ -133,21 +111,14 @@ export default function FeaturedPlaylistScreen() {
               ))
           }
         </View>
+        </View>
       </ScrollView>
-    </>
+    </View>
   );
 }
 
 const s = StyleSheet.create({
-  gridWrap:    { padding: PADDING, paddingBottom: 48 },
-  grid:        { flexDirection: 'row', flexWrap: 'wrap', gap: GAP },
-  header:      { borderRadius: 20, padding: 16, gap: 14, marginBottom: 16 },
-  headerTop:   { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  headerInfo:  { flex: 1, gap: 10, alignItems: 'flex-start' },
-  headerName:  { fontSize: 20, lineHeight: 25, fontWeight: '800', letterSpacing: -0.5 },
-  mosaic:      { width: 104, height: 104, borderRadius: 10, overflow: 'hidden', flexDirection: 'row', flexWrap: 'wrap' },
-  mosaicTile:  { width: 52, height: 52 },
-  heartBtn:    { flexDirection: 'row', alignItems: 'center', gap: 7, height: 34, paddingHorizontal: 14, borderRadius: 17 },
-  heartCount:  { fontSize: 14, fontWeight: '700' },
-  description: { fontSize: 15, lineHeight: 21, fontWeight: '500' },
+  panel:    { paddingHorizontal: PADDING, paddingBottom: 48 },
+  progress: { marginBottom: 20 },
+  grid:     { flexDirection: 'row', flexWrap: 'wrap', gap: GAP },
 });

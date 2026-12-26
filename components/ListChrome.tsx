@@ -78,7 +78,7 @@ export function ListendProgress({ done, total, text, subtext, fill, track }: {
     <View style={{ gap: 8 }}>
       <View style={s.progressRow}>
         <Text style={[s.progressText, { color: subtext }]}>
-          <Text style={{ color: text, fontWeight: '800' }}>{done}</Text> of {total} albums listend
+          <Text style={{ color: text, fontWeight: '800' }}>{done}</Text> of {total} {total === 1 ? 'album' : 'albums'} listend
         </Text>
         <Text style={[s.progressText, { color: text, fontWeight: '800' }]}>{pct}%</Text>
       </View>

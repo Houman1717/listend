@@ -22,6 +22,7 @@ import { useAlbums } from '@/context/AlbumsContext';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { fetchPlaylistCovers } from '@/lib/playlistArtwork';
+import { PlaylistThumb } from '@/components/PlaylistLook';
 import { handleText, handleOrName, nameOrHandle } from '@/lib/userHandle';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors, { type ColorsShape, VOLUME_EMPTY_DARK, VOLUME_EMPTY_LIGHT } from '@/constants/Colors';
@@ -833,27 +834,11 @@ function LikedArtistRow({ item, onPress, colors }: { item: LikedArtistItem; onPr
   );
 }
 
-function PlaylistMosaic({ artworkUrls, size, fallback }: { artworkUrls: string[]; size: number; fallback: string }) {
-  const half  = size / 2;
-  const slots = Array.from({ length: 4 }, (_, i) => artworkUrls[i] ?? null);
-  return (
-    <View style={{ width: size, height: size, borderRadius: 10, overflow: 'hidden', flexDirection: 'row', flexWrap: 'wrap', flexShrink: 0 }}>
-      {slots.map((url, i) =>
-        url ? (
-          <ExpoImage key={i} source={{ uri: url }} style={{ width: half, height: half }} contentFit="cover" cachePolicy="disk" />
-        ) : (
-          <View key={i} style={{ width: half, height: half, backgroundColor: fallback }} />
-        )
-      )}
-    </View>
-  );
-}
-
 function LikedPlaylistRow({ item, onPress, colors }: { item: LikedPlaylistItem; onPress: () => void; colors: ColorsType }) {
   const isByListend = item.targetId.startsWith('featured:');
   return (
     <Pressable style={({ pressed }) => [s.row, { opacity: pressed ? 0.72 : 1 }]} onPress={onPress}>
-      <PlaylistMosaic artworkUrls={item.artworkUrls} size={64} fallback={colors.border} />
+      <PlaylistThumb urls={item.artworkUrls} size={64} colors={{ fill: colors.surface, ink: colors.subtext }} />
       <View style={s.info}>
         <Text style={[s.title, { color: colors.text }]} numberOfLines={1}>{item.name}</Text>
         {isByListend && (
@@ -874,7 +859,7 @@ function LikedPlaylistRow({ item, onPress, colors }: { item: LikedPlaylistItem; 
 function CreatedPlaylistRow({ item, onPress, colors }: { item: CreatedPlaylistItem; onPress: () => void; colors: ColorsType }) {
   return (
     <Pressable style={({ pressed }) => [s.row, { opacity: pressed ? 0.72 : 1 }]} onPress={onPress}>
-      <PlaylistMosaic artworkUrls={item.artworkUrls} size={64} fallback={colors.border} />
+      <PlaylistThumb urls={item.artworkUrls} size={64} colors={{ fill: colors.surface, ink: colors.subtext }} />
       <View style={s.info}>
         <Text style={[s.title, { color: colors.text }]} numberOfLines={1}>{item.name}</Text>
         <View style={s.meta}>

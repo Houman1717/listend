@@ -8,9 +8,8 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
-import { useRouter, useLocalSearchParams, Stack } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { textOn } from '@/lib/coverColor';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
@@ -21,7 +20,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useSongPlaylists } from '@/context/SongPlaylistsContext';
 import { useSongReviews } from '@/context/SongReviewsContext';
 import { openSongPage } from '@/lib/openSong';
-import { SongPlaylistMosaic } from '@/components/SongPlaylistsTab';
+import { PlaylistBar, PlaylistHero, usePlaylistTop, handCovers, playlistPanel, BarButton, BarDone, PlaylistEditMenu } from '@/components/PlaylistLook';
 import PlaylistFormModal from '@/components/PlaylistFormModal';
 import { supabase } from '@/lib/supabase';
 import { handleOrName } from '@/lib/userHandle';
@@ -57,6 +56,7 @@ export default function SongPlaylistDetailScreen() {
   const [remoteFailed, setRemoteFailed] = useState(false);
   const [ownerHandle, setOwnerHandle] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
 
   // Not one of ours (or ours haven't loaded yet) → fetch it directly.
@@ -107,15 +107,18 @@ export default function SongPlaylistDetailScreen() {
       : Colors[colorScheme ?? 'dark']),
     [isOwner, paramProTheme, isPro, themeKey, colorScheme],
   );
-  const isDark = colors.isDark;
+  const covers = handCovers((playlist?.songs ?? []).map(x => x.artworkUrl));
+  const { page, top } = usePlaylistTop(covers[0], colors);
 
   if (!playlist) {
     return (
-      <View style={[s.center, { backgroundColor: colors.background }]}>
-        <Stack.Screen options={{ headerStyle: { backgroundColor: colors.background }, headerTintColor: colors.text, headerShadowVisible: false }} />
+      <View style={[s.root, { backgroundColor: colors.background }]}>
+        <PlaylistBar page={null} top={{ ...top, bg: colors.background, chip: colors.surface }} />
+        <View style={s.center}>
         {remoteFailed && songPlaylistsLoaded
           ? <Text style={{ color: colors.subtext }}>This playlist isn't available.</Text>
           : <ActivityIndicator color={colors.tint} />}
+        </View>
       </View>
     );
   }
@@ -161,69 +164,40 @@ export default function SongPlaylistDetailScreen() {
   }
 
   const header = (
-    <View style={s.header}>
-      <SongPlaylistMosaic playlist={playlist} size={150} fallbackColor={isDark ? '#3a2820' : '#EDE9E3'} />
-      <Text style={[s.name, { color: colors.text }]}>{playlist.name}</Text>
-      {!isOwner && ownerHandle ? <Text style={[s.by, { color: colors.tint }]}>by {ownerHandle}</Text> : null}
-      {playlist.description ? <Text style={[s.desc, { color: colors.subtext }]}>{playlist.description}</Text> : null}
-      <Text style={[s.count, { color: colors.subtext }]}>
-        {songs.length === 1 ? '1 song' : `${songs.length} songs`}{runtime > 0 ? ` · ${formatRuntime(runtime)}` : ''}
-      </Text>
-      {isOwner ? (
-        likes.count > 0 ? (
-          <View style={s.likeRow}>
-            <FontAwesome name="heart" size={13} color={colors.tint} />
-            <Text style={[s.likeText, { color: colors.subtext }]}>{likes.count}</Text>
-          </View>
-        ) : null
-      ) : (
-        <Pressable onPress={toggleLike} hitSlop={10} style={({ pressed }) => [s.likeRow, { opacity: pressed ? 0.6 : 1 }]}>
-          <FontAwesome name={likes.liked ? 'heart' : 'heart-o'} size={18} color={likes.liked ? colors.tint : colors.subtext} />
-          {likes.count > 0 && <Text style={[s.likeText, { color: likes.liked ? colors.tint : colors.subtext }]}>{likes.count}</Text>}
-        </Pressable>
-      )}
-
-      {isOwner && (
-        <View style={s.actions}>
-          <Pressable
-            onPress={() => router.push({ pathname: '/song-playlist-add', params: { id: playlist.id } })}
-            style={({ pressed }) => [s.primaryBtn, { backgroundColor: colors.tint, opacity: pressed ? 0.8 : 1 }]}>
-            <FontAwesome name="plus" size={13} color={textOn(colors.tint)} />
-            <Text style={[s.primaryBtnText, { color: textOn(colors.tint) }]}>Add Songs</Text>
-          </Pressable>
-          {songs.length > 1 && (
-            <Pressable
-              onPress={() => setEditing(v => !v)}
-              style={({ pressed }) => [s.secondaryBtn, { backgroundColor: editing ? colors.tint : colors.surface, opacity: pressed ? 0.7 : 1 }]}>
-              <FontAwesome name="sort" size={13} color={editing ? textOn(colors.tint) : colors.text} />
-              <Text style={[s.secondaryBtnText, { color: editing ? textOn(colors.tint) : colors.text }]}>{editing ? 'Done' : 'Reorder'}</Text>
-            </Pressable>
-          )}
-          <Pressable
-            onPress={() => setRenameOpen(true)}
-            hitSlop={8}
-            style={({ pressed }) => [s.iconBtn, { backgroundColor: colors.surface, opacity: pressed ? 0.7 : 1 }]}>
-            <FontAwesome name="pencil" size={14} color={colors.tint} />
-          </Pressable>
-          <Pressable
-            onPress={confirmDelete}
-            hitSlop={8}
-            style={({ pressed }) => [s.iconBtn, { backgroundColor: colors.surface, opacity: pressed ? 0.7 : 1 }]}>
-            <FontAwesome name="trash-o" size={14} color={isDark ? '#E07A6E' : '#8B1A1A'} />
-          </Pressable>
-        </View>
-      )}
-    </View>
+    <>
+      <PlaylistHero
+        name={playlist.name}
+        covers={covers}
+        by={isOwner ? null : ownerHandle}
+        onByPress={() => router.push({ pathname: '/user-profile', params: { userId: playlist.userId } })}
+        description={playlist.description}
+        like={!isOwner ? { ...likes, onPress: toggleLike } : likes.count > 0 ? { liked: true, count: likes.count } : undefined}
+        icon="music"
+        top={top}
+      />
+      <View style={[playlistPanel, s.panelTop, { backgroundColor: colors.background }]}>
+        {songs.length > 0 && (
+          <Text style={[s.count, { color: colors.subtext }]}>
+            <Text style={{ color: colors.text, fontWeight: '800' }}>{songs.length}</Text>
+            {songs.length === 1 ? ' song' : ' songs'}{runtime > 0 ? ` · ${formatRuntime(runtime)}` : ''}
+          </Text>
+        )}
+      </View>
+    </>
   );
 
   return (
     <View style={[s.root, { backgroundColor: colors.background }]}>
-      <Stack.Screen options={{
-        title: 'Playlist',
-        headerStyle: { backgroundColor: colors.background },
-        headerTintColor: colors.text,
-        headerShadowVisible: false,
-      }} />
+      <PlaylistBar page={page} top={top}>
+        {isOwner && (editing ? (
+          <BarDone top={top} onPress={() => setEditing(false)} />
+        ) : (
+          <>
+            <BarButton icon="plus" label="Add songs" top={top} onPress={() => router.push({ pathname: '/song-playlist-add', params: { id: playlist.id } })} />
+            <BarButton icon="pencil" label="Edit playlist" top={top} onPress={() => setMenuOpen(true)} />
+          </>
+        ))}
+      </PlaylistBar>
       <FlatList
         data={songs}
         keyExtractor={item => item.id}
@@ -232,7 +206,7 @@ export default function SongPlaylistDetailScreen() {
         showsVerticalScrollIndicator={false}
         ListEmptyComponent={
           <Text style={[s.empty, { color: colors.subtext }]}>
-            {isOwner ? 'No songs yet — tap Add Songs.' : 'This playlist is empty.'}
+            {isOwner ? 'No songs yet. Tap + at the top to add some.' : 'This playlist is empty.'}
           </Text>
         }
         renderItem={({ item, index }) => {
@@ -286,6 +260,16 @@ export default function SongPlaylistDetailScreen() {
 
 
       {isOwner && (
+        <PlaylistEditMenu
+          visible={menuOpen}
+          onClose={() => setMenuOpen(false)}
+          onDetails={() => setRenameOpen(true)}
+          onReorder={songs.length > 1 ? () => setEditing(true) : undefined}
+          onDelete={confirmDelete}
+          colors={colors}
+        />
+      )}
+      {isOwner && (
         <PlaylistFormModal
           visible={renameOpen}
           title="Edit Playlist"
@@ -308,22 +292,11 @@ export default function SongPlaylistDetailScreen() {
 const s = StyleSheet.create({
   root: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  list: { paddingHorizontal: 16, paddingBottom: 48 },
-  header: { alignItems: 'center', paddingTop: 20, paddingBottom: 16, gap: 6 },
-  name: { fontSize: 26, letterSpacing: -0.7, fontWeight: '800', marginTop: 10, textAlign: 'center' },
-  by: { fontSize: 14, fontWeight: '600' },
-  desc: { fontSize: 14, textAlign: 'center', lineHeight: 20, paddingHorizontal: 12 },
-  count: { fontSize: 13 },
-  likeRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
-  likeText: { fontSize: 14, fontWeight: '600' },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
-  primaryBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18, height: 40, borderRadius: 20 },
-  primaryBtnText: { fontSize: 14, fontWeight: '700' },
-  secondaryBtn: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 14, height: 40, borderRadius: 20 },
-  secondaryBtnText: { fontSize: 14, fontWeight: '600' },
-  iconBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  list: { paddingBottom: 48 },
+  panelTop: { paddingHorizontal: 16, paddingBottom: 8 },
+  count: { fontSize: 15 },
   empty: { textAlign: 'center', marginTop: 30, fontSize: 15 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 16 },
   num: { width: 22, fontSize: 13, textAlign: 'right' },
   art: { width: 52, height: 52, borderRadius: 8 },
   text: { flex: 1, gap: 2 },

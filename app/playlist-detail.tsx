@@ -8,9 +8,8 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
-import { Stack, useRouter, useLocalSearchParams } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { textOn } from '@/lib/coverColor';
 import { useState, useEffect, useMemo } from 'react';
 import { Gesture, GestureDetector, ScrollView as GHScrollView } from 'react-native-gesture-handler';
 import Animated, {
@@ -35,6 +34,8 @@ import { getProTheme, themeToColors } from '@/lib/proThemes';
 import PlaylistFormModal from '@/components/PlaylistFormModal';
 import { handleOrName } from '@/lib/userHandle';
 import { libraryMatcher } from '@/lib/albumMatch';
+import { ListendProgress } from '@/components/ListChrome';
+import { PlaylistBar, PlaylistHero, usePlaylistTop, handCovers, playlistPanel, BarButton, BarDone, PlaylistEditMenu } from '@/components/PlaylistLook';
 import { ListendMark } from '@/components/AlbumGridCard';
 
 const PADDING = 16;
@@ -264,6 +265,7 @@ export default function PlaylistDetailScreen() {
   // ── Reorder (edit) mode ───────────────────────────────────────────────────
   const [editing,    setEditing]    = useState(false);
   const [showDetailsSheet, setShowDetailsSheet] = useState(false);
+  const [showEditMenu, setShowEditMenu] = useState(false);
   const [scrollLock, setScrollLock] = useState(false);
   const draggingIdx = useSharedValue(-1);
   const hoverIdx    = useSharedValue(-1);
@@ -277,7 +279,8 @@ export default function PlaylistDetailScreen() {
   const scrollY    = useSharedValue(0);
   const viewportH  = useSharedValue(0);
   const contentH   = useSharedValue(0);
-  const listTop    = useSharedValue(0);
+  const listTop    = useSharedValue(0); // within the panel
+  const panelTop   = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler((e) => {
     scrollY.value = e.contentOffset.y;
   });
@@ -287,7 +290,7 @@ export default function PlaylistDetailScreen() {
     // Where the finger holds the row on screen. Unclamped, unlike dragY, so
     // holding at the edge keeps scrolling past the list's ends to the very
     // top or bottom of the page.
-    const rowTop = listTop.value + d * ROW_H + dragTranslation.value - scrollAtDragStart.value;
+    const rowTop = panelTop.value + listTop.value + d * ROW_H + dragTranslation.value - scrollAtDragStart.value;
     const rowBottom = rowTop + ROW_H;
     let depth = 0;
     if (rowTop < EDGE) depth = -(EDGE - rowTop) / EDGE;
@@ -510,6 +513,10 @@ export default function PlaylistDetailScreen() {
     return (a: LoggedAlbum) => loggedById.has(a.id) || matchesLibrary(a);
   }, [loggedAlbums, loggedById]);
 
+  // The top wears its first cover's colour.
+  const covers = handCovers((viewingOther ? otherAlbums : ownAlbums).slice(0, 4).map(a => a.artworkUrl));
+  const { page, top } = usePlaylistTop(covers[0], colors);
+
   useEffect(() => {
     if (!viewingOther && !ownPlaylist) {
       router.back();
@@ -578,8 +585,9 @@ export default function PlaylistDetailScreen() {
 
   if (loading) {
     return (
-      <View style={[s.container, { backgroundColor: colors.background, justifyContent: 'center', alignItems: 'center' }]}>
-        <ActivityIndicator color={colors.tint} size="large" />
+      <View style={[s.container, { backgroundColor: colors.background }]}>
+        <PlaylistBar page={null} top={{ ...top, bg: colors.background, chip: colors.surface }} />
+        <ActivityIndicator color={colors.tint} size="large" style={{ marginTop: 160 }} />
       </View>
     );
   }
@@ -588,30 +596,20 @@ export default function PlaylistDetailScreen() {
     router.push({ pathname: '/playlist-add-albums', params: { playlistId: ownPlaylist!.id } });
 
   return (
-    <>
-      <Stack.Screen
-        options={{
-          headerStyle: { backgroundColor: colors.background },
-          headerTintColor: colors.text,
-          headerShadowVisible: false,
-          headerRight: !viewingOther && editing
-            ? () => (
-                <Pressable
-                  onPress={() => setEditing(false)}
-                  hitSlop={12}
-                  style={{ height: 36, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={{ color: colors.tint, fontSize: 16, fontWeight: '700' }}>
-                    Done
-                  </Text>
-                </Pressable>
-              )
-            : undefined,
-        }}
-      />
+    <View style={[s.container, { backgroundColor: colors.background }]}>
+      <PlaylistBar page={page} top={top}>
+        {!viewingOther && (editing ? (
+          <BarDone top={top} onPress={() => setEditing(false)} />
+        ) : (
+          <>
+            <BarButton icon="plus" label="Add albums" top={top} onPress={openAddAlbums} />
+            <BarButton icon="pencil" label="Edit playlist" top={top} onPress={() => setShowEditMenu(true)} />
+          </>
+        ))}
+      </PlaylistBar>
       <AnimatedScrollView
         ref={scrollRef}
-        style={[s.container, { backgroundColor: colors.background }]}
-        contentContainerStyle={s.content}
+        style={s.container}
         scrollEnabled={!scrollLock}
         onScroll={onScroll}
         scrollEventThrottle={16}
@@ -619,92 +617,28 @@ export default function PlaylistDetailScreen() {
         onContentSizeChange={(_w, h) => { contentH.value = h; }}
         showsVerticalScrollIndicator={false}>
 
-        {/* Header */}
-        <View style={s.header}>
-          <View style={s.headerText}>
-            <Text style={[s.playlistName, { color: colors.text }]}>{playlistName}</Text>
-            {canLike && ownerHandle ? (
-              <Pressable
-                onPress={() => router.push({ pathname: '/user-profile', params: { userId: viewingOther! } })}
-                hitSlop={6}
-                style={{ alignSelf: 'flex-start' }}>
-                <Text style={[s.byline, { color: colors.subtext }]}>
-                  by <Text style={{ color: colors.tint, fontWeight: '700' }}>{ownerHandle}</Text>
-                </Text>
-              </Pressable>
-            ) : null}
-            {albums.length > 0 ? (
-              // Same as the featured playlists' header: a percentage, then the
-              // count (which also gives the album total).
-              <View style={s.listenedWrap}>
-                <View style={s.listenedRow}>
-                  <FontAwesome name="headphones" size={13} color={colors.tint} />
-                  <Text style={[s.listenedPct, { color: colors.tint }]}>
-                    {Math.round(listenedCount / albums.length * 100)}%
-                  </Text>
-                </View>
-                <Text style={[s.albumCount, { color: colors.subtext }]}>
-                  {listenedCount} of {albums.length === 1 ? '1 album' : `${albums.length} albums`} listend
-                </Text>
-              </View>
-            ) : (
-              <Text style={[s.albumCount, { color: colors.subtext }]}>0 albums</Text>
-            )}
-            {playlistDesc ? (
-              <Text style={[s.description, { color: colors.subtext }]}>{playlistDesc}</Text>
-            ) : null}
+        <PlaylistHero
+          name={playlistName}
+          covers={covers}
+          by={canLike ? ownerHandle : null}
+          onByPress={() => router.push({ pathname: '/user-profile', params: { userId: viewingOther! } })}
+          description={playlistDesc}
+          like={canLike ? { liked, count: likeCount, onPress: handleHeart } : undefined}
+          top={top}
+        />
+
+        <View
+          style={[playlistPanel, s.panel, { backgroundColor: colors.background }]}
+          onLayout={(e) => { panelTop.value = e.nativeEvent.layout.y; }}>
+        {editing && !viewingOther ? (
+          <Text style={[s.editHint, { color: colors.subtext }]}>
+            Drag <FontAwesome name="bars" size={12} color={colors.subtext} /> to change the order. Changes save as you go.
+          </Text>
+        ) : albums.length > 0 ? (
+          <View style={s.progress}>
+            <ListendProgress done={listenedCount} total={albums.length} text={colors.text} subtext={colors.subtext} fill={colors.text} track={colors.border} />
           </View>
-
-          {canLike && (
-            <Pressable onPress={handleHeart} hitSlop={12} style={s.heartBtn}>
-              <FontAwesome
-                name={liked ? 'heart' : 'heart-o'}
-                size={24}
-                color={liked ? colors.tint : colors.subtext}
-              />
-              {likeCount > 0 && (
-                <Text style={[s.heartCount, { color: liked ? colors.tint : colors.subtext }]}>{likeCount}</Text>
-              )}
-            </Pressable>
-          )}
-        </View>
-
-        {/* Own-playlist actions */}
-        {!viewingOther && (
-          editing ? (
-            <Text style={[s.editHint, { color: colors.subtext }]}>
-              Drag <FontAwesome name="bars" size={12} color={colors.subtext} /> to change the order. Changes save as you go.
-            </Text>
-          ) : (
-            <View style={s.actionRow}>
-              <Pressable
-                onPress={openAddAlbums}
-                style={({ pressed }) => [s.actionBtn, { backgroundColor: colors.tint, opacity: pressed ? 0.75 : 1 }]}>
-                <FontAwesome name="plus" size={13} color={textOn(colors.tint)} />
-                <Text style={[s.actionBtnText, { color: textOn(colors.tint) }]}>Add Albums</Text>
-              </Pressable>
-              {albums.length > 1 && (
-                <Pressable
-                  onPress={() => setEditing(true)}
-                  style={({ pressed }) => [s.actionBtn, { backgroundColor: colors.surface, opacity: pressed ? 0.75 : 1 }]}>
-                  <FontAwesome name="sort" size={13} color={colors.text} />
-                  <Text style={[s.actionBtnText, { color: colors.text }]}>Reorder</Text>
-                </Pressable>
-              )}
-              <View style={{ flex: 1 }} />
-              <Pressable
-                onPress={() => setShowDetailsSheet(true)}
-                hitSlop={10}
-                accessibilityLabel="Edit name and description"
-                style={s.deleteBtn}>
-                <FontAwesome name="pencil" size={18} color={colors.subtext} />
-              </Pressable>
-              <Pressable onPress={confirmDeletePlaylist} hitSlop={10} style={s.deleteBtn}>
-                <FontAwesome name="trash-o" size={18} color={colors.subtext} />
-              </Pressable>
-            </View>
-          )
-        )}
+        ) : null}
 
         {/* Album grid / reorder list */}
         {albums.length === 0 ? (
@@ -712,7 +646,7 @@ export default function PlaylistDetailScreen() {
             <FontAwesome name="music" size={36} color={colors.border} />
             <Text style={[s.emptyTitle, { color: colors.text }]}>No albums yet</Text>
             <Text style={[s.emptySub, { color: colors.subtext }]}>
-              {viewingOther ? 'This playlist is empty.' : 'Tap Add Albums to pick from your Listend or search.'}
+              {viewingOther ? 'This playlist is empty.' : 'Tap + at the top to pick from your Listend or search.'}
             </Text>
           </View>
         ) : editing && !viewingOther ? (
@@ -755,6 +689,7 @@ export default function PlaylistDetailScreen() {
             ))}
           </View>
         )}
+        </View>
       </AnimatedScrollView>
       {!viewingOther && ownPlaylist && (
         <PlaylistFormModal
@@ -771,42 +706,24 @@ export default function PlaylistDetailScreen() {
           colors={colors}
         />
       )}
-    </>
+      {!viewingOther && (
+        <PlaylistEditMenu
+          visible={showEditMenu}
+          onClose={() => setShowEditMenu(false)}
+          onDetails={() => setShowDetailsSheet(true)}
+          onReorder={albums.length > 1 ? () => setEditing(true) : undefined}
+          onDelete={confirmDeletePlaylist}
+          colors={colors}
+        />
+      )}
+    </View>
   );
 }
 
 const s = StyleSheet.create({
   container: { flex: 1 },
-  content: { padding: PADDING, paddingBottom: 48 },
-
-  header: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-    paddingBottom: 16,
-  },
-  headerText:    { flex: 1, gap: 4 },
-  heartBtn:      { alignItems: 'center', gap: 2, paddingTop: 4 },
-  heartCount:    { fontSize: 11, fontWeight: '700' },
-  playlistName: { fontSize: 26, fontWeight: '800', letterSpacing: -0.7 },
-  albumCount:   { fontSize: 13 },
-  listenedWrap: { gap: 4, marginTop: 2 },
-  listenedRow:  { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  listenedPct:  { fontSize: 15, fontWeight: '700' },
-  byline:       { fontSize: 14 },
-  description:  { fontSize: 14, lineHeight: 20, marginTop: 2 },
-  deleteBtn:    { padding: 6 },
-
-  actionRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingBottom: 16 },
-  actionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    height: 40,
-    paddingHorizontal: 16,
-    borderRadius: 20,
-  },
-  actionBtnText:    { fontSize: 14, fontWeight: '700' },
+  panel:     { paddingHorizontal: PADDING, paddingBottom: 48 },
+  progress:  { marginBottom: 20 },
   editHint:         { fontSize: 13, paddingBottom: 14 },
 
   reorderRow: {

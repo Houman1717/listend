@@ -33,6 +33,8 @@ import { YearStorySheet } from '@/components/share/YearStorySheet';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { fetchPlaylistCovers } from '@/lib/playlistArtwork';
+import { SONG_PLAYLIST_LIKE_PREFIX, fetchSongPlaylistsByIds, isSongPlaylistLikeId, songPlaylistCovers } from '@/lib/songPlaylists';
+import { CoverHand, PlaylistThumb, handCovers } from '@/components/PlaylistLook';
 import { handleOrName } from '@/lib/userHandle';
 import { reviewOwnerId, parseReviewTargetId } from '@/lib/reviewTargets';
 import { ReviewShareButton } from '@/components/share/ReviewShareButton';
@@ -160,6 +162,7 @@ export { avatarColor };
 const ALBUM_CARD       = 120;
 const ARTIST_CARD      = 90;
 const FRIEND_CARD      = 140;
+const FRIEND_PLAYLIST_CARD = 238;
 const REVIEW_CARD_W    = 272;
 const FALLBACK_BG      = '#2e2018';
 
@@ -934,10 +937,15 @@ type FriendProfile = { id: string; username: string | null; handle: string; avat
 type FriendActivityItem =
   | { kind: 'top5';            key: string; friend: FriendProfile; category: string; itemId: string; itemName: string; itemImageUrl: string | null; position: number; dateMs: number; dateLabel: string }
   | { kind: 'likedArtist';     key: string; friend: FriendProfile; artistId: string; name: string; artworkUrl: string | null; dateMs: number; dateLabel: string }
-  | { kind: 'likedPlaylist';   key: string; friend: FriendProfile; targetId: string; ownerId: string | null; ownerHandle: string | null; name: string; artworkUrls: string[]; dateMs: number; dateLabel: string }
-  | { kind: 'createdPlaylist'; key: string; friend: FriendProfile; playlistId: string; name: string; artworkUrls: string[]; dateMs: number; dateLabel: string }
+  | { kind: 'likedPlaylist';   key: string; friend: FriendProfile; targetId: string; ownerId: string | null; ownerHandle: string | null; name: string; count: string | null; artworkUrls: string[]; dateMs: number; dateLabel: string }
+  | { kind: 'createdPlaylist'; key: string; friend: FriendProfile; playlistId: string; isSongPlaylist: boolean; name: string; count: string | null; artworkUrls: string[]; dateMs: number; dateLabel: string }
   | { kind: 'wantToListen';    key: string; friend: FriendProfile; albumId: string; title: string; artist: string; artworkUrl: string | null; dateMs: number; dateLabel: string }
   | { kind: 'flippedRecord';   key: string; friend: FriendProfile; albumTitle: string; albumArtist: string; artworkUrl: string | null; dateMs: number; dateLabel: string };
+
+/** "24 albums"; null when empty, so the card just leaves the line out. */
+function playlistCount(n: number | null | undefined, noun: 'album' | 'song'): string | null {
+  return n ? `${n} ${noun}${n === 1 ? '' : 's'}` : null;
+}
 
 function faDateLabel(iso: string) {
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -959,15 +967,26 @@ async function fetchFriendsActivity(uid: string): Promise<FriendActivityItem[]> 
 
   const items: FriendActivityItem[] = [];
 
-  const [{ data: top5Rows }, { data: likedArtistRows }, { data: likedPlRows }, { data: createdPlRows }, { data: wantRows }, { data: flipRows }] =
+  const [{ data: top5Rows }, { data: likedArtistRows }, { data: allLikedPlRows }, { data: createdPlRows }, { data: wantRows }, { data: flipRows }, { data: createdSongPlRows }] =
     await Promise.all([
       supabase.from('top5_changes').select('id, user_id, category, item_id, item_name, item_image_url, position, changed_at').in('user_id', friendIds).order('changed_at', { ascending: false }).limit(60),
       supabase.from('liked_artists').select('user_id, artist_id, name, artwork_url, created_at').in('user_id', friendIds).order('created_at', { ascending: false }).limit(60),
-      supabase.from('likes').select('user_id, target_id, created_at').in('user_id', friendIds).eq('target_type', 'playlist').not('target_id', 'ilike', 'featured:%').not('target_id', 'ilike', 'song:%').order('created_at', { ascending: false }).limit(60),
-      supabase.from('playlists').select('id, user_id, name, created_at').in('user_id', friendIds).order('created_at', { ascending: false }).limit(60),
+      supabase.from('likes').select('user_id, target_id, created_at').in('user_id', friendIds).eq('target_type', 'playlist').not('target_id', 'ilike', 'featured:%').order('created_at', { ascending: false }).limit(60),
+      supabase.from('playlists').select('id, user_id, name, created_at, playlist_albums(count)').in('user_id', friendIds).order('created_at', { ascending: false }).limit(60),
       supabase.from('want_to_listen').select('user_id, spotify_id, title, artist, artwork_url, created_at').in('user_id', friendIds).order('created_at', { ascending: false }).limit(60),
       supabase.from('flip_records').select('id, user_id, album_title, album_artist, artwork_url, flipped_at').in('user_id', friendIds).order('flipped_at', { ascending: false }).limit(60),
+      // The feed keeps 30 items, so older ones than that can never show.
+      supabase.from('song_playlists').select('id').in('user_id', friendIds).order('created_at', { ascending: false }).limit(30),
     ]);
+
+  // Song playlist likes carry a 'song:' prefix and live in song_playlists.
+  const likedPlRows     = ((allLikedPlRows ?? []) as any[]).filter(r => !isSongPlaylistLikeId(r.target_id));
+  const likedSongPlRows = ((allLikedPlRows ?? []) as any[]).filter(r => isSongPlaylistLikeId(r.target_id)).slice(0, 30);
+  const songPlId = (targetId: string) => targetId.slice(SONG_PLAYLIST_LIKE_PREFIX.length);
+  const createdSongPlIds = ((createdSongPlRows ?? []) as any[]).map(r => r.id as string);
+  const songPls = new Map(
+    ((await fetchSongPlaylistsByIds([...createdSongPlIds, ...likedSongPlRows.map(r => songPlId(r.target_id))])) ?? []).map(p => [p.id, p]),
+  );
 
   for (const r of (top5Rows ?? []) as any[]) {
     const friend = profileMap.get(r.user_id); if (!friend) continue;
@@ -979,24 +998,38 @@ async function fetchFriendsActivity(uid: string): Promise<FriendActivityItem[]> 
     items.push({ kind: 'likedArtist', key: `la-${r.user_id}-${r.artist_id}`, friend, artistId: r.artist_id, name: r.name ?? '', artworkUrl: r.artwork_url ?? null, dateMs: new Date(r.created_at).getTime(), dateLabel: faDateLabel(r.created_at) });
   }
 
-  if (likedPlRows && likedPlRows.length > 0) {
-    const plIds = (likedPlRows as any[]).map(r => r.target_id as string);
-    const [{ data: plData }, artworkMap] = await Promise.all([supabase.from('playlists').select('id, name, user_id').in('id', plIds), fetchPlaylistCovers(plIds)]);
+  if (likedPlRows.length > 0 || likedSongPlRows.length > 0) {
+    const plIds = likedPlRows.map(r => r.target_id as string);
+    const [{ data: plData }, artworkMap] = await Promise.all([supabase.from('playlists').select('id, name, user_id, playlist_albums(count)').in('id', plIds), fetchPlaylistCovers(plIds)]);
     const plNameMap  = new Map((plData ?? []).map((p: any) => [p.id as string, p.name as string]));
+    const plCountMap = new Map((plData ?? []).map((p: any) => [p.id as string, p.playlist_albums?.[0]?.count as number | undefined]));
     const plOwnerMap = new Map((plData ?? []).map((p: any) => [p.id as string, p.user_id as string]));
     // The playlist's creator is usually not one of the friends, so look them up.
-    const ownerIds = [...new Set(plOwnerMap.values())].filter(id => !profileMap.has(id));
+    const ownerIds = [...new Set([...plOwnerMap.values(), ...likedSongPlRows.map(r => songPls.get(songPlId(r.target_id))?.userId).filter((id): id is string => !!id)])].filter(id => !profileMap.has(id));
     const { data: ownerRows } = ownerIds.length > 0
       ? await supabase.from('profiles').select('id, username, display_name').in('id', ownerIds)
       : { data: [] };
     const ownerHandleMap = new Map<string, string>();
     for (const [id, p] of profileMap) ownerHandleMap.set(id, p.handle);
     for (const p of (ownerRows ?? []) as any[]) ownerHandleMap.set(p.id, handleOrName(p.username, p.display_name, p.id));
-    for (const r of likedPlRows as any[]) {
+    for (const r of likedPlRows) {
       const friend = profileMap.get(r.user_id); if (!friend) continue;
       const ownerId = plOwnerMap.get(r.target_id) ?? null;
-      items.push({ kind: 'likedPlaylist', key: `lp-${r.user_id}-${r.target_id}`, friend, targetId: r.target_id, ownerId, ownerHandle: ownerId ? (ownerHandleMap.get(ownerId) ?? null) : null, name: plNameMap.get(r.target_id) ?? 'Playlist', artworkUrls: artworkMap.get(r.target_id) ?? [], dateMs: new Date(r.created_at).getTime(), dateLabel: faDateLabel(r.created_at) });
+      items.push({ kind: 'likedPlaylist', key: `lp-${r.user_id}-${r.target_id}`, friend, targetId: r.target_id, ownerId, ownerHandle: ownerId ? (ownerHandleMap.get(ownerId) ?? null) : null, name: plNameMap.get(r.target_id) ?? 'Playlist', count: playlistCount(plCountMap.get(r.target_id), 'album'), artworkUrls: artworkMap.get(r.target_id) ?? [], dateMs: new Date(r.created_at).getTime(), dateLabel: faDateLabel(r.created_at) });
     }
+    for (const r of likedSongPlRows) {
+      const friend = profileMap.get(r.user_id);
+      const pl = songPls.get(songPlId(r.target_id));
+      if (!friend || !pl) continue;
+      items.push({ kind: 'likedPlaylist', key: `lp-${r.user_id}-${r.target_id}`, friend, targetId: r.target_id, ownerId: pl.userId, ownerHandle: ownerHandleMap.get(pl.userId) ?? null, name: pl.name, count: playlistCount(pl.songs.length, 'song'), artworkUrls: songPlaylistCovers(pl), dateMs: new Date(r.created_at).getTime(), dateLabel: faDateLabel(r.created_at) });
+    }
+  }
+
+  for (const id of createdSongPlIds) {
+    const pl = songPls.get(id);
+    const friend = pl && profileMap.get(pl.userId);
+    if (!pl || !friend) continue;
+    items.push({ kind: 'createdPlaylist', key: `csp-${pl.id}`, friend, playlistId: pl.id, isSongPlaylist: true, name: pl.name, count: playlistCount(pl.songs.length, 'song'), artworkUrls: songPlaylistCovers(pl), dateMs: new Date(pl.createdAt).getTime(), dateLabel: faDateLabel(pl.createdAt) });
   }
 
   if (createdPlRows && createdPlRows.length > 0) {
@@ -1004,7 +1037,7 @@ async function fetchFriendsActivity(uid: string): Promise<FriendActivityItem[]> 
     const artworkMap = await fetchPlaylistCovers(plIds);
     for (const r of createdPlRows as any[]) {
       const friend = profileMap.get(r.user_id); if (!friend) continue;
-      items.push({ kind: 'createdPlaylist', key: `cp-${r.user_id}-${r.id}`, friend, playlistId: r.id, name: r.name ?? 'Playlist', artworkUrls: artworkMap.get(r.id) ?? [], dateMs: new Date(r.created_at).getTime(), dateLabel: faDateLabel(r.created_at) });
+      items.push({ kind: 'createdPlaylist', key: `cp-${r.user_id}-${r.id}`, friend, playlistId: r.id, isSongPlaylist: false, name: r.name ?? 'Playlist', count: playlistCount(r.playlist_albums?.[0]?.count, 'album'), artworkUrls: artworkMap.get(r.id) ?? [], dateMs: new Date(r.created_at).getTime(), dateLabel: faDateLabel(r.created_at) });
     }
   }
 
@@ -1117,20 +1150,6 @@ const FA_PILL: Record<string, { label: string; icon: string }> = {
   flippedRecord:   { label: 'Flipped a Record', icon: 'random'   },
 };
 
-function PlaylistMosaicSmall({ artworkUrls, size, fallback }: { artworkUrls: string[]; size: number; fallback: string }) {
-  const half = size / 2;
-  const slots = Array.from({ length: 4 }, (_, i) => artworkUrls[i] ?? null);
-  return (
-    <View style={{ width: size, height: size, borderRadius: 10, overflow: 'hidden', flexDirection: 'row', flexWrap: 'wrap', flexShrink: 0 }}>
-      {slots.map((url, i) =>
-        url
-          ? <ExpoImage key={i} source={{ uri: url }} style={{ width: half, height: half }} contentFit="cover" cachePolicy="disk" />
-          : <View key={i} style={{ width: half, height: half, backgroundColor: fallback }} />
-      )}
-    </View>
-  );
-}
-
 // What the friend did: a small solid tag, never an outline.
 function ActivityTag({ icon, label, isDark }: { icon: string; label: string; isDark: boolean }) {
   const ink = isDark ? '#F5ECD8' : '#1A0F0A';
@@ -1172,26 +1191,32 @@ function FriendActivityCard({
   } else if (item.kind === 'likedPlaylist') {
     mosaicUrls = item.artworkUrls; itemName = item.name;
     if (item.targetId.startsWith('featured:')) itemSub = 'by Listend';
-    else if (item.ownerHandle) itemSub = `by ${item.ownerHandle}`;
+    else itemSub = [item.ownerHandle && `by ${item.ownerHandle}`, item.count].filter(Boolean).join(' · ') || null;
   } else if (item.kind === 'createdPlaylist') {
-    mosaicUrls = item.artworkUrls; itemName = item.name;
+    mosaicUrls = item.artworkUrls; itemName = item.name; itemSub = item.count;
   } else if (item.kind === 'wantToListen') {
     imageUrl = item.artworkUrl; itemName = item.title; itemSub = item.artist;
   } else if (item.kind === 'flippedRecord') {
     imageUrl = item.artworkUrl; itemName = item.albumTitle; itemSub = item.albumArtist;
   }
 
+  // Two or more covers are fanned out, which takes a wider card.
+  const hand = mosaicUrls ? handCovers(mosaicUrls) : [];
+  const fanned = hand.length > 1;
+
   return (
     <Pressable
       onPress={onPress}
       style={({ pressed }) => [{
-        width: FRIEND_CARD, borderRadius: 14, padding: 12,
+        width: fanned ? FRIEND_PLAYLIST_CARD : FRIEND_CARD, borderRadius: 14, padding: 12,
         gap: 5,
         backgroundColor: isDark ? '#241811' : '#FFFFFF',
         opacity: pressed ? 0.7 : 1,
       }]}>
-      {mosaicUrls !== null ? (
-        <PlaylistMosaicSmall artworkUrls={mosaicUrls} size={artSize} fallback={fallback} />
+      {fanned ? (
+        <CoverHand urls={hand} size={artSize} />
+      ) : mosaicUrls !== null ? (
+        <PlaylistThumb urls={hand} size={artSize} colors={{ fill: fallback, ink: colors.subtext }} />
       ) : imageUrl ? (
         <ExpoImage source={{ uri: imageUrl }} style={{ width: artSize, height: artSize, borderRadius: isCircle ? artSize / 2 : 10 }} contentFit="cover" cachePolicy="disk" />
       ) : (
@@ -1492,11 +1517,15 @@ export default function HomeScreen() {
     } else if (item.kind === 'likedPlaylist') {
       if (item.targetId.startsWith('featured:')) {
         router.push({ pathname: '/discover-featured-playlist', params: { id: item.targetId.replace('featured:', ''), name: item.name } } as any);
+      } else if (isSongPlaylistLikeId(item.targetId)) {
+        router.push({ pathname: '/song-playlist-detail', params: { id: item.targetId.slice(SONG_PLAYLIST_LIKE_PREFIX.length) } });
       } else {
         router.push({ pathname: '/playlist-detail', params: { id: item.targetId, ...(item.ownerId ? { userId: item.ownerId } : {}) } });
       }
     } else if (item.kind === 'createdPlaylist') {
-      router.push({ pathname: '/playlist-detail', params: { id: item.playlistId, userId: item.friend.id } });
+      router.push(item.isSongPlaylist
+        ? { pathname: '/song-playlist-detail', params: { id: item.playlistId } }
+        : { pathname: '/playlist-detail', params: { id: item.playlistId, userId: item.friend.id } });
     } else if (item.kind === 'wantToListen') {
       navigateToAlbum(router, { id: item.albumId, title: item.title, artist: item.artist, artworkUrl: item.artworkUrl ?? '' });
     } else if (item.kind === 'flippedRecord') {
@@ -1689,9 +1718,9 @@ export default function HomeScreen() {
                 } else if (item.kind === 'likedPlaylist') {
                   mosaicUrls = item.artworkUrls; itemName = item.name;
                   if (item.targetId.startsWith('featured:')) itemSub = 'by Listend';
-                  else if (item.ownerHandle) itemSub = `by ${item.ownerHandle}`;
+                  else itemSub = [item.ownerHandle && `by ${item.ownerHandle}`, item.count].filter(Boolean).join(' · ') || null;
                 } else if (item.kind === 'createdPlaylist') {
-                  mosaicUrls = item.artworkUrls; itemName = item.name;
+                  mosaicUrls = item.artworkUrls; itemName = item.name; itemSub = item.count;
                 } else if (item.kind === 'wantToListen') {
                   imageUrl = item.artworkUrl; itemName = item.title; itemSub = item.artist;
                 } else if (item.kind === 'flippedRecord') {
@@ -1704,7 +1733,7 @@ export default function HomeScreen() {
                     style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10, gap: 14, opacity: pressed ? 0.72 : 1 })}
                     onPress={() => { setShowAllFriendActivity(false); handleFriendActivityPress(item); }}>
                     {mosaicUrls !== null ? (
-                      <PlaylistMosaicSmall artworkUrls={mosaicUrls} size={68} fallback={fallback} />
+                      <PlaylistThumb urls={mosaicUrls} size={68} colors={{ fill: fallback, ink: colors.subtext }} />
                     ) : imageUrl ? (
                       <ExpoImage source={{ uri: imageUrl }} style={{ width: 68, height: 68, borderRadius: isCircle ? 34 : 10, flexShrink: 0 }} contentFit="cover" cachePolicy="disk" />
                     ) : (
