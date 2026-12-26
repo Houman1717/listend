@@ -147,7 +147,7 @@ function reviewHandle(r: Pick<CommunityReview, 'username' | 'displayName' | 'use
   return handleOrName(r.username, r.displayName, r.userId);
 }
 
-type ReviewSort = 'popular' | 'newest' | 'rating';
+type ReviewSort = 'popular' | 'newest';
 type ReviewTab  = 'all' | 'friends' | 'own';
 
 type FriendActivity = {
@@ -180,8 +180,7 @@ function sortReviews(reviews: CommunityReview[], sort: ReviewSort): CommunityRev
       if (hasTextDiff !== 0) return hasTextDiff;
       return (b.likeCount + b.commentCount) - (a.likeCount + a.commentCount);
     }
-    if (sort === 'newest')  return new Date(b.listenedAt ?? 0).getTime() - new Date(a.listenedAt ?? 0).getTime();
-    return b.rating - a.rating;
+    return new Date(b.listenedAt ?? 0).getTime() - new Date(a.listenedAt ?? 0).getTime();
   });
 }
 
@@ -937,6 +936,13 @@ function AlbumDetail() {
   const [commentsMap, setCommentsMap] = useState<Map<string, ReviewComment[]>>(new Map());
   const [reviewSort, setReviewSort] = useState<ReviewSort>('popular');
   const [reviewTab,  setReviewTab]  = useState<ReviewTab>('all');
+  // Only reviews with this rating. Null shows all. The 1–10 row it's picked
+  // from stays away until the Rating chip is tapped.
+  const [reviewRating, setReviewRating] = useState<number | null>(null);
+  const [ratingRowOpen, setRatingRowOpen] = useState(false);
+  useEffect(() => {
+    if (!showAllReviews) { setReviewRating(null); setRatingRowOpen(false); }
+  }, [showAllReviews]);
   const [friendIds,       setFriendIds]       = useState<Set<string>>(new Set());
   const [friendActivity,  setFriendActivity]  = useState<FriendActivity[]>([]);
 
@@ -1162,13 +1168,20 @@ function AlbumDetail() {
   // Preview: top 4 most popular — include own review so it can rank in
   const previewReviews = useMemo(() => sortReviews(allReviews, 'popular').slice(0, 4), [allReviews]);
 
-  // Modal list: filtered by tab then sorted
-  const modalReviews: CommunityReview[] = useMemo(() => {
+  // Modal list: filtered by tab, sorted, then narrowed to the picked rating
+  const tabReviews: CommunityReview[] = useMemo(() => {
     if (reviewTab === 'own')     return ownReview ? [ownReview] : [];
     if (reviewTab === 'friends') return sortReviews(communityReviews.filter(r => friendIds.has(r.userId)), reviewSort);
     // All tab — own review competes alongside everyone else's
     return sortReviews(allReviews, reviewSort);
   }, [reviewTab, reviewSort, ownReview, communityReviews, allReviews, friendIds]);
+  const ratingsInTab = useMemo(() => new Set(tabReviews.map(r => Math.round(r.rating))), [tabReviews]);
+  const modalReviews = useMemo(() => {
+    if (reviewRating === null || reviewTab === 'own') return tabReviews;
+    // Written ones first: someone picking a rating wants to read why.
+    const picked  = tabReviews.filter(r => Math.round(r.rating) === reviewRating);
+    return [...picked.filter(r => r.text), ...picked.filter(r => !r.text)];
+  }, [tabReviews, reviewRating, reviewTab]);
 
   // ── Fetch tracklist, genres + about text ──────────────────────────────────────────────
   // The album's own artist id, looked up ahead of a tap on the artist name.
@@ -2269,7 +2282,14 @@ function AlbumDetail() {
 
         {/* ── 5. Reviews ────────────────────────────────────────────────────── */}
         <View style={s.reviewsSection}>
-          <Text style={[s.sectionLabel, { color: pg.text, marginTop: 0, marginBottom: 12, marginLeft: 20 }]}>Reviews</Text>
+          <View style={s.reviewsHeader}>
+            <Text style={[s.sectionLabel, { color: pg.text, marginTop: 0, marginBottom: 0 }]}>Reviews</Text>
+            {allReviews.length > 0 && (
+              <Pressable onPress={() => setShowAllReviews(true)} hitSlop={12} accessibilityRole="button" accessibilityLabel="See all reviews">
+                <Text style={{ fontSize: 14, fontWeight: '700', color: pg.subtext }}>See all</Text>
+              </Pressable>
+            )}
+          </View>
           <FlatList
             horizontal
             data={previewReviews}
@@ -2300,18 +2320,6 @@ function AlbumDetail() {
                 cover={innerCard}
               />
             )}
-            ListFooterComponent={
-              <Pressable
-                style={({ pressed }) => [
-                  s.reviewCard,
-                  s.showMoreCard,
-                  { backgroundColor: pn.card, borderWidth: 0, opacity: pressed ? 0.7 : 1 },
-                ]}
-                onPress={() => setShowAllReviews(true)}>
-                <FontAwesome name="comments" size={22} color={page ? pg.text : pg.subtext} />
-                <Text style={[s.showMoreText, { color: page ? pg.text : pg.subtext }]}>See{'\n'}More</Text>
-              </Pressable>
-            }
           />
         </View>
 
@@ -2571,8 +2579,8 @@ function AlbumDetail() {
           {/* Sort bar — hidden on "Your Review" tab */}
           {reviewTab !== 'own' && (
             <View style={s.reviewSortRow}>
-              {(['popular', 'newest', 'rating'] as ReviewSort[]).map(sort => {
-                const labels: Record<ReviewSort, string> = { popular: 'Most Popular', newest: 'Newest', rating: 'Top Rated' };
+              {(['popular', 'newest'] as ReviewSort[]).map(sort => {
+                const labels: Record<ReviewSort, string> = { popular: 'Most Popular', newest: 'Newest' };
                 const active = reviewSort === sort;
                 return (
                   <Pressable
@@ -2583,12 +2591,50 @@ function AlbumDetail() {
                   </Pressable>
                 );
               })}
+              <Pressable
+                onPress={() => {
+                  if (reviewRating === null) { setRatingRowOpen(o => !o); return; }
+                  setExpandedCommentsId(null);
+                  setReviewRating(null);
+                }}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: ratingRowOpen }}
+                accessibilityLabel={reviewRating === null ? 'Pick a rating' : `Only ${reviewRating} out of 10. Show all ratings`}
+                style={[s.reviewSortChip, s.reviewRatingPick, { backgroundColor: reviewRating !== null ? accent : pg.surface }]}>
+                <Text style={[s.reviewSortText, { color: reviewRating !== null ? onAccent : pg.text }]}>
+                  {reviewRating === null ? 'Rating' : `${reviewRating}/10`}
+                </Text>
+                <FontAwesome name={reviewRating !== null ? 'times' : ratingRowOpen ? 'chevron-up' : 'chevron-down'} size={reviewRating !== null ? 12 : 9} color={reviewRating !== null ? onAccent : pg.text} />
+              </Pressable>
+            </View>
+          )}
+
+          {/* One rating at a time — ratings nobody here gave are faded */}
+          {reviewTab !== 'own' && ratingRowOpen && (
+            <View style={s.reviewRatingRow}>
+              {Array.from({ length: 10 }, (_, i) => i + 1).map(n => {
+                const empty = !ratingsInTab.has(n);
+                return (
+                  <Pressable
+                    key={n}
+                    disabled={empty}
+                    onPress={() => { setExpandedCommentsId(null); setReviewRating(n); setRatingRowOpen(false); }}
+                    hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
+                    accessibilityRole="button"
+                    accessibilityState={{ disabled: empty }}
+                    accessibilityLabel={`Only ${n} out of 10`}
+                    style={[s.reviewRatingChip, { backgroundColor: pg.surface, opacity: empty ? 0.4 : 1 }]}>
+                    <Text style={[s.reviewRatingText, { color: pg.text }]}>{n}</Text>
+                  </Pressable>
+                );
+              })}
             </View>
           )}
 
           {/* Virtualised: a popular album has 700+ reviews, and mounting every
               card at once froze the modal for seconds on open. */}
           <FlatList
+            key={reviewRating ?? 'all'}
             data={modalReviews}
             keyExtractor={r => r.id}
             extraData={[reviewLikesMap, commentsMap, expandedCommentsId, highlightedReviewId]}
@@ -2601,7 +2647,7 @@ function AlbumDetail() {
             keyboardShouldPersistTaps="handled"
             ListEmptyComponent={
               <Text style={[s.emptyText, { color: pg.subtext, textAlign: 'center', paddingVertical: 32 }]}>
-                {reviewTab === 'own' ? 'You haven\'t logged this album yet.' : reviewTab === 'friends' ? 'None of your friends have reviewed this album.' : 'No reviews yet.'}
+                {reviewTab === 'own' ? 'You haven\'t logged this album yet.' : reviewRating !== null ? `${reviewTab === 'friends' ? 'None of your friends' : 'Nobody'} gave this a ${reviewRating}.` : reviewTab === 'friends' ? 'None of your friends have reviewed this album.' : 'No reviews yet.'}
               </Text>
             }
             renderItem={({ item: r }) => (
@@ -2849,8 +2895,6 @@ const s = StyleSheet.create({
   reviewCardLikeCount: { fontSize: 11, fontWeight: '600' },
 
   // Show More card
-  showMoreCard: { justifyContent: 'center', alignItems: 'center', gap: 8, alignSelf: 'stretch', flex: 1 },
-  showMoreText: { fontSize: 12, fontWeight: '600', textAlign: 'center', lineHeight: 17 },
 
   // Friends section
   friendAvatar:      { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
@@ -2871,6 +2915,11 @@ const s = StyleSheet.create({
 
   // Sort chips
   reviewSortRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingVertical: 10 },
+  reviewsHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, marginBottom: 12 },
+  reviewRatingRow: { flexDirection: 'row', gap: 5, paddingHorizontal: 16, paddingBottom: 12 },
+  reviewRatingChip: { flex: 1, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  reviewRatingText: { fontSize: 13, fontWeight: '700' },
+  reviewRatingPick: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   reviewSortChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20 },
   reviewSortText: { fontSize: 12, fontWeight: '600' },
   allReviewRow: { paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: StyleSheet.hairlineWidth, gap: 6 },
