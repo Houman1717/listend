@@ -94,6 +94,10 @@ const COOLDOWN_MS_PRO  =  1 * 60 * 60 * 1000; //  1 hour  for pro users
 
 // ─── Context ──────────────────────────────────────────────────────────────────
 
+// A new log joins the library before it's saved and leaves again if that fails,
+// so a flip isn't counted until it has stayed.
+export const LOG_SETTLES_MS = 3000;
+
 const FlipContext = createContext<FlipContextType | null>(null);
 
 export function FlipProvider({ children }: { children: ReactNode }) {
@@ -222,6 +226,16 @@ export function FlipProvider({ children }: { children: ReactNode }) {
     a => !excludedByHistory.has(a.id) && !libraryLoggedIds.has(a.id)
   ).length === 0;
 
+  // A flip only ever lands on an album you haven't logged, so once it's in the
+  // library it's been listened to, wherever it was logged from. Counting it here
+  // moves the streak on straight away.
+  useEffect(() => {
+    if (!isLoaded || !currentFlip || !libraryLoggedIds.has(currentFlip.id)) return;
+    const timer = setTimeout(() => markLogged(currentFlip.id), LOG_SETTLES_MS);
+    return () => clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoaded, currentFlip?.id, libraryLoggedIds]);
+
   // ── Actions ───────────────────────────────────────────────────────────────
 
   function flip() {
@@ -231,6 +245,8 @@ export function FlipProvider({ children }: { children: ReactNode }) {
     const nowMs = Date.now();
     if (historyRef.current[0]?.status === 'pending') return;
     if (nowMs - lastFlipCallRef.current < 2000) return;
+    // Logging a flip early doesn't shorten the wait for the next one.
+    if (cooldownUntil && nowMs < cooldownUntil) return;
     lastFlipCallRef.current = nowMs;
 
     const available = FLIP_POOL.filter(

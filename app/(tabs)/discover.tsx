@@ -16,6 +16,7 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useColorScheme } from '@/components/useColorScheme';
 import { CatalogAlbum, CatalogTrack, CatalogArtist } from '@/context/CatalogService';
 import { discoverSections } from '@/context/discoverSections';
+import { dailyCover } from '@/lib/dailyRecord';
 import { openSongPage } from '@/lib/openSong';
 import { useAlbums } from '@/context/AlbumsContext';
 import { FLIP_POOL } from '@/constants/FlipPool';
@@ -296,15 +297,6 @@ function Chip({ label, onPress, isDark, solid }: { label: string; onPress: () =>
 }
 
 // ─── Flip a Record card ───────────────────────────────────────────────────────
-
-// The record is one of the highest rated albums, a new one each day.
-function dailyCover(topRated: CatalogAlbum[]): string | undefined {
-  // Not #1: it already heads the Highest Rated row further down.
-  const pool = topRated.slice(1, 15).filter(a => a.artworkUrl);
-  const now = new Date();
-  const day = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
-  return pool.length ? pool[day % pool.length].artworkUrl : undefined;
-}
 
 // Gold in both themes, with the record sliding out of its sleeve and off the
 // right edge. Cream vinyl in dark mode, where the black one melted into the page.

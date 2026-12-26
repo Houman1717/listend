@@ -22,8 +22,16 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
-import { useCoverCard } from '@/hooks/useCoverColors';
-import { useFlip, FlipStatus, FlippedRecord } from '@/context/FlipContext';
+import { preloadCoverColors } from '@/hooks/useCoverColors';
+import { useCoverPage } from '@/hooks/useCoverPage';
+import { MyRating } from '@/components/CoverPageParts';
+import { CoverStatusBar } from '@/components/CoverStatusBar';
+import { contrast, rgb, textOn } from '@/lib/coverColor';
+import { useDailyCover } from '@/lib/dailyRecord';
+import { fetchFlipInfo, type FlipInfo } from '@/lib/flipInfo';
+import { libraryFinder, libraryMatcher } from '@/lib/albumMatch';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LOG_SETTLES_MS, useFlip, FlipStatus, FlippedRecord } from '@/context/FlipContext';
 import { useAlbums } from '@/context/AlbumsContext';
 import { useAuth } from '@/context/AuthContext';
 import { usePro } from '@/context/ProContext';
@@ -37,21 +45,37 @@ import { getStreakTier, STREAK_META, currentFlipStreak, nextTierProgress, readab
 import { StreakMedal } from '@/components/StreakMedal';
 import { useAppColors, vinylOn, type AppColors } from '@/hooks/useAppColors';
 
+// Votes before a score shows, as on the album page.
+const MIN_RATINGS_TO_SHOW = 5;
 const API_URL   = process.env.EXPO_PUBLIC_API_URL ?? '';
 const { width: SCREEN_W } = Dimensions.get('window');
-const ART_SIZE  = SCREEN_W - 32;
+const PAGE_PAD  = 20;
+const COVER     = Math.min(SCREEN_W * 0.66, 340);
+const COVER_DISC = COVER * 0.94;
+// The record before a flip: wider than the screen, with its top cut off.
+const BIG_DISC  = Math.min(SCREEN_W, 440) * 1.2;
+const THUMB     = (SCREEN_W - PAGE_PAD * 2 - 20) / 3;
 
 // ─── Shared fetch helper ──────────────────────────────────────────────────────
 
-type AlbumData = { spotifyId: string; artworkUrl: string };
+type AlbumData = {
+  spotifyId: string;
+  artworkUrl: string;
+  /** The catalog's own version is the plain album, not a live, deluxe or other record. */
+  sameAlbum?: boolean;
+};
+
+const OTHER_EDITION = /\b(deluxe|expanded|anniversary|super|collector|complete|bonus|legacy|box set|single|EP)\b/i;
 
 // Loose match so punctuation/case/spacing differences between the pool entry
 // and the catalog don't count as a mismatch ("Blood, Sweat & Tears" vs
 // "Blood Sweat & Tears").
 const searchKey = (s: string) => (s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
-async function fetchAlbumDataOnce(title: string, artist: string): Promise<AlbumData> {
-  const q   = encodeURIComponent(`${title} ${artist}`);
+async function fetchAlbumDataOnce(title: string, artist: string, names: string[]): Promise<AlbumData> {
+  // Starred-out words find nothing: "KE*A*H** (Psalm 69)".
+  const plain = title.replace(/\S*\*\S*/g, '').trim() || title;
+  const q   = encodeURIComponent(`${plain} ${artist}`);
   const res = await fetch(`${API_URL}/search?q=${q}&type=album`);
   if (!res.ok) return { spotifyId: '', artworkUrl: '' };
   const data: { id: string; artist?: string; title?: string; artworkUrl: string }[] = await res.json();
@@ -70,16 +94,24 @@ async function fetchAlbumDataOnce(title: string, artist: string): Promise<AlbumD
     byArtist[0] ??
     data[0];
 
-  return { spotifyId: hit?.id ?? '', artworkUrl: hit?.artworkUrl ?? '' };
+  // Bracketed extras are what the matcher ignores: "(Deluxe Edition)", "[Live]".
+  const found = hit?.title ?? '';
+  const extra = found.match(/[([].*$/)?.[0] ?? '';
+  const isOther = OTHER_EDITION.test(extra) || (/\blive\b/i.test(extra) && !/\blive\b/i.test(title));
+  return {
+    spotifyId:  hit?.id ?? '',
+    artworkUrl: hit?.artworkUrl ?? '',
+    sameAlbum:  !!hit && !isOther && names.some(n => libraryMatcher([{ title: found, artist: hit.artist }])({ title: n, artist })),
+  };
 }
 
 // A transient network blip here previously meant a permanent fake `flip-XXXX`
 // ID + no artwork got written to the log with no way to recover — retry once
 // before giving up.
-async function fetchAlbumData(title: string, artist: string): Promise<AlbumData> {
+async function fetchAlbumData(title: string, artist: string, names: string[] = [title]): Promise<AlbumData> {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const result = await fetchAlbumDataOnce(title, artist);
+      const result = await fetchAlbumDataOnce(title, artist, names);
       if (result.spotifyId) return result;
     } catch {
       // fall through to retry
@@ -101,8 +133,8 @@ function formatCountdown(ms: number): string {
 // ─── Streak tier system ───────────────────────────────────────────────────────
 // Tiers and streak maths live in lib/flipStreak so My Stats counts the same way.
 
-function StreakCard({ streak, isDark }: { streak: number; isDark: boolean }) {
-  const colors = useAppColors();
+// `onCover`: sitting on an album's colour, where the tier's own can't be relied on.
+function StreakCard({ streak, isDark, colors, onCover }: { streak: number; isDark: boolean; colors: AppColors; onCover: boolean }) {
   const tier = getStreakTier(streak);
   if (tier === 0) return null;
   const meta = STREAK_META[tier];
@@ -110,8 +142,8 @@ function StreakCard({ streak, isDark }: { streak: number; isDark: boolean }) {
 
   const dimText = colors.subtext;
   // The bright golds vanish on the light card — darken them for text.
-  const ink     = readableTierColor(meta.color, !isDark);
-  const nextInk = next ? readableTierColor(STREAK_META[next.next].color, !isDark) : ink;
+  const ink     = onCover ? colors.text : readableTierColor(meta.color, !isDark);
+  const nextInk = next && !onCover ? readableTierColor(STREAK_META[next.next].color, !isDark) : ink;
 
   return (
     <View style={[ssc.card, { backgroundColor: colors.surface }]}>
@@ -124,8 +156,8 @@ function StreakCard({ streak, isDark }: { streak: number; isDark: boolean }) {
         <Text style={[ssc.caption, { color: dimText }]}>{meta.caption}</Text>
         {next ? (
           <View style={{ gap: 5, marginTop: 4 }}>
-            <View style={[ssc.track, { backgroundColor: meta.color + '22' }]}>
-              <View style={[ssc.fill, { backgroundColor: meta.color, width: `${Math.max(4, Math.round(next.progress * 100))}%` as `${number}%` }]} />
+            <View style={[ssc.track, { backgroundColor: onCover ? colors.background : meta.color + '22' }]}>
+              <View style={[ssc.fill, { backgroundColor: onCover ? colors.text : meta.color, width: `${Math.max(4, Math.round(next.progress * 100))}%` as `${number}%` }]} />
             </View>
             <Text style={[ssc.next, { color: dimText }]}>
               {next.remaining} more to <Text style={{ color: nextInk, fontWeight: '700' }}>{STREAK_META[next.next].label}</Text>
@@ -147,7 +179,6 @@ const ssc = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    marginTop: 16,
   },
   count:   { fontSize: 26, fontWeight: '800', letterSpacing: -0.8 },
   label:   { fontSize: 16, fontWeight: '700', letterSpacing: -0.2, flexShrink: 1 },
@@ -192,7 +223,6 @@ function AlbumArt({
           style={StyleSheet.absoluteFill}
           contentFit="cover"
           cachePolicy="disk"
-          transition={400}
           onError={() => setErrored(true)}
         />
       )}
@@ -501,121 +531,6 @@ const sfl = StyleSheet.create({
   emptyText:   { fontSize: 14, textAlign: 'center', lineHeight: 22 },
 });
 
-// ─── Status badge ─────────────────────────────────────────────────────────────
-
-function StatusBadge({ status }: { status: FlipStatus }) {
-  const colors = useAppColors();
-  const isDark = useColorScheme() === 'dark';
-  const config: Record<FlipStatus, { label: string; bg: string; text: string }> = {
-    logged:       { label: 'Logged',        bg: colors.tint, text: colors.onTint },
-    didnt_listen: { label: "Didn't Listen", bg: colors.elevated, text: colors.themed ? colors.text : isDark ? '#C0A080' : '#6B4C35' },
-    pending:      { label: 'Pending',       bg: colors.themed ? colors.border : isDark ? '#4A3510' : '#EBDDB9', text: colors.text },
-  };
-  const { label, bg, text } = config[status];
-  return (
-    <View style={[st.badge, { backgroundColor: bg }]}>
-      <Text style={[st.badgeText, { color: text }]}>{label}</Text>
-    </View>
-  );
-}
-
-const st = StyleSheet.create({
-  badge:     { borderRadius: 11, paddingHorizontal: 9, paddingVertical: 4, alignSelf: 'flex-start' },
-  badgeText: { fontSize: 11, fontWeight: '700' },
-});
-
-// ─── Flip History Modal ───────────────────────────────────────────────────────
-
-function FlipHistoryModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
-  const colorScheme = useColorScheme();
-  const colors      = useAppColors();
-  const router      = useRouter();
-  const { history } = useFlip();
-
-  const [cache, setCache] = useState<Record<string, AlbumData>>({});
-
-  useEffect(() => {
-    if (!visible || history.length === 0) return;
-    const missing = history.filter(r => !cache[r.id]);
-    if (missing.length === 0) return;
-    Promise.allSettled(
-      missing.map(async r => {
-        const data = await fetchAlbumData(r.title, r.artist);
-        return { flipId: r.id, ...data };
-      }),
-    ).then(results => {
-      const updates: Record<string, AlbumData> = {};
-      for (const result of results) {
-        if (result.status === 'fulfilled') {
-          updates[result.value.flipId] = { spotifyId: result.value.spotifyId, artworkUrl: result.value.artworkUrl };
-        }
-      }
-      if (Object.keys(updates).length > 0) setCache(prev => ({ ...prev, ...updates }));
-    });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, history.length]);
-
-  const bg        = colors.background;
-
-  return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <SafeAreaView style={[sm.container, { backgroundColor: bg }]}>
-        <View style={sm.header}>
-          <Text style={[sm.title, { color: colors.text }]}>Flip History</Text>
-          <TouchableOpacity onPress={onClose} hitSlop={12}>
-            <Ionicons name="close" size={24} color={colors.text} />
-          </TouchableOpacity>
-        </View>
-
-        <ScrollView showsVerticalScrollIndicator={false}>
-          {history.map((record) => {
-            const hit = cache[record.id];
-            return (
-              <TouchableOpacity
-                key={`${record.id}-${record.flippedAt}`}
-                style={sm.row}
-                activeOpacity={0.7}
-                onPress={() => {
-                  onClose();
-                  router.push({
-                    pathname: '/album-detail',
-                    params: {
-                      id:         hit?.spotifyId || record.id,
-                      title:      record.title,
-                      artist:     record.artist,
-                      year:       String(record.year),
-                      artworkUrl: hit?.artworkUrl ?? '',
-                    },
-                  } as any);
-                }}>
-                <HistoryThumb artworkUrl={hit?.artworkUrl ?? ''} coverColor={record.coverColor} letter={record.title.charAt(0)} />
-                <View style={sm.info}>
-                  <Text style={[sm.itemTitle, { color: colors.text }]} numberOfLines={1}>{record.title}</Text>
-                  <Text style={[sm.itemArtist, { color: colors.subtext }]} numberOfLines={1}>{record.artist} · {record.year}</Text>
-                </View>
-                <StatusBadge status={record.status} />
-                <Ionicons name="chevron-forward" size={16} color={colors.subtext} style={{ marginLeft: 4 }} />
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-      </SafeAreaView>
-    </Modal>
-  );
-}
-
-const sm = StyleSheet.create({
-  container:  { flex: 1 },
-  header:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 16 },
-  title:      { fontSize: 22, fontWeight: '800', letterSpacing: -0.6 },
-  row:        { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingVertical: 12 },
-  thumb:      { width: 52, height: 52, borderRadius: 10, overflow: 'hidden', flexShrink: 0, justifyContent: 'center', alignItems: 'center' },
-  thumbLetter:{ color: 'rgba(255,255,255,0.75)', fontSize: 20, fontWeight: '700' },
-  info:       { flex: 1, gap: 3 },
-  itemTitle:  { fontSize: 15, fontWeight: '700' },
-  itemArtist: { fontSize: 13 },
-});
-
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function FlipARecordScreen() {
@@ -625,16 +540,28 @@ export default function FlipARecordScreen() {
   const isDark      = colorScheme === 'dark';
   const router      = useRouter();
   const navigation  = useNavigation();
+  // The record on the Discover card, which is the one spinning here.
+  const discoverCover = useDailyCover();
 
-  const { history, cooldownUntil, currentFlip, poolExhausted, libraryLoggedIds, flip, markLogged, markDidntListen } = useFlip();
+  const { history, cooldownUntil, currentFlip: pendingFlip, poolExhausted, isLoaded, libraryLoggedIds, flip, markLogged, markDidntListen } = useFlip();
   const { setPendingAlbum, addToWantToListen, removeFromWantToListen, wantToListen, loggedAlbums } = useAlbums();
   const { user } = useAuth();
   const { isPro, proLoaded, showPaywall } = usePro();
 
   const [now, setNow]                          = useState(Date.now());
+  const cooldownActive = cooldownUntil !== null && now < cooldownUntil;
+  const remainingMs    = cooldownActive ? cooldownUntil - now : 0;
+  // The album stays up once it's logged, until the next flip is ready.
+  const currentFlip = pendingFlip ?? (cooldownActive && history[0]?.status === 'logged' ? history[0] : null);
   const [fullListVisible, setFullListVisible]  = useState(false);
   const [artworkUrl, setArtworkUrl]            = useState('');
-  const c = useCoverCard(artworkUrl, isDark);
+  const { page, colors: pg, card, sheet: pageSheet } = useCoverPage(artworkUrl);
+  const insets = useSafeAreaInsets();
+  const [info, setInfo] = useState<{ id: string; data: FlipInfo } | null>(null);
+  // The flip whose cover and colour have arrived. Until then the record keeps
+  // spinning, so the page never opens blank and then changes colour.
+  const [readyId, setReadyId] = useState<string | null>(null);
+  const [spinning, setSpinning] = useState(false);
   const [spotifyId,  setSpotifyId]             = useState('');
   const [recentCache, setRecentCache]          = useState<Record<string, AlbumData>>({});
   const [streakShareOpen, setStreakShareOpen] = useState(false);
@@ -671,11 +598,28 @@ export default function FlipARecordScreen() {
     // A slower lookup for a previous flip must not land on this one — that
     // put one album's cover and "Listen on" link under another's title.
     let stale = false;
-    fetchAlbumData(savedFlip.title, savedFlip.artist).then(({ artworkUrl: url, spotifyId: sid }) => {
+    const show = () => { if (!stale) setReadyId(savedFlip.id); };
+    const giveUp = setTimeout(show, 4000);
+    let painted = '';
+    const paint = (url: string) => {
+      if (stale || url === painted) return;
+      painted = url;
+      setArtworkUrl(url);
+      Promise.allSettled([preloadCoverColors([url]), ExpoImage.prefetch(url, 'disk')]).then(show);
+    };
+    // The White Album is really called The Beatles; the pool knows both.
+    const names = [savedFlip.title, ...(FLIP_POOL.find(a => a.id === savedFlip.id)?.matchTitles ?? [])];
+    // A flip that's been opened before already has its cover on the phone.
+    ensurePoolCacheLoaded().then(() => { if (!painted && poolCache[savedFlip.id]) paint(poolCache[savedFlip.id]); });
+    fetchAlbumData(savedFlip.title, savedFlip.artist, names).then(({ artworkUrl: url, spotifyId: sid, sameAlbum }) => {
       if (!stale) {
-        setArtworkUrl(url);
         setSpotifyId(sid);
+        if (!url) show();
+        else paint(url);
       }
+      if (url && url !== poolCache[savedFlip.id]) { poolCache[savedFlip.id] = url; scheduleStorageFlush(); }
+      fetchFlipInfo({ names, artist: savedFlip.artist, year: savedFlip.year, albumId: sid, sameAlbum: !!sameAlbum }, user?.id)
+        .then(data => { if (!stale) setInfo({ id: savedFlip.id, data }); });
       // Backfill artwork onto the row flip() already inserted. Must be a plain
       // update (not upsert) — an upsert here can race flip()'s insert and win,
       // creating a row with no pool_id/status that silently falls out of every
@@ -690,12 +634,12 @@ export default function FlipARecordScreen() {
           .then(() => {});
       }
     });
-    return () => { stale = true; };
+    return () => { stale = true; clearTimeout(giveUp); };
   }, [currentFlip?.id]);
 
-  // ── Fetch data for the last 3 history items ───────────────────────────────
+  // ── Fetch data for the last few history items ───────────────────────────────
   useEffect(() => {
-    const recent  = history.slice(0, 3);
+    const recent  = history.slice(0, 6);
     const missing = recent.filter(r => !recentCache[r.id]);
     if (missing.length === 0) return;
     Promise.allSettled(
@@ -796,25 +740,26 @@ export default function FlipARecordScreen() {
 
   // ── Reveal animation ──────────────────────────────────────────────────────
   const revealAnim = useRef(new Animated.Value(0)).current;
-  const prevFlipId = useRef<string | null>(null);
+  const discAnim   = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    const newId = currentFlip?.id ?? null;
-    if (newId !== null && newId !== prevFlipId.current) {
-      revealAnim.setValue(0);
-      Animated.timing(revealAnim, {
-        toValue: 1,
-        duration: 480,
-        easing: Easing.out(Easing.back(1.4)),
-        useNativeDriver: true,
-      }).start();
-    }
-    prevFlipId.current = newId;
-  }, [currentFlip?.id]);
+    if (!readyId) return;
+    revealAnim.setValue(0);
+    discAnim.setValue(0);
+    // The sleeve lands, then its record slides out.
+    const reveal = Animated.sequence([
+      Animated.timing(revealAnim, { toValue: 1, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+      Animated.timing(discAnim,   { toValue: 1, duration: 620, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+    ]);
+    reveal.start();
+    return () => reveal.stop();
+  }, [readyId]);
 
-  const revealOpacity    = revealAnim.interpolate({ inputRange: [0, 1], outputRange: [0, 1] });
-  const revealScale      = revealAnim.interpolate({ inputRange: [0, 1], outputRange: [0.88, 1] });
-  const revealTranslateY = revealAnim.interpolate({ inputRange: [0, 1], outputRange: [48, 0] });
+  const revealScale      = revealAnim.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] });
+  const revealTranslateY = revealAnim.interpolate({ inputRange: [0, 1], outputRange: [40, 0] });
+  // It rolls out, and stops with the cover on its label the right way up.
+  const discTurn         = discAnim.interpolate({ inputRange: [0, 1], outputRange: ['-150deg', '0deg'] });
+  const discX            = discAnim.interpolate({ inputRange: [0, 1], outputRange: [COVER - COVER_DISC - 6, SCREEN_W - PAGE_PAD - COVER_DISC + 14] });
 
   // ── Vinyl animations ──────────────────────────────────────────────────────
   // Idle: slow continuous rotation
@@ -825,17 +770,16 @@ export default function FlipARecordScreen() {
   const vinylIdleRotate = vinylIdleSpin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
   const vinylFlipRotate = vinylFlipSpin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '1080deg'] });
 
-  // Start idle loop when flip button is shown
-  const cooldownActive = cooldownUntil !== null && now < cooldownUntil;
-  const remainingMs    = cooldownActive ? cooldownUntil - now : 0;
-  const hasPendingFlip = currentFlip?.status === 'pending';
-  const showAlbumCard  = cooldownActive && hasPendingFlip;
-  const showHowWas     = !cooldownActive && hasPendingFlip;
+  const showAlbumCard  = cooldownActive && !!currentFlip;
+  const showHowWas     = !cooldownActive && !!currentFlip;
   const showFlipButton = !poolExhausted && !showAlbumCard && !showHowWas;
-  const hasAlbum       = showAlbumCard || showHowWas;
+  const hasPending     = showAlbumCard || showHowWas;
+  const hasAlbum       = hasPending && readyId === currentFlip?.id;
+  // Still spinning while a new flip's cover arrives.
+  const showRecord     = showFlipButton || (hasPending && !hasAlbum && spinning);
 
   useEffect(() => {
-    if (!showFlipButton) {
+    if (!showRecord) {
       vinylIdleSpin.stopAnimation();
       return;
     }
@@ -843,14 +787,14 @@ export default function FlipARecordScreen() {
     const loop = Animated.loop(
       Animated.timing(vinylIdleSpin, {
         toValue: 1,
-        duration: 5000,
+        duration: 9000,
         easing: Easing.linear,
         useNativeDriver: true,
       })
     );
     loop.start();
     return () => loop.stop();
-  }, [showFlipButton]);
+  }, [showRecord]);
 
   // A second tap mid-spin used to restart the animation, which fires the first
   // one's completion callback early — and the restarted one is then cut short
@@ -860,6 +804,7 @@ export default function FlipARecordScreen() {
   function handleFlipPress() {
     if (flipSpinningRef.current) return;
     flipSpinningRef.current = true;
+    setSpinning(true);
     vinylFlipSpin.setValue(0);
     Animated.timing(vinylFlipSpin, {
       toValue: 1,
@@ -869,9 +814,19 @@ export default function FlipARecordScreen() {
     }).start(({ finished }) => {
       flipSpinningRef.current = false;
       vinylFlipSpin.setValue(0);
-      if (finished) flip();
+      if (!finished) { setSpinning(false); return; }
+      flip();
+      Animated.loop(
+        Animated.timing(vinylFlipSpin, { toValue: 1, duration: 1500, easing: Easing.linear, useNativeDriver: true })
+      ).start();
     });
   }
+  useEffect(() => {
+    if (!hasAlbum) return;
+    vinylFlipSpin.stopAnimation();
+    vinylFlipSpin.setValue(0);
+    setSpinning(false);
+  }, [hasAlbum]);
 
   // ── State flags ───────────────────────────────────────────────────────────
   const detailId = spotifyId || currentFlip?.id || '';
@@ -880,22 +835,41 @@ export default function FlipARecordScreen() {
     ? wantToListen.some(a => a.id === detailId || a.id === currentFlip.id)
     : false;
 
-  const isAlreadyLogged = currentFlip
-    ? loggedAlbums.some(a => a.id === detailId || a.id === currentFlip.id)
-    : false;
+  const ownLog = currentFlip
+    ? loggedAlbums.find(a => a.id === detailId || a.id === currentFlip.id)
+      ?? libraryFinder(loggedAlbums)({ title: currentFlip.title, artist: currentFlip.artist })
+    : undefined;
 
-  // Tracks which flip we just sent through "Log It", so once the save is
-  // confirmed (isAlreadyLogged flips true) we can advance straight to the
-  // next-flip/cooldown screen instead of stopping at the "already logged"
-  // confirmation panel — that panel is only meant for albums that were
-  // logged before this flip even happened.
-  const attemptedLogRef = useRef<string | null>(null);
+  // FlipContext does this by title and artist. Here the catalog id is known too,
+  // which catches albums whose title there is spelled differently.
   useEffect(() => {
-    if (currentFlip && isAlreadyLogged && attemptedLogRef.current === currentFlip.id) {
-      attemptedLogRef.current = null;
-      markLogged(currentFlip.id);
+    if (!pendingFlip || !ownLog) return;
+    const timer = setTimeout(() => markLogged(pendingFlip.id), LOG_SETTLES_MS);
+    return () => clearTimeout(timer);
+  }, [pendingFlip?.id, !!ownLog]);
+  const isDone = !!currentFlip && (!pendingFlip || !!ownLog);
+
+  async function startLog() {
+    if (!currentFlip) return;
+    let amId = spotifyId;
+    let art  = artworkUrl;
+    if (!amId) {
+      const fetched = await fetchAlbumData(currentFlip.title, currentFlip.artist);
+      amId = fetched.spotifyId;
+      if (fetched.artworkUrl) art = fetched.artworkUrl;
     }
-  }, [currentFlip, isAlreadyLogged, markLogged]);
+    setPendingAlbum({ spotifyId: amId || currentFlip.id, title: currentFlip.title, artist: currentFlip.artist, year: currentFlip.year, artworkUrl: art, flipId: currentFlip.id });
+    router.push('/log-album');
+  }
+
+  function toggleWanted() {
+    if (!currentFlip) return;
+    if (isWanted) {
+      removeFromWantToListen(wantToListen.find(a => a.id === detailId || a.id === currentFlip.id)?.id ?? detailId);
+    } else {
+      addToWantToListen({ id: detailId || currentFlip.id, title: currentFlip.title, artist: currentFlip.artist, year: currentFlip.year, artworkUrl });
+    }
+  }
 
   const flipStreamLinks = currentFlip ? {
     appleMusic:   appleMusicUrl !== undefined ? appleMusicUrl : detailId ? `https://music.apple.com/us/album/${detailId}` : null,
@@ -937,10 +911,56 @@ export default function FlipARecordScreen() {
   // Derive streak: consecutive logged flips — skip the pending one at the top
   const streak = currentFlipStreak(history);
 
+  // Everything below the album sits on its colour; before a flip it's the app's.
+  const look = hasAlbum ? pg : colors;
+  const albumInfo = info && info.id === currentFlip?.id ? info.data : null;
+  const ownRating = ownLog?.rating ?? 0;
+  const ratings   = albumInfo ? [...(ownRating > 0 ? [ownRating] : []), ...albumInfo.ratings] : [];
+  const score     = ratings.length >= MIN_RATINGS_TO_SHOW ? ratings.reduce((a, b) => a + b, 0) / ratings.length : null;
+  // Kept on the page while they load, so the buttons under them don't jump.
+  const showStats = !albumInfo || albumInfo.minutes !== null || score !== null;
+  const showAbout = !albumInfo || !!albumInfo.blurb;
+
+  // Black record on the gold page, cream in dark mode, matching the Discover card.
+  const discColor  = vinyl.disc?.backgroundColor ?? (isDark ? '#F5ECD8' : '#1A0F0A');
+  const grooveCol  = vinyl.groove?.borderColor ?? (isDark ? '#D9CBB0' : '#3A2820');
+  const labelColor = colors.themed || isDark ? colors.solid : '#F5ECD8';
+  const labelInk   = colors.themed || isDark ? colors.onSolid : '#1A0F0A';
+  // On a cover too dark for a black record to show up against.
+  const paleDisc   = contrast(rgb(pg.background), rgb('#1A0F0A')) < 1.5;
+
+  const [pastRecord, setPastRecord] = useState(false);
+  const barH = insets.top + 52;
+
+  function openAlbum() {
+    if (!currentFlip) return;
+    router.push({
+      pathname: '/album-detail',
+      params: { id: ownLog?.id ?? (detailId || currentFlip.id), title: currentFlip.title, artist: currentFlip.artist, year: String(currentFlip.year), artworkUrl },
+    } as any);
+  }
+
+
+  // Free users wait 12h, so say what Pro would do here.
+  const wait = cooldownActive && (
+    <>
+      <Text style={[sf.countdown, { color: pg.subtext }, isDone && [sf.countdownBig, { color: pg.text }]]}>Next flip in {formatCountdown(remainingMs)}</Text>
+      {proLoaded && !isPro && (
+        <Pressable
+          onPress={() => showPaywall('flip_cooldown')}
+          style={({ pressed }) => [sf.cooldownUpsell, { opacity: pressed ? 0.7 : 1, backgroundColor: card.bg }]}>
+          <Ionicons name="flash" size={13} color={pg.text} />
+          <Text style={[sf.cooldownUpsellText, { color: pg.text }]}>Pro flips every hour</Text>
+          <Ionicons name="chevron-forward" size={12} color={pg.text} />
+        </Pressable>
+      )}
+    </>
+  );
 
   return (
     <>
-      <Stack.Screen options={{ title: 'Flip a Record', headerStyle: { backgroundColor: colors.background }, headerTintColor: colors.text, headerShadowVisible: false, contentStyle: { backgroundColor: colors.background } }} />
+      <Stack.Screen options={{ title: 'Flip a Record', headerShown: false, contentStyle: { backgroundColor: look.background } }} />
+      <CoverStatusBar cover={{ isDark: showRecord && !pastRecord ? textOn(discColor) !== '#1A0F0A' : look.isDark }} />
 
       {streak > 0 && (
         <ShareCardSheet
@@ -963,9 +983,9 @@ export default function FlipARecordScreen() {
       {/* ── Streaming sheet ────────────────────────────────────────────────── */}
       <Modal visible={showStreamSheet} transparent animationType="slide" onRequestClose={() => setShowStreamSheet(false)}>
         <Pressable style={sf.streamOverlay} onPress={() => setShowStreamSheet(false)}>
-          <Pressable style={[sf.streamSheet, { backgroundColor: colors.sheet }]} onPress={() => {}}>
-            <View style={sf.streamHandle} />
-            <Text style={[sf.streamTitle, { color: colors.text }]}>Listen on…</Text>
+          <Pressable style={[sf.streamSheet, { backgroundColor: page ? pageSheet.background : colors.sheet }]} onPress={() => {}}>
+            <View style={[sf.streamHandle, { backgroundColor: pg.border }]} />
+            <Text style={[sf.streamTitle, { color: pg.text }]}>Listen on…</Text>
             {flipStreamLinks && ([
               { key: 'appleMusic'   as const, label: 'Apple Music',   icon: 'apple'        as const, color: '#FC3C44' },
               { key: 'spotify'      as const, label: 'Spotify',       icon: 'spotify'      as const, color: '#1DB954' },
@@ -980,10 +1000,10 @@ export default function FlipARecordScreen() {
                   style={({ pressed }) => [sf.streamRow, { opacity: pressed ? 0.6 : 1 }]}
                   onPress={isAmazon ? handleAmazonPressFlip : () => { Linking.openURL(flipStreamLinks[platform.key]!); setShowStreamSheet(false); }}>
                   <FontAwesome name={platform.icon} size={20} color={platform.color} />
-                  <Text style={[sf.streamLabel, { color: colors.text }]}>{platform.label}</Text>
+                  <Text style={[sf.streamLabel, { color: pg.text }]}>{platform.label}</Text>
                   {loading
                     ? <ActivityIndicator size="small" color={platform.color} />
-                    : <FontAwesome name="chevron-right" size={13} color={colors.subtext} />}
+                    : <FontAwesome name="chevron-right" size={13} color={pg.subtext} />}
                 </Pressable>
               );
             })}
@@ -997,13 +1017,51 @@ export default function FlipARecordScreen() {
         history={history}
       />
 
+      {!isLoaded || (hasPending && !hasAlbum && !spinning) ? (
+        <View style={{ flex: 1, backgroundColor: colors.background }} />
+      ) : (
       <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={sf.scrollContent}
+        key={hasAlbum ? currentFlip?.id : 'record'}
+        style={{ flex: 1, backgroundColor: look.background }}
+        contentContainerStyle={{ paddingBottom: 40 + insets.bottom, paddingTop: showRecord ? 0 : barH + 8 }}
+        bounces={!showRecord}
+        overScrollMode="never"
+        scrollEventThrottle={32}
+        onScroll={e => setPastRecord(e.nativeEvent.contentOffset.y > BIG_DISC * 0.75 - barH)}
         showsVerticalScrollIndicator={false}>
 
+        {/* ── Before a flip: the big record ───────────────────────────── */}
+        {showRecord && (
+          <View style={[sf.hero, { backgroundColor: colors.solid }]}>
+            <Pressable onPress={handleFlipPress} disabled={spinning} accessible={false} style={sf.bigDiscWrap}>
+              <Animated.View
+                style={[sf.disc, { width: BIG_DISC, height: BIG_DISC, borderRadius: BIG_DISC / 2, backgroundColor: discColor }, { transform: [{ rotate: vinylIdleRotate }, { rotate: vinylFlipRotate }] }]}>
+                {[0.92, 0.83, 0.74, 0.65, 0.56].map(f => (
+                  <View key={f} style={[sf.groove, { borderColor: grooveCol, width: BIG_DISC * f, height: BIG_DISC * f, borderRadius: BIG_DISC * f / 2 }]} />
+                ))}
+                <View style={[sf.bigLabel, { backgroundColor: labelColor }]}>
+                  {discoverCover
+                    ? <ExpoImage source={{ uri: discoverCover }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
+                    : <Text style={[sf.bigLabelText, { color: labelInk }]} allowFontScaling={false}>LISTEND</Text>}
+                </View>
+                <View style={[sf.bigHole, { backgroundColor: discColor }]} />
+              </Animated.View>
+            </Pressable>
+
+            <Text style={[sf.heroTitle, { color: colors.onSolid }]}>{'What will you\nhear next?'}</Text>
+            <Text style={[sf.heroHint, { color: colors.onSolid }]}>One of {FLIP_POOL.length.toLocaleString()} albums to hear in your life</Text>
+            <Pressable
+              accessibilityRole="button"
+              disabled={spinning}
+              style={({ pressed }) => [sf.flipBtn, { backgroundColor: colors.onSolid, opacity: pressed ? 0.85 : 1 }]}
+              onPress={handleFlipPress}>
+              <Text style={[sf.flipBtnText, colors.themed && { color: colors.solid }]}>{spinning ? 'Flipping…' : 'Flip a Record'}</Text>
+            </Pressable>
+          </View>
+        )}
+
         {/* ── Pool exhausted ──────────────────────────────────────────── */}
-        {poolExhausted && (
+        {poolExhausted && !hasPending && (
           <View style={[sf.emptyCard, { backgroundColor: colors.surface }]}>
             <FontAwesome name="trophy" size={40} color={colors.tint} />
             <Text style={[sf.emptyTitle, { color: colors.text }]}>You've flipped every record!</Text>
@@ -1013,370 +1071,357 @@ export default function FlipARecordScreen() {
           </View>
         )}
 
-        {/* ── Idle: spinning vinyl ────────────────────────────────────── */}
-        {showFlipButton && (
-          <View style={[sf.idleSection, { backgroundColor: colors.solid }]}>
-            {/* Vinyl — tap or use button below */}
-            <Pressable onPress={handleFlipPress}>
-              <Animated.View
-                style={[sf.vinyl, isDark && sf.vinylDark, vinyl.disc, { transform: [{ rotate: vinylIdleRotate }, { rotate: vinylFlipRotate }] }]}>
-                {/* Groove rings */}
-                {[220, 196, 172, 148, 124].map((d) => (
-                  <View key={d} style={[sf.groove, isDark && sf.grooveDark, vinyl.groove, { width: d, height: d, borderRadius: d / 2 }]} />
-                ))}
-                {/* Center label */}
-                <View style={[sf.vinylLabel, { backgroundColor: colors.solid }]}>
-                  <Text style={[sf.vinylLabelText, { color: colors.onSolid }]}>LISTEND</Text>
-                </View>
-                {/* Center hole */}
-                <View style={[sf.vinylHole, { backgroundColor: colors.onSolid }]} />
-              </Animated.View>
-            </Pressable>
-
-            {/* Flip button */}
-            <View style={sf.idleTextWrap}>
-              <Text style={[sf.idleTitle, { color: colors.onSolid }]}>Flip into something legendary</Text>
-              <Text style={[sf.idleHint, { color: colors.onSolid }]}>One of {FLIP_POOL.length.toLocaleString()} must hears</Text>
-              <Pressable
-                accessibilityRole="button"
-                style={({ pressed }) => [sf.flipBtn, { backgroundColor: colors.onSolid, opacity: pressed ? 0.85 : 1 }]}
-                onPress={handleFlipPress}>
-                <FontAwesome name="random" size={16} color={colors.themed ? colors.solid : '#F5ECD8'} />
-                <Text style={[sf.flipBtnText, colors.themed && { color: colors.solid }]}>Flip a Record</Text>
-              </Pressable>
-            </View>
-          </View>
-        )}
-
-        {/* ── Album revealed ──────────────────────────────────────────── */}
+        {/* ── After a flip: the album ─────────────────────────────────── */}
         {hasAlbum && currentFlip && (
-          <Animated.View style={{
-            opacity: revealOpacity,
-            transform: [{ scale: revealScale }, { translateY: revealTranslateY }],
-          }}>
-            <View style={[sf.albumCard, { backgroundColor: c.bg }]}>
-
-              {/* Hero art — full bleed */}
-              <View>
-                <AlbumArt
-                  artworkUrl={artworkUrl}
-                  coverColor={currentFlip.coverColor}
-                  letter={currentFlip.title.charAt(0)}
-                  size={ART_SIZE}
-                />
-                {isAlreadyLogged && (
-                  <View style={sf.loggedBadge}>
-                    <Ionicons name="headset" size={13} color={colors.tint} />
-                    <Text style={sf.loggedBadgeText}>Listend</Text>
-                  </View>
-                )}
-              </View>
-
-              {/* Info */}
-              <View style={sf.infoBlock}>
-                {currentFlip.genre && (
-                  <View style={[sf.genrePill, { backgroundColor: c.chip }]}>
-                    <Text style={[sf.genreText, { color: c.subtext }]}>{currentFlip.genre}</Text>
-                  </View>
-                )}
-                <Pressable
-                  onPress={() => router.push({
-                    pathname: '/album-detail',
-                    params: { id: detailId || currentFlip.id, title: currentFlip.title, artist: currentFlip.artist, year: String(currentFlip.year), artworkUrl },
-                  } as any)}
-                  style={({ pressed }) => ({ opacity: pressed ? 0.65 : 1 })}>
-                  <Text style={[sf.albumTitle, { color: c.text }]} numberOfLines={3}>{currentFlip.title}</Text>
-                </Pressable>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 0 }}>
-                  <Pressable
-                    onPress={() => router.push({ pathname: '/artist-detail', params: { name: currentFlip.artist } } as any)}
-                    style={({ pressed }) => ({ opacity: pressed ? 0.65 : 1 })}>
-                    <Text style={[sf.albumArtist, { color: c.subtext }]}>{currentFlip.artist}</Text>
-                  </Pressable>
-                  <Text style={[sf.albumArtist, { color: c.subtext }]}> · {currentFlip.year}</Text>
+          <Animated.View style={[sf.album, { opacity: revealAnim, transform: [{ translateY: revealTranslateY }] }]}>
+            <Animated.View style={{ height: COVER, transform: [{ scale: revealScale }] }}>
+              <Animated.View style={[sf.disc, sf.coverDisc, { backgroundColor: paleDisc ? '#F5ECD8' : '#1A0F0A', transform: [{ translateX: discX }, { rotate: discTurn }] }]}>
+                {[0.88, 0.74, 0.6].map(f => (
+                  <View key={f} style={[sf.groove, { borderColor: paleDisc ? '#D9CBB0' : '#3A2820', width: COVER_DISC * f, height: COVER_DISC * f, borderRadius: COVER_DISC * f / 2 }]} />
+                ))}
+                <View style={[sf.coverLabel, { backgroundColor: page ? pg.background : colors.solid }]}>
+                  {!!artworkUrl && <ExpoImage source={{ uri: artworkUrl }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />}
                 </View>
-              </View>
+                <View style={[sf.coverHole, { backgroundColor: paleDisc ? '#F5ECD8' : '#1A0F0A' }]} />
+              </Animated.View>
+              <Pressable
+                onPress={openAlbum}
+                accessibilityRole="button"
+                accessibilityLabel={`Open ${currentFlip.title}`}
+                style={({ pressed }) => [sf.cover, { opacity: pressed ? 0.85 : 1 }]}>
+                <AlbumArt artworkUrl={artworkUrl} coverColor={currentFlip.coverColor} letter={currentFlip.title.charAt(0)} size={COVER} />
+              </Pressable>
+            </Animated.View>
 
-              {/* Cooldown actions */}
-              {showAlbumCard && (
-                <View style={sf.actionsBlock}>
-                  <Pressable
-                    style={({ pressed }) => [sf.actionPrimary, { backgroundColor: c.text, opacity: pressed ? 0.75 : 1 }]}
-                    onPress={() => {
-                      if (isWanted) {
-                        const savedId = wantToListen.find(a => a.id === detailId || a.id === currentFlip.id)?.id ?? detailId;
-                        removeFromWantToListen(savedId);
-                      } else {
-                        addToWantToListen({ id: detailId || currentFlip.id, title: currentFlip.title, artist: currentFlip.artist, year: currentFlip.year, artworkUrl });
-                      }
-                    }}>
-                    <FontAwesome name={isWanted ? 'bookmark' : 'bookmark-o'} size={14} color={c.bg} />
-                    <Text style={[sf.actionPrimaryText, { color: c.bg }]}>
-                      {isWanted ? 'Saved' : 'Want to Listen'}
+            <View style={sf.titleRow}>
+              <Pressable onPress={openAlbum} style={({ pressed }) => ({ flex: 1, opacity: pressed ? 0.65 : 1 })}>
+                <Text style={[sf.albumTitle, { color: pg.text }]} numberOfLines={3}>{currentFlip.title}</Text>
+              </Pressable>
+              {!isDone && (
+                <Pressable
+                  onPress={toggleWanted}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isWanted }}
+                  accessibilityLabel={isWanted ? 'Remove from Want to Listen' : 'Add to Want to Listen'}
+                  style={({ pressed }) => [sf.saveBtn, { backgroundColor: card.bg, opacity: pressed ? 0.7 : 1 }]}>
+                  <FontAwesome name={isWanted ? 'bookmark' : 'bookmark-o'} size={17} color={pg.text} />
+                </Pressable>
+              )}
+            </View>
+            <View style={sf.byline}>
+              <Pressable
+                onPress={() => router.push({ pathname: '/artist-detail', params: { name: currentFlip.artist } } as any)}
+                style={({ pressed }) => ({ flexShrink: 1, opacity: pressed ? 0.65 : 1 })}>
+                <Text style={[sf.albumArtist, { color: pg.subtext }]} numberOfLines={1}>{currentFlip.artist}</Text>
+              </Pressable>
+              <Text style={[sf.albumArtist, { color: pg.subtext }]}>
+                {showStats ? '' : ` · ${currentFlip.year}`}{currentFlip.genre ? ` · ${currentFlip.genre}` : ''}
+              </Text>
+            </View>
+            {isDone && (
+              <View style={sf.loggedBadge}>
+                <Ionicons name="headset" size={14} color={pg.text} />
+                <Text style={[sf.loggedBadgeText, { color: pg.text }]}>Listend</Text>
+              </View>
+            )}
+
+            {/* Logged: your rating, until the next flip */}
+            {isDone && ownRating > 0 && (
+              <Pressable
+                onPress={openAlbum}
+                accessibilityRole="button"
+                accessibilityLabel={`Your rating: ${ownRating} out of 10. Open the album`}
+                style={({ pressed }) => [sf.infoCard, sf.mineCard, { backgroundColor: card.bg, opacity: pressed ? 0.75 : 1 }]}>
+                <Text style={[sf.aboutHeading, { color: pg.text }]}>Your rating</Text>
+                <MyRating rating={Math.round(ownRating)} color={pg.text} offColor={card.off} textColor={pg.text} />
+              </Pressable>
+            )}
+            {isDone && wait}
+
+            {showStats && (
+              <View style={[sf.infoCard, sf.statRow, { backgroundColor: card.bg }]}>
+                <Stat value={String(currentFlip.year)} label="Year" colors={pg} />
+                {(!albumInfo || albumInfo.minutes !== null) && (
+                  <Stat
+                    value={albumInfo ? `${albumInfo.minutes} min` : '…'}
+                    label={albumInfo ? `${albumInfo.songs} ${albumInfo.songs === 1 ? 'song' : 'songs'}` : 'Length'}
+                    colors={pg} />
+                )}
+                {(!albumInfo || score !== null) && (
+                  <Stat value={score !== null ? score.toFixed(1) : '…'} label="Listend score" colors={pg} />
+                )}
+              </View>
+            )}
+
+            {(showAbout || !!albumInfo?.friends.length) && (
+              <View style={[sf.infoCard, { backgroundColor: card.bg, gap: 12 }]}>
+                {showAbout && (
+                  <View style={{ gap: 4, minHeight: 84 }}>
+                    {albumInfo?.blurb && (
+                      <>
+                        <Text style={[sf.aboutHeading, { color: pg.text }]}>{albumInfo.blurb.matters ? 'Why it matters' : 'Good to know'}</Text>
+                        <Text style={[sf.aboutText, { color: pg.text }]}>{albumInfo.blurb.text}</Text>
+                        {albumInfo.blurb.source && (
+                          <Pressable
+                            disabled={!albumInfo.blurb.url}
+                            hitSlop={8}
+                            style={{ alignSelf: 'flex-start' }}
+                            onPress={() => albumInfo.blurb?.url && Linking.openURL(albumInfo.blurb.url)}>
+                            <Text style={[sf.aboutSource, { color: pg.subtext }]}>From {albumInfo.blurb.source}</Text>
+                          </Pressable>
+                        )}
+                      </>
+                    )}
+                  </View>
+                )}
+                {!!albumInfo?.friends.length && (
+                  <Pressable onPress={openAlbum} style={({ pressed }) => [sf.heardRow, { opacity: pressed ? 0.65 : 1 }]}>
+                    <View style={{ flexDirection: 'row' }}>
+                      {albumInfo.friends.slice(0, 3).map((f, i) => (
+                        <View key={f.id} style={[sf.heardFace, { backgroundColor: pg.placeholder, borderColor: card.bg, marginLeft: i ? -9 : 0 }]}>
+                          {f.avatarUrl
+                            ? <ExpoImage source={{ uri: f.avatarUrl }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
+                            : <Text style={[sf.heardLetter, { color: pg.text }]}>{f.handle.replace(/^@/, '').charAt(0).toUpperCase()}</Text>}
+                        </View>
+                      ))}
+                    </View>
+                    <Text style={[sf.heardText, { color: pg.text }]} numberOfLines={1}>
+                      {albumInfo.friends.length === 1 ? `${albumInfo.friends[0].handle} has listened` : `${albumInfo.friends.length} friends have listened`}
                     </Text>
                   </Pressable>
-                  <Pressable
-                    style={({ pressed }) => [sf.actionSecondary, { backgroundColor: c.chip, opacity: pressed ? 0.8 : 1 }]}
-                    onPress={handleStream}>
-                    <FontAwesome name="music" size={14} color={c.text} />
-                    <Text style={[sf.actionSecondaryText, { color: c.text }]}>Listen on</Text>
-                  </Pressable>
-                </View>
-              )}
+                )}
+              </View>
+            )}
 
-              {/* How was it / Already logged */}
-              {showHowWas && (
-                <View style={sf.actionsBlock}>
-                  {isAlreadyLogged ? (
+            {!isDone && (
+              <View style={sf.actionsBlock}>
+                {showHowWas && (
+                  <Text style={[sf.howWasHeading, { color: pg.text }]}>
+                    {streak > 0 ? `Log it to keep your ${STREAK_META[getStreakTier(streak)].label} going` : 'Did you listen?'}
+                  </Text>
+                )}
+                <View style={sf.howWasRow}>
+                  {showAlbumCard ? (
                     <>
-                      <Text style={[sf.howWasHeading, { color: c.text }]}>You already logged this one</Text>
-                      <View style={sf.howWasRow}>
-                        <Pressable
-                          style={({ pressed }) => [sf.actionPrimary, sf.flex1, { backgroundColor: c.text, opacity: pressed ? 0.8 : 1 }]}
-                          onPress={() => {
-                            markLogged(currentFlip.id);
-                            router.push({
-                              pathname: '/album-detail',
-                              params: { id: detailId || currentFlip.id, title: currentFlip.title, artist: currentFlip.artist, year: String(currentFlip.year), artworkUrl },
-                            } as any);
-                          }}>
-                          <FontAwesome name="headphones" size={14} color={c.bg} />
-                          <Text style={[sf.actionPrimaryText, { color: c.bg }]}>View Review</Text>
-                        </Pressable>
-                        <Pressable
-                          style={({ pressed }) => [sf.actionSecondary, sf.flex1, { backgroundColor: c.chip, opacity: pressed ? 0.8 : 1 }]}
-                          onPress={() => markLogged(currentFlip.id)}>
-                          <Text style={[sf.actionSecondaryText, { color: c.text }]}>Skip</Text>
-                        </Pressable>
-                      </View>
+                      <Pressable
+                        style={({ pressed }) => [sf.actionPrimary, sf.flex1, { backgroundColor: pg.text, opacity: pressed ? 0.8 : 1 }]}
+                        onPress={handleStream}>
+                        <Text style={[sf.actionPrimaryText, { color: pg.background }]}>Listen now</Text>
+                      </Pressable>
+                      <Pressable
+                        style={({ pressed }) => [sf.actionSecondary, sf.flex1, { backgroundColor: card.bg, opacity: pressed ? 0.8 : 1 }]}
+                        onPress={startLog}>
+                        <Text style={[sf.actionSecondaryText, { color: pg.text }]}>Log It</Text>
+                      </Pressable>
                     </>
                   ) : (
                     <>
-                      <Text style={[sf.howWasHeading, { color: c.text }]}>
-                        {streak > 0
-                          ? `Keep your ${STREAK_META[getStreakTier(streak)].label} going`
-                          : 'How was it?'}
-                      </Text>
-                      <View style={sf.howWasRow}>
-                        <Pressable
-                          style={({ pressed }) => [sf.actionPrimary, sf.flex1, { backgroundColor: c.text, opacity: pressed ? 0.8 : 1 }]}
-                          onPress={async () => {
-                            let amId = spotifyId;
-                            let art  = artworkUrl;
-                            if (!amId) {
-                              const fetched = await fetchAlbumData(currentFlip.title, currentFlip.artist);
-                              amId = fetched.spotifyId;
-                              if (fetched.artworkUrl) art = fetched.artworkUrl;
-                            }
-                            attemptedLogRef.current = currentFlip.id;
-                            setPendingAlbum({ spotifyId: amId || currentFlip.id, title: currentFlip.title, artist: currentFlip.artist, year: currentFlip.year, artworkUrl: art, flipId: currentFlip.id });
-                            router.push('/log-album');
-                          }}>
-                          <FontAwesome name="plus" size={14} color={c.bg} />
-                          <Text style={[sf.actionPrimaryText, { color: c.bg }]}>Log It</Text>
-                        </Pressable>
-                        <Pressable
-                          style={({ pressed }) => [sf.actionSecondary, sf.flex1, { backgroundColor: c.chip, opacity: pressed ? 0.8 : 1 }]}
-                          onPress={() => markDidntListen(currentFlip.id)}>
-                          <Text style={[sf.actionSecondaryText, { color: c.text }]}>Didn't Listen</Text>
-                        </Pressable>
-                      </View>
+                      <Pressable
+                        style={({ pressed }) => [sf.actionPrimary, sf.flex1, { backgroundColor: pg.text, opacity: pressed ? 0.8 : 1 }]}
+                        onPress={startLog}>
+                        <Text style={[sf.actionPrimaryText, { color: pg.background }]}>Log It</Text>
+                      </Pressable>
+                      <Pressable
+                        style={({ pressed }) => [sf.actionSecondary, sf.flex1, { backgroundColor: card.bg, opacity: pressed ? 0.8 : 1 }]}
+                        onPress={() => markDidntListen(currentFlip.id)}>
+                        <Text style={[sf.actionSecondaryText, { color: pg.text }]}>Didn't Listen</Text>
+                      </Pressable>
                     </>
                   )}
                 </View>
-              )}
+                {showHowWas && (
+                  <Pressable onPress={handleStream} hitSlop={8} style={({ pressed }) => [sf.notYet, { opacity: pressed ? 0.6 : 1 }]}>
+                    <Text style={[sf.notYetText, { color: pg.subtext }]}>
+                      Not yet? <Text style={{ color: pg.text, fontWeight: '800' }}>Listen now</Text>
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
+            )}
 
-              {/* Countdown — free users wait 12h, so say what Pro would do here */}
-              {cooldownActive && (
-                <View style={sf.countdownWrap}>
-                  <Ionicons name="time-outline" size={14} color={c.subtext} />
-                  <Text style={[sf.countdown, { color: c.subtext }]}>
-                    {`Next flip in ${formatCountdown(remainingMs)}`}
-                  </Text>
-                </View>
-              )}
-              {cooldownActive && proLoaded && !isPro && (
-                <Pressable
-                  onPress={() => showPaywall('flip_cooldown')}
-                  style={({ pressed }) => [sf.cooldownUpsell, { opacity: pressed ? 0.7 : 1, backgroundColor: c.chip }]}>
-                  <Ionicons name="flash" size={13} color={c.text} />
-                  <Text style={[sf.cooldownUpsellText, { color: c.text }]}>Pro flips every hour</Text>
-                  <Ionicons name="chevron-forward" size={12} color={c.text} />
-                </Pressable>
-              )}
-            </View>
+            {!isDone && wait}
           </Animated.View>
         )}
 
-        {/* ── Progress stats ──────────────────────────────────────────── */}
-        {!poolExhausted && (() => {
-          const total           = FLIP_POOL.length;
-          const flipped         = new Set(history.map(r => r.id)).size;
-          const flipLoggedCount = new Set(history.filter(r => r.status === 'logged').map(r => r.id)).size;
-          const loggedCount     = libraryLoggedIds.size;
-          const listenedPct     = total > 0 ? Math.round(loggedCount / total * 100) : 0;
-          const flipPct         = total > 0 ? loggedCount / total : 0;
-          return (
-            <>
-              <StreakCard streak={streak} isDark={isDark} />
-              {streak > 0 && (
-                <Pressable
-                  onPress={() => setStreakShareOpen(true)}
-                  hitSlop={6}
-                  style={({ pressed }) => ({ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, opacity: pressed ? 0.6 : 1 })}>
-                  <ShareIcon size={16} color={colors.tint} />
-                  <Text style={{ color: colors.tint, fontSize: 13.5, fontWeight: '700' }}>Share your streak</Text>
-                </Pressable>
-              )}
+        {/* ── Your flips ──────────────────────────────────────────────── */}
+        <View style={[sf.lower, { backgroundColor: look.background }, showRecord && sf.lowerSheet]}>
+          {streak > 0 && (
+            <View style={{ marginBottom: 24 }}>
+              <StreakCard streak={streak} isDark={look.isDark} colors={look} onCover={hasAlbum && !!page} />
               <Pressable
-                style={({ pressed }) => [sf.statsBlock, { backgroundColor: colors.surface, opacity: pressed ? 0.75 : 1 }]}
-                onPress={() => setFullListVisible(true)}>
-                <View style={sf.statsRow}>
-                  <Text style={[sf.statsLabel, { color: colors.subtext, flex: 1 }]}>
-                    <Text style={{ color: colors.text, fontWeight: '800' }}>{flipped}</Text>
-                    {' flipped, '}
-                    <Text style={{ color: colors.text, fontWeight: '800' }}>{flipLoggedCount}</Text>
-                    {' logged'}
-                  </Text>
-                  <Ionicons name="chevron-forward" size={14} color={colors.subtext} />
-                </View>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                  <FontAwesome name="headphones" size={13} color={colors.tint} />
-                  <Text style={[sf.statsLabel, sf.statsSubLabel, { color: colors.subtext }]}>
-                    {loggedCount}/{total} listened ({listenedPct}%)
-                  </Text>
-                </View>
-                <View style={[sf.track, { backgroundColor: colors.background }]}>
-                  <View style={[sf.fill, { backgroundColor: colors.tint }, { width: `${Math.max(flipPct * 100, flipPct > 0 ? 2 : 0)}%` as any }]} />
-                </View>
+                onPress={() => setStreakShareOpen(true)}
+                hitSlop={6}
+                style={({ pressed }) => [sf.shareStreak, { opacity: pressed ? 0.6 : 1 }]}>
+                <ShareIcon size={16} color={look.tint} />
+                <Text style={{ color: look.tint, fontSize: 13.5, fontWeight: '700' }}>Share your streak</Text>
               </Pressable>
-            </>
-          );
-        })()}
+            </View>
+          )}
 
-        {/* ── Recently Flipped ────────────────────────────────────────── */}
-        {history.length > 0 && (
-          <View style={sf.recentBlock}>
-            <Text style={[sf.recentHeading, { color: colors.text }]}>Recently Flipped</Text>
-            {history.slice(0, 3).map((record) => {
-              const hit = recentCache[record.id];
-              return (
+          {!poolExhausted && (() => {
+            const total           = FLIP_POOL.length;
+            const flipped         = new Set(history.map(r => r.id)).size;
+            const flipLoggedCount = new Set(history.filter(r => r.status === 'logged').map(r => r.id)).size;
+            const listened        = libraryLoggedIds.size;
+            // The one on the page now is already the biggest thing on it.
+            const past            = history.filter((r, i) => !(hasPending && r.id === currentFlip?.id) && history.findIndex(x => x.id === r.id) === i).slice(0, 3);
+            return (
+              <>
                 <Pressable
-                  key={`${record.id}-${record.flippedAt}`}
-                  style={({ pressed }) => [
-                    sf.recentRow,
-                    { backgroundColor: colors.surface, opacity: pressed ? 0.7 : 1 },
-                  ]}
-                  onPress={() => router.push({
-                    pathname: '/album-detail',
-                    params: { id: hit?.spotifyId || record.id, title: record.title, artist: record.artist, year: String(record.year), artworkUrl: hit?.artworkUrl ?? '' },
-                  } as any)}>
-                  <View style={[sf.recentThumb, { backgroundColor: record.coverColor }]}>
-                    {!!hit?.artworkUrl && (
-                      <ExpoImage source={{ uri: hit.artworkUrl }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
-                    )}
-                    {!hit?.artworkUrl && (
-                      <Text style={sf.recentThumbLetter}>{record.title.charAt(0).toUpperCase()}</Text>
-                    )}
-                  </View>
-                  <View style={sf.recentInfo}>
-                    <Text style={[sf.recentTitle, { color: colors.text }]} numberOfLines={1}>{record.title}</Text>
-                    <Text style={[sf.recentArtist, { color: colors.subtext }]} numberOfLines={1}>{record.artist} · {record.year}</Text>
-                  </View>
-                  <StatusBadge status={record.status} />
-                  <Ionicons name="chevron-forward" size={16} color={colors.subtext} style={{ marginLeft: 4 }} />
+                  onPress={() => setFullListVisible(true)}
+                  hitSlop={6}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [sf.lowerHead, { opacity: pressed ? 0.6 : 1 }]}>
+                  <Text style={[sf.lowerTitle, { color: look.text }]}>Your flips</Text>
+                  <Text style={[sf.lowerCount, { color: look.subtext }]}>{flipped} flipped, {flipLoggedCount} logged</Text>
+                  <Ionicons name="chevron-forward" size={14} color={look.subtext} />
                 </Pressable>
-              );
-            })}
-          </View>
-        )}
-
-        {/* ── Friends discovering today ───────────────────────────── */}
-        {friendFlips.length > 0 && (
-          <View style={sf.friendsBlock}>
-            <Text style={[sf.friendsHeading, { color: colors.text }]}>
-              {friendFlips.length === 1 ? '1 friend discovered today' : `${friendFlips.length} friends discovered today`}
-            </Text>
-            {friendFlips.map(f => (
-              <View key={f.userId} style={[sf.friendRow, { backgroundColor: colors.surface }]}>
-                {f.avatarUrl ? (
-                  <ExpoImage source={{ uri: f.avatarUrl }} style={sf.friendAvatar} contentFit="cover" cachePolicy="disk" />
-                ) : (
-                  <View style={[sf.friendAvatar, { backgroundColor: colors.placeholder, justifyContent: 'center', alignItems: 'center' }]}>
-                    <Text style={{ color: colors.tint, fontSize: 13, fontWeight: '700' }}>{f.handle.replace(/^@/, '').charAt(0).toUpperCase()}</Text>
+                {past.length > 0 && (
+                  <View style={sf.thumbRow}>
+                    {past.map(record => {
+                      const hit = recentCache[record.id];
+                      const cover = hit?.artworkUrl || poolCache[record.id];
+                      return (
+                        <Pressable
+                          key={`${record.id}-${record.flippedAt}`}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${record.title} by ${record.artist}`}
+                          style={({ pressed }) => [sf.thumb, { backgroundColor: record.coverColor, opacity: pressed ? 0.8 : 1 }]}
+                          onPress={() => router.push({
+                            pathname: '/album-detail',
+                            params: { id: hit?.spotifyId || record.id, title: record.title, artist: record.artist, year: String(record.year), artworkUrl: cover ?? '' },
+                          } as any)}>
+                          {cover
+                            ? <ExpoImage source={{ uri: cover }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
+                            : <Text style={sf.thumbLetter}>{record.title.charAt(0).toUpperCase()}</Text>}
+                        </Pressable>
+                      );
+                    })}
                   </View>
                 )}
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={[sf.friendName, { color: colors.text }]} numberOfLines={1}>{f.handle}</Text>
-                  <Text style={[sf.friendAlbum, { color: colors.subtext }]} numberOfLines={1}>
-                    {f.albumTitle}{f.albumArtist ? ` · ${f.albumArtist}` : ''}
-                  </Text>
+                <Pressable onPress={() => setFullListVisible(true)} style={({ pressed }) => ({ marginTop: 16, gap: 8, opacity: pressed ? 0.7 : 1 })}>
+                  <Text style={[sf.progressText, { color: look.text }]}>{listened.toLocaleString()} of {total.toLocaleString()} listened</Text>
+                  <View style={[sf.track, { backgroundColor: look.surface }]}>
+                    <View style={[sf.fill, { backgroundColor: look.tint, width: `${listened > 0 ? Math.max(2, listened / total * 100) : 0}%` }]} />
+                  </View>
+                </Pressable>
+              </>
+            );
+          })()}
+
+          {/* ── Friends discovering today ───────────────────────────── */}
+          {friendFlips.length > 0 && (
+            <View style={sf.friendsBlock}>
+              <Text style={[sf.friendsHeading, { color: look.text }]}>
+                {friendFlips.length === 1 ? '1 friend discovered today' : `${friendFlips.length} friends discovered today`}
+              </Text>
+              {friendFlips.map(f => (
+                <View key={f.userId} style={[sf.friendRow, { backgroundColor: look.surface }]}>
+                  {f.avatarUrl ? (
+                    <ExpoImage source={{ uri: f.avatarUrl }} style={sf.friendAvatar} contentFit="cover" cachePolicy="disk" />
+                  ) : (
+                    <View style={[sf.friendAvatar, { backgroundColor: look.placeholder, justifyContent: 'center', alignItems: 'center' }]}>
+                      <Text style={{ color: look.tint, fontSize: 13, fontWeight: '700' }}>{f.handle.replace(/^@/, '').charAt(0).toUpperCase()}</Text>
+                    </View>
+                  )}
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={[sf.friendName, { color: look.text }]} numberOfLines={1}>{f.handle}</Text>
+                    <Text style={[sf.friendAlbum, { color: look.subtext }]} numberOfLines={1}>
+                      {f.albumTitle}{f.albumArtist ? ` · ${f.albumArtist}` : ''}
+                    </Text>
+                  </View>
+                  {f.streak > 0 && (
+                    <View style={sf.friendStreak}>
+                      <FontAwesome name="fire" size={12} color={look.tint} />
+                      <Text style={[sf.friendStreakNum, { color: look.tint }]}>{f.streak}</Text>
+                    </View>
+                  )}
                 </View>
-                {f.streak > 0 && (
-                  <View style={sf.friendStreak}>
-                    <FontAwesome name="fire" size={12} color={colors.tint} />
-                    <Text style={[sf.friendStreakNum, { color: colors.tint }]}>{f.streak}</Text>
-                  </View>
-                )}
-              </View>
-            ))}
-          </View>
-        )}
-
+              ))}
+            </View>
+          )}
+        </View>
       </ScrollView>
+      )}
+
+      {/* Over the record there's only the back button; once it's gone, a bar. */}
+      {(!showRecord || pastRecord) && (
+        <View pointerEvents="none" style={[sf.topBar, { height: barH, paddingTop: insets.top, backgroundColor: isLoaded ? look.background : colors.background }]}>
+          <Text style={[sf.topBarTitle, { color: look.text }]}>Flip a Record</Text>
+        </View>
+      )}
+      <Pressable
+        onPress={() => router.back()}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel="Back"
+        style={({ pressed }) => [sf.backBtn, { top: insets.top + 4, backgroundColor: hasAlbum ? card.bg : colors.surface, opacity: pressed ? 0.7 : 1 }]}>
+        <Ionicons name="chevron-back" size={24} color={look.text} style={{ marginLeft: -2 }} />
+      </Pressable>
     </>
+  );
+}
+
+function Stat({ value, label, colors }: { value: string; label: string; colors: { text: string; subtext: string } }) {
+  return (
+    <View style={sf.stat}>
+      <Text style={[sf.statValue, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+      <Text style={[sf.statLabel, { color: colors.subtext }]} numberOfLines={1}>{label}</Text>
+    </View>
   );
 }
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const sf = StyleSheet.create({
-  scrollContent: { padding: 16, paddingBottom: 60 },
+  topBar:      { position: 'absolute', top: 0, left: 0, right: 0, alignItems: 'center', justifyContent: 'center' },
+  topBarTitle: { fontSize: 17, fontWeight: '800', letterSpacing: -0.3 },
+  backBtn:     { position: 'absolute', left: 16, width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
 
-  // Idle state
-  idleSection:  { alignItems: 'center', gap: 20, paddingHorizontal: 20, paddingTop: 28, paddingBottom: 24, borderRadius: 24, backgroundColor: '#D4A017' },
-  idleTextWrap: { alignItems: 'center', alignSelf: 'stretch' },
-  idleTitle:    { fontSize: 22, lineHeight: 28, fontWeight: '800', letterSpacing: -0.6, textAlign: 'center', color: '#1A0F0A' },
-  idleHint:     { fontSize: 14, fontWeight: '500', marginTop: 2, color: '#1A0F0A' },
-
-  // Vinyl
-  vinyl: {
-    width: 232,
-    height: 232,
-    borderRadius: 116,
-    backgroundColor: '#1A0F0A',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  groove:        { position: 'absolute', borderWidth: 1, borderColor: '#3A2820' },
-  // Cream in dark mode, matching the record on the Discover card.
-  vinylDark:     { backgroundColor: '#F5ECD8' },
-  grooveDark:    { borderColor: '#D9CBB0' },
-  vinylLabel:    { width: 92, height: 92, borderRadius: 46, backgroundColor: '#D4A017', justifyContent: 'center', alignItems: 'center' },
-  vinylLabelText:{ color: '#1A0F0A', fontSize: 10, fontWeight: '800', letterSpacing: 2.5 },
-  vinylHole:     { position: 'absolute', width: 10, height: 10, borderRadius: 5, backgroundColor: '#1A0F0A' },
-
-  // Flip button
-  flipBtn:     { flexDirection: 'row', alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', gap: 10, height: 52, borderRadius: 26, marginTop: 18, backgroundColor: '#1A0F0A' },
+  // Before a flip. The extra bottom padding is what the sheet below covers.
+  hero:        { overflow: 'hidden', paddingHorizontal: PAGE_PAD, paddingBottom: 26 + 28 },
+  bigDiscWrap: { alignSelf: 'center', marginTop: -BIG_DISC * 0.25 },
+  disc:        { alignItems: 'center', justifyContent: 'center' },
+  groove:      { position: 'absolute', borderWidth: 1 },
+  bigLabel:    { width: BIG_DISC * 0.36, height: BIG_DISC * 0.36, borderRadius: BIG_DISC * 0.18, overflow: 'hidden', alignItems: 'center', paddingTop: BIG_DISC * 0.08 },
+  bigLabelText:{ fontSize: 17, fontWeight: '800', letterSpacing: 4 },
+  bigHole:     { position: 'absolute', width: 14, height: 14, borderRadius: 7 },
+  heroTitle:   { fontSize: 32, lineHeight: 36, fontWeight: '800', letterSpacing: -1, marginTop: 20 },
+  heroHint:    { fontSize: 15, fontWeight: '500', marginTop: 6 },
+  flipBtn:     { alignItems: 'center', justifyContent: 'center', height: 52, borderRadius: 26, marginTop: 18 },
   flipBtnText: { fontSize: 17, fontWeight: '800', letterSpacing: -0.3, color: '#F5ECD8' },
 
   // Pool exhausted
-  emptyCard:    { borderRadius: 20, padding: 40, alignItems: 'center', gap: 14 },
+  emptyCard:    { borderRadius: 20, padding: 40, alignItems: 'center', gap: 14, marginHorizontal: PAGE_PAD },
   emptyTitle:   { fontSize: 20, fontWeight: '800', textAlign: 'center', letterSpacing: -0.3 },
   emptySubtext: { fontSize: 14, textAlign: 'center', lineHeight: 20 },
 
-  albumCard:   { borderRadius: 20, overflow: 'hidden' },
-  artWrap:     { position: 'relative' },
-  loggedBadge: { position: 'absolute', top: 14, right: 14, flexDirection: 'row', alignItems: 'center', gap: 5 },
-  loggedBadgeText: { color: '#D4A017', fontSize: 12, fontWeight: '700' },
+  // After a flip
+  album:      { paddingHorizontal: PAGE_PAD, overflow: 'visible' },
+  cover:      { width: COVER, height: COVER, borderRadius: 14, overflow: 'hidden' },
+  coverDisc:  { position: 'absolute', left: 0, top: (COVER - COVER_DISC) / 2, width: COVER_DISC, height: COVER_DISC, borderRadius: COVER_DISC / 2 },
+  coverLabel: { width: COVER_DISC * 0.36, height: COVER_DISC * 0.36, borderRadius: COVER_DISC * 0.18, overflow: 'hidden' },
+  coverHole:  { position: 'absolute', width: 9, height: 9, borderRadius: 4.5 },
+  albumTitle: { fontSize: 30, fontWeight: '800', letterSpacing: -0.8, lineHeight: 35 },
+  byline:     { flexDirection: 'row', marginTop: 4 },
+  albumArtist:{ fontSize: 16, lineHeight: 21, fontWeight: '500' },
+  loggedBadge:     { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 8 },
+  loggedBadgeText: { fontSize: 13, fontWeight: '700' },
+  infoCard:   { borderRadius: 18, paddingHorizontal: 16, paddingVertical: 14, marginTop: 10 },
+  statRow:    { flexDirection: 'row', marginTop: 16, paddingHorizontal: 8 },
+  stat:       { flex: 1, alignItems: 'center', gap: 1 },
+  statValue:  { fontSize: 20, fontWeight: '800', letterSpacing: -0.4 },
+  statLabel:  { fontSize: 12.5, fontWeight: '600' },
+  aboutHeading:{ fontSize: 16, fontWeight: '800', letterSpacing: -0.2 },
+  aboutText:  { fontSize: 15, lineHeight: 21, fontWeight: '500' },
+  aboutSource:{ fontSize: 12, fontWeight: '600', marginTop: 2 },
+  heardRow:   { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  heardFace:  { width: 30, height: 30, borderRadius: 15, borderWidth: 2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  heardLetter:{ fontSize: 12, fontWeight: '800' },
+  heardText:  { fontSize: 14, fontWeight: '700', flexShrink: 1 },
 
-  infoBlock:  { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 4, gap: 6 },
-  genrePill:  { alignSelf: 'flex-start', borderRadius: 100, paddingHorizontal: 12, paddingVertical: 4, marginBottom: 2 },
-  genreText:  { fontSize: 12, fontWeight: '600', letterSpacing: 0.3 },
-  albumTitle: { fontSize: 26, fontWeight: '800', letterSpacing: -0.6, lineHeight: 31 },
-  albumArtist:{ fontSize: 15, lineHeight: 20 },
-
-  actionsBlock:  { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 20, gap: 10 },
+  actionsBlock:  { marginTop: 16, gap: 10 },
   howWasHeading: { fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
   howWasRow:     { flexDirection: 'row', gap: 10 },
 
@@ -1386,23 +1431,35 @@ const sf = StyleSheet.create({
   actionSecondaryText:{ fontSize: 15, fontWeight: '700' },
   flex1: { flex: 1 },
 
-  countdownWrap: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 20 },
-  countdown:     { fontSize: 13, fontWeight: '500', letterSpacing: -0.1 },
+  titleRow:   { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 20 },
+  saveBtn:    { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  mineCard:   { gap: 10 },
+  notYet:     { alignSelf: 'center', paddingVertical: 4 },
+  notYetText: { fontSize: 14, fontWeight: '600' },
+
+  countdownBig: { fontSize: 20, fontWeight: '800', letterSpacing: -0.4, marginTop: 18, marginBottom: 4 },
+  countdown:     { fontSize: 14, fontWeight: '600', textAlign: 'center', marginTop: 16 },
   cooldownUpsell: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
-    alignSelf: 'center', marginTop: -10, marginBottom: 18,
+    alignSelf: 'center', marginTop: 12,
     paddingVertical: 8, paddingHorizontal: 14,
     borderRadius: 999,
   },
   cooldownUpsellText: { fontSize: 12.5, fontWeight: '700', letterSpacing: -0.1 },
 
-  // Stats
-  statsBlock:   { marginTop: 12, gap: 8, borderRadius: 18, padding: 16 },
-  statsRow:     { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  statsLabel:   { fontSize: 15 },
-  statsSubLabel:{ fontSize: 13 },
-  track:        { height: 8, borderRadius: 4, overflow: 'hidden' },
-  fill:         { height: 8, borderRadius: 4, backgroundColor: '#D4A017' },
+  // Your flips
+  lower:       { paddingHorizontal: PAGE_PAD, paddingTop: 32 },
+  lowerSheet:  { marginTop: -28, paddingTop: 24, borderTopLeftRadius: 28, borderTopRightRadius: 28 },
+  shareStreak: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, marginTop: 8 },
+  lowerHead:   { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  lowerTitle:  { fontSize: 19, fontWeight: '800', letterSpacing: -0.4, flex: 1 },
+  lowerCount:  { fontSize: 14, fontWeight: '600' },
+  thumbRow:    { flexDirection: 'row', gap: 10, marginTop: 12 },
+  thumb:       { width: THUMB, height: THUMB, borderRadius: 12, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  thumbLetter: { color: 'rgba(255,255,255,0.75)', fontSize: 28, fontWeight: '700' },
+  progressText:{ fontSize: 14, fontWeight: '700' },
+  track:       { height: 8, borderRadius: 4, overflow: 'hidden' },
+  fill:        { height: 8, borderRadius: 4 },
 
   // Friends section
   friendsBlock:   { marginTop: 28, gap: 10 },
@@ -1414,20 +1471,10 @@ const sf = StyleSheet.create({
   friendStreak:   { flexDirection: 'row', alignItems: 'center', gap: 3, flexShrink: 0 },
   friendStreakNum:{ fontSize: 13, fontWeight: '700', color: '#D4A017' },
 
-  // Recently flipped
-  recentBlock:       { marginTop: 28, gap: 10 },
-  recentHeading:     { fontSize: 18, fontWeight: '800', letterSpacing: -0.4 },
-  recentRow:         { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18 },
-  recentThumb:       { width: 56, height: 56, borderRadius: 10, overflow: 'hidden', flexShrink: 0, justifyContent: 'center', alignItems: 'center' },
-  recentThumbLetter: { color: 'rgba(255,255,255,0.75)', fontSize: 18, fontWeight: '700' },
-  recentInfo:        { flex: 1, gap: 2 },
-  recentTitle:       { fontSize: 15, fontWeight: '700' },
-  recentArtist:      { fontSize: 13 },
-
   // Streaming sheet
   streamOverlay: { flex: 1, justifyContent: 'flex-end' },
   streamSheet:   { borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 12, paddingBottom: 40 },
-  streamHandle:  { width: 36, height: 4, borderRadius: 2, backgroundColor: '#4a3020', alignSelf: 'center', marginBottom: 16 },
+  streamHandle:  { width: 36, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 16 },
   streamTitle:   { fontSize: 20, fontWeight: '800', letterSpacing: -0.5, paddingHorizontal: 20, marginBottom: 12 },
   streamRow:     { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20, paddingVertical: 16 },
   streamLabel:   { flex: 1, fontSize: 16, fontWeight: '700' },
