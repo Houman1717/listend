@@ -376,6 +376,7 @@ export default function UserProfileScreen() {
   const headerHeight   = useHeaderHeight();
 
   const isOwnProfile = !!user?.id && user.id === viewedUserId;
+  const showsTop5 = (list: unknown[]) => isOwnProfile || list.some(Boolean);
 
   // A Top 5 song this person has rated opens their review card (like their
   // albums do); one they haven't goes straight to its Song page.
@@ -1093,111 +1094,116 @@ export default function UserProfileScreen() {
 
       {!isPrivateWall && (
         <>
-          {/* ── Top 5 Albums ─────────────────────────────────────────────────── */}
-          <View style={s.section}>
-            <View style={s.sectionHeader}>
-              <Text style={[s.sectionTitle, { color: colors.text }]}>Top 5 Albums</Text>
-              {isOwnProfile && (
-                top5EditMode ? (
-                  <Pressable
-                    onPress={handleSaveTop5}
-                    disabled={isSaving}
-                    style={({ pressed }) => ({ opacity: pressed || isSaving ? 0.6 : 1 })}>
-                    {isSaving
-                      ? <ActivityIndicator size="small" color={colors.tint} />
-                      : <Text style={[s.editBtn, { color: colors.tint }]}>Done</Text>}
-                  </Pressable>
-                ) : (
-                  <Pressable onPress={handleEnterEditMode} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
-                    <Text style={[s.editBtn, { color: colors.tint }]}>Edit</Text>
-                  </Pressable>
-                )
-              )}
+          {/* ── Top 5 ────────────────────────────────────────────────────────── */}
+          {/* Empty rows are hidden on other people's profiles — blank slots read as broken */}
+          {(showsTop5(profile.top_albums) || showsTop5(profile.top_artists) || showsTop5(profile.top_songs)) && (
+            <View style={s.section}>
+              <View style={[s.sectionHeader, !showsTop5(profile.top_albums) && { marginBottom: -8 }]}>
+                <Text style={[s.top5Title, { color: colors.text }]}>{isOwnProfile ? 'My Top 5' : 'Top 5'}</Text>
+                {isOwnProfile && (
+                  top5EditMode ? (
+                    <Pressable
+                      onPress={handleSaveTop5}
+                      disabled={isSaving}
+                      style={({ pressed }) => ({ opacity: pressed || isSaving ? 0.6 : 1 })}>
+                      {isSaving
+                        ? <ActivityIndicator size="small" color={colors.tint} />
+                        : <Text style={[s.editBtn, { color: colors.tint }]}>Done</Text>}
+                    </Pressable>
+                  ) : (
+                    <Pressable onPress={handleEnterEditMode} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+                      <Text style={[s.editBtn, { color: colors.tint }]}>Edit</Text>
+                    </Pressable>
+                  )
+                )}
+              </View>
+            {showsTop5(profile.top_albums) && (
+              <>
+                <Text style={[s.top5Label, { color: colors.text }]}>Albums</Text>
+                <View style={{ height: TOP5_LEAD }}>
+                  {Array.from({ length: 5 }).map((_, i) => {
+                    const a = top5EditMode ? draftTopAlbums[i] : profile.top_albums[i];
+                    if (top5EditMode) {
+                      return (
+                        <FavSlotEdit
+                          key={i}
+                          leadIndex={i}
+                          item={a ? { artworkUrl: a.artworkUrl, title: a.title } : undefined}
+                          onPress={() => setSlotPicker({ type: 'album', index: i })}
+                        />
+                      );
+                    }
+                    return (
+                      <FavSlotReadOnly
+                        key={i}
+                        leadIndex={i}
+                        item={a ? { artworkUrl: a.artworkUrl, title: a.title } : undefined}
+                        onPress={a ? () => {
+                          const found = userAlbums.find((ua: any) => ua.spotify_id === a.id);
+                          if (found) {
+                            setSelectedTopAlbum({
+                              id: found.spotify_id,
+                              title: found.title,
+                              artist: found.artist,
+                              year: found.year,
+                              rating: found.rating ?? 0,
+                              review: found.review ?? '',
+                              lastRating: relistenLatest.get(found.spotify_id)?.rating,
+                              lastReview: relistenLatest.get(found.spotify_id)?.review,
+                              dateLogged: found.listened_at ?? '',
+                              artworkUrl: found.artwork_url ?? a.artworkUrl,
+                              coverColor: '#2a1e14',
+                            });
+                          } else {
+                            navigateToAlbum(router, { id: a.id, title: a.title, artist: a.artist, year: a.year, artworkUrl: a.artworkUrl });
+                          }
+                        } : undefined}
+                        colors={colors}
+                      />
+                    );
+                  })}
+                </View>
+              </>
+            )}
             </View>
-            <View style={{ height: TOP5_LEAD }}>
-              {Array.from({ length: 5 }).map((_, i) => {
-                const a = top5EditMode ? draftTopAlbums[i] : profile.top_albums[i];
-                if (top5EditMode) {
-                  return (
-                    <FavSlotEdit
-                      key={i}
-                      leadIndex={i}
-                      item={a ? { artworkUrl: a.artworkUrl, title: a.title } : undefined}
-                      onPress={() => setSlotPicker({ type: 'album', index: i })}
-                    />
-                  );
-                }
-                return (
-                  <FavSlotReadOnly
-                    key={i}
-                    leadIndex={i}
-                    item={a ? { artworkUrl: a.artworkUrl, title: a.title } : undefined}
-                    onPress={a ? () => {
-                      const found = userAlbums.find((ua: any) => ua.spotify_id === a.id);
-                      if (found) {
-                        setSelectedTopAlbum({
-                          id: found.spotify_id,
-                          title: found.title,
-                          artist: found.artist,
-                          year: found.year,
-                          rating: found.rating ?? 0,
-                          review: found.review ?? '',
-                          lastRating: relistenLatest.get(found.spotify_id)?.rating,
-                          lastReview: relistenLatest.get(found.spotify_id)?.review,
-                          dateLogged: found.listened_at ?? '',
-                          artworkUrl: found.artwork_url ?? a.artworkUrl,
-                          coverColor: '#2a1e14',
-                        });
-                      } else {
-                        navigateToAlbum(router, { id: a.id, title: a.title, artist: a.artist, year: a.year, artworkUrl: a.artworkUrl });
-                      }
-                    } : undefined}
-                    colors={colors}
-                  />
-                );
-              })}
-            </View>
-          </View>
+          )}
 
           {/* ── Top 5 Artists ────────────────────────────────────────────────── */}
-          <View style={s.section}>
-            <View style={s.sectionHeader}>
-              <Text style={[s.sectionTitle, { color: colors.text }]}>Top 5 Artists</Text>
-            </View>
-            <View style={s.favRow}>
-              {Array.from({ length: 5 }).map((_, i) => {
-                const ar = top5EditMode ? draftTopArtists[i] : profile.top_artists[i];
-                if (top5EditMode) {
+          {showsTop5(profile.top_artists) && (
+            <View style={s.section}>
+              <Text style={[s.top5Label, { color: colors.text }]}>Artists</Text>
+              <View style={s.favRow}>
+                {Array.from({ length: 5 }).map((_, i) => {
+                  const ar = top5EditMode ? draftTopArtists[i] : profile.top_artists[i];
+                  if (top5EditMode) {
+                    return (
+                      <FavSlotEdit
+                        key={i}
+                        item={ar ? { artworkUrl: ar.artworkUrl, title: ar.name } : undefined}
+                        circular
+                        onPress={() => setSlotPicker({ type: 'artist', index: i })}
+                      />
+                    );
+                  }
                   return (
-                    <FavSlotEdit
+                    <FavSlotReadOnly
                       key={i}
                       item={ar ? { artworkUrl: ar.artworkUrl, title: ar.name } : undefined}
                       circular
-                      onPress={() => setSlotPicker({ type: 'artist', index: i })}
+                      onPress={ar ? () => router.push({ pathname: '/artist-detail', params: { id: ar.id, name: ar.name, artworkUrl: ar.artworkUrl } }) : undefined}
+                      colors={colors}
                     />
                   );
-                }
-                return (
-                  <FavSlotReadOnly
-                    key={i}
-                    item={ar ? { artworkUrl: ar.artworkUrl, title: ar.name } : undefined}
-                    circular
-                    onPress={ar ? () => router.push({ pathname: '/artist-detail', params: { id: ar.id, name: ar.name, artworkUrl: ar.artworkUrl } }) : undefined}
-                    colors={colors}
-                  />
-                );
-              })}
+                })}
+              </View>
             </View>
-          </View>
+          )}
 
-          {/* Empty Top 5 Songs is hidden on other people's profiles — blank slots read as broken */}
-          {(isOwnProfile || top5EditMode || profile.top_songs.some(Boolean)) && (
+          {showsTop5(profile.top_songs) && (
             <>
               {/* ── Top 5 Songs ──────────────────────────────────────────────────── */}
               <View style={s.section}>
-                <View style={s.sectionHeader}>
-                  <Text style={[s.sectionTitle, { color: colors.text }]}>Top 5 Songs</Text>
-                </View>
+                <Text style={[s.top5Label, { color: colors.text }]}>Songs</Text>
                 {/* Songs read as a pressable list; the cover row only appears for editing */}
                 {!top5EditMode ? (
                   <TopSongsCredits
@@ -1415,7 +1421,8 @@ const s = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 12,
   },
-  sectionTitle: { fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
+  top5Title: { fontSize: 22, fontWeight: '800', letterSpacing: -0.5 },
+  top5Label: { fontSize: 15, fontWeight: '700', marginBottom: 8 },
 
   // Fav slots (layout only — colors applied inline)
   favRow: { flexDirection: 'row', gap: FAV_GAP },
