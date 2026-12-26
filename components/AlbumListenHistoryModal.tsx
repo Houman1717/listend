@@ -6,6 +6,7 @@ import { useRouter } from 'expo-router';
 import { MentionText } from '@/components/MentionText';
 import { navigateToProfile } from '@/lib/navigateToProfile';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useReviewSheet } from '@/hooks/useReviewSheet';
 import { textOn, dangerOn } from '@/lib/coverColor';
 import { supabase } from '@/lib/supabase';
 
@@ -169,8 +170,8 @@ function ExpandableReview({ review, color, toggleColor, onMentionPress }: { revi
 
 export function AlbumListenHistoryModal({
   data,
-  isDark,
-  colors,
+  isDark: pageIsDark,
+  colors: theme,
   onClose,
   onAlbumPress,
   onDeleteEntry,
@@ -185,6 +186,9 @@ export function AlbumListenHistoryModal({
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { album, entries } = data;
+  // The whole sheet takes the cover's colour, like a review does.
+  const { colors } = useReviewSheet(album.artworkUrl, theme, pageIsDark);
+  const isDark = colors.isDark;
 
   return (
     <Modal visible animationType="slide" onRequestClose={onClose}>

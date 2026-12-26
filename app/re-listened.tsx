@@ -2,16 +2,11 @@ import {
   StyleSheet,
   View,
   Text,
-  Pressable,
   FlatList,
-  Modal,
-  ScrollView,
   ActivityIndicator,
   TextInput,
   Alert,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Image as ExpoImage } from 'expo-image';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { usePro } from '@/context/ProContext';
 import { getProTheme, themeToColors } from '@/lib/proThemes';
@@ -21,6 +16,8 @@ import { Stack } from 'expo-router';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { FilterTabs, SearchToggle } from '@/components/ListChrome';
+import { ReListenCard } from '@/components/ReListenCard';
+import { fetchAllRows } from '@/lib/supabaseQuery';
 import { useAlbums, LoggedAlbum } from '@/context/AlbumsContext';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
@@ -35,94 +32,12 @@ import {
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-function formatDate(raw: string): string {
-  const d = new Date(raw);
-  if (isNaN(d.getTime())) return raw;
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-}
+type Listen = { rating: number; listenedAt: string };
 
-// ─── Album row item ───────────────────────────────────────────────────────────
-
-function ReListenedAlbumRow({
-  album,
-  isDark,
-  colors,
-  onPress,
-}: {
-  album: LoggedAlbum;
-  isDark: boolean;
-  colors: any;
-  onPress: () => void;
-}) {
-  const totalListens = (album.reListenCount ?? 0) + 1;
-  return (
-    <Pressable
-      style={({ pressed }) => [s.albumRow, { opacity: pressed ? 0.7 : 1 }]}
-      onPress={onPress}>
-      {album.artworkUrl ? (
-        <ExpoImage
-          source={{ uri: album.artworkUrl }}
-          style={s.albumArt}
-          contentFit="cover"
-          cachePolicy="disk"
-        />
-      ) : (
-        <View style={[s.albumArt, { backgroundColor: album.coverColor ?? '#2E2018', justifyContent: 'center', alignItems: 'center' }]}>
-          <FontAwesome name="music" size={20} color="rgba(255,255,255,0.4)" />
-        </View>
-      )}
-      <View style={s.albumInfo}>
-        <Text style={[s.albumTitle, { color: colors.text }]} numberOfLines={1}>{album.title}</Text>
-        <Text style={[s.albumArtist, { color: colors.subtext }]} numberOfLines={1}>{album.artist}{album.year > 0 ? ` · ${album.year}` : ''}</Text>
-        <View style={s.listenCountRow}>
-          <FontAwesome name="repeat" size={11} color={colors.tint} />
-          <Text style={[s.listenCountText, { color: colors.tint }]}>{totalListens} listen{totalListens !== 1 ? 's' : ''}</Text>
-        </View>
-      </View>
-      <FontAwesome name="chevron-right" size={12} color={colors.subtext} />
-    </Pressable>
-  );
-}
-
-// ─── Song row item ────────────────────────────────────────────────────────────
-
-function ReListenedSongRow({
-  song,
-  isDark,
-  colors,
-  onPress,
-}: {
-  song: SongReview;
-  isDark: boolean;
-  colors: any;
-  onPress: () => void;
-}) {
-  const totalListens = (song.reListenCount ?? 0) + 1;
-  return (
-    <Pressable
-      style={({ pressed }) => [s.albumRow, { opacity: pressed ? 0.7 : 1 }]}
-      onPress={onPress}>
-      {song.artworkUrl ? (
-        <ExpoImage source={{ uri: song.artworkUrl }} style={s.albumArt} contentFit="cover" cachePolicy="disk" />
-      ) : (
-        <View style={[s.albumArt, { backgroundColor: '#2E2018', justifyContent: 'center', alignItems: 'center' }]}>
-          <FontAwesome name="music" size={20} color="rgba(255,255,255,0.4)" />
-        </View>
-      )}
-      <View style={s.albumInfo}>
-        <Text style={[s.albumTitle, { color: colors.text }]} numberOfLines={1}>{song.title}</Text>
-        <Text style={[s.albumArtist, { color: colors.subtext }]} numberOfLines={1}>
-          {song.artist}{song.albumTitle ? ` · ${song.albumTitle}` : ''}
-        </Text>
-        <View style={s.listenCountRow}>
-          <FontAwesome name="repeat" size={11} color={colors.tint} />
-          <Text style={[s.listenCountText, { color: colors.tint }]}>{totalListens} listen{totalListens !== 1 ? 's' : ''}</Text>
-        </View>
-      </View>
-      <FontAwesome name="chevron-right" size={12} color={colors.subtext} />
-    </Pressable>
-  );
-}
+/** What each listen was given, oldest first. */
+const scoresOf = (first: Listen, later: Listen[]) => [first, ...later]
+  .sort((a, b) => new Date(a.listenedAt).getTime() - new Date(b.listenedAt).getTime())
+  .map(l => l.rating);
 
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 
@@ -136,11 +51,11 @@ export default function ReListenedScreen() {
   const colors = ((!params.userId ? isPro : !!params.proTheme) && _themeKey !== 'default')
     ? themeToColors(getProTheme(_themeKey))
     : Colors[colorScheme ?? 'dark'];
-  const isDark      = colorScheme === 'dark';
+  const isDark      = colors.isDark;
   const router      = useRouter();
   const { user }    = useAuth();
   const { loggedAlbums, removeReListenEntry } = useAlbums();
-  const { songReviews } = useSongReviews();
+  const { songReviews, songReListens } = useSongReviews();
 
   const viewingOther = params.userId && params.userId !== user?.id ? params.userId : null;
   const [tab, setTab] = useState<'albums' | 'songs'>(params.tab === 'songs' ? 'songs' : 'albums');
@@ -165,7 +80,8 @@ export default function ReListenedScreen() {
 
   const reListenedSongs = (viewingOther ? (otherSongs ?? []) : songReviews)
     .filter(x => (x.reListenCount ?? 0) > 0)
-    .sort((a, b) => (b.lastListenedAt ?? b.listenedAt).localeCompare(a.lastListenedAt ?? a.listenedAt));
+    // Most played first; ties go to the latest.
+    .sort((a, b) => (b.reListenCount ?? 0) - (a.reListenCount ?? 0) || (b.lastListenedAt ?? b.listenedAt).localeCompare(a.lastListenedAt ?? a.listenedAt));
 
 
   // For own profile: derive from context. For other user: fetch from Supabase.
@@ -175,8 +91,31 @@ export default function ReListenedScreen() {
   const [query,          setQuery]          = useState('');
   const searchRef = useRef<TextInput>(null);
 
-  // Re-listen evolution data (growers / faders)
-  const [allReLists, setAllReLists] = useState<Map<string, { rating: number; listenedAt: string }[]>>(new Map());
+  // Every re-listen's score, by album — the library only keeps the first and latest.
+  const [albumReListens, setAlbumReListens] = useState<Map<string, Listen[]>>(new Map());
+  const scoresUserId = viewingOther ?? user?.id;
+  useEffect(() => {
+    if (!scoresUserId) return;
+    let cancelled = false;
+    fetchAllRows<any>((from, to) => supabase
+      .from('re_listens')
+      .select('spotify_id, rating, listened_at')
+      .eq('user_id', scoresUserId)
+      .order('listened_at', { ascending: true })
+      .range(from, to), 5)
+      .then(rows => {
+        if (cancelled || !rows) return;
+        const map = new Map<string, Listen[]>();
+        for (const r of rows) {
+          const l = { rating: r.rating ?? 0, listenedAt: r.listened_at };
+          const g = map.get(r.spotify_id);
+          if (g) g.push(l); else map.set(r.spotify_id, [l]);
+        }
+        setAlbumReListens(map);
+      });
+    return () => { cancelled = true; };
+  // Your own library changes when a re-listen is added or removed.
+  }, [scoresUserId, viewingOther ? null : loggedAlbums]);
 
   useEffect(() => {
     if (!viewingOther) return;
@@ -227,9 +166,10 @@ export default function ReListenedScreen() {
       });
   }, [viewingOther]);
 
-  const reListenedAlbums = viewingOther
-    ? otherAlbums
-    : [...loggedAlbums.filter(a => a.isRelistened === true)].sort((a, b) => {
+  // Most played first; ties go to the latest.
+  const reListenedAlbums = [...(viewingOther ? otherAlbums : loggedAlbums.filter(a => a.isRelistened === true))].sort((a, b) => {
+        const more = (b.reListenCount ?? 0) - (a.reListenCount ?? 0);
+        if (more) return more;
         const da = new Date(a.lastListenedAt ?? a.dateLogged).getTime();
         const db = new Date(b.lastListenedAt ?? b.dateLogged).getTime();
         return db - da;
@@ -279,11 +219,6 @@ export default function ReListenedScreen() {
           active={tab}
           onChange={setTab}
           colors={colors}>
-          <Text style={[ss.countText, { color: colors.subtext }]}>
-            {tab === 'albums'
-              ? `${reListenedAlbums.length} album${reListenedAlbums.length !== 1 ? 's' : ''}`
-              : `${reListenedSongs.length} song${reListenedSongs.length !== 1 ? 's' : ''}`}
-          </Text>
           {(tab === 'albums' ? reListenedAlbums.length : reListenedSongs.length) > 0 && (
             <SearchToggle
               active={searchOpen}
@@ -334,21 +269,18 @@ export default function ReListenedScreen() {
             </View>
           }
           renderItem={({ item }) => (
-            <View>
-              <ReListenedAlbumRow
-                album={item}
-                isDark={isDark}
-                colors={colors}
-                onPress={() => handleAlbumPress(item)}
-              />
-              {loadingAlbumId === item.id && (
-                <ActivityIndicator
-                  size="small"
-                  color={colors.tint}
-                  style={StyleSheet.absoluteFill}
-                />
-              )}
-            </View>
+            <ReListenCard
+              artworkUrl={item.artworkUrl}
+              title={item.title}
+              artist={item.artist}
+              listens={(item.reListenCount ?? 0) + 1}
+              scores={albumReListens.has(item.id)
+                ? scoresOf({ rating: item.rating, listenedAt: item.dateLogged }, albumReListens.get(item.id)!)
+                : []}
+              isDark={isDark}
+              loading={loadingAlbumId === item.id}
+              onPress={() => handleAlbumPress(item)}
+            />
           )}
         />
         ) : (
@@ -375,10 +307,16 @@ export default function ReListenedScreen() {
               )
             }
             renderItem={({ item }) => (
-              <ReListenedSongRow
-                song={item}
+              <ReListenCard
+                artworkUrl={item.artworkUrl}
+                title={item.title}
+                artist={item.artist}
+                listens={(item.reListenCount ?? 0) + 1}
+                scores={scoresOf(
+                  { rating: item.firstRating ?? item.rating, listenedAt: item.listenedAt },
+                  (viewingOther ? otherReListens : songReListens).filter(r => r.songKey === songKey(item.title, item.artist)),
+                )}
                 isDark={isDark}
-                colors={colors}
                 onPress={() => setHistorySong(item)}
               />
             )}
@@ -444,37 +382,6 @@ export default function ReListenedScreen() {
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const s = StyleSheet.create({
-  albumRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    paddingHorizontal: 16,
-    paddingVertical: 9,
-  },
-  albumArt: {
-    width: 68,
-    height: 68,
-    borderRadius: 10,
-    flexShrink: 0,
-  },
-  albumInfo: {
-    flex: 1,
-    gap: 3,
-  },
-  albumTitle:  { fontSize: 16, fontWeight: '700', letterSpacing: -0.2 },
-  albumArtist: { fontSize: 13 },
-  listenCountRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    marginTop: 2,
-  },
-  listenCountText: {
-    color: '#D4A017',
-    fontSize: 13,
-    fontWeight: '700',
-  },
-
   // Empty state
   emptyContainer: {
     flex: 1,
@@ -500,7 +407,6 @@ const s = StyleSheet.create({
 });
 
 const ss = StyleSheet.create({
-  countText: { fontSize: 13, fontWeight: '600' },
   searchBar: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
     marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 14,

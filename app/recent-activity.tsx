@@ -27,10 +27,11 @@ import { PlaylistThumb } from '@/components/PlaylistLook';
 import { handleText, handleOrName, nameOrHandle } from '@/lib/userHandle';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors, { type ColorsShape, VOLUME_EMPTY_DARK, VOLUME_EMPTY_LIGHT } from '@/constants/Colors';
-import { textOn } from '@/lib/coverColor';
 import VolumeBars from '@/components/VolumeBars';
+import { ActivityCard, ActivityLine, ActivityStack, ActivityThumb, DayHeading } from '@/components/ActivityRows';
 import { CompactRating } from '@/components/CompactRating';
 import { ReviewComment, CommentsSection, avatarColor } from '@/components/ReviewComments';
+import { fetchReviewComments, insertReviewComment } from '@/lib/reviewComments';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAndroidKeyboardHeight } from '@/hooks/useAndroidKeyboardHeight';
 import { navigateToProfile } from '@/lib/navigateToProfile';
@@ -41,7 +42,6 @@ import { ProRing } from '@/components/ProRing';
 import { ReviewTrackRatings } from '@/components/ReviewTrackRatings';
 import { SongReviewCard } from '@/components/SongReviewCard';
 import { useSongReviews } from '@/context/SongReviewsContext';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { fetchUserSongReviews, fetchUserSongReListens, firstListenView, type SongReview, type SongReListen } from '@/lib/songReviews';
 import {
   SONG_PLAYLIST_LIKE_PREFIX, fetchSongPlaylistsByIds, fetchUserSongPlaylists, isSongPlaylistLikeId, songPlaylistCovers,
@@ -49,21 +49,13 @@ import {
 
 // ─── Static metadata ──────────────────────────────────────────────────────────
 
-const TYPE_META = {
-  reviewed:     { label: 'Reviewed',       color: '#D4A017', icon: 'quote-left' },
-  rated:        { label: 'Rated',           color: '#D4A017', icon: 'star'       },
-  listened:     { label: 'Listened',        color: '#D4A017', icon: 'headphones' },
-  wantToListen: { label: 'Want to Listen',  color: '#8B6914', icon: 'bookmark'   },
-  reListened:   { label: 'Re-Listend',      color: '#D4A017', icon: 'repeat'     },
-} as const;
-
 const TOP5_CATEGORY_LABEL: Record<string, string> = {
   albums:  'Top 5 Albums',
   songs:   'Top 5 Songs',
   artists: 'Top 5 Artists',
 };
 
-type ActivityType = keyof typeof TYPE_META;
+type ActivityType = 'reviewed' | 'rated' | 'listened' | 'wantToListen' | 'reListened';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -558,19 +550,38 @@ function ReviewCardModal({
   const [commentsExpanded, setCommentsExpanded] = useState(false);
   const [localComments, setLocalComments] = useState<ReviewComment[]>([]);
 
+  const { user } = useAuth();
+  // Only first-listen reviews open here, so it's never the re-listen shape (lib/reviewTargets).
+  const reviewId = reviewerId ? `${reviewerId}_${item.id}` : null;
+
+  useEffect(() => {
+    if (!reviewId) return;
+    let cancelled = false;
+    // Kept after the saved ones: a comment sent while these were loading.
+    fetchReviewComments(reviewId).then(saved => {
+      if (!cancelled) setLocalComments(prev => [...saved, ...prev.filter(c => !saved.some(x => x.id === c.id))]);
+    });
+    return () => { cancelled = true; };
+  }, [reviewId]);
+
   function handleAddComment(body: string, parentId?: string | null, commenterUsername?: string, replyToUsername?: string, avatarUrl?: string | null, commenterHandle?: string) {
+    if (!user?.id || !reviewId) return;
+    const tempId = `rev_${Date.now()}`;
     setLocalComments(prev => [...prev, {
-      id: `rev_${Date.now()}`,
-      reviewId: item.id,
-      userId: 'me',
-      username: commenterUsername ?? reviewerUsername,
-      handle:   commenterHandle ?? reviewerHandle ?? `@${reviewerUsername}`,
+      id: tempId,
+      reviewId,
+      userId: user.id,
+      username: commenterUsername ?? '',
+      handle:   commenterHandle ?? (commenterUsername ? `@${commenterUsername}` : 'You'),
       avatarUrl: avatarUrl ?? null,
       body,
       parentCommentId: parentId ?? undefined,
       replyToUsername: replyToUsername ?? null,
       createdAt: 'just now',
     }]);
+    insertReviewComment(reviewId, user.id, body, parentId ?? null).then(realId => {
+      if (realId) setLocalComments(prev => prev.map(c => c.id === tempId ? { ...c, id: realId } : c));
+    });
   }
 
   // RN's SafeAreaView is a no-op on Android, so add the nav bar on top.
@@ -735,282 +746,89 @@ function ReviewCardModal({
   );
 }
 
-// ─── Row components ───────────────────────────────────────────────────────────
+// ─── Days ─────────────────────────────────────────────────────────────────────
 
-type ColorsType = ColorsShape;
+const ALBUM_LABEL: Record<ActivityType, string> = {
+  reviewed: 'Reviewed', rated: 'Rated', listened: 'Listend', wantToListen: 'Want to listen', reListened: 'Re-listend',
+};
 
-function ActivityRow({ item, onPress, colors }: { item: ActivityItem; onPress: () => void; colors: ColorsType }) {
-  const meta = TYPE_META[item.type];
-  return (
-    <Pressable
-      style={({ pressed }) => [s.row, { opacity: pressed ? 0.72 : 1 }]}
-      onPress={onPress}>
-
-      {item.artworkUrl ? (
-        <ExpoImage source={{ uri: item.artworkUrl }} style={s.art} 
-            contentFit="cover" cachePolicy="disk"
-          />
-      ) : (
-        <View style={[s.art, { backgroundColor: item.coverColor ?? colors.border, justifyContent: 'center', alignItems: 'center' }]}>
-          <Text style={s.artInitial}>{item.title.charAt(0)}</Text>
-        </View>
-      )}
-
-      <View style={s.info}>
-        <Text style={[s.title, { color: colors.text }]} numberOfLines={1}>{item.title}</Text>
-        <Text style={[s.artist, { color: colors.subtext }]} numberOfLines={1}>{item.artist}{item.year ? ` · ${item.year}` : ''}</Text>
-        <View style={s.meta}>
-          <View style={[s.typePill, { backgroundColor: colors.surface }]}>
-            <FontAwesome name={meta.icon as any} size={10} color={colors.tint} />
-            <Text style={[s.typeLabel, { color: colors.text }]}>{meta.label}</Text>
-          </View>
-          {item.dateLabel ? <Text style={[s.date, { color: colors.subtext }]}>{item.dateLabel}</Text> : null}
-        </View>
-      </View>
-
-      {item.rating > 0 && (
-        <View style={s.bars}>
-          <FontAwesome name="volume-up" size={10} color={colors.tint} />
-          <VolumeBars rating={item.rating} activeColor={colors.tint} inactiveColor={colors.isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT} heights={BAR_HEIGHTS} barWidth={2.5} gap={2.5} />
-          <Text style={[s.ratingNum, { color: colors.tint }]}>{item.rating}</Text>
-        </View>
-      )}
-    </Pressable>
-  );
+/** "Today", "Yesterday", "Wednesday", then the date. */
+function dayHeadings(): (dateLabel: string) => string {
+  const now = new Date();
+  const recent = new Map<string, string>();
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+    recent.set(formatDateLabel(d.toISOString()), i === 0 ? 'Today' : i === 1 ? 'Yesterday' : d.toLocaleDateString('en-US', { weekday: 'long' }));
+  }
+  const thisYear = `, ${now.getFullYear()}`;
+  return label => !label ? 'Earlier' : recent.get(label) ?? (label.endsWith(thisYear) ? label.slice(0, -thisYear.length) : label);
 }
 
-function FriendRow({ item, onPress, colors }: { item: FriendItem; onPress: () => void; colors: ColorsType }) {
-  return (
-    <Pressable style={({ pressed }) => [s.row, { opacity: pressed ? 0.72 : 1 }]} onPress={onPress}>
-      <ProRing who={item.friendId} size={64}>
-        {item.avatarUrl ? (
-          <ExpoImage source={{ uri: item.avatarUrl }} style={s.followAvatar} contentFit="cover" cachePolicy="disk" />
-        ) : (
-          <View style={[s.followAvatar, { backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' }]}>
-            <Text style={[s.followInitial, { color: colors.subtext }]}>{item.name.charAt(0).toUpperCase()}</Text>
-          </View>
-        )}
-      </ProRing>
-      <View style={s.info}>
-        <Text style={[s.title, { color: colors.text }]} numberOfLines={1}>{item.name}</Text>
-        {(handleText(item.username, item.friendId) || item.isPro) ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            {handleText(item.username, item.friendId)
-              ? <Text style={[s.artist, { color: colors.subtext }]} numberOfLines={1}>{handleText(item.username, item.friendId)}</Text>
-              : null}
-            {item.isPro && <ProBadge size="xs" />}
-          </View>
-        ) : null}
-        <View style={s.meta}>
-          <View style={[s.typePill, { backgroundColor: colors.surface }]}>
-            <FontAwesome name="handshake-o" size={10} color={colors.tint} />
-            <Text style={[s.typeLabel, { color: colors.text }]}>Friends</Text>
-          </View>
-          {item.dateLabel ? <Text style={[s.date, { color: colors.subtext }]}>{item.dateLabel}</Text> : null}
-        </View>
-      </View>
-    </Pressable>
-  );
+// This many of the same thing in one day fold into a single line.
+const FOLD_AT = 3;
+
+type Stack = { title: string; names: string[]; urls: string[]; round?: boolean };
+type ListRow =
+  | { row: 'day';   key: string; label: string }
+  | { row: 'stack'; key: string; stack: Stack }
+  | { row: 'item';  key: string; item: FeedItem };
+
+/** What an item folds in with, or null for things worth a line each. */
+function foldKind(item: FeedItem): string | null {
+  if (item.kind === 'flippedRecord' || item.kind === 'friend' || item.kind === 'likedArtist') return item.kind;
+  if (item.kind === 'activity' && (item.data.type === 'listened' || item.data.type === 'wantToListen')) return item.data.type;
+  return null;
 }
 
-function LikedArtistRow({ item, onPress, colors }: { item: LikedArtistItem; onPress: () => void; colors: ColorsType }) {
-  return (
-    <Pressable style={({ pressed }) => [s.row, { opacity: pressed ? 0.72 : 1 }]} onPress={onPress}>
-      {item.artworkUrl ? (
-        <ExpoImage source={{ uri: item.artworkUrl }} style={[s.art, s.artCircle]} contentFit="cover" cachePolicy="disk" />
-      ) : (
-        <View style={[s.art, s.artCircle, { backgroundColor: colors.border, alignItems: 'center', justifyContent: 'center' }]}>
-          <Text style={s.artInitial}>{item.name.charAt(0)}</Text>
-        </View>
-      )}
-      <View style={s.info}>
-        <Text style={[s.title, { color: colors.text }]} numberOfLines={1}>{item.name}</Text>
-        <View style={s.meta}>
-          <View style={[s.typePill, { backgroundColor: colors.surface }]}>
-            <FontAwesome name="heart" size={10} color={colors.tint} />
-            <Text style={[s.typeLabel, { color: colors.text }]}>Liked Artist</Text>
-          </View>
-          {item.dateLabel ? <Text style={[s.date, { color: colors.subtext }]}>{item.dateLabel}</Text> : null}
-        </View>
-      </View>
-    </Pressable>
-  );
+function stackOf(kind: string, items: FeedItem[]): Stack {
+  const n = items.length;
+  const pick = (d: any) => ({
+    name: (d.albumTitle ?? d.title ?? d.name) as string,
+    url:  (d.artworkUrl ?? d.avatarUrl ?? null) as string | null,
+  });
+  const all = items.map(x => pick(x.data));
+  const title = kind === 'flippedRecord' ? `Flipped ${n} records`
+    : kind === 'friend' ? `${n} new friends`
+    : kind === 'likedArtist' ? `Liked ${n} artists`
+    : kind === 'wantToListen' ? `Added ${n} albums to Want to Listen`
+    : `Listend to ${n} albums`;
+  return {
+    title,
+    names: all.map(x => x.name),
+    urls:  all.map(x => x.url).filter((u): u is string => !!u),
+    round: kind === 'friend' || kind === 'likedArtist',
+  };
 }
 
-function LikedPlaylistRow({ item, onPress, colors }: { item: LikedPlaylistItem; onPress: () => void; colors: ColorsType }) {
-  const isByListend = item.targetId.startsWith('featured:');
-  return (
-    <Pressable style={({ pressed }) => [s.row, { opacity: pressed ? 0.72 : 1 }]} onPress={onPress}>
-      <PlaylistThumb urls={item.artworkUrls} size={64} colors={{ fill: colors.surface, ink: colors.subtext }} />
-      <View style={s.info}>
-        <Text style={[s.title, { color: colors.text }]} numberOfLines={1}>{item.name}</Text>
-        {isByListend && (
-          <Text style={[s.artist, { color: colors.tint, fontWeight: '600' }]}>by Listend</Text>
-        )}
-        <View style={s.meta}>
-          <View style={[s.typePill, { backgroundColor: colors.surface }]}>
-            <FontAwesome name="heart" size={10} color={colors.tint} />
-            <Text style={[s.typeLabel, { color: colors.text }]}>Liked Playlist</Text>
-          </View>
-          {item.dateLabel ? <Text style={[s.date, { color: colors.subtext }]}>{item.dateLabel}</Text> : null}
-        </View>
-      </View>
-    </Pressable>
-  );
-}
-
-function CreatedPlaylistRow({ item, onPress, colors }: { item: CreatedPlaylistItem; onPress: () => void; colors: ColorsType }) {
-  return (
-    <Pressable style={({ pressed }) => [s.row, { opacity: pressed ? 0.72 : 1 }]} onPress={onPress}>
-      <PlaylistThumb urls={item.artworkUrls} size={64} colors={{ fill: colors.surface, ink: colors.subtext }} />
-      <View style={s.info}>
-        <Text style={[s.title, { color: colors.text }]} numberOfLines={1}>{item.name}</Text>
-        <View style={s.meta}>
-          <View style={[s.typePill, { backgroundColor: colors.surface }]}>
-            <FontAwesome name="list" size={10} color={colors.tint} />
-            <Text style={[s.typeLabel, { color: colors.text }]}>{item.isSongPlaylist ? 'Created Song Playlist' : 'Created Playlist'}</Text>
-          </View>
-          {item.dateLabel ? <Text style={[s.date, { color: colors.subtext }]}>{item.dateLabel}</Text> : null}
-        </View>
-      </View>
-    </Pressable>
-  );
-}
-
-function FlippedRecordRow({ item, colors }: { item: FlipItem; colors: ColorsType }) {
-  return (
-    <View style={s.row}>
-      {item.artworkUrl ? (
-        <ExpoImage source={{ uri: item.artworkUrl }} style={s.art} contentFit="cover" cachePolicy="disk" />
-      ) : (
-        <View style={[s.art, { backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' }]}>
-          <FontAwesome name="random" size={18} color={colors.tint} />
-        </View>
-      )}
-      <View style={s.info}>
-        <Text style={[s.title, { color: colors.text }]} numberOfLines={1}>{item.albumTitle}</Text>
-        <Text style={[s.artist, { color: colors.subtext }]} numberOfLines={1}>
-          {item.albumArtist}{item.albumYear ? ` · ${item.albumYear}` : ''}
-        </Text>
-        <View style={s.meta}>
-          <View style={[s.typePill, { backgroundColor: colors.surface }]}>
-            <FontAwesome name="random" size={10} color={colors.tint} />
-            <Text style={[s.typeLabel, { color: colors.text }]}>Flipped a Record</Text>
-          </View>
-          {item.dateLabel ? <Text style={[s.date, { color: colors.subtext }]}>{item.dateLabel}</Text> : null}
-        </View>
-      </View>
-    </View>
-  );
-}
-
-function SongRow({ item, onPress, colors }: { item: SongItem; onPress: () => void; colors: ColorsType }) {
-  if (item.songs.length > 1) return <AlbumSongsRow item={item} onPress={onPress} colors={colors} />;
-  const song = item.songs[0];
-  const label = item.reListen ? 'Re-listened Song' : song.review ? 'Reviewed Song' : song.rating > 0 ? 'Rated Song' : 'Listened to Song';
-  return (
-    <Pressable style={({ pressed }) => [s.row, { opacity: pressed ? 0.72 : 1 }]} onPress={onPress}>
-      {song.artworkUrl ? (
-        <ExpoImage source={{ uri: song.artworkUrl }} style={s.art} contentFit="cover" cachePolicy="disk" />
-      ) : (
-        <View style={[s.art, { backgroundColor: colors.border, justifyContent: 'center', alignItems: 'center' }]}>
-          <Text style={s.artInitial}>{song.title.charAt(0)}</Text>
-        </View>
-      )}
-      <View style={s.info}>
-        <Text style={[s.title, { color: colors.text }]} numberOfLines={1}>{song.title}</Text>
-        <Text style={[s.artist, { color: colors.subtext }]} numberOfLines={1}>{song.artist}</Text>
-        <View style={s.meta}>
-          <View style={[s.typePill, { backgroundColor: colors.surface }]}>
-            <FontAwesome name={item.reListen ? 'repeat' : 'music'} size={10} color={colors.tint} />
-            <Text style={[s.typeLabel, { color: colors.text }]}>{label}</Text>
-          </View>
-          {song.isFavorite && <Ionicons name="trophy" size={11} color={colors.tint} />}
-          {item.dateLabel ? <Text style={[s.date, { color: colors.subtext }]}>{item.dateLabel}</Text> : null}
-        </View>
-      </View>
-      {song.rating > 0 && (
-        <View style={s.bars}>
-          <CompactRating value={song.rating} color={colors.tint} size={13} />
-        </View>
-      )}
-    </Pressable>
-  );
-}
-
-function AlbumSongsRow({ item, onPress, colors }: { item: SongItem; onPress: () => void; colors: ColorsType }) {
-  const first = item.songs[0];
-  const rated = item.songs.filter(x => x.rating > 0).length;
-  const fav   = item.songs.find(x => x.isFavorite);
-  return (
-    <Pressable style={({ pressed }) => [s.row, { opacity: pressed ? 0.72 : 1 }]} onPress={onPress}>
-      {first.artworkUrl ? (
-        <ExpoImage source={{ uri: first.artworkUrl }} style={s.art} contentFit="cover" cachePolicy="disk" />
-      ) : (
-        <View style={[s.art, { backgroundColor: colors.border, justifyContent: 'center', alignItems: 'center' }]}>
-          <Text style={s.artInitial}>{(first.albumTitle ?? first.title).charAt(0)}</Text>
-        </View>
-      )}
-      <View style={s.info}>
-        <Text style={[s.title, { color: colors.text }]} numberOfLines={1}>{first.albumTitle ?? first.artist}</Text>
-        <Text style={[s.artist, { color: colors.subtext }]} numberOfLines={1}>
-          {fav ? `Favourite: ${fav.title}` : first.artist}
-        </Text>
-        <View style={s.meta}>
-          <View style={[s.typePill, { backgroundColor: colors.surface }]}>
-            <FontAwesome name={item.reListen ? 'repeat' : 'music'} size={10} color={colors.tint} />
-            <Text style={[s.typeLabel, { color: colors.text }]}>
-              {item.reListen
-                ? `Re-listened ${item.songs.length} track${item.songs.length === 1 ? '' : 's'}`
-                : item.reviewedOnly
-                ? `Reviewed ${item.songs.length} tracks`
-                : rated > 0 ? `Rated ${rated} track${rated === 1 ? '' : 's'}` : `Listened to ${item.songs.length} tracks`}
-            </Text>
-          </View>
-          {fav && <Ionicons name="trophy" size={11} color={colors.tint} />}
-          {item.dateLabel ? <Text style={[s.date, { color: colors.subtext }]}>{item.dateLabel}</Text> : null}
-        </View>
-      </View>
-    </Pressable>
-  );
-}
-
-function Top5Row({ item, onPress, colors }: { item: Top5ChangeItem; onPress: () => void; colors: ColorsType }) {
-  const catLabel = TOP5_CATEGORY_LABEL[item.category] ?? 'Top 5';
-  return (
-    <Pressable
-      style={({ pressed }) => [s.row, { opacity: pressed ? 0.72 : 1 }]}
-      onPress={onPress}>
-      {item.itemImageUrl ? (
-        <ExpoImage
-          source={{ uri: item.itemImageUrl }}
-          style={[s.art, item.category === 'artists' ? s.artCircle : null]}
-        
-            contentFit="cover" cachePolicy="disk"
-          />
-      ) : (
-        <View style={[s.art, { backgroundColor: colors.border, justifyContent: 'center', alignItems: 'center' },
-          item.category === 'artists' ? s.artCircle : null]}>
-          <Text style={s.artInitial}>{item.itemName.charAt(0)}</Text>
-        </View>
-      )}
-      <View style={s.info}>
-        <Text style={[s.title, { color: colors.text }]} numberOfLines={1}>{item.itemName}</Text>
-        {item.itemArtist ? (
-          <Text style={[s.artist, { color: colors.subtext }]} numberOfLines={1}>{item.itemArtist}</Text>
-        ) : null}
-        <View style={s.meta}>
-          <View style={[s.typePill, { backgroundColor: colors.tint }]}>
-            <FontAwesome name="list-ol" size={10} color={textOn(colors.tint)} />
-            <Text style={[s.typeLabel, { color: textOn(colors.tint) }]}>
-              {`Updated ${catLabel} · #${item.position}`}
-            </Text>
-          </View>
-          {item.dateLabel ? <Text style={[s.date, { color: colors.subtext }]}>{item.dateLabel}</Text> : null}
-        </View>
-      </View>
-    </Pressable>
-  );
+/** The feed as rows: a heading per day, with repeats folded together unless opened. */
+function toRows(feed: FeedItem[], opened: Set<string>): ListRow[] {
+  const heading = dayHeadings();
+  const days = new Map<string, FeedItem[]>();
+  for (const item of feed) {
+    const g = days.get(item.data.dateLabel);
+    if (g) g.push(item); else days.set(item.data.dateLabel, [item]);
+  }
+  const rows: ListRow[] = [];
+  for (const [label, items] of days) {
+    rows.push({ row: 'day', key: `day-${label}`, label: heading(label) });
+    const kinds = new Map<string, FeedItem[]>();
+    for (const item of items) {
+      const k = foldKind(item);
+      if (k) kinds.set(k, [...(kinds.get(k) ?? []), item]);
+    }
+    const done = new Set<string>();
+    for (const item of items) {
+      const k = foldKind(item);
+      const same = k ? kinds.get(k)! : [];
+      if (!k || same.length < FOLD_AT) { rows.push({ row: 'item', key: item.data.key, item }); continue; }
+      if (done.has(k)) continue;
+      done.add(k);
+      const key = `stack-${label}-${k}`;
+      rows.push({ row: 'stack', key, stack: stackOf(k, same) });
+      if (opened.has(key)) for (const x of same) rows.push({ row: 'item', key: x.data.key, item: x });
+    }
+  }
+  return rows;
 }
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
@@ -1053,6 +871,7 @@ export default function RecentActivityScreen() {
   const [reviewHandle,         setReviewHandle]         = useState('');
   const [reviewAvatarUrl,      setReviewAvatarUrl]      = useState<string | null>(null);
   const [reviewIsPro,          setReviewIsPro]          = useState(false);
+  const [openStacks,           setOpenStacks]           = useState<Set<string>>(new Set());
   const isDark = colors.isDark;
 
   useEffect(() => {
@@ -1323,6 +1142,8 @@ export default function RecentActivityScreen() {
     viewingOther,
   ]);
 
+  const rows = useMemo(() => toRows(feed, openStacks), [feed, openStacks]);
+
   if (loadingOther) {
     return (
       <View style={[s.loadingWrap, { backgroundColor: colors.background }]}>
@@ -1361,6 +1182,149 @@ export default function RecentActivityScreen() {
     }
   }
 
+  function renderItem(item: FeedItem) {
+    if (item.kind === 'friend') {
+      const f = item.data;
+      const handle = handleText(f.username, f.friendId);
+      return (
+        <ActivityLine
+          thumb={<ProRing who={f.friendId} size={52}><ActivityThumb url={f.avatarUrl} round label={f.name} colors={colors} /></ProRing>}
+          title={f.name}
+          badge={f.isPro ? <ProBadge size="xs" /> : undefined}
+          sub={handle ? `New friend · ${handle}` : 'New friend'}
+          colors={colors}
+          onPress={() => router.push({ pathname: '/user-profile', params: { userId: f.friendId } })}
+        />
+      );
+    }
+    if (item.kind === 'top5') {
+      const d = item.data;
+      return (
+        <ActivityLine
+          thumb={<ActivityThumb url={d.itemImageUrl} round={d.category === 'artists'} label={d.itemName} colors={colors} />}
+          title={d.itemName}
+          sub={`Number ${d.position} in ${TOP5_CATEGORY_LABEL[d.category] ?? 'Top 5'}`}
+          colors={colors}
+          onPress={() => handleTop5Press(d)}
+        />
+      );
+    }
+    if (item.kind === 'likedArtist') {
+      const d = item.data;
+      return (
+        <ActivityLine
+          thumb={<ActivityThumb url={d.artworkUrl} round label={d.name} colors={colors} />}
+          title={d.name}
+          sub="Liked artist"
+          colors={colors}
+          onPress={() => router.push({ pathname: '/artist-detail', params: { id: d.artistId, name: d.name } })}
+        />
+      );
+    }
+    if (item.kind === 'likedPlaylist' || item.kind === 'createdPlaylist') {
+      const d = item.data;
+      const onPress = item.kind === 'createdPlaylist'
+        ? () => item.data.isSongPlaylist
+          ? router.push({ pathname: '/song-playlist-detail', params: { id: item.data.playlistId } })
+          : router.push({ pathname: '/playlist-detail', params: { id: item.data.playlistId, ...(viewingOther ? { userId: viewingOther } : {}) } })
+        : () => {
+          const { targetId, ownerId, name } = item.data;
+          if (targetId.startsWith('featured:')) {
+            router.push({ pathname: '/discover-featured-playlist', params: { id: targetId.replace('featured:', ''), name } } as any);
+          } else if (isSongPlaylistLikeId(targetId)) {
+            router.push({ pathname: '/song-playlist-detail', params: { id: targetId.slice(SONG_PLAYLIST_LIKE_PREFIX.length) } });
+          } else {
+            router.push({ pathname: '/playlist-detail', params: { id: targetId, ...(ownerId ? { userId: ownerId } : {}) } });
+          }
+        };
+      return (
+        <ActivityLine
+          thumb={<PlaylistThumb urls={d.artworkUrls} size={52} colors={{ fill: colors.surface, ink: colors.subtext }} />}
+          title={d.name}
+          sub={item.kind === 'createdPlaylist'
+            ? (item.data.isSongPlaylist ? 'New song playlist' : 'New playlist')
+            : item.data.targetId.startsWith('featured:') ? 'Liked playlist · by Listend' : 'Liked playlist'}
+          colors={colors}
+          onPress={onPress}
+        />
+      );
+    }
+    if (item.kind === 'flippedRecord') {
+      const d = item.data;
+      return (
+        <ActivityLine
+          thumb={<ActivityThumb url={d.artworkUrl} label={d.albumTitle} colors={colors} />}
+          title={d.albumTitle}
+          sub={`Flipped a record · ${d.albumArtist}`}
+          colors={colors}
+        />
+      );
+    }
+    if (item.kind === 'song') {
+      const { songs, reListen, reviewedOnly } = item.data;
+      const first = songs[0];
+      if (songs.length === 1) {
+        if (first.review) {
+          return (
+            <ActivityCard
+              label={reListen ? 'Re-listend song' : 'Reviewed song'}
+              artworkUrl={first.artworkUrl} title={first.title} artist={first.artist}
+              rating={first.rating} review={first.review} isDark={isDark}
+              onPress={() => setCardSong(first)}
+            />
+          );
+        }
+        return (
+          <ActivityLine
+            thumb={<ActivityThumb url={first.artworkUrl} label={first.title} colors={colors} />}
+            title={first.title}
+            sub={`${reListen ? 'Re-listend song' : first.rating > 0 ? 'Rated song' : 'Listend to song'} · ${first.artist}`}
+            right={first.rating > 0 ? <CompactRating value={first.rating} color={colors.tint} size={14} /> : undefined}
+            colors={colors}
+            onPress={() => setCardSong(first)}
+          />
+        );
+      }
+      const rated = songs.filter(x => x.rating > 0).length;
+      const fav   = songs.find(x => x.isFavorite);
+      const did   = reListen ? `Re-listend ${songs.length} tracks`
+        : reviewedOnly ? `Reviewed ${songs.length} tracks`
+        : rated > 0 ? `Rated ${rated} track${rated === 1 ? '' : 's'}` : `Listend to ${songs.length} tracks`;
+      return (
+        <ActivityLine
+          thumb={<ActivityThumb url={first.artworkUrl} label={first.albumTitle ?? first.title} colors={colors} />}
+          title={first.albumTitle ?? first.artist}
+          sub={`${did} · ${fav ? `Favourite: ${fav.title}` : first.artist}`}
+          colors={colors}
+          onPress={() => router.push({ pathname: '/album-detail', params: { id: first.albumId!, title: first.albumTitle ?? '', artist: first.artist, artworkUrl: first.artworkUrl ?? '' } })}
+        />
+      );
+    }
+    const a = item.data;
+    const onPress = () => {
+      if (a.type === 'reviewed') setSelectedReview(a);
+      else router.push({ pathname: '/album-detail', params: { id: a.id, title: a.title, artist: a.artist, year: String(a.year ?? ''), artworkUrl: a.artworkUrl ?? '' } });
+    };
+    // Something they said or scored gets its cover's colour; the rest is a line.
+    if (a.rating > 0 || a.review) {
+      return (
+        <ActivityCard
+          label={ALBUM_LABEL[a.type]} artworkUrl={a.artworkUrl} title={a.title} artist={a.artist}
+          rating={a.rating} review={a.review} isDark={isDark} onPress={onPress}
+        />
+      );
+    }
+    return (
+      <ActivityLine
+        thumb={<ActivityThumb url={a.artworkUrl} label={a.title} colors={colors} />}
+        title={a.title}
+        sub={`${ALBUM_LABEL[a.type]} · ${a.artist}`}
+        colors={colors}
+        onPress={onPress}
+      />
+    );
+  }
+
   return (
     <>
       <Stack.Screen options={{
@@ -1369,96 +1333,24 @@ export default function RecentActivityScreen() {
         headerShadowVisible: false,
       }} />
     <FlatList
-      data={feed}
-      keyExtractor={item => item.data.key}
+      data={rows}
+      keyExtractor={r => r.key}
       style={[s.container, { backgroundColor: colors.background }]}
       contentContainerStyle={s.list}
       showsVerticalScrollIndicator={false}
-      renderItem={({ item }) => {
-        if (item.kind === 'friend') {
-          return (
-            <FriendRow
-              item={item.data}
-              colors={colors}
-              onPress={() => router.push({ pathname: '/user-profile', params: { userId: item.data.friendId } })}
-            />
-          );
-        }
-        if (item.kind === 'top5') {
-          return (
-            <Top5Row
-              item={item.data}
-              colors={colors}
-              onPress={() => handleTop5Press(item.data)}
-            />
-          );
-        }
-        if (item.kind === 'likedArtist') {
-          return (
-            <LikedArtistRow
-              item={item.data}
-              colors={colors}
-              onPress={() => router.push({ pathname: '/artist-detail', params: { id: item.data.artistId, name: item.data.name } })}
-            />
-          );
-        }
-        if (item.kind === 'likedPlaylist') {
-          return (
-            <LikedPlaylistRow
-              item={item.data}
-              colors={colors}
-              onPress={() => {
-                const isFeature = item.data.targetId.startsWith('featured:');
-                if (isFeature) {
-                  router.push({ pathname: '/discover-featured-playlist', params: { id: item.data.targetId.replace('featured:', ''), name: item.data.name } } as any);
-                } else if (isSongPlaylistLikeId(item.data.targetId)) {
-                  router.push({ pathname: '/song-playlist-detail', params: { id: item.data.targetId.slice(SONG_PLAYLIST_LIKE_PREFIX.length) } });
-                } else {
-                  router.push({ pathname: '/playlist-detail', params: { id: item.data.targetId, ...(item.data.ownerId ? { userId: item.data.ownerId } : {}) } });
-                }
-              }}
-            />
-          );
-        }
-        if (item.kind === 'createdPlaylist') {
-          return (
-            <CreatedPlaylistRow
-              item={item.data}
-              colors={colors}
-              onPress={() => item.data.isSongPlaylist
-                ? router.push({ pathname: '/song-playlist-detail', params: { id: item.data.playlistId } })
-                : router.push({ pathname: '/playlist-detail', params: { id: item.data.playlistId, ...(viewingOther ? { userId: viewingOther } : {}) } })}
-            />
-          );
-        }
-        if (item.kind === 'flippedRecord') {
-          return <FlippedRecordRow item={item.data} colors={colors} />;
-        }
-        if (item.kind === 'song') {
-          const songs = item.data.songs;
-          return (
-            <SongRow
-              item={item.data}
-              colors={colors}
-              onPress={() => {
-                if (songs.length === 1) { setCardSong(songs[0]); return; }
-                const first = songs[0];
-                router.push({ pathname: '/album-detail', params: { id: first.albumId!, title: first.albumTitle ?? '', artist: first.artist, artworkUrl: first.artworkUrl ?? '' } });
-              }}
-            />
-          );
-        }
+      renderItem={({ item: r, index }) => {
+        if (r.row === 'day') return <DayHeading label={r.label} colors={colors} first={index === 0} />;
+        if (r.row === 'item') return renderItem(r.item);
         return (
-          <ActivityRow
-            item={item.data}
+          <ActivityStack
+            {...r.stack}
+            open={openStacks.has(r.key)}
             colors={colors}
-            onPress={() => {
-              if (item.data.type === 'reviewed') {
-                setSelectedReview(item.data);
-              } else {
-                router.push({ pathname: '/album-detail', params: { id: item.data.id, title: item.data.title, artist: item.data.artist, year: String(item.data.year ?? ''), artworkUrl: item.data.artworkUrl ?? '' } });
-              }
-            }}
+            onPress={() => setOpenStacks(prev => {
+              const next = new Set(prev);
+              if (!next.delete(r.key)) next.add(r.key);
+              return next;
+            })}
           />
         );
       }}
@@ -1529,40 +1421,6 @@ const s = StyleSheet.create({
     flex: 1,
     alignItems: 'center', justifyContent: 'center',
   },
-
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    gap: 14,
-  },
-  art:        { width: 64, height: 64, borderRadius: 10, flexShrink: 0 },
-  artCircle:  { borderRadius: 32 },
-  artInitial: { color: 'rgba(255,255,255,0.45)', fontSize: 18, fontWeight: '700' },
-
-  info:   { flex: 1, gap: 3 },
-  title:  { fontSize: 16, fontWeight: '700', letterSpacing: -0.2 },
-  artist: { fontSize: 13 },
-
-  meta:     { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 3, flexWrap: 'wrap' },
-  typePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    borderRadius: 11,
-    height: 22,
-    paddingHorizontal: 9,
-  },
-  typeLabel: { fontSize: 11, fontWeight: '700' },
-  date:      { fontSize: 12 },
-
-  bars:      { flexDirection: 'row', alignItems: 'flex-end', gap: 2.5, flexShrink: 0 },
-  ratingNum: { color: '#D4A017', fontSize: 10, fontWeight: '700', lineHeight: 15, marginLeft: 1 },
-
-
-  followAvatar:  { width: 64, height: 64, borderRadius: 32, flexShrink: 0 },
-  followInitial: { fontSize: 18, fontWeight: '700' },
 
   emptyWrap: {
     flex: 1,

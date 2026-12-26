@@ -6,6 +6,7 @@ import { useRouter } from 'expo-router';
 import { MentionText } from '@/components/MentionText';
 import { navigateToProfile } from '@/lib/navigateToProfile';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useReviewSheet } from '@/hooks/useReviewSheet';
 import { textOn, dangerOn } from '@/lib/coverColor';
 import { useSongReviews } from '@/context/SongReviewsContext';
 import { firstListenView, type SongReview, type SongReListen } from '@/lib/songReviews';
@@ -47,8 +48,8 @@ function Review({ text, color, toggleColor, onMentionPress }: { text: string; co
 export function SongListenHistoryModal({
   song,
   reListens: reListensProp,
-  isDark,
-  colors,
+  isDark: pageIsDark,
+  colors: theme,
   onClose,
   onSongPress,
 }: {
@@ -60,6 +61,9 @@ export function SongListenHistoryModal({
   onSongPress?: () => void;
 }) {
   const insets = useSafeAreaInsets();
+  // The whole sheet takes the cover's colour, like a review does.
+  const { colors } = useReviewSheet(song.artworkUrl, theme, pageIsDark);
+  const isDark = colors.isDark;
   const router = useRouter();
   const { reListensFor, removeSongReListen } = useSongReviews();
   const isOwn = !reListensProp;
