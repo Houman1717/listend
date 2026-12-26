@@ -10,11 +10,11 @@ import {
 import { Image as ExpoImage } from 'expo-image';
 import { useEffect, useState, useCallback } from 'react';
 import { Stack, useFocusEffect } from 'expo-router';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { supabase } from '@/lib/supabase';
 import { handleText, nameOrHandle } from '@/lib/userHandle';
 import { useAuth } from '@/context/AuthContext';
 import { useColorScheme } from '@/components/useColorScheme';
+import { SettingsTop, settingsHeader } from '@/components/SettingsLook';
 import Colors from '@/constants/Colors';
 import { usePro } from '@/context/ProContext';
 import { getProTheme, themeToColors } from '@/lib/proThemes';
@@ -99,6 +99,7 @@ export default function BlockedUsersScreen() {
   if (loading) {
     return (
       <View style={[s.center, { backgroundColor: colors.background }]}>
+        <Stack.Screen options={settingsHeader(colors)} />
         <ActivityIndicator color={colors.tint} />
       </View>
     );
@@ -106,21 +107,19 @@ export default function BlockedUsersScreen() {
 
   return (
     <>
-    <Stack.Screen options={{
-      headerStyle: { backgroundColor: colors.background },
-      headerTintColor: colors.text,
-      headerShadowVisible: false,
-    }} />
     <FlatList
       style={[s.container, { backgroundColor: colors.background }]}
       contentContainerStyle={s.content}
       data={blockedUsers}
       keyExtractor={item => item.id}
-      ListEmptyComponent={
-        <View style={s.emptyWrap}>
-          <FontAwesome name="ban" size={40} color={colors.subtext} style={{ marginBottom: 12, opacity: 0.4 }} />
-          <Text style={[s.emptyText, { color: colors.subtext }]}>No blocked users</Text>
-        </View>
+      ListHeaderComponent={
+        <SettingsTop
+          title={blockedUsers.length === 0 ? 'No one blocked' : `${blockedUsers.length} ${blockedUsers.length === 1 ? 'person' : 'people'} blocked`}
+          sub={blockedUsers.length === 0
+            ? 'Anyone you block from their profile shows up here.'
+            : "They can't see your profile or contact you."}
+          colors={colors}
+        />
       }
       renderItem={({ item }) => {
         const name    = nameOrHandle(item.display_name, item.username, item.id, 'Unknown');
@@ -165,15 +164,12 @@ export default function BlockedUsersScreen() {
 
 const s = StyleSheet.create({
   container: { flex: 1 },
-  content:   { padding: 16, paddingBottom: 40, gap: 10 },
+  content:   { paddingBottom: 40 },
   center:    { flex: 1, justifyContent: 'center', alignItems: 'center' },
-
-  emptyWrap: { flex: 1, alignItems: 'center', paddingTop: 80 },
-  emptyText: { fontSize: 15 },
 
   row: {
     flexDirection: 'row', alignItems: 'center',
-    padding: 12, gap: 12, borderRadius: 18,
+    padding: 12, gap: 12, borderRadius: 18, marginHorizontal: 16, marginBottom: 10,
   },
 
   avatar: {

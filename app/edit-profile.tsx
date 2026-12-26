@@ -10,7 +10,6 @@ import {
   Platform,
   ScrollView,
   Animated,
-  Dimensions,
   BackHandler,
   Keyboard,
 } from 'react-native';
@@ -21,7 +20,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAndroidKeyboardHeight } from '@/hooks/useAndroidKeyboardHeight';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { textOn } from '@/lib/coverColor';
+import { CoverStatusBar } from '@/components/CoverStatusBar';
+import { accentHero, textOn } from '@/lib/coverColor';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
 import {
@@ -41,13 +41,12 @@ import { getProTheme, themeToColors } from '@/lib/proThemes';
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const DARK_BG   = '#0F0A07';
-const CARD_BG   = '#2e2018';
+
 const BORDER    = '#2a1e14';
 const TEXT      = '#f5e6c8';
 const SUBTEXT   = '#a07850';
 const ACCENT    = '#D4A017';
-const AVATAR_SIZE = 80;
-const { width: SCREEN_W } = Dimensions.get('window');
+const AVATAR_SIZE = 104;
 
 // ─── Toast ────────────────────────────────────────────────────────────────────
 
@@ -162,6 +161,10 @@ export default function EditProfileScreen() {
   const text    = proColors ? proColors.text       : isDark ? TEXT     : '#1A0F0A';
   const subtext = proColors ? proColors.subtext    : isDark ? SUBTEXT  : '#7a5c3a';
   const accent  = proColors ? proColors.tint       : ACCENT;
+
+  // The profile's own solid top.
+  const palette = proColors ?? Colors[isDark ? 'dark' : 'light'];
+  const top = accentHero(palette);
 
   // Form state
   const [displayName, setDisplayName] = useState('');
@@ -314,26 +317,26 @@ export default function EditProfileScreen() {
   // ── Inject Save button into header ───────────────────────────────────────
   useEffect(() => {
     navigation.setOptions({
-      headerStyle: { backgroundColor: bg },
-      headerTintColor: text,
+      headerStyle: { backgroundColor: top.bg },
+      headerTintColor: top.text,
       headerShadowVisible: false,
       ...(isOnboarding ? {
         title: 'Your Profile', headerBackVisible: false, headerLeft: () => null, gestureEnabled: false,
       } : null),
       headerRight: isOnboarding ? undefined : () =>
         saving ? (
-          <ActivityIndicator color={accent} style={{ marginRight: 16 }} />
+          <ActivityIndicator color={top.text} style={{ marginHorizontal: 16 }} />
         ) : (loading || loadError) ? null : (
           <Pressable
             onPress={handleSave}
             hitSlop={10}
             style={{ paddingHorizontal: 16 }}
           >
-            <Text style={{ color: accent, fontSize: 16, fontWeight: '700' }}>Save</Text>
+            <Text style={{ color: top.text, fontSize: 16, fontWeight: '800' }}>Save</Text>
           </Pressable>
         ),
     });
-  }, [navigation, handleSave, saving, loading, loadError, bg, text, accent, isOnboarding]);
+  }, [navigation, handleSave, saving, loading, loadError, top.bg, top.text, isOnboarding]);
 
   // ── Image pickers ─────────────────────────────────────────────────────────
   async function onPickAvatar() {
@@ -394,32 +397,41 @@ export default function EditProfileScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}>
 
-          {isOnboarding && (
-            <View style={s.intro}>
-              <Text style={[s.introTitle, { color: text }]}>Set up your profile</Text>
-              <Text style={[s.introLead, { color: subtext }]}>
-                This is how people will see and find you on Listend. You can change it any time.
-              </Text>
-            </View>
-          )}
-
-          {/* ── Avatar ─────────────────────────────────────────────────── */}
-          <View style={s.photoBlock}>
+          {/* ── Photo, and how the name will look on the profile ───────── */}
+          <CoverStatusBar cover={top} />
+          <View style={[s.overscroll, { backgroundColor: top.bg }]} />
+          <View style={[s.top, { backgroundColor: top.bg }]}>
+            {isOnboarding && (
+              <View style={s.intro}>
+                <Text style={[s.introTitle, { color: top.text }]}>Set up your profile</Text>
+                <Text style={[s.introLead, { color: top.subtext }]}>
+                  This is how people will see and find you on Listend. You can change it any time.
+                </Text>
+              </View>
+            )}
             <Pressable
-              style={[s.avatarWrap, { borderColor: bg, backgroundColor: isDark ? '#2a1e14' : '#e8ddd0' }]}
+              accessibilityRole="button"
+              accessibilityLabel="Change photo"
+              style={({ pressed }) => [s.avatarWrap, { borderColor: top.text, backgroundColor: palette.surface, opacity: pressed ? 0.8 : 1 }]}
               onPress={onPickAvatar}
             >
               {avatarUri ? (
                 <ExpoImage source={{ uri: avatarUri }} style={s.avatarImg} contentFit="cover" cachePolicy="disk" />
               ) : (
-                <View style={[s.avatarPlaceholder, { backgroundColor: isDark ? '#2a1e14' : '#e8ddd0' }]}>
-                  <Text style={[s.avatarInitial, { color: accent }]}>{avatarInitial}</Text>
+                <View style={[s.avatarPlaceholder, { backgroundColor: palette.surface }]}>
+                  <Text style={[s.avatarInitial, { color: palette.text }]}>{avatarInitial}</Text>
                 </View>
               )}
-              <View style={[s.avatarEditBadge, { backgroundColor: accent, borderColor: bg }]}>
-                <FontAwesome name="camera" size={10} color={textOn(accent)} />
+              <View style={[s.avatarEditBadge, { backgroundColor: top.text, borderColor: top.bg }]}>
+                <FontAwesome name="camera" size={13} color={top.bg} />
               </View>
             </Pressable>
+            {!isOnboarding && (
+              <>
+                <Text style={[s.previewName, { color: top.text }]} numberOfLines={1}>{displayName.trim() || username || 'Your name'}</Text>
+                {username ? <Text style={[s.previewHandle, { color: top.subtext }]} numberOfLines={1}>@{username}</Text> : null}
+              </>
+            )}
           </View>
 
           {/* ── Form fields ────────────────────────────────────────────── */}
@@ -427,7 +439,7 @@ export default function EditProfileScreen() {
 
             {/* Display name */}
             <View style={s.fieldGroup}>
-              <Text style={[s.label, { color: subtext }]}>Display name</Text>
+              <Text style={[s.label, { color: text }]}>Display name</Text>
               <TextInput
                 style={[s.input, { backgroundColor: cardBg, color: text }]}
                 value={displayName}
@@ -440,7 +452,7 @@ export default function EditProfileScreen() {
 
             {/* Username */}
             <View style={s.fieldGroup}>
-              <Text style={[s.label, { color: subtext }]}>Username</Text>
+              <Text style={[s.label, { color: text }]}>Username</Text>
               <TextInput
                 style={[s.input, { backgroundColor: cardBg, borderColor: usernameError ? '#c0392b' : border, color: text }]}
                 value={username}
@@ -463,7 +475,7 @@ export default function EditProfileScreen() {
             {/* Bio */}
             <View style={s.fieldGroup}>
               <View style={s.labelRow}>
-                <Text style={[s.label, { color: subtext }]}>Bio</Text>
+                <Text style={[s.label, { color: text }]}>Bio</Text>
                 <Text style={[s.charCount, { color: subtext }, bio.length > 140 && s.charCountWarn]}>
                   {bio.length}/150
                 </Text>
@@ -516,21 +528,21 @@ const s = StyleSheet.create({
   scroll: { paddingBottom: 16 },
 
   // ── Onboarding (matches first-albums / Find People) ──────────────────────
-  intro:        { paddingHorizontal: 20, paddingTop: 8, gap: 6 },
-  introTitle:   { fontSize: 24, fontWeight: '800', letterSpacing: -0.5 },
-  introLead:    { fontSize: 14, lineHeight: 20 },
+  intro:        { paddingTop: 10, paddingBottom: 4 },
+  introTitle:   { fontSize: 26, lineHeight: 32, fontWeight: '800', letterSpacing: -0.7 },
+  introLead:    { fontSize: 14, lineHeight: 20, fontWeight: '500', marginTop: 4 },
   footer:       { paddingHorizontal: 16, paddingTop: 12 },
   continueBtn:  { height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   continueText: { color: '#1A0F0A', fontSize: 16, fontWeight: '700' },
 
-  // ── Photo block ──────────────────────────────────────────────────────────
-  photoBlock: {
-    position: 'relative',
-    marginBottom: 0,
-  },
+  // ── Top ──────────────────────────────────────────────────────────────────
+  overscroll:    { position: 'absolute', top: -600, left: 0, right: 0, height: 600 },
+  top:           { paddingHorizontal: 20, paddingBottom: 22, marginBottom: 22, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
+  previewName:   { fontSize: 26, fontWeight: '800', letterSpacing: -0.7, textAlign: 'center', marginTop: 4 },
+  previewHandle: { fontSize: 15, fontWeight: '600', textAlign: 'center', marginTop: 1 },
   avatarWrap: {
     alignSelf: 'center',
-    marginTop: 20,
+    marginTop: 12,
     marginBottom: 8,
     width: AVATAR_SIZE,
     height: AVATAR_SIZE,
@@ -548,11 +560,11 @@ const s = StyleSheet.create({
   avatarInitial: { color: ACCENT, fontSize: 28, fontWeight: '700' },
   avatarEditBadge: {
     position: 'absolute',
-    bottom: -3,
-    right: -3,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    bottom: -2,
+    right: -4,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     borderWidth: 2,
     backgroundColor: ACCENT,
     alignItems: 'center',
@@ -561,19 +573,20 @@ const s = StyleSheet.create({
 
   // ── Form ──────────────────────────────────────────────────────────────────
   form: { paddingHorizontal: 20, gap: 20 },
-  fieldGroup: { gap: 6 },
+  fieldGroup: { gap: 8 },
   labelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   label: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 16,
+    fontWeight: '800',
+    letterSpacing: -0.3,
   },
   charCount: { fontSize: 12 },
   charCountWarn: { color: '#FF6B6B' },
   input: {
     borderRadius: 18,
     paddingHorizontal: 16,
-    paddingVertical: 13,
-    fontSize: 15,
+    paddingVertical: 14,
+    fontSize: 16,
   },
   inputMulti: {
     minHeight: 90,

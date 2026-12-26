@@ -6,11 +6,11 @@ import {
   ActivityIndicator,
   ScrollView,
   Alert,
-  Switch,
 } from 'react-native';
 import { useCallback, useState } from 'react';
 import { useRouter, Stack, useFocusEffect } from 'expo-router';
 import { Image as ExpoImage } from 'expo-image';
+import { SettingsCard, SettingsHeading, SettingsIcon, SettingsRow, SettingsTop, settingsHeader } from '@/components/SettingsLook';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
@@ -20,9 +20,7 @@ import { usePro } from '@/context/ProContext';
 import { getProTheme, themeToColors } from '@/lib/proThemes';
 import { nameOrHandle } from '@/lib/userHandle';
 import { setFriendActivityBell, BELL_OFF, type BellPrefs } from '@/lib/friendActivity';
-import { textOn } from '@/lib/coverColor';
-
-const ACCENT  = '#D4A017';
+import { accentHero } from '@/lib/coverColor';
 
 type BelledFriend = {
   id: string;
@@ -40,12 +38,10 @@ function prefsSummary(p: BellPrefs): string {
 
 export default function NotificationSettingsScreen() {
   const colorScheme = useColorScheme();
-  const colors      = Colors[colorScheme ?? 'light'];
-  const isDark      = colorScheme === 'dark';
   const router      = useRouter();
   const { user }    = useAuth();
   const { isPro, proTheme } = usePro();
-  const proColors = (isPro && proTheme !== 'default') ? themeToColors(getProTheme(proTheme)) : null;
+  const colors      = (isPro && proTheme !== 'default') ? themeToColors(getProTheme(proTheme)) : Colors[colorScheme ?? 'light'];
 
   const [friends,  setFriends]  = useState<BelledFriend[]>([]);
   const [loading,  setLoading]  = useState(true);
@@ -53,13 +49,6 @@ export default function NotificationSettingsScreen() {
   // null = unknown (not loaded, or the column isn't there yet) → row hidden
   const [reminders, setReminders] = useState<boolean | null>(null);
   const [releaseFriday, setReleaseFriday] = useState<boolean | null>(null);
-
-  const sepColor  = proColors ? proColors.border     : isDark ? '#2a1e14' : '#e8e8e8';
-  const rowBg     = proColors ? proColors.surface    : isDark ? '#241811' : '#fff';
-  const sectionBg = proColors ? proColors.background : isDark ? '#0F0A07' : '#F2EBE0';
-  const textColor = proColors ? proColors.text       : colors.text;
-  const subColor  = proColors ? proColors.subtext    : colors.subtext;
-  const accent    = proColors ? proColors.tint       : ACCENT;
 
   // On focus, so bells rung on a profile and then coming back show up here.
   useFocusEffect(useCallback(() => {
@@ -140,88 +129,68 @@ export default function NotificationSettingsScreen() {
 
   if (loading) {
     return (
-      <View style={[s.center, { backgroundColor: sectionBg }]}>
-        <ActivityIndicator color={accent} />
+      <View style={[s.center, { backgroundColor: colors.background }]}>
+        <Stack.Screen options={settingsHeader(colors)} />
+        <ActivityIndicator color={colors.tint} />
       </View>
     );
   }
 
+  const accent = accentHero(colors);
+
   return (
-    <>
-    <Stack.Screen options={{
-      headerStyle: { backgroundColor: sectionBg },
-      headerTintColor: textColor,
-      headerShadowVisible: false,
-    }} />
-    <ScrollView style={[s.container, { backgroundColor: sectionBg }]} contentContainerStyle={s.content}>
+    <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={s.content}>
+      <SettingsTop
+        title="What reaches your phone"
+        sub="Pick the reminders you want, and the friends you hear from."
+        colors={colors}
+      />
 
       {reminders !== null && (
         <>
-          <Text style={[s.sectionLabel, { color: textColor }]}>Reminders</Text>
-          <View style={[s.card, { backgroundColor: rowBg }]}>
-            <View style={s.row}>
-              <View style={{ flex: 1 }}>
-                <Text style={[s.rowTitle, { color: textColor }]}>Listening reminders</Text>
-                <Text style={[s.rowSub, { color: subColor }]}>
-                  At most once a week, when you haven't logged anything in a while: new releases from artists you love, what friends are playing.
-                </Text>
-              </View>
-              <Switch
-                value={reminders}
-                onValueChange={toggleReminders}
-                trackColor={{ true: accent, false: sepColor }}
-                thumbColor="#fff"
-              />
-            </View>
+          <SettingsHeading label="Reminders" colors={colors} />
+          <SettingsCard colors={colors}>
+            <SettingsRow icon="headphones" title="Listening reminders"
+              sub="At most once a week, when you haven't logged anything in a while."
+              colors={colors} value={reminders} onChange={toggleReminders} />
             {releaseFriday !== null && (
-              <View style={s.row}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[s.rowTitle, { color: textColor }]}>Release Friday</Text>
-                  <Text style={[s.rowSub, { color: subColor }]}>
-                    Every Friday: the week's new albums, with artists you love first.
-                  </Text>
-                </View>
-                <Switch
-                  value={releaseFriday && !!reminders}
-                  disabled={!reminders}
-                  onValueChange={toggleReleaseFriday}
-                  trackColor={{ true: accent, false: sepColor }}
-                  thumbColor="#fff"
-                />
-              </View>
+              <SettingsRow icon="calendar" title="Release Friday"
+                sub="The week's new albums, with artists you love first."
+                colors={colors} value={releaseFriday && !!reminders} onChange={toggleReleaseFriday} disabled={!reminders} />
             )}
-          </View>
+          </SettingsCard>
         </>
       )}
 
-      <Text style={[s.sectionLabel, { color: textColor }]}>Friend activity</Text>
-      <Text style={[s.intro, { color: subColor }]}>
-        Tap the bell on a friend's profile to choose what you hear about: reviews, ratings or every album they log. Tap a bell here to turn it off.
-      </Text>
-      <View style={[s.card, { backgroundColor: rowBg }]}>
+      <SettingsHeading label="Friend activity" colors={colors} />
+      <SettingsCard colors={colors}>
         {friends.length === 0 ? (
           <View style={s.row}>
-            <Text style={[s.rowSub, { color: subColor, marginTop: 0 }]}>
-              You're not getting friend activity from anyone yet.
-            </Text>
+            <SettingsIcon name="bell" colors={colors} />
+            <View style={{ flex: 1 }}>
+              <Text style={[s.rowTitle, { color: colors.text }]}>No one yet</Text>
+              <Text style={[s.rowSub, { color: colors.subtext }]}>
+                Tap the bell on a friend's profile to hear about their reviews, ratings or every album they log.
+              </Text>
+            </View>
           </View>
-        ) : friends.map((f, i) => {
+        ) : friends.map(f => {
           const name = nameOrHandle(f.display_name, f.username, f.id, 'Unknown');
           return (
             <View key={f.id}>
               <Pressable
                 style={({ pressed }) => [s.row, { opacity: pressed ? 0.6 : 1 }]}
                 onPress={() => router.push({ pathname: '/user-profile', params: { userId: f.id } })}>
-                <View style={[s.avatar, { backgroundColor: sepColor }]}>
+                <View style={[s.avatar, { backgroundColor: colors.border }]}>
                   {f.avatar_url ? (
                     <ExpoImage source={{ uri: f.avatar_url }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
                   ) : (
-                    <Text style={[s.avatarLetter, { color: textColor }]}>{name.charAt(0).toUpperCase()}</Text>
+                    <Text style={[s.avatarLetter, { color: colors.text }]}>{name.charAt(0).toUpperCase()}</Text>
                   )}
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={[s.rowTitle, { color: textColor }]} numberOfLines={1}>{name}</Text>
-                  <Text style={[s.rowSub, { color: subColor }]} numberOfLines={1}>{prefsSummary(f.prefs)}</Text>
+                  <Text style={[s.rowTitle, { color: colors.text }]} numberOfLines={1}>{name}</Text>
+                  <Text style={[s.rowSub, { color: colors.subtext }]} numberOfLines={1}>{prefsSummary(f.prefs)}</Text>
                 </View>
                 <Pressable
                   onPress={() => removeBell(f)}
@@ -229,53 +198,27 @@ export default function NotificationSettingsScreen() {
                   hitSlop={10}
                   accessibilityRole="button"
                   accessibilityLabel={`Stop notifications from ${name}`}
-                  style={({ pressed }) => [s.bellBtn, { backgroundColor: accent, opacity: pressed || removing === f.id ? 0.6 : 1 }]}>
-                  <FontAwesome name="bell" size={13} color={textOn(accent)} />
+                  style={({ pressed }) => [s.bellBtn, { backgroundColor: accent.bg, opacity: pressed || removing === f.id ? 0.6 : 1 }]}>
+                  <FontAwesome name="bell" size={13} color={accent.text} />
                 </Pressable>
               </Pressable>
             </View>
           );
         })}
-      </View>
-
+      </SettingsCard>
     </ScrollView>
-    </>
   );
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1 },
-  content:   { paddingTop: 20, paddingHorizontal: 16, paddingBottom: 40 },
-  center:    { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  content: { paddingBottom: 40 },
+  center:  { flex: 1, justifyContent: 'center', alignItems: 'center' },
 
-  sectionLabel: {
-    fontSize: 17, fontWeight: '800', letterSpacing: -0.4,
-    marginBottom: 10, marginLeft: 4,
-  },
-  intro: { fontSize: 13, lineHeight: 18, marginBottom: 12, marginLeft: 4, marginRight: 4 },
-
-  card: {
-    borderRadius: 18,
-    overflow: 'hidden', marginBottom: 28,
-  },
-
-  row: {
-    flexDirection: 'row', alignItems: 'center',
-    paddingHorizontal: 16, paddingVertical: 14,
-    gap: 12,
-  },
-  rowTitle: { fontSize: 16, fontWeight: '600' },
+  row:      { flexDirection: 'row', alignItems: 'center', gap: 13, paddingHorizontal: 14, paddingVertical: 11 },
+  rowTitle: { fontSize: 16, fontWeight: '700', letterSpacing: -0.2 },
   rowSub:   { fontSize: 13, marginTop: 2, lineHeight: 18 },
 
-  avatar: {
-    width: 36, height: 36, borderRadius: 18, overflow: 'hidden',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  avatarLetter: { fontSize: 15, fontWeight: '700' },
-
-  bellBtn: {
-    width: 30, height: 30, borderRadius: 15,
-    alignItems: 'center', justifyContent: 'center',
-  },
-
+  avatar:       { width: 44, height: 44, borderRadius: 22, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  avatarLetter: { fontSize: 17, fontWeight: '700' },
+  bellBtn:      { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
 });

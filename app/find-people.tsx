@@ -6,6 +6,7 @@ import { Stack, useRouter, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useColorScheme } from '@/components/useColorScheme';
+import { SettingsTop, settingsHeader } from '@/components/SettingsLook';
 import Colors from '@/constants/Colors';
 import { usePro } from '@/context/ProContext';
 import { useAuth } from '@/context/AuthContext';
@@ -95,11 +96,13 @@ export default function FindPeopleScreen() {
   }
 
   const header = (
+    <>
+    <SettingsTop
+      title="Follow a few people"
+      sub="Your Home feed fills up with what the people you follow are listening to and rating."
+      colors={colors}
+    />
     <View style={s.header}>
-      <Text style={[s.title, { color: colors.text }]}>Follow a few people</Text>
-      <Text style={[s.lead, { color: colors.subtext }]}>
-        Your Home feed fills up with what the people you follow are listening to and rating.
-      </Text>
 
       {canClaimInvite && (
         <View style={[s.inviteBox, { backgroundColor: colors.card }]}>
@@ -147,6 +150,7 @@ export default function FindPeopleScreen() {
 
       <Text style={[s.sectionLabel, { color: colors.text }]}>Suggested for you</Text>
     </View>
+    </>
   );
 
   return (
@@ -156,9 +160,7 @@ export default function FindPeopleScreen() {
         // Onboarding: no back (beats the iOS 26 JS back button too) — Skip/Continue
         // is the way out. Browsing from Home: an ordinary back button.
         ...(browsing ? { gestureEnabled: true } : { headerBackVisible: false, headerLeft: () => null }),
-        headerStyle: { backgroundColor: colors.background },
-        headerTintColor: colors.text,
-        headerShadowVisible: false,
+        ...settingsHeader(colors),
       }} />
 
       <FlatList
@@ -206,10 +208,8 @@ export default function FindPeopleScreen() {
 
 const s = StyleSheet.create({
   container:   { flex: 1 },
-  header:      { paddingHorizontal: 16, paddingTop: 8 },
-  title:       { fontSize: 24, fontWeight: '800', letterSpacing: -0.4 },
-  lead:        { fontSize: 14, lineHeight: 20, marginTop: 6 },
-  inviteBox:   { marginTop: 18, padding: 14, borderRadius: 18 },
+  header:      { paddingHorizontal: 16 },
+  inviteBox:   { marginBottom: 22, padding: 14, borderRadius: 18 },
   inviteTitle: { fontSize: 14.5, fontWeight: '700' },
   inviteRow:   { flexDirection: 'row', gap: 8, marginTop: 10 },
   inviteInput: { flex: 1, height: 40, borderRadius: 18, paddingHorizontal: 14, fontSize: 15 },
@@ -217,7 +217,7 @@ const s = StyleSheet.create({
   inviteBtnText: { color: '#1A0F0A', fontSize: 14, fontWeight: '700' },
   inviteMsgRow:  { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 },
   inviteMsg:     { fontSize: 13, flex: 1, lineHeight: 18 },
-  sectionLabel: { fontSize: 17, fontWeight: '800', letterSpacing: -0.4, marginTop: 22, marginBottom: 4 },
+  sectionLabel: { fontSize: 17, fontWeight: '800', letterSpacing: -0.4, marginBottom: 4 },
   empty:       { textAlign: 'center', marginTop: 32, paddingHorizontal: 32, fontSize: 14, lineHeight: 20 },
   footer:      { paddingHorizontal: 16, paddingTop: 12 },
   doneBtn:     { height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },

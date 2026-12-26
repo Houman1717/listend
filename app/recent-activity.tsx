@@ -28,6 +28,7 @@ import { handleText, handleOrName, nameOrHandle } from '@/lib/userHandle';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors, { type ColorsShape, VOLUME_EMPTY_DARK, VOLUME_EMPTY_LIGHT } from '@/constants/Colors';
 import VolumeBars from '@/components/VolumeBars';
+import { dayHeadings } from '@/lib/dayHeading';
 import { ActivityCard, ActivityLine, ActivityStack, ActivityThumb, DayHeading } from '@/components/ActivityRows';
 import { CompactRating } from '@/components/CompactRating';
 import { ReviewComment, CommentsSection, avatarColor } from '@/components/ReviewComments';
@@ -751,18 +752,6 @@ function ReviewCardModal({
 const ALBUM_LABEL: Record<ActivityType, string> = {
   reviewed: 'Reviewed', rated: 'Rated', listened: 'Listend', wantToListen: 'Want to listen', reListened: 'Re-listend',
 };
-
-/** "Today", "Yesterday", "Wednesday", then the date. */
-function dayHeadings(): (dateLabel: string) => string {
-  const now = new Date();
-  const recent = new Map<string, string>();
-  for (let i = 0; i < 7; i++) {
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
-    recent.set(formatDateLabel(d.toISOString()), i === 0 ? 'Today' : i === 1 ? 'Yesterday' : d.toLocaleDateString('en-US', { weekday: 'long' }));
-  }
-  const thisYear = `, ${now.getFullYear()}`;
-  return label => !label ? 'Earlier' : recent.get(label) ?? (label.endsWith(thisYear) ? label.slice(0, -thisYear.length) : label);
-}
 
 // This many of the same thing in one day fold into a single line.
 const FOLD_AT = 3;

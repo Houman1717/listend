@@ -1681,19 +1681,20 @@ export default function MyStatsScreen() {
   if (!viewedUserId && !isPro) {
     const c = Colors[colorScheme ?? 'dark'];
     // Everything below the hero stays locked. Labels are real so the preview is
-    // honest about what's inside; the values are masked.
+    // honest about what's inside; the values are masked. Don't list the average
+    // rating or its breakdown: both are free from the profile.
     const hasHours = hoursPending || (typeof totalHours === 'number' && totalHours > 0);
-    const lockedTiles: { icon: 'music' | 'headphones' | 'users' | 'volume-up'; label: string; value: string }[] = [
+    const lockedTiles: { icon: 'music' | 'headphones' | 'users' | 'pie-chart'; label: string; value: string }[] = [
       hasHours
         ? { icon: 'music',      label: 'Albums',    value: String(loggedAlbums.length) }
         : { icon: 'headphones', label: 'Listening', value: '•••' },
       { icon: 'users',     label: 'Artists',    value: '••' },
-      { icon: 'volume-up', label: 'Avg rating', value: '•••' },
+      { icon: 'pie-chart', label: 'Top genre',  value: '•••' },
     ];
     // The same groups Pro users get as buttons.
     const lockedSections = [
       { icon: 'pie-chart', label: 'Taste',   sub: 'Your genres, decades, top artists and how much of each one you’ve heard' },
-      { icon: 'bar-chart', label: 'Ratings', sub: 'How you rate, and where you rate higher or lower than everyone else' },
+      { icon: 'bar-chart', label: 'Ratings', sub: 'Where you rate higher or lower than everyone else' },
       { icon: 'music',     label: 'Songs',   sub: 'Your favourite tracks, and how they compare with their albums' },
       { icon: 'repeat',    label: 'Habits',  sub: 'Streaks, re-listens, reviews you’ve written and your flips' },
       { icon: 'users',     label: 'Compare', sub: 'Your taste match with a friend' },

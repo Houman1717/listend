@@ -1,16 +1,13 @@
 import {
   StyleSheet,
   View,
-  Text,
-  Switch,
-  Pressable,
   ActivityIndicator,
   ScrollView,
   Alert,
 } from 'react-native';
 import { useEffect, useState } from 'react';
 import { useRouter, Stack } from 'expo-router';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { SettingsCard, SettingsRow, SettingsTop, settingsHeader } from '@/components/SettingsLook';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { useColorScheme } from '@/components/useColorScheme';
@@ -18,28 +15,17 @@ import Colors from '@/constants/Colors';
 import { usePro } from '@/context/ProContext';
 import { getProTheme, themeToColors } from '@/lib/proThemes';
 
-const ACCENT  = '#D4A017';
-
 export default function PrivacySettingsScreen() {
   const colorScheme = useColorScheme();
-  const colors      = Colors[colorScheme ?? 'light'];
-  const isDark      = colorScheme === 'dark';
   const router      = useRouter();
   const { user }    = useAuth();
   const { isPro, proTheme } = usePro();
-  const proColors = (isPro && proTheme !== 'default') ? themeToColors(getProTheme(proTheme)) : null;
+  const colors      = (isPro && proTheme !== 'default') ? themeToColors(getProTheme(proTheme)) : Colors[colorScheme ?? 'light'];
 
   const [isPrivate,  setIsPrivate]  = useState(false);
   const [allowDms,   setAllowDms]   = useState(true);
   const [loading,    setLoading]    = useState(true);
   const [saving,     setSaving]     = useState<'private' | 'dms' | null>(null);
-
-  const sepColor  = proColors ? proColors.border     : isDark ? '#2a1e14' : '#e8e8e8';
-  const rowBg     = proColors ? proColors.surface    : isDark ? '#241811' : '#fff';
-  const sectionBg = proColors ? proColors.background : isDark ? '#0F0A07' : '#F2EBE0';
-  const textColor = proColors ? proColors.text       : colors.text;
-  const subColor  = proColors ? proColors.subtext    : colors.subtext;
-  const accent    = proColors ? proColors.tint       : ACCENT;
 
   useEffect(() => {
     if (!user?.id) return;
@@ -92,109 +78,35 @@ export default function PrivacySettingsScreen() {
 
   if (loading) {
     return (
-      <View style={[s.center, { backgroundColor: sectionBg }]}>
-        <ActivityIndicator color={accent} />
+      <View style={[s.center, { backgroundColor: colors.background }]}>
+        <Stack.Screen options={settingsHeader(colors)} />
+        <ActivityIndicator color={colors.tint} />
       </View>
     );
   }
 
   return (
-    <>
-    <Stack.Screen options={{
-      headerStyle: { backgroundColor: sectionBg },
-      headerTintColor: textColor,
-      headerShadowVisible: false,
-    }} />
-    <ScrollView style={[s.container, { backgroundColor: sectionBg }]} contentContainerStyle={s.content}>
+    <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={s.content}>
+      <SettingsTop
+        title={isPrivate ? 'Your account is private' : 'Your account is public'}
+        sub={isPrivate
+          ? 'Only followers you approve can see your library, reviews and playlists.'
+          : 'Anyone can see your library, reviews and playlists.'}
+        colors={colors}
+      />
 
-      {/* Account Privacy */}
-      <Text style={[s.sectionLabel, { color: textColor }]}>Account</Text>
-      <View style={[s.card, { backgroundColor: rowBg }]}>
-
-        <View style={s.row}>
-          <View style={s.rowLeft}>
-            <FontAwesome name="lock" size={16} color={accent} style={s.icon} />
-            <View style={s.rowText}>
-              <Text style={[s.rowTitle, { color: textColor }]}>Private Account</Text>
-              <Text style={[s.rowSub, { color: subColor }]}>
-                Only approved followers can see your library, reviews, and playlists.
-              </Text>
-            </View>
-          </View>
-          <Switch
-            value={isPrivate}
-            onValueChange={togglePrivate}
-            disabled={saving === 'private'}
-            trackColor={{ false: isDark ? '#3a2818' : '#d0d0d0', true: accent }}
-            thumbColor="#fff"
-          />
-        </View>
-
-        <View style={s.row}>
-          <View style={s.rowLeft}>
-            <FontAwesome name="comment-o" size={16} color={accent} style={s.icon} />
-            <View style={s.rowText}>
-              <Text style={[s.rowTitle, { color: textColor }]}>Allow Direct Messages</Text>
-              <Text style={[s.rowSub, { color: subColor }]}>
-                When off, no one can send you a DM.
-              </Text>
-            </View>
-          </View>
-          <Switch
-            value={allowDms}
-            onValueChange={toggleAllowDms}
-            disabled={saving === 'dms'}
-            trackColor={{ false: isDark ? '#3a2818' : '#d0d0d0', true: accent }}
-            thumbColor="#fff"
-          />
-        </View>
-
-      </View>
-
-      {/* Blocked Users */}
-      <Text style={[s.sectionLabel, { color: textColor }]}>Blocking</Text>
-      <View style={[s.card, { backgroundColor: rowBg }]}>
-        <Pressable
-          style={({ pressed }) => [s.row, s.rowTappable, { opacity: pressed ? 0.6 : 1 }]}
-          onPress={() => router.push('/blocked-users')}>
-          <View style={s.rowLeft}>
-            <FontAwesome name="ban" size={16} color={accent} style={s.icon} />
-            <Text style={[s.rowTitle, { color: textColor }]}>Blocked Users</Text>
-          </View>
-          <FontAwesome name="chevron-right" size={13} color={subColor} />
-        </Pressable>
-      </View>
-
+      <SettingsCard colors={colors}>
+        <SettingsRow icon="lock" title="Private account" sub="You approve who follows you."
+          colors={colors} value={isPrivate} onChange={togglePrivate} disabled={saving === 'private'} />
+        <SettingsRow icon="comment" title="Allow direct messages" sub="When off, no one can send you a DM."
+          colors={colors} value={allowDms} onChange={toggleAllowDms} disabled={saving === 'dms'} />
+        <SettingsRow icon="ban" title="Blocked users" colors={colors} onPress={() => router.push('/blocked-users')} />
+      </SettingsCard>
     </ScrollView>
-    </>
   );
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1 },
-  content:   { paddingTop: 20, paddingHorizontal: 16, paddingBottom: 40 },
-  center:    { flex: 1, justifyContent: 'center', alignItems: 'center' },
-
-  sectionLabel: {
-    fontSize: 17, fontWeight: '800', letterSpacing: -0.4,
-    marginBottom: 10, marginLeft: 4,
-  },
-
-  card: {
-    borderRadius: 18,
-    overflow: 'hidden', marginBottom: 28,
-  },
-
-  row: {
-    flexDirection: 'row', alignItems: 'center',
-    paddingHorizontal: 16, paddingVertical: 14,
-    gap: 12,
-  },
-  rowTappable: { justifyContent: 'space-between' },
-  rowLeft: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  icon: { width: 20, textAlign: 'center' },
-  rowText: { flex: 1 },
-  rowTitle: { fontSize: 16, fontWeight: '600' },
-  rowSub:   { fontSize: 13, marginTop: 2, lineHeight: 18 },
-
+  content: { paddingBottom: 40 },
+  center:  { flex: 1, justifyContent: 'center', alignItems: 'center' },
 });

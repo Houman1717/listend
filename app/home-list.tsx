@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions,
 } from 'react-native';
@@ -9,6 +9,7 @@ import { useHeaderHeight } from '@react-navigation/elements';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
+import { ActivityLine, ActivityStack, ActivityThumb, DayHeading } from '@/components/ActivityRows';
 import { AlbumGridCard, cardWidth, COLS, GAP, PADDING } from '@/components/AlbumGridCard';
 import { ChartHero, RankCorner } from '@/components/ListChrome';
 import { MentionText } from '@/components/MentionText';
@@ -22,13 +23,14 @@ import type { CatalogAlbum, CatalogArtist, CatalogTrack } from '@/context/Catalo
 import { useAndroidKeyboardHeight } from '@/hooks/useAndroidKeyboardHeight';
 import { useCoverCard } from '@/hooks/useCoverColors';
 import { useReviewSocial } from '@/hooks/useReviewSocial';
+import { dayHeadings } from '@/lib/dayHeading';
 import { fetchHomeThisWeek } from '@/lib/homeData';
 import { navigateToAlbum } from '@/lib/navigateToAlbum';
 import { navigateToProfile } from '@/lib/navigateToProfile';
 import { openSongPage } from '@/lib/openSong';
 import {
-  ActivityTag, FA_PILL, FriendActivityItem, FriendEntry, HomeListKey, VolumeBadge,
-  fetchFriendsActivity, fetchFriendsRecentListened, getHomeLists, openFriendActivity,
+  FriendActivityItem, FriendEntry, HomeListKey, VolumeBadge,
+  fetchFriendsActivity, fetchFriendsRecentListened, friendActivityLook, getHomeLists, openFriendActivity,
 } from './(tabs)/index';
 
 // The pages behind Home's "See all" links, laid out like Discover's.
@@ -279,63 +281,99 @@ function FriendRow({ friend, social, isDark, router }: {
 
 // ─── Friends Recent Activity ──────────────────────────────────────────────────
 
-function activityRow(item: FriendActivityItem): { image: string | null; covers?: string[]; round?: boolean; name: string; sub: string | null } {
-  switch (item.kind) {
-    case 'top5':
-      return { image: item.itemImageUrl, round: item.category === 'artists', name: item.itemName, sub: `Top 5 ${item.category.charAt(0).toUpperCase()}${item.category.slice(1)} · #${item.position}` };
-    case 'likedArtist':
-      return { image: item.artworkUrl, round: true, name: item.name, sub: null };
-    case 'likedPlaylist':
-      return {
-        image: null, covers: item.artworkUrls, name: item.name,
-        sub: item.targetId.startsWith('featured:') ? 'by Listend' : [item.ownerHandle && `by ${item.ownerHandle}`, item.count].filter(Boolean).join(' · ') || null,
-      };
-    case 'createdPlaylist':
-      return { image: null, covers: item.artworkUrls, name: item.name, sub: item.count };
-    case 'wantToListen':
-      return { image: item.artworkUrl, name: item.title, sub: item.artist };
-    case 'flippedRecord':
-      return { image: item.artworkUrl, name: item.albumTitle, sub: item.albumArtist };
+// This many of the same thing from one friend in a day fold into a single line.
+const FOLD_AT = 3;
+
+type ActivityRow =
+  | { row: 'day';   key: string; label: string }
+  | { row: 'stack'; key: string; items: FriendActivityItem[] }
+  | { row: 'item';  key: string; item: FriendActivityItem };
+
+/** A heading per day, like Recent Activity, with one friend's repeats folded unless opened. */
+function toActivityRows(items: FriendActivityItem[], opened: Set<string>): ActivityRow[] {
+  const heading = dayHeadings();
+  // Playlists and Top 5 changes are each worth a line of their own.
+  const stackKey = (x: FriendActivityItem) =>
+    x.kind === 'wantToListen' || x.kind === 'likedArtist' || x.kind === 'flippedRecord' ? `${x.dateLabel}|${x.friend.id}|${x.kind}` : null;
+  const stacks = new Map<string, FriendActivityItem[]>();
+  for (const x of items) {
+    const k = stackKey(x);
+    if (k) stacks.set(k, [...(stacks.get(k) ?? []), x]);
   }
+  const rows: ActivityRow[] = [];
+  const done = new Set<string>();
+  let day: string | null = null;
+  for (const item of items) {
+    if (item.dateLabel !== day) {
+      day = item.dateLabel;
+      rows.push({ row: 'day', key: `day-${day}`, label: heading(day) });
+    }
+    const k = stackKey(item);
+    const same = k ? stacks.get(k)! : [];
+    if (!k || same.length < FOLD_AT) { rows.push({ row: 'item', key: item.key, item }); continue; }
+    if (done.has(k)) continue;
+    done.add(k);
+    rows.push({ row: 'stack', key: k, items: same });
+    if (opened.has(k)) for (const x of same) rows.push({ row: 'item', key: x.key, item: x });
+  }
+  return rows;
+}
+
+function stackTitle(items: FriendActivityItem[]): string {
+  const { kind, friend } = items[0];
+  const n = items.length;
+  return kind === 'flippedRecord' ? `${friend.handle} flipped ${n} records`
+    : kind === 'likedArtist' ? `${friend.handle} liked ${n} artists`
+    : `${friend.handle} wants to hear ${n} albums`;
 }
 
 function ActivityList({ items }: { items: FriendActivityItem[] }) {
-  const scheme = useColorScheme();
-  const colors = Colors[scheme ?? 'light'];
-  const isDark = scheme === 'dark';
+  const colors = Colors[useColorScheme() ?? 'light'];
   const router = useRouter();
-  const fallback = isDark ? '#3a2820' : '#E6DDCF';
+  const [opened, setOpened] = useState<Set<string>>(new Set());
+  const rows = useMemo(() => toActivityRows(items, opened), [items, opened]);
 
   return (
     <FlatList
-      data={items}
-      keyExtractor={item => item.key}
+      data={rows}
+      keyExtractor={r => r.key}
       showsVerticalScrollIndicator={false}
       contentContainerStyle={{ paddingVertical: 8, paddingBottom: 48 }}
-      renderItem={({ item }) => {
-        const r = activityRow(item);
-        const box = { width: 68, height: 68, borderRadius: r.round ? 34 : 10, flexShrink: 0 };
-        const pill = FA_PILL[item.kind];
+      renderItem={({ item: r, index }) => {
+        if (r.row === 'day') return <DayHeading label={r.label} colors={colors} first={index === 0} />;
+        if (r.row === 'stack') {
+          const looks = r.items.map(friendActivityLook);
+          return (
+            <ActivityStack
+              title={stackTitle(r.items)}
+              names={looks.map(l => l.name)}
+              urls={looks.map(l => l.image).filter((u): u is string => !!u)}
+              round={looks[0].round}
+              open={opened.has(r.key)}
+              colors={colors}
+              onPress={() => setOpened(prev => {
+                const next = new Set(prev);
+                if (!next.delete(r.key)) next.add(r.key);
+                return next;
+              })}
+            />
+          );
+        }
+        const look = friendActivityLook(r.item);
+        const { friend } = r.item;
         return (
-          <Pressable onPress={() => openFriendActivity(router, item)} style={({ pressed }) => [s.activity, { opacity: pressed ? 0.72 : 1 }]}>
-            {r.covers ? <PlaylistThumb urls={r.covers} size={68} colors={{ fill: fallback, ink: colors.subtext }} />
-              : r.image ? <ExpoImage source={{ uri: r.image }} style={box} contentFit="cover" cachePolicy="disk" />
-              : (
-                <View style={[box, s.letter, { backgroundColor: fallback }]}>
-                  <Text style={{ color: colors.subtext, fontSize: 18, fontWeight: '700' }}>{r.name.charAt(0)}</Text>
-                </View>
-              )}
-            <View style={{ flex: 1, gap: 2 }}>
-              <Pressable onPress={() => navigateToProfile(item.friend.username ?? '', router)} hitSlop={6}>
-                <Text style={{ color: colors.subtext, fontSize: 13 }} numberOfLines={1}>
-                  <Text style={{ color: colors.text, fontWeight: '700' }}>{item.friend.handle}</Text> · {item.dateLabel}
-                </Text>
-              </Pressable>
-              <Text style={{ color: colors.text, fontSize: 16, fontWeight: '700', letterSpacing: -0.2 }} numberOfLines={1}>{r.name}</Text>
-              {r.sub ? <Text style={{ color: colors.subtext, fontSize: 13 }} numberOfLines={1}>{r.sub}</Text> : null}
-              <ActivityTag icon={pill.icon} label={pill.label} isDark={isDark} />
-            </View>
-          </Pressable>
+          <ActivityLine
+            thumb={look.covers
+              ? <PlaylistThumb urls={look.covers} size={52} colors={{ fill: colors.surface, ink: colors.subtext }} />
+              : <ActivityThumb url={look.image} round={look.round} label={look.name} colors={colors} />}
+            title={look.name}
+            sub={<>
+              <Text style={{ color: colors.text, fontWeight: '700' }} onPress={() => navigateToProfile(friend.username ?? '', router)}>{friend.handle}</Text>
+              {` · ${look.did}`}
+            </>}
+            colors={colors}
+            onPress={() => openFriendActivity(router, r.item)}
+          />
         );
       }}
     />
@@ -347,7 +385,6 @@ const s = StyleSheet.create({
   grid:     { padding: PADDING, paddingBottom: 48, rowGap: GAP },
   letter:   { alignItems: 'center', justifyContent: 'center' },
   artist:   { fontSize: 13, fontWeight: '700', marginTop: 6, textAlign: 'center' },
-  activity: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10, gap: 14 },
 
   card:         { borderRadius: 20, overflow: 'hidden' },
   topRow:       { flexDirection: 'row', gap: 12, padding: 14, paddingBottom: 10 },

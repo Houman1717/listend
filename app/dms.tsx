@@ -179,9 +179,13 @@ export default function DMsScreen() {
     setLoading(false);
   }
 
+  function sharedCover(msg: Message): string | null {
+    return msg.type === 'album' || msg.type === 'song' ? msg.album_data?.artworkUrl ?? null : null;
+  }
+
   function previewText(msg: Message): string {
     if ((msg.type === 'album' || msg.type === 'song') && msg.album_data) {
-      return `🎵 ${msg.album_data.title}`;
+      return msg.album_data.title;
     }
     return msg.content ?? '';
   }
@@ -233,7 +237,7 @@ export default function DMsScreen() {
         const unread  = likeIsLatest || (unreadPartnerIds.has(item.partnerId) && item.lastMessage.sender_id !== user?.id);
         return (
           <Pressable
-            style={({ pressed }) => [s.row, { opacity: pressed ? 0.7 : 1 }]}
+            style={({ pressed }) => [s.row, unread && [s.unread, { backgroundColor: colors.surface }], { opacity: pressed ? 0.7 : 1 }]}
             onPress={() => {
               // Clear locally now; the conversation screen marks it read server-side.
               if (unread) {
@@ -266,11 +270,19 @@ export default function DMsScreen() {
                 <Text style={[s.name, { color: colors.text }, unread && { fontWeight: '800' }]} numberOfLines={1}>{item.partnerName}</Text>
                 {item.partnerIsPro && <ProBadge size="xs" />}
               </Pressable>
-              <Text
-                style={[s.preview, { color: unread ? colors.text : colors.subtext }, unread && { fontWeight: '600' }]}
-                numberOfLines={1}>
-                {likeIsLatest ? '❤️ Liked your message' : previewText(item.lastMessage)}
-              </Text>
+              <View style={s.previewRow}>
+                {/* What was sent, or the like that came after it */}
+                {likeIsLatest
+                  ? <FontAwesome name="heart" size={13} color={colors.tint} />
+                  : sharedCover(item.lastMessage)
+                  ? <ExpoImage source={{ uri: sharedCover(item.lastMessage)! }} style={s.previewCover} contentFit="cover" cachePolicy="disk" />
+                  : null}
+                <Text
+                  style={[s.preview, { color: unread ? colors.text : colors.subtext }, unread && { fontWeight: '700' }]}
+                  numberOfLines={1}>
+                  {likeIsLatest ? 'Liked your message' : previewText(item.lastMessage)}
+                </Text>
+              </View>
             </View>
             <View style={s.meta}>
               <Text style={[s.time, { color: unread ? colors.tint : colors.subtext }, unread && { fontWeight: '600' }]}>
@@ -318,12 +330,17 @@ const s = StyleSheet.create({
     gap: 14,
   },
 
+  // A new message sits on its own card.
+  unread: { marginHorizontal: 8, paddingHorizontal: 8, marginVertical: 3, borderRadius: 18 },
+
   avatar: { width: 60, height: 60, borderRadius: 30, flexShrink: 0 },
   avatarInitial: { fontSize: 20, fontWeight: '700' },
 
   textWrap: { flex: 1, gap: 3 },
   name:     { fontSize: 16, fontWeight: '700', letterSpacing: -0.2 },
-  preview:  { fontSize: 14 },
+  preview:  { fontSize: 14, flexShrink: 1 },
+  previewRow:   { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  previewCover: { width: 22, height: 22, borderRadius: 5 },
 
   meta:      { alignSelf: 'stretch', alignItems: 'flex-end', justifyContent: 'space-between', paddingVertical: 2 },
   time:      { fontSize: 12 },

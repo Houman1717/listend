@@ -1008,24 +1008,27 @@ export async function fetchFriendsRecentListened(uid: string): Promise<FriendEnt
   return tagged.slice(0, 30).map(t => t.entry);
 }
 
-export const FA_PILL: Record<string, { label: string; icon: string }> = {
-  top5:            { label: 'Top 5',            icon: 'list-ol'  },
-  likedArtist:     { label: 'Liked Artist',     icon: 'heart'    },
-  likedPlaylist:   { label: 'Liked Playlist',   icon: 'heart'    },
-  createdPlaylist: { label: 'New Playlist',     icon: 'list'     },
-  wantToListen:    { label: 'Want to Listen',   icon: 'bookmark' },
-  flippedRecord:   { label: 'Flipped a Record', icon: 'random'   },
-};
+type ActivityLook = { image: string | null; covers?: string[]; round?: boolean; name: string; sub: string | null; did: string };
 
-// What the friend did: a small solid tag, never an outline.
-export function ActivityTag({ icon, label, isDark }: { icon: string; label: string; isDark: boolean }) {
-  const ink = isDark ? '#F5ECD8' : '#1A0F0A';
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 4, borderRadius: 11, height: 22, paddingHorizontal: 7, marginTop: 2, backgroundColor: isDark ? '#3A2820' : '#EBDDB9' }}>
-      <FontAwesome name={icon as any} size={10} color={ink} />
-      <Text style={{ color: ink, fontSize: 10.5, fontWeight: '700' }}>{label}</Text>
-    </View>
-  );
+/** What to show for a friend's activity, in the same words as Recent Activity. */
+export function friendActivityLook(item: FriendActivityItem): ActivityLook {
+  switch (item.kind) {
+    case 'top5':
+      return { image: item.itemImageUrl, round: item.category === 'artists', name: item.itemName, sub: null, did: `Number ${item.position} in Top 5 ${item.category.charAt(0).toUpperCase()}${item.category.slice(1)}` };
+    case 'likedArtist':
+      return { image: item.artworkUrl, round: true, name: item.name, sub: null, did: 'Liked artist' };
+    case 'likedPlaylist':
+      return {
+        image: null, covers: item.artworkUrls, name: item.name, did: 'Liked playlist',
+        sub: item.targetId.startsWith('featured:') ? 'by Listend' : [item.ownerHandle && `by ${item.ownerHandle}`, item.count].filter(Boolean).join(' · ') || null,
+      };
+    case 'createdPlaylist':
+      return { image: null, covers: item.artworkUrls, name: item.name, sub: item.count, did: item.isSongPlaylist ? 'New song playlist' : 'New playlist' };
+    case 'wantToListen':
+      return { image: item.artworkUrl, name: item.title, sub: item.artist, did: 'Want to listen' };
+    case 'flippedRecord':
+      return { image: item.artworkUrl, name: item.albumTitle, sub: item.albumArtist, did: 'Flipped a record' };
+  }
 }
 
 function FriendActivityCard({
@@ -1037,68 +1040,42 @@ function FriendActivityCard({
   onPress: () => void;
   onUsernamePress: () => void;
 }) {
-  const pill = FA_PILL[item.kind];
+  const look = friendActivityLook(item);
   const artSize = FRIEND_CARD - 24;
   const fallback = isDark ? '#3a2820' : '#E6DDCF';
-
-  let imageUrl: string | null = null;
-  let isCircle = false;
-  let mosaicUrls: string[] | null = null;
-  let itemName = '';
-  let itemSub: string | null = null;
-
-  if (item.kind === 'top5') {
-    imageUrl = item.itemImageUrl;
-    isCircle = item.category === 'artists';
-    itemName = item.itemName;
-    const cat = item.category.charAt(0).toUpperCase() + item.category.slice(1);
-    itemSub = `Top 5 ${cat} · #${item.position}`;
-  } else if (item.kind === 'likedArtist') {
-    imageUrl = item.artworkUrl; isCircle = true; itemName = item.name;
-  } else if (item.kind === 'likedPlaylist') {
-    mosaicUrls = item.artworkUrls; itemName = item.name;
-    if (item.targetId.startsWith('featured:')) itemSub = 'by Listend';
-    else itemSub = [item.ownerHandle && `by ${item.ownerHandle}`, item.count].filter(Boolean).join(' · ') || null;
-  } else if (item.kind === 'createdPlaylist') {
-    mosaicUrls = item.artworkUrls; itemName = item.name; itemSub = item.count;
-  } else if (item.kind === 'wantToListen') {
-    imageUrl = item.artworkUrl; itemName = item.title; itemSub = item.artist;
-  } else if (item.kind === 'flippedRecord') {
-    imageUrl = item.artworkUrl; itemName = item.albumTitle; itemSub = item.albumArtist;
-  }
+  const radius = look.round ? artSize / 2 : 10;
 
   // Two or more covers are fanned out, which takes a wider card.
-  const hand = mosaicUrls ? handCovers(mosaicUrls) : [];
+  const hand = look.covers ? handCovers(look.covers) : [];
   const fanned = hand.length > 1;
 
   return (
     <Pressable
       onPress={onPress}
       style={({ pressed }) => [{
-        width: fanned ? FRIEND_PLAYLIST_CARD : FRIEND_CARD, borderRadius: 14, padding: 12,
-        gap: 5,
+        width: fanned ? FRIEND_PLAYLIST_CARD : FRIEND_CARD, borderRadius: 18, padding: 12,
+        gap: 3,
         backgroundColor: isDark ? '#241811' : '#FFFFFF',
         opacity: pressed ? 0.7 : 1,
       }]}>
       {fanned ? (
         <CoverHand urls={hand} size={artSize} />
-      ) : mosaicUrls !== null ? (
+      ) : look.covers ? (
         <PlaylistThumb urls={hand} size={artSize} colors={{ fill: fallback, ink: colors.subtext }} />
-      ) : imageUrl ? (
-        <ExpoImage source={{ uri: imageUrl }} style={{ width: artSize, height: artSize, borderRadius: isCircle ? artSize / 2 : 10 }} contentFit="cover" cachePolicy="disk" />
+      ) : look.image ? (
+        <ExpoImage source={{ uri: look.image }} style={{ width: artSize, height: artSize, borderRadius: radius }} contentFit="cover" cachePolicy="disk" />
       ) : (
-        <View style={{ width: artSize, height: artSize, borderRadius: isCircle ? artSize / 2 : 10, backgroundColor: fallback, justifyContent: 'center', alignItems: 'center' }}>
-          <Text style={{ color: isDark ? '#7a5535' : '#a07850', fontSize: 28, fontWeight: '700' }}>{itemName.charAt(0)}</Text>
+        <View style={{ width: artSize, height: artSize, borderRadius: radius, backgroundColor: fallback, justifyContent: 'center', alignItems: 'center' }}>
+          <Text style={{ color: colors.subtext, fontSize: 28, fontWeight: '700' }}>{look.name.charAt(0)}</Text>
         </View>
       )}
-      <Pressable onPress={(e) => { e.stopPropagation?.(); onUsernamePress(); }} hitSlop={6} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+      <Pressable onPress={(e) => { e.stopPropagation?.(); onUsernamePress(); }} hitSlop={6} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 5 }}>
         <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700', flexShrink: 1 }} numberOfLines={1}>{item.friend.handle}</Text>
         {item.friend.isPro && <ProBadge size="xs" />}
       </Pressable>
-      <Text style={{ color: colors.text, fontSize: 14, fontWeight: '700', lineHeight: 18 }} numberOfLines={2}>{itemName}</Text>
-      {itemSub ? <Text style={{ color: colors.subtext, fontSize: 12 }} numberOfLines={1}>{itemSub}</Text> : null}
-      <ActivityTag icon={pill.icon} label={pill.label} isDark={isDark} />
-      <Text style={{ color: colors.subtext, fontSize: 11 }} numberOfLines={1}>{item.dateLabel}</Text>
+      <Text style={{ color: colors.subtext, fontSize: 12, lineHeight: 16 }} numberOfLines={2}>{look.did}</Text>
+      <Text style={{ color: colors.text, fontSize: 15, fontWeight: '800', letterSpacing: -0.3, lineHeight: 19, marginTop: 3 }} numberOfLines={2}>{look.name}</Text>
+      {look.sub ? <Text style={{ color: colors.subtext, fontSize: 13 }} numberOfLines={1}>{look.sub}</Text> : null}
     </Pressable>
   );
 }

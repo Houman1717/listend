@@ -31,6 +31,7 @@ import { RatingBreakdownSheet, type RatedAlbum } from '@/components/RatingBreakd
 import { handleText, nameOrHandle } from '@/lib/userHandle';
 import { reportContent } from '@/lib/reports';
 import { ProBadge } from '@/components/ProBadge';
+import { ProfilePhoto } from '@/components/ProfilePhoto';
 import { ProRing } from '@/components/ProRing';
 import { ProfileNavButton, ProfileNavGrid } from '@/components/ProfileNavGrid';
 import { CoverStatusBar } from '@/components/CoverStatusBar';
@@ -937,19 +938,21 @@ export default function UserProfileScreen() {
 
         {/* Avatar */}
         <ProRing theme={profile.is_pro ? profile.pro_theme ?? 'default' : null} size={AVATAR_SIZE} on={hero.bg} gap={0} style={{ marginBottom: 12 }}>
-          <View style={[
-            s.avatarWrap,
-            s.avatarWrapNoCover,
-            { borderColor: profile.is_pro ? hero.bg : hero.text, backgroundColor: colors.border },
-          ]}>
-            {profile.avatar_url ? (
-              <ExpoImage source={{ uri: profile.avatar_url }} style={s.avatarImg} contentFit="cover" cachePolicy="disk" />
-            ) : (
-              <View style={[s.avatarFallback, { backgroundColor: colors.border }]}>
-                <Text style={[s.avatarInitial, { color: colors.subtext }]}>{initial}</Text>
-              </View>
-            )}
-          </View>
+          <ProfilePhoto uri={profile.avatar_url} name={name}>
+            <View style={[
+              s.avatarWrap,
+              s.avatarWrapNoCover,
+              { borderColor: profile.is_pro ? hero.bg : hero.text, backgroundColor: colors.border },
+            ]}>
+              {profile.avatar_url ? (
+                <ExpoImage source={{ uri: profile.avatar_url }} style={s.avatarImg} contentFit="cover" cachePolicy="disk" />
+              ) : (
+                <View style={[s.avatarFallback, { backgroundColor: colors.border }]}>
+                  <Text style={[s.avatarInitial, { color: colors.subtext }]}>{initial}</Text>
+                </View>
+              )}
+            </View>
+          </ProfilePhoto>
         </ProRing>
 
         {/* Name + Pro badge. For non-Pro viewers the tick is a tap target that

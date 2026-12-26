@@ -27,7 +27,7 @@ export function ActivityLine({ thumb, title, badge, sub, right, colors, onPress 
   thumb: ReactNode;
   title: string;
   badge?: ReactNode;
-  sub: string;
+  sub: ReactNode;
   right?: ReactNode;
   colors: Colors;
   onPress?: () => void;

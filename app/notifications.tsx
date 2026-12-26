@@ -10,7 +10,7 @@ import {
 import { Image as ExpoImage } from 'expo-image';
 import { ProRing } from '@/components/ProRing';
 import { useRouter, Stack } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/context/NotificationsContext';
@@ -18,7 +18,10 @@ import { supabase } from '@/lib/supabase';
 import { nameOrHandle } from '@/lib/userHandle';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
+import { DayHeading } from '@/components/ActivityRows';
 import { textOn } from '@/lib/coverColor';
+import { periodHeading } from '@/lib/dayHeading';
+import { parseReviewTargetId, parseSongReviewTargetId, type ReviewTarget, type SongReviewTarget } from '@/lib/reviewTargets';
 import { usePro } from '@/context/ProContext';
 import { getProTheme, themeToColors } from '@/lib/proThemes';
 import { navigateToReviewNotification } from '@/lib/navigateToReviewNotification';
@@ -39,6 +42,8 @@ type NotificationItem = {
   commentId: string | null;
   /** Server-written line after the name, e.g. "reviewed Blonde · 9/10" (friend_activity). */
   detail: string | null;
+  /** The album or song it's about. */
+  cover: { url: string | null; title: string } | null;
 };
 
 // ─── Row ──────────────────────────────────────────────────────────────────────
@@ -59,6 +64,44 @@ const NOTIF_META: Record<NotificationItem['type'], { body: string; iconName: str
   friend_activity: { body: 'logged an album',          iconName: 'music',    iconColor: '#D4A017' },
 };
 
+// Rows about one of your reviews say which, e.g. "liked your review of NITROUS".
+const NAMES_TITLE = new Set<NotificationItem['type']>(['like_review', 'comment', 'mention']);
+
+type Row = { key: string; heading: string } | { key: string; item: NotificationItem };
+
+/** The list under "Today", "This week", then a heading per month. */
+function toRows(items: NotificationItem[]): Row[] {
+  const rows: Row[] = [];
+  let last = '';
+  items.forEach((item, i) => {
+    const heading = periodHeading(item.createdAt);
+    if (heading !== last) { rows.push({ key: `h-${heading}`, heading }); last = heading; }
+    rows.push({ key: `${item.id}-${i}`, item });
+  });
+  return rows;
+}
+
+/** Covers for the reviews these are about, by target id. Best effort: rows are fine without one. */
+async function fetchCovers(targetIds: string[]): Promise<Map<string, { url: string | null; title: string }>> {
+  const covers = new Map<string, { url: string | null; title: string }>();
+  const albums = targetIds.map(parseReviewTargetId).filter((x): x is ReviewTarget => !!x);
+  // A quote in a song key breaks PostgREST's `.in()` list, so those go without a cover.
+  const songs  = targetIds.map(parseSongReviewTargetId).filter((x): x is SongReviewTarget => !!x && !x.songKey.includes('"'));
+  const uniq = (list: string[]) => [...new Set(list)];
+  const [albumRes, songRes] = await Promise.all([
+    albums.length ? supabase.from('user_albums').select('user_id, spotify_id, title, artwork_url')
+      .in('user_id', uniq(albums.map(a => a.userId))).in('spotify_id', uniq(albums.map(a => a.spotifyId))) : null,
+    songs.length ? supabase.from('song_reviews').select('user_id, song_key, title, artwork_url')
+      .in('user_id', uniq(songs.map(x => x.userId))).in('song_key', uniq(songs.map(x => x.songKey))) : null,
+  ]);
+  const byKey = new Map<string, { url: string | null; title: string }>();
+  for (const row of (albumRes?.data ?? []) as any[]) byKey.set(`${row.user_id}|${row.spotify_id}`, { url: row.artwork_url ?? null, title: row.title ?? '' });
+  for (const row of (songRes?.data ?? []) as any[]) byKey.set(`${row.user_id}|${row.song_key}`, { url: row.artwork_url ?? null, title: row.title ?? '' });
+  for (const a of albums) { const c = byKey.get(`${a.userId}|${a.spotifyId}`); if (c) covers.set(a.targetId, c); }
+  for (const x of songs)  { const c = byKey.get(`${x.userId}|${x.songKey}`);   if (c) covers.set(x.targetId, c); }
+  return covers;
+}
+
 function NotifRow({
   item,
   onPress,
@@ -76,21 +119,21 @@ function NotifRow({
 }) {
   const initial = item.actorName.charAt(0).toUpperCase();
   const date = new Date(item.createdAt).toLocaleDateString('en-US', {
-    month: 'short', day: 'numeric', year: 'numeric',
-  });
+    month: 'short', day: 'numeric',
+  }).replace(' ', '\u00a0'); // never split over two lines
   const meta = NOTIF_META[item.type] ?? NOTIF_META.follow;
 
   return (
     <Pressable
       style={({ pressed }) => [
         n.row,
-        !item.read && { backgroundColor: colors.isDark ? 'rgba(212,160,23,0.06)' : 'rgba(212,160,23,0.08)' },
+        !item.read && [n.unread, { backgroundColor: colors.surface }],
         { opacity: pressed ? 0.72 : 1 },
       ]}
       onPress={onPress}>
       <Pressable onPress={onAvatarPress} hitSlop={4}>
         <View style={n.avatarWrap}>
-          <ProRing who={item.actorId} size={54}>
+          <ProRing who={item.actorId} size={50}>
             {item.actorAvatarUrl ? (
               <ExpoImage source={{ uri: item.actorAvatarUrl }} style={n.avatar}
                 contentFit="cover" cachePolicy="disk"
@@ -107,11 +150,14 @@ function NotifRow({
         </View>
       </Pressable>
       <View style={n.info}>
-        <Text style={[n.body, { color: colors.text }]} numberOfLines={2}>
+        <Text style={[n.body, { color: colors.text }]} numberOfLines={3}>
           <Text style={n.actor}>{item.actorName}</Text>
           {' '}{item.detail ?? meta.body}
+          {!item.detail && item.cover?.title && NAMES_TITLE.has(item.type)
+            ? <>{' of '}<Text style={n.about}>{item.cover.title}</Text></>
+            : null}
+          <Text style={[n.date, { color: colors.subtext }]}>{`  ${date}`}</Text>
         </Text>
-        <Text style={[n.date, { color: colors.subtext }]}>{date}</Text>
       </View>
       {item.type === 'follow_request' && (
         <View style={n.requestBtns}>
@@ -129,6 +175,7 @@ function NotifRow({
           </Pressable>
         </View>
       )}
+      {item.cover?.url ? <ExpoImage source={{ uri: item.cover.url }} style={n.cover} contentFit="cover" cachePolicy="disk" /> : null}
       {!item.read && <View style={[n.dot, { backgroundColor: colors.tint }]} />}
     </Pressable>
   );
@@ -203,10 +250,14 @@ export default function NotificationsScreen() {
     }
 
     const actorIds = [...new Set(rows.map((r: any) => r.actor_id).filter(Boolean))];
-    const { data: profiles } = await supabase
-      .from('profiles')
-      .select('id, display_name, username, avatar_url')
-      .in('id', actorIds);
+    const targetIds = [...new Set(rows.map((row: any) => row.target_id as string | null).filter((id): id is string => !!id))];
+    const [{ data: profiles }, covers] = await Promise.all([
+      supabase
+        .from('profiles')
+        .select('id, display_name, username, avatar_url')
+        .in('id', actorIds),
+      fetchCovers(targetIds).catch(() => new Map<string, { url: string | null; title: string }>()),
+    ]);
 
     const profileMap = new Map((profiles ?? []).map((p: any) => [p.id, p]));
 
@@ -225,11 +276,14 @@ export default function NotificationsScreen() {
           targetId:       row.target_id                        ?? null,
           commentId:      row.comment_id                        ?? null,
           detail:         row.detail                            ?? null,
+          cover:          covers.get(row.target_id)             ?? null,
         };
       }),
     );
     setLoading(false);
   }
+
+  const rows = useMemo(() => toRows(items), [items]);
 
   if (loading) {
     return (
@@ -261,12 +315,15 @@ export default function NotificationsScreen() {
     <>
       <Stack.Screen options={{ title: 'Notifications', headerStyle: { backgroundColor: colors.background }, headerTintColor: colors.text, headerShadowVisible: false }} />
       <FlatList
-        data={items}
-        keyExtractor={(item, index) => `${item.id}-${index}`}
+        data={rows}
+        keyExtractor={r => r.key}
         style={{ flex: 1, backgroundColor: colors.background }}
         contentContainerStyle={n.list}
         showsVerticalScrollIndicator={false}
-        renderItem={({ item }) => (
+        renderItem={({ item: r, index }) => {
+          if ('heading' in r) return <DayHeading label={r.heading} colors={colors} first={index === 0} />;
+          const { item } = r;
+          return (
           <NotifRow
             item={item}
             colors={colors}
@@ -293,7 +350,8 @@ export default function NotificationsScreen() {
               }
             }}
           />
-        )}
+          );
+        }}
       />
     </>
   );
@@ -309,12 +367,13 @@ const n = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingVertical: 11,
-    gap: 14,
+    paddingVertical: 9,
+    gap: 13,
   },
+  unread: { marginHorizontal: 8, paddingHorizontal: 8, marginVertical: 3, borderRadius: 18 },
 
   avatarWrap:    { position: 'relative', flexShrink: 0 },
-  avatar:        { width: 54, height: 54, borderRadius: 27 },
+  avatar:        { width: 50, height: 50, borderRadius: 25 },
   avatarInitial: { fontSize: 17, fontWeight: '700' },
   typeBadge: {
     position: 'absolute', bottom: 0, right: -2,
@@ -326,7 +385,9 @@ const n = StyleSheet.create({
   info:  { flex: 1, gap: 4 },
   body:  { fontSize: 15, lineHeight: 20 },
   actor: { fontWeight: '800' },
-  date:  { fontSize: 12 },
+  about: { fontWeight: '700' },
+  date:  { fontSize: 13 },
+  cover: { width: 48, height: 48, borderRadius: 8, flexShrink: 0 },
 
   dot: { width: 8, height: 8, borderRadius: 4, flexShrink: 0 },
 

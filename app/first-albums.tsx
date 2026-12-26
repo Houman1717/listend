@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image as ExpoImage } from 'expo-image';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useColorScheme } from '@/components/useColorScheme';
+import { SettingsTop, settingsHeader } from '@/components/SettingsLook';
 import Colors from '@/constants/Colors';
 import { usePro } from '@/context/ProContext';
 import { getProTheme, themeToColors } from '@/lib/proThemes';
@@ -185,11 +186,13 @@ export default function FirstAlbumsScreen() {
   const data = results ?? FIRST_ALBUMS;
 
   const header = (
+    <>
+    <SettingsTop
+      title="Albums you've heard"
+      sub="Tap any you've listened to and they go in your diary. Rate them if you like, or leave that for later."
+      colors={colors}
+    />
     <View style={s.header}>
-      <Text style={[s.title, { color: colors.text }]}>Albums you've heard</Text>
-      <Text style={[s.lead, { color: colors.subtext }]}>
-        Tap any you've listened to and they go in your diary. Rate them if you like, or leave that for later.
-      </Text>
       <View style={[s.searchBox, { borderColor: colors.border, backgroundColor: colors.card }]}>
         <FontAwesome name="search" size={14} color={colors.subtext} />
         <TextInput
@@ -211,6 +214,7 @@ export default function FirstAlbumsScreen() {
         {results ? 'Results' : 'Most Listend'}
       </Text>
     </View>
+    </>
   );
 
   return (
@@ -221,9 +225,7 @@ export default function FirstAlbumsScreen() {
         ...(onboarding
           ? { headerBackVisible: false, headerLeft: () => null, gestureEnabled: false }
           : { gestureEnabled: true }),
-        headerStyle: { backgroundColor: colors.background },
-        headerTintColor: colors.text,
-        headerShadowVisible: false,
+        ...settingsHeader(colors),
       }} />
 
       <FlatList
@@ -307,10 +309,8 @@ export default function FirstAlbumsScreen() {
 
 const s = StyleSheet.create({
   container:    { flex: 1 },
-  header:       { paddingHorizontal: SIDE, paddingTop: 8 },
-  title:        { fontSize: 24, fontWeight: '800', letterSpacing: -0.4 },
-  lead:         { fontSize: 14, lineHeight: 20, marginTop: 6 },
-  searchBox:    { flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, borderRadius: 18, paddingHorizontal: 12, marginTop: 16 },
+  header:       { paddingHorizontal: SIDE },
+  searchBox:    { flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, borderRadius: 18, paddingHorizontal: 12 },
   searchInput:  { flex: 1, fontSize: 15, height: 42 },
   sectionLabel: { fontSize: 17, fontWeight: '800', letterSpacing: -0.4, marginTop: 20, marginBottom: 2 },
   cover:        { borderRadius: 10, borderWidth: 2 },

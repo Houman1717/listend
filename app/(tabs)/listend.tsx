@@ -38,6 +38,7 @@ import { SongReviewCard } from '@/components/SongReviewCard';
 import type { SongReview } from '@/lib/songReviews';
 import { openSongPage } from '@/lib/openSong';
 import { AlbumReviewModal } from '@/components/AlbumReviewModal';
+import { SettingsIcon } from '@/components/SettingsLook';
 import { RatingBreakdownSheet } from '@/components/RatingBreakdownSheet';
 import { LoggedAlbum } from '@/context/AlbumsContext';
 
@@ -47,6 +48,7 @@ const profileCacheKey = (uid: string) => `listend:profile:${uid}`;
 import { navigateToAlbum } from '@/lib/navigateToAlbum';
 import { usePro } from '@/context/ProContext';
 import { ProBadge } from '@/components/ProBadge';
+import { ProfilePhoto } from '@/components/ProfilePhoto';
 import { ProRing } from '@/components/ProRing';
 import { ProfileNavButton, ProfileNavGrid } from '@/components/ProfileNavGrid';
 import { CoverStatusBar } from '@/components/CoverStatusBar';
@@ -192,14 +194,16 @@ function ProfileHeader({
       <View style={[ph.body, ph.bodyNoCover]}>
 
         <ProRing theme={isPro ? proTheme : null} size={AVATAR_SIZE} on={hero.bg} gap={0} style={{ marginBottom: 12 }}>
-          <View style={[ph.avatarWrap, ph.avatarWrapNoCover, { borderColor: isPro ? hero.bg : hero.text }]}>
-            {avatarUrl
-              ? <ExpoImage source={{ uri: avatarUrl }} style={ph.avatarImg} contentFit="cover" cachePolicy="disk" />
-              : <View style={ph.avatarFallback}>
-                  <Text style={ph.avatarInitial}>{initial}</Text>
-                </View>
-            }
-          </View>
+          <ProfilePhoto uri={avatarUrl} name={shownName}>
+            <View style={[ph.avatarWrap, ph.avatarWrapNoCover, { borderColor: isPro ? hero.bg : hero.text }]}>
+              {avatarUrl
+                ? <ExpoImage source={{ uri: avatarUrl }} style={ph.avatarImg} contentFit="cover" cachePolicy="disk" />
+                : <View style={ph.avatarFallback}>
+                    <Text style={ph.avatarInitial}>{initial}</Text>
+                  </View>
+              }
+            </View>
+          </ProfilePhoto>
         </ProRing>
 
         {/* Name + Pro badge */}
@@ -686,12 +690,12 @@ function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => 
       disabled={!onPress}
       accessibilityRole={onPress ? 'button' : undefined}
       style={({ pressed }) => [ss.row, { opacity: pressed ? 0.6 : 1 }]}>
-      <View style={ss.iconWrap}>{icon}</View>
+      {icon}
       <Text style={[ss.rowLabel, { color }]} numberOfLines={1}>{label}</Text>
       {right}
     </Pressable>
   );
-  const fa = (name: React.ComponentProps<typeof FontAwesome>['name'], color = accent) => <FontAwesome name={name} size={17} color={color} />;
+  const fa = (name: React.ComponentProps<typeof FontAwesome>['name'], color?: string) => <SettingsIcon name={name} colors={colors} color={color} />;
   const chevron = <FontAwesome name="chevron-right" size={12} color={colors.subtext} />;
 
   async function handleSignOut() {
@@ -788,10 +792,10 @@ function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => 
             </Pressable>
 
             <View style={[ss.card, { backgroundColor: colors.surface }]}>
-              {row(fa('user-o'), 'Edit Profile', go('/edit-profile'), chevron)}
+              {row(fa('user'), 'Edit Profile', go('/edit-profile'), chevron)}
               {/* Free users see the picker with locked themes */}
               {proLoaded && row(
-                <Ionicons name="color-palette-outline" size={19} color={accent} />,
+                <SettingsIcon colors={colors}>{ink => <Ionicons name="color-palette" size={18} color={ink} />}</SettingsIcon>,
                 'Profile Theme',
                 go('/profile-theme'),
                 isPro ? chevron : (
@@ -801,7 +805,7 @@ function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => 
                 ),
               )}
               {row(fa('lock'), 'Privacy', go('/privacy-settings'), chevron)}
-              {row(fa('bell-o'), 'Notifications', go('/notification-settings'), chevron)}
+              {row(fa('bell'), 'Notifications', go('/notification-settings'), chevron)}
               {row(fa('moon-o'), 'Dark Mode', undefined, (
                 <View style={[ss.segmented, { backgroundColor: colors.background }]}>
                   {THEME_OPTIONS.map(opt => {
@@ -822,10 +826,10 @@ function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => 
             </View>
 
             <View style={[ss.card, { backgroundColor: colors.surface }]}>
-              {row(fa('question-circle-o'), 'Help & Feedback', () => Linking.openURL('https://listend.uk/feedback'), chevron)}
+              {row(fa('question'), 'Help & Feedback', () => Linking.openURL('https://listend.uk/feedback'), chevron)}
               {/* For records missing from the catalog (licensing) */}
               {row(fa('music'), 'Suggest an Album', () => Linking.openURL('https://listend.uk/suggest'), chevron)}
-              {row(fa('star-o'), Platform.OS === 'ios' ? 'Rate Us on the App Store' : 'Rate Us on Google Play', () => Linking.openURL(
+              {row(fa('star'), Platform.OS === 'ios' ? 'Rate Us on the App Store' : 'Rate Us on Google Play', () => Linking.openURL(
                 Platform.OS === 'ios'
                   ? 'https://apps.apple.com/app/id6768100093?action=write-review'
                   : 'market://details?id=com.houman.listend',
@@ -834,7 +838,7 @@ function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => 
 
             <View style={[ss.card, { backgroundColor: colors.surface }]}>
               {row(fa('sign-out', danger), 'Sign Out', handleSignOut, undefined, danger)}
-              {row(fa('trash-o', danger), 'Delete Account', handleDeleteAccount, undefined, danger)}
+              {row(fa('trash', danger), 'Delete Account', handleDeleteAccount, undefined, danger)}
             </View>
 
             <View style={ss.about}>
@@ -863,9 +867,8 @@ const ss = StyleSheet.create({
   proSub:   { fontSize: 13, fontWeight: '500', marginTop: 1 },
 
   card:     { borderRadius: 18, paddingVertical: 4 },
-  row:      { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingHorizontal: 16, gap: 12 },
-  iconWrap: { width: 22, alignItems: 'center' },
-  rowLabel: { flex: 1, fontSize: 16, fontWeight: '600' },
+  row:      { flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: 14, gap: 13 },
+  rowLabel: { flex: 1, fontSize: 16, fontWeight: '700', letterSpacing: -0.2 },
   proPill:     { height: 24, borderRadius: 12, paddingHorizontal: 10, justifyContent: 'center' },
   proPillText: { fontSize: 13, fontWeight: '800' },
 

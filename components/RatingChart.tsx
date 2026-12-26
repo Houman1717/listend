@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 
-// "Rating Breakdown": a 1–10 column chart with the most-used rating in gold,
+// "Rating Breakdown": a 1–10 column chart with the most-used rating lit up,
 // and the covers rated whichever column is tapped underneath. Shared by the
 // profile's rating sheet, My Stats and Month / Year in Review so all four
 // read the same.
@@ -91,7 +91,7 @@ export function RatingChart<A extends RatedAlbum>({
       <View style={s.axis}>
         {counts.map((_, i) => (
           <Pressable key={i} onPress={() => setSelected(i + 1)} style={{ flex: 1 }}>
-            <Text style={[s.axisLabel, { color: i + 1 === selected ? colors.tint : colors.subtext }]}>{i + 1}</Text>
+            <Text style={[s.axisLabel, { color: i + 1 === selected ? colors.text : colors.subtext }]}>{i + 1}</Text>
           </Pressable>
         ))}
       </View>
@@ -127,21 +127,22 @@ export function RatingChart<A extends RatedAlbum>({
 }
 
 const s = StyleSheet.create({
-  headline:    { fontSize: 16, fontWeight: '700', marginBottom: 10 },
+  headline:    { fontSize: 18, fontWeight: '800', letterSpacing: -0.4, marginBottom: 10 },
   chart:       { flexDirection: 'row', alignItems: 'flex-end', gap: GAP, height: CHART_H + 18 },
   col:         { flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 3, height: '100%' },
-  count:       { fontSize: 11, fontWeight: '600' },
+  count:       { fontSize: 12, fontWeight: '600' },
   countSel:    { fontWeight: '800' },
-  bar:         { alignSelf: 'stretch', borderRadius: 5 },
+  bar:         { alignSelf: 'stretch', borderRadius: 7 },
   dot:         { width: 5, height: 5, borderRadius: 2.5 },
   axis:        { flexDirection: 'row', gap: GAP, marginTop: 6 },
   axisLabel:   { textAlign: 'center', fontSize: 13, fontWeight: '700' },
-  strip:       { marginTop: 18, paddingTop: 16, gap: 10 },
-  stripTitle:  { fontSize: 15, fontWeight: '700' },
+  strip:       { marginTop: 22, gap: 10 },
+  stripTitle:  { fontSize: 16, fontWeight: '800', letterSpacing: -0.3 },
   covers:      { gap: 12 },
-  coverCard:   { width: 84, gap: 3 },
-  cover:       { width: 84, height: 84, borderRadius: 6 },
-  coverTitle:  { fontSize: 12, fontWeight: '600', marginTop: 2 },
-  coverArtist: { fontSize: 11 },
-  none:        { fontSize: 13, paddingVertical: 20 },
+  coverCard:   { width: 96, gap: 3 },
+  cover:       { width: 96, height: 96, borderRadius: 10 },
+  coverTitle:  { fontSize: 13, fontWeight: '700', marginTop: 2 },
+  coverArtist: { fontSize: 12 },
+  // As tall as the covers, so the page doesn't jump on an unused rating.
+  none:        { fontSize: 14, height: 133 },
 });
