@@ -73,7 +73,7 @@ export function ReviewHomeCard({ colors, onVisibleChange }: {
   return (
     <Pressable
       onPress={open}
-      style={({ pressed }) => [s.card, { backgroundColor: colors.card, borderColor: app.tint + '8C', opacity: pressed ? 0.85 : 1 }]}>
+      style={({ pressed }) => [s.card, { backgroundColor: colors.card, opacity: pressed ? 0.85 : 1 }]}>
       <View>
         <ExpoImage
           source={{ uri: album.artworkUrl }}
@@ -115,7 +115,6 @@ const sBase = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 20,
     marginHorizontal: 16, marginTop: 14, marginBottom: 2,
     paddingVertical: 18, paddingHorizontal: 18, borderRadius: 18,
-    borderWidth: 1, borderColor: 'rgba(212,160,23,0.55)',
   },
   cover: { width: COVER, height: COVER, borderRadius: 10 },
   badge: {

@@ -23,7 +23,7 @@ import { CoverStatusBar } from '@/components/CoverStatusBar';
 import { useState, useEffect, useMemo, useCallback, useRef, memo } from 'react';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors, { type ColorsShape, VOLUME_EMPTY_DARK, VOLUME_EMPTY_LIGHT } from '@/constants/Colors';
-import { FilterTabs, SearchToggle } from '@/components/ListChrome';
+import { EmptyList, FilterTabs, SearchToggle } from '@/components/ListChrome';
 import VolumeBars from '@/components/VolumeBars';
 import { useAlbums, LoggedAlbum } from '@/context/AlbumsContext';
 import { useAuth } from '@/context/AuthContext';
@@ -532,7 +532,7 @@ export default function MyReviewsScreen() {
   );
   const isDark = colors.isDark;
   const router = useRouter();
-  const { loggedAlbums, updateDurations } = useAlbums();
+  const { loggedAlbums, updateDurations, isRemoteLoaded } = useAlbums();
   const { user } = useAuth();
 
   const viewingOther = paramUserId || null;
@@ -1139,26 +1139,28 @@ export default function MyReviewsScreen() {
       {/* ── Reviews tab ──────────────────────────────────────────────────── */}
       {activeTab === 'reviews' && (
         <>
-          <SortBar
-            sortKey={sortKey}
-            count={filteredReviews.length}
-            noun={filterLabel ? `${filterLabel} reviews` : 'reviews'}
-            isDark={isDark}
-            onPress={() => setSheetOpen(true)}
-            onSearchPress={() => {
-              const next = !searchOpen;
-              setSearchOpen(next);
-              if (!next) setQuery('');
-              else setTimeout(() => searchInputRef.current?.focus(), 50);
-            }}
-            searchActive={searchOpen}
-            filterActive={filterActive}
-            tint={colors.tint}
-            bg={colors.background}
-            surface={colors.surface}
-            subtext={colors.subtext}
-            labelColor={colors.text}
-          />
+          {sourceReviews.length > 0 && (
+            <SortBar
+              sortKey={sortKey}
+              count={filteredReviews.length}
+              noun={filterLabel ? `${filterLabel} reviews` : 'reviews'}
+              isDark={isDark}
+              onPress={() => setSheetOpen(true)}
+              onSearchPress={() => {
+                const next = !searchOpen;
+                setSearchOpen(next);
+                if (!next) setQuery('');
+                else setTimeout(() => searchInputRef.current?.focus(), 50);
+              }}
+              searchActive={searchOpen}
+              filterActive={filterActive}
+              tint={colors.tint}
+              bg={colors.background}
+              surface={colors.surface}
+              subtext={colors.subtext}
+              labelColor={colors.text}
+            />
+          )}
           {searchOpen && (
             <View style={[s.searchBar, { backgroundColor: colors.surface }]}>
               <FontAwesome name="search" size={14} color={colors.subtext} />
@@ -1182,20 +1184,24 @@ export default function MyReviewsScreen() {
             style={{ flex: 1 }}
             contentContainerStyle={s.listContent}
             showsVerticalScrollIndicator={false}
-            ListEmptyComponent={() => (
+            ListEmptyComponent={sourceReviews.length > 0 ? (
               <View style={s.empty}>
                 <Text style={[s.emptyTitle, { color: colors.text }]}>
-                  {query.trim()
-                    ? `No ${filterLabel ? `${filterLabel} ` : ''}reviews matching "${query}"`
-                    : 'No reviews yet'}
+                  {`No ${filterLabel ? `${filterLabel} ` : ''}reviews${query.trim() ? ` matching "${query}"` : ''}`}
                 </Text>
-                {!query.trim() && (
-                  <Text style={[s.emptySubtext, { color: colors.subtext }]}>
-                    Log an album and write your thoughts on it.
-                  </Text>
-                )}
               </View>
-            )}
+            ) : viewingOther ? (
+              <EmptyList icon="pencil" title="No reviews yet" colors={colors} />
+            ) : isRemoteLoaded ? (
+              <EmptyList
+                icon="pencil"
+                title="Write your first review"
+                sub="Pick an album you've logged and say what you think of it."
+                action={loggedAlbums.length > 0 ? 'Pick an album' : 'Log an album'}
+                onAction={() => router.push(loggedAlbums.length > 0 ? '/my-listend' : '/first-albums?source=home_card')}
+                colors={colors}
+              />
+            ) : null}
             renderItem={renderReviewRow}
           />
           <SortSheet

@@ -23,7 +23,7 @@ import { SongReviewCard } from '@/components/SongReviewCard';
 import { SortBar, SortSheet, applySort, SortKey, COMMUNITY_SORTS } from '@/components/SortSheet';
 import { useAuth } from '@/context/AuthContext';
 import { LibraryHero, LIBRARY_HERO_H, LIBRARY_HERO_GAP } from '@/components/LibraryHero';
-import { FilterTabs } from '@/components/ListChrome';
+import { EmptyList, FilterTabs } from '@/components/ListChrome';
 import { SongGroupCard, songGroupHeight } from '@/components/SongGroupCard';
 import { groupSongs, type SongGroup } from '@/lib/songGroups';
 import { RATING_LABELS } from '@/components/VolumeRatingPicker';
@@ -286,9 +286,8 @@ export default function MySongsScreen() {
   let empty: string;
   if (!loaded) empty = otherFailed ? "Couldn't load songs. Try again in a moment." : 'Loading…';
   else if (query.trim()) empty = `No songs matching "${query.trim()}"`;
-  else empty = viewingOther
-    ? 'No songs logged yet.'
-    : 'No songs logged yet — rate a track from any album\'s tracklist, or search for a song.';
+  else empty = 'No songs';
+  const nothing = loaded && source.length === 0;
 
   return (
     <View style={[s.root, { backgroundColor: colors.background }]}>
@@ -299,25 +298,27 @@ export default function MySongsScreen() {
         headerShadowVisible: false,
       }} />
       <FilterTabs tabs={TABS} active={tab} onChange={setTab} colors={colors} />
-      <SortBar
-        sortKey={sortKey}
-        count={count}
-        noun={count === 1 ? noun : `${noun}s`}
-        isDark={isDark}
-        onPress={() => setSheetOpen(true)}
-        onSearchPress={() => {
-          const next = !searchOpen;
-          setSearchOpen(next);
-          if (!next) setQuery('');
-          else setTimeout(() => searchInputRef.current?.focus(), 50);
-        }}
-        searchActive={searchOpen}
-        tint={colors.tint}
-        bg={colors.background}
-        surface={colors.surface}
-        subtext={colors.subtext}
-        labelColor={colors.text}
-      />
+      {!nothing && (
+        <SortBar
+          sortKey={sortKey}
+          count={count}
+          noun={count === 1 ? noun : `${noun}s`}
+          isDark={isDark}
+          onPress={() => setSheetOpen(true)}
+          onSearchPress={() => {
+            const next = !searchOpen;
+            setSearchOpen(next);
+            if (!next) setQuery('');
+            else setTimeout(() => searchInputRef.current?.focus(), 50);
+          }}
+          searchActive={searchOpen}
+          tint={colors.tint}
+          bg={colors.background}
+          surface={colors.surface}
+          subtext={colors.subtext}
+          labelColor={colors.text}
+        />
+      )}
       {searchOpen && (
         <View style={[s.searchBar, { backgroundColor: colors.surface }]}>
           <FontAwesome name="search" size={14} color={colors.subtext} />
@@ -348,7 +349,20 @@ export default function MySongsScreen() {
         windowSize={7}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        ListEmptyComponent={<Text style={[s.emptyText, { color: colors.subtext }]}>{empty}</Text>}
+        ListEmptyComponent={!nothing ? (
+          <Text style={[s.emptyText, { color: colors.subtext }]}>{empty}</Text>
+        ) : viewingOther ? (
+          <EmptyList icon="play-circle-o" title="No songs yet" colors={colors} />
+        ) : (
+          <EmptyList
+            icon="play-circle-o"
+            title="Rate your first song"
+            sub="Tap a song on any album page, or search for one."
+            action="Search songs"
+            onAction={() => router.navigate('/(tabs)/search')}
+            colors={colors}
+          />
+        )}
       />
 
       <SortSheet

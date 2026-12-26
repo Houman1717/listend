@@ -20,6 +20,7 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useAlbums, WantToListenAlbum } from '@/context/AlbumsContext';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
+import { EmptyList } from '@/components/ListChrome';
 import { SortBar, SortSheet, applySort, SortKey, COMMUNITY_SORTS, DURATION_SORTS } from '@/components/SortSheet';
 import { fetchCommunityStats, communityStatsKey, CommunityStats } from '@/lib/communityStats';
 import { fetchAlbumDurations } from '@/lib/albumDurations';
@@ -102,7 +103,7 @@ export default function WantToListenScreen() {
   const isDark = colors.isDark;
   const rowHeight = cardWidth + META_H + GAP;
   const router = useRouter();
-  const { wantToListen, removeFromWantToListen, updateDurations } = useAlbums();
+  const { wantToListen, removeFromWantToListen, updateDurations, isRemoteLoaded } = useAlbums();
   const { user } = useAuth();
 
   const viewingOther = paramUserId || null;
@@ -297,26 +298,28 @@ export default function WantToListenScreen() {
         headerTintColor: colors.text,
         headerShadowVisible: false,
       }} />
-      <SortBar
-        sortKey={sortKey}
-        count={filteredList.length}
-        noun={filterLabel ? `${filterLabel} albums` : 'albums'}
-        isDark={isDark}
-        onPress={() => setSheetOpen(true)}
-        onSearchPress={() => {
-          const next = !searchOpen;
-          setSearchOpen(next);
-          if (!next) setQuery('');
-          else setTimeout(() => searchInputRef.current?.focus(), 50);
-        }}
-        searchActive={searchOpen}
-        filterActive={filterActive}
-        tint={colors.tint}
-        bg={colors.background}
-        surface={colors.surface}
-        subtext={colors.subtext}
-        labelColor={colors.text}
-      />
+      {sourceList.length > 0 && (
+        <SortBar
+          sortKey={sortKey}
+          count={filteredList.length}
+          noun={filterLabel ? `${filterLabel} albums` : 'albums'}
+          isDark={isDark}
+          onPress={() => setSheetOpen(true)}
+          onSearchPress={() => {
+            const next = !searchOpen;
+            setSearchOpen(next);
+            if (!next) setQuery('');
+            else setTimeout(() => searchInputRef.current?.focus(), 50);
+          }}
+          searchActive={searchOpen}
+          filterActive={filterActive}
+          tint={colors.tint}
+          bg={colors.background}
+          surface={colors.surface}
+          subtext={colors.subtext}
+          labelColor={colors.text}
+        />
+      )}
       {searchOpen && (
         <View style={[s.searchBar, { backgroundColor: colors.surface }]}>
           <FontAwesome name="search" size={14} color={colors.subtext} />
@@ -369,18 +372,24 @@ export default function WantToListenScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         ListEmptyComponent={
-          <View style={s.empty}>
-            <Text style={[s.emptyTitle, { color: colors.text }]}>
-              {query.trim()
-                ? `No ${filterLabel ? `${filterLabel} ` : ''}albums matching "${query}"`
-                : 'Nothing here yet'}
-            </Text>
-            <Text style={[s.emptySubtext, { color: colors.subtext }]}>
-              {query.trim() ? '' : viewingOther
-                ? 'This user has nothing saved yet.'
-                : 'Tap the bookmark icon on any album in Search to save it here.'}
-            </Text>
-          </View>
+          query.trim() || sourceList.length > 0 ? (
+            <View style={s.empty}>
+              <Text style={[s.emptyTitle, { color: colors.text }]}>
+                {`No ${filterLabel ? `${filterLabel} ` : ''}albums${query.trim() ? ` matching "${query}"` : ''}`}
+              </Text>
+            </View>
+          ) : viewingOther ? (
+            <EmptyList icon="bookmark-o" title="Nothing saved yet" colors={colors} />
+          ) : isRemoteLoaded ? (
+            <EmptyList
+              icon="bookmark-o"
+              title="Save albums for later"
+              sub="Tap Want to Listen on any album and it waits for you here."
+              action="Find an album"
+              onAction={() => router.navigate('/(tabs)/discover')}
+              colors={colors}
+            />
+          ) : null
         }
       />
 
@@ -415,7 +424,6 @@ const s = StyleSheet.create({
 
   empty:        { alignItems: 'center', marginTop: 80, paddingHorizontal: 32 },
   emptyTitle:   { fontSize: 18, fontWeight: '800', marginBottom: 8 },
-  emptySubtext: { fontSize: 14, textAlign: 'center', lineHeight: 20 },
 
   searchBar: {
     flexDirection: 'row', alignItems: 'center', gap: 10,

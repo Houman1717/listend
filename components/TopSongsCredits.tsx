@@ -41,7 +41,7 @@ export default function TopSongsCredits({
     if (!onAddPress) return null;
     return (
       <Pressable onPress={onAddPress} style={({ pressed }) => [s.row, pressed && { opacity: 0.6 }]}>
-        <View style={[s.thumb, s.addThumb, { borderColor: colors.border }]}>
+        <View style={[s.thumb, s.addThumb, { backgroundColor: colors.card }]}>
           <FontAwesome name="plus" size={10} color={colors.tint} />
         </View>
         <Text style={[s.line, { color: colors.textMuted }]}>Add your top 5 songs</Text>
@@ -74,7 +74,7 @@ export default function TopSongsCredits({
 const s = StyleSheet.create({
   row:   { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 50, paddingVertical: 5 },
   thumb: { width: THUMB, height: THUMB, borderRadius: 5 },
-  addThumb: { borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  addThumb: { alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 15, fontWeight: '700', lineHeight: 19 },
   artist: { fontSize: 13, lineHeight: 17, marginTop: 1 },
   line:  { flex: 1, fontSize: 13, lineHeight: 18 },

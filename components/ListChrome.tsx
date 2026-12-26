@@ -55,6 +55,34 @@ export function SearchToggle({ active, onPress, colors }: { active: boolean; onP
   );
 }
 
+/** A page with nothing in it yet: what goes here, and the button that starts it. */
+export function EmptyList({ icon, title, sub, action, onAction, colors }: {
+  icon: React.ComponentProps<typeof FontAwesome>['name'];
+  title: string;
+  sub?: string;
+  action?: string;
+  onAction?: () => void;
+  colors: Tint & { subtext: string };
+}) {
+  return (
+    <View style={sBase.empty}>
+      <View style={[sBase.emptyIcon, { backgroundColor: colors.surface }]}>
+        <FontAwesome name={icon} size={28} color={colors.tint} />
+      </View>
+      <Text style={[sBase.emptyTitle, { color: colors.text }]}>{title}</Text>
+      {!!sub && <Text style={[sBase.emptySub, { color: colors.subtext }]}>{sub}</Text>}
+      {!!action && (
+        <Pressable
+          onPress={onAction}
+          accessibilityRole="button"
+          style={({ pressed }) => [sBase.emptyBtn, { backgroundColor: colors.tint, opacity: pressed ? 0.85 : 1 }]}>
+          <Text style={[sBase.emptyBtnText, { color: textOn(colors.tint) }]}>{action}</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
 /** Title row of a full-screen "See more" page, in line with the tab headers. */
 export function SheetHeader({ title, onClose, colors }: { title: string; onClose: () => void; colors: Tint }) {
   const s = useAppStyles(sBase);
@@ -133,6 +161,12 @@ export function ChartHero({ title, subtitle, artworkUrl, circle, isDark, onPress
 }
 
 const sBase = StyleSheet.create({
+  empty:        { alignItems: 'center', marginTop: 72, paddingHorizontal: 32 },
+  emptyIcon:    { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
+  emptyTitle:   { fontSize: 18, fontWeight: '800', letterSpacing: -0.3, textAlign: 'center' },
+  emptySub:     { fontSize: 14, lineHeight: 20, textAlign: 'center', marginTop: 6 },
+  emptyBtn:     { height: 46, borderRadius: 23, paddingHorizontal: 26, alignItems: 'center', justifyContent: 'center', marginTop: 20 },
+  emptyBtnText: { fontSize: 15, fontWeight: '700' },
   tabs:    { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 10 },
   tab:     { height: 36, paddingHorizontal: 16, borderRadius: 18, justifyContent: 'center' },
   tabText: { fontSize: 14, fontWeight: '700' },

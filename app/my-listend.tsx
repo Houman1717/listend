@@ -21,6 +21,7 @@ import VolumeBars from '@/components/VolumeBars';
 import { useAlbums, LoggedAlbum } from '@/context/AlbumsContext';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
+import { EmptyList } from '@/components/ListChrome';
 import { SortBar, SortSheet, applySort, SortKey, COMMUNITY_SORTS, DURATION_SORTS } from '@/components/SortSheet';
 import { fetchCommunityStats, communityStatsKey } from '@/lib/communityStats';
 import { fetchAllRows } from '@/lib/supabaseQuery';
@@ -203,7 +204,7 @@ export default function MyListendScreen() {
   const isDark = colors.isDark;
   const rowHeight = cardWidth + META_H + GAP;
   const router = useRouter();
-  const { loggedAlbums, removeLoggedAlbum, updateDurations, undoLastReListenEntry } = useAlbums();
+  const { loggedAlbums, removeLoggedAlbum, updateDurations, undoLastReListenEntry, isRemoteLoaded } = useAlbums();
   const { user } = useAuth();
 
   const viewingOther = paramUserId || null;
@@ -428,26 +429,28 @@ export default function MyListendScreen() {
         headerTintColor: colors.text,
         headerShadowVisible: false,
       }} />
-      <SortBar
-        sortKey={sortKey}
-        count={filteredAlbums.length}
-        noun={filterLabel ? `${filterLabel} albums` : 'albums'}
-        isDark={isDark}
-        onPress={() => setSheetOpen(true)}
-        onSearchPress={() => {
-          const next = !searchOpen;
-          setSearchOpen(next);
-          if (!next) setQuery('');
-          else setTimeout(() => searchInputRef.current?.focus(), 50);
-        }}
-        searchActive={searchOpen}
-        filterActive={filterActive}
-        tint={colors.tint}
-        bg={colors.background}
-        surface={colors.surface}
-        subtext={colors.subtext}
-        labelColor={colors.text}
-      />
+      {sourceAlbums.length > 0 && (
+        <SortBar
+          sortKey={sortKey}
+          count={filteredAlbums.length}
+          noun={filterLabel ? `${filterLabel} albums` : 'albums'}
+          isDark={isDark}
+          onPress={() => setSheetOpen(true)}
+          onSearchPress={() => {
+            const next = !searchOpen;
+            setSearchOpen(next);
+            if (!next) setQuery('');
+            else setTimeout(() => searchInputRef.current?.focus(), 50);
+          }}
+          searchActive={searchOpen}
+          filterActive={filterActive}
+          tint={colors.tint}
+          bg={colors.background}
+          surface={colors.surface}
+          subtext={colors.subtext}
+          labelColor={colors.text}
+        />
+      )}
       {searchOpen && (
         <View style={[s.searchBar, { backgroundColor: colors.surface }]}>
           <FontAwesome name="search" size={14} color={colors.subtext} />
@@ -477,11 +480,22 @@ export default function MyListendScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         ListEmptyComponent={
-          <Text style={[s.emptyText, { color: colors.subtext }]}>
-            {query.trim()
-              ? `No ${filterLabel ? `${filterLabel} ` : ''}albums matching "${query}"`
-              : 'No albums logged yet — head to Search!'}
-          </Text>
+          query.trim() || sourceAlbums.length > 0 ? (
+            <Text style={[s.emptyText, { color: colors.subtext }]}>
+              {`No ${filterLabel ? `${filterLabel} ` : ''}albums${query.trim() ? ` matching "${query}"` : ''}`}
+            </Text>
+          ) : viewingOther ? (
+            <EmptyList icon="music" title="No albums yet" colors={colors} />
+          ) : isRemoteLoaded ? (
+            <EmptyList
+              icon="music"
+              title="Your diary starts here"
+              sub="Every album you log shows up on this page."
+              action="Log your first album"
+              onAction={() => router.push('/first-albums?source=home_card')}
+              colors={colors}
+            />
+          ) : null
         }
       />
 

@@ -16,10 +16,11 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
+import Colors, { linkColor } from '@/constants/Colors';
 import { SocialAuthButtons } from '@/components/SocialAuthButtons';
 import { LegalConsent } from '@/components/LegalConsent';
 import { capture } from '@/lib/analytics';
+import { checkUsernameAvailable, normalizeUsername, validateUsername } from '@/lib/userHandle';
 import { PASSWORD_HINT, passwordProblem, weakPasswordMessage } from '@/lib/auth/passwordRules';
 import {
   RESEND_COOLDOWN_SECONDS,
@@ -34,6 +35,7 @@ const INK    = '#1A0F0A';
 export default function SignUpScreen() {
   const colorScheme = useColorScheme();
   const colors      = Colors[colorScheme ?? 'dark'];
+  const link        = linkColor(colors);
 
   const router = useRouter();
   const [email, setEmail]               = useState('');
@@ -76,9 +78,23 @@ export default function SignUpScreen() {
       Alert.alert('Choose a stronger password', problem);
       return;
     }
+    const trimmedUsername = normalizeUsername(username);
+    const badName = validateUsername(trimmedUsername);
+    if (badName) {
+      Alert.alert('Choose another username', badName);
+      return;
+    }
     setLoading(true);
 
-    const trimmedUsername = username.trim();
+    const unavailable = await checkUsernameAvailable(trimmedUsername);
+    if (unavailable) {
+      setLoading(false);
+      Alert.alert('Choose another username', unavailable, [
+        { text: 'Sign in instead', onPress: () => router.dismissTo('/login') },
+        { text: 'OK', style: 'cancel' },
+      ]);
+      return;
+    }
 
     const { data, error } = await supabase.auth.signUp({
       email: email.trim(),
@@ -143,7 +159,7 @@ export default function SignUpScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         alwaysBounceVertical={false}>
-        <Image source={require('@/assets/images/listend-logo.png')} style={s.logo} />
+        {!awaitingConfirmation && <Image source={require('@/assets/images/listend-logo.png')} style={s.logo} />}
 
         {awaitingConfirmation ? (
           <View style={s.confirmBox}>
@@ -168,7 +184,7 @@ export default function SignUpScreen() {
             )}
             <Pressable
               style={({ pressed }) => [s.btn, { backgroundColor: ACCENT, opacity: pressed ? 0.85 : 1, width: '100%' }]}
-              onPress={() => router.dismissTo('/login')}>
+              onPress={() => router.dismissTo({ pathname: '/login', params: { email: email.trim() } })}>
               <Text style={s.btnText}>Back to Sign In</Text>
             </Pressable>
             <Text style={[s.confirmHint, { color: colors.subtext }]}>
@@ -182,7 +198,7 @@ export default function SignUpScreen() {
               {resending
                 ? <ActivityIndicator color={ACCENT} />
                 : (
-                  <Text style={[s.resendText, { color: cooldown > 0 ? colors.subtext : ACCENT }]}>
+                  <Text style={[s.resendText, { color: cooldown > 0 ? colors.subtext : link }]}>
                     {cooldown > 0 ? `Resend email in ${cooldown}s` : 'Resend email'}
                   </Text>
                 )}
@@ -201,8 +217,9 @@ export default function SignUpScreen() {
                 placeholder="Username"
                 placeholderTextColor={colors.subtext}
                 value={username}
-                onChangeText={setUsername}
+                onChangeText={t => setUsername(normalizeUsername(t))}
                 autoCapitalize="none"
+                autoCorrect={false}
                 textContentType="username"
               />
               <TextInput
@@ -262,7 +279,7 @@ export default function SignUpScreen() {
 
             <Pressable onPress={() => router.dismissTo('/login')} style={s.switchRow}>
               <Text style={[s.switchText, { color: colors.subtext }]}>Already have an account? </Text>
-              <Text style={[s.switchText, { color: ACCENT }]}>Sign In</Text>
+              <Text style={[s.switchText, { color: link }]}>Sign In</Text>
             </Pressable>
           </>
         )}

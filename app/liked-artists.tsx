@@ -17,7 +17,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { useLikedArtists, LikedArtist } from '@/context/LikedArtistsContext';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
-import { SearchToggle } from '@/components/ListChrome';
+import { EmptyList, SearchToggle } from '@/components/ListChrome';
 import { useAlbums } from '@/context/AlbumsContext';
 import { useCoverCard } from '@/hooks/useCoverColors';
 import { fetchAllRows } from '@/lib/supabaseQuery';
@@ -194,15 +194,14 @@ export default function LikedArtistsScreen() {
       )}
 
       {filtered.length === 0 ? (
-        <View style={s.emptyWrap}>
-          <Text style={[s.emptyText, { color: colors.subtext }]}>
-            {query.trim()
-              ? `No artists matching "${query}"`
-              : userId
-                ? 'This user has no liked artists yet.'
-                : 'No liked artists yet. Tap ❤️ on any artist page to save them here.'}
-          </Text>
-        </View>
+        <EmptyList
+          icon="heart"
+          title={query.trim() ? `No artists matching "${query}"` : 'No liked artists yet'}
+          sub={query.trim() || userId ? undefined : 'Tap the heart on any artist page to keep them here.'}
+          action={query.trim() || userId ? undefined : 'Find an artist'}
+          onAction={() => router.navigate('/(tabs)/search')}
+          colors={colors}
+        />
       ) : (
         <FlatList
           data={grid}
@@ -259,15 +258,4 @@ const s = StyleSheet.create({
   name:    { fontSize: 13, fontWeight: '700', marginTop: 7, textAlign: 'center' },
   count:   { fontSize: 12, marginTop: 1 },
 
-  emptyWrap: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 40,
-  },
-  emptyText: {
-    fontSize: 15,
-    textAlign: 'center',
-    lineHeight: 22,
-  },
 });

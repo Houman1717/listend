@@ -15,7 +15,7 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useState, useEffect, useRef } from 'react';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
-import { FilterTabs, SearchToggle } from '@/components/ListChrome';
+import { EmptyList, FilterTabs, SearchToggle } from '@/components/ListChrome';
 import { useAlbums, LoggedAlbum, Playlist } from '@/context/AlbumsContext';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
@@ -515,13 +515,12 @@ export default function MyPlaylistsScreen() {
             const q = query.trim().toLowerCase();
             const filtered = q ? playlists.filter(p => p.name.toLowerCase().includes(q)) : playlists;
             return filtered.length === 0 ? (
-              <View style={s.emptyWrap}>
-                <FontAwesome name="list" size={36} color={isDark ? '#3a2818' : '#ddd'} />
-                <Text style={[s.emptyTitle, { color: colors.text }]}>
-                  {q ? `No playlists matching "${query}"` : 'No playlists yet'}
-                </Text>
-                {!q && <Text style={[s.emptySub, { color: colors.subtext }]}>Create one to start organising your albums.</Text>}
-              </View>
+              <EmptyList
+                icon="list"
+                title={q ? `No playlists matching "${query}"` : 'No playlists yet'}
+                sub={q ? undefined : 'Make one for a mood, a year or a run of favourites.'}
+                colors={colors}
+              />
             ) : (
               <>
                 {filtered.map((playlist) => (
@@ -547,13 +546,11 @@ export default function MyPlaylistsScreen() {
             const q = query.trim().toLowerCase();
             const filtered = q ? otherPlaylists.filter(p => p.name.toLowerCase().includes(q)) : otherPlaylists;
             return filtered.length === 0 ? (
-              <View style={s.emptyWrap}>
-                <FontAwesome name="list" size={36} color={isDark ? '#3a2818' : '#ddd'} />
-                <Text style={[s.emptyTitle, { color: colors.text }]}>
-                  {q ? `No playlists matching "${query}"` : 'No playlists yet'}
-                </Text>
-                {!q && <Text style={[s.emptySub, { color: colors.subtext }]}>This user has no playlists.</Text>}
-              </View>
+              <EmptyList
+                icon="list"
+                title={q ? `No playlists matching "${query}"` : 'No playlists yet'}
+                colors={colors}
+              />
             ) : (
               <>
                 {filtered.map((playlist) => {
@@ -615,17 +612,12 @@ export default function MyPlaylistsScreen() {
                   )
                 : allEntries;
               return filteredEntries.length === 0 ? (
-              <View style={s.emptyWrap}>
-                <FontAwesome name="heart-o" size={36} color={isDark ? '#3a2818' : '#ddd'} />
-                <Text style={[s.emptyTitle, { color: colors.text }]}>
-                  {q ? `No playlists matching "${queryLiked}"` : 'No liked playlists'}
-                </Text>
-                {!q && <Text style={[s.emptySub, { color: colors.subtext }]}>
-                  {viewingOther
-                    ? 'This user has no liked playlists.'
-                    : 'Like playlists from other users or by Listend playlists to find them here.'}
-                </Text>}
-              </View>
+              <EmptyList
+                icon="heart"
+                title={q ? `No playlists matching "${queryLiked}"` : 'No liked playlists yet'}
+                sub={q || viewingOther ? undefined : 'Tap the heart on any playlist to keep it here.'}
+                colors={colors}
+              />
             ) : (
               filteredEntries.map(entry =>
                 entry.kind === 'song' ? (
@@ -712,9 +704,6 @@ const s = StyleSheet.create({
   likedLoadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 
   // ── Empty state ──────────────────────────────────────────────────────────────
-  emptyWrap:  { alignItems: 'center', paddingTop: 80, gap: 10 },
-  emptyTitle: { fontSize: 18, fontWeight: '800', marginTop: 8 },
-  emptySub:   { fontSize: 14, textAlign: 'center', lineHeight: 20 },
 
   searchBar: {
     flexDirection: 'row', alignItems: 'center', gap: 10,

@@ -20,7 +20,7 @@ import { supabase } from '@/lib/supabase';
 import { navigateToAlbum } from '@/lib/navigateToAlbum';
 import { reportContent } from '@/lib/reports';
 import { useColorScheme } from '@/components/useColorScheme';
-import Colors, { VOLUME_EMPTY_DARK, VOLUME_EMPTY_LIGHT } from '@/constants/Colors';
+import Colors, { VOLUME_EMPTY_DARK, VOLUME_EMPTY_LIGHT, linkColor, PALETTE } from '@/constants/Colors';
 import VolumeBars from '@/components/VolumeBars';
 import { textOn } from '@/lib/coverColor';
 import { AlbumReviewModal } from '@/components/AlbumReviewModal';
@@ -335,7 +335,7 @@ export default function SessionsScreen() {
         headerShadowVisible: false,
         headerRight: viewingOther ? undefined : () => (
           <Pressable onPress={() => setDateEditMode(v => !v)} hitSlop={12} style={{ paddingHorizontal: 4 }}>
-            <Text style={{ color: colors.tint, fontSize: 15, fontWeight: '600' }}>
+            <Text style={{ color: colors.tint === PALETTE.accent ? linkColor(colors) : colors.tint, fontSize: 15, fontWeight: '600' }}>
               {dateEditMode ? 'Done' : 'Edit Dates'}
             </Text>
           </Pressable>

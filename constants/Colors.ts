@@ -37,6 +37,9 @@ export type ColorsShape = {
   isDark: boolean;
 };
 
+/** Gold text for links. The usual gold is too pale to read on light pages. */
+export const linkColor = (c: { isDark: boolean }) => (c.isDark ? PALETTE.accent : '#805E00');
+
 const Colors: { light: ColorsShape; dark: ColorsShape } = {
   light: {
     text:            '#1A0F0A',  // dark coffee

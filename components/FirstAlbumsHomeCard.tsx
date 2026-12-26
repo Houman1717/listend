@@ -37,12 +37,12 @@ export function FirstAlbumsHomeCard({ colors }: {
       onPress={() => router.push('/first-albums?source=home_card')}
       accessibilityRole="button"
       accessibilityLabel="Your diary is empty. Log your first album."
-      style={({ pressed }) => [s.card, { backgroundColor: colors.card, borderColor: app.tint + '8C', opacity: pressed ? 0.9 : 1 }]}>
+      style={({ pressed }) => [s.card, { backgroundColor: colors.card, opacity: pressed ? 0.9 : 1 }]}>
       <View style={s.topRow}>
         <View style={[s.badge, { backgroundColor: app.tint + '26' }]}>
           <FontAwesome name="book" size={13} color={app.tint} />
         </View>
-        <Text style={[s.eyebrow, { color: colors.subtext }]}>YOUR DIARY IS EMPTY</Text>
+        <Text style={[s.eyebrow, { color: colors.subtext }]}>Your diary is empty</Text>
       </View>
 
       <Text style={[s.title, { color: colors.text }]}>What have you been listening to?</Text>
@@ -85,14 +85,13 @@ const sBase = StyleSheet.create({
   card: {
     marginHorizontal: 16, marginTop: 14, marginBottom: 2,
     padding: 16, borderRadius: 18,
-    borderWidth: 1, borderColor: 'rgba(212,160,23,0.55)',
   },
   topRow:  { flexDirection: 'row', alignItems: 'center', gap: 8 },
   badge: {
     width: 26, height: 26, borderRadius: 13, backgroundColor: 'rgba(212,160,23,0.15)',
     alignItems: 'center', justifyContent: 'center',
   },
-  eyebrow: { fontSize: 11, fontWeight: '800', letterSpacing: 1.3 },
+  eyebrow: { fontSize: 13, fontWeight: '700' },
   title:   { fontSize: 20, fontWeight: '800', letterSpacing: -0.4, lineHeight: 25, marginTop: 10 },
   sub:     { fontSize: 13, lineHeight: 18, marginTop: 4 },
   shelf:   { flexDirection: 'row', gap: GAP, marginTop: 14 },

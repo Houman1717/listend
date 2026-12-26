@@ -74,7 +74,7 @@ export function Top5HomeCard({ colors, onVisibleChange }: {
   return (
     <Pressable
       onPress={open}
-      style={({ pressed }) => [s.card, { backgroundColor: colors.card, borderColor: app.tint + '8C', opacity: pressed ? 0.85 : 1 }]}>
+      style={({ pressed }) => [s.card, { backgroundColor: colors.card, opacity: pressed ? 0.85 : 1 }]}>
       <View style={s.podium}>
         {podium.map((uri, i) => (
           <View
@@ -109,7 +109,6 @@ const sBase = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 16,
     marginHorizontal: 16, marginTop: 14, marginBottom: 2,
     paddingVertical: 18, paddingLeft: 14, paddingRight: 16, borderRadius: 18,
-    borderWidth: 1, borderColor: 'rgba(212,160,23,0.55)',
   },
   podium: { width: 140, height: 96, alignItems: 'center', justifyContent: 'center' },
   coverWrap: {

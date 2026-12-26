@@ -95,7 +95,7 @@ export function ProHomeCard({
       onPress={onPress}
       style={({ pressed }) => [
         s.card,
-        { backgroundColor: colors.card, borderColor: app.tint + '8C', opacity: pressed ? 0.85 : 1 },
+        { backgroundColor: colors.card, opacity: pressed ? 0.85 : 1 },
       ]}>
       <View style={[s.iconWrap, { backgroundColor: app.tint + '24' }]}>
         <FontAwesome name={copy.icon as any} size={16} color={app.tint} />

@@ -15,7 +15,7 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { Stack } from 'expo-router';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
-import { FilterTabs, SearchToggle } from '@/components/ListChrome';
+import { EmptyList, FilterTabs, SearchToggle } from '@/components/ListChrome';
 import { ReListenCard } from '@/components/ReListenCard';
 import { fetchAllRows } from '@/lib/supabaseQuery';
 import { useAlbums, LoggedAlbum } from '@/context/AlbumsContext';
@@ -254,19 +254,16 @@ export default function ReListenedScreen() {
           data={displayAlbums}
           keyExtractor={item => item.id}
           style={{ flex: 1 }}
-          contentContainerStyle={(displayAlbums.length === 0 && !otherLoading) ? s.emptyContainer : { paddingBottom: 40 }}
+          contentContainerStyle={{ paddingBottom: 40 }}
           ListEmptyComponent={
-            <View style={s.emptyInner}>
-              <FontAwesome name="repeat" size={40} color={isDark ? '#3a2818' : '#ddd'} />
-              <Text style={[s.emptyTitle, { color: colors.text }]}>
-                {query.trim() ? 'No albums found' : 'No re-listens yet'}
-              </Text>
-              {!query.trim() && (
-                <Text style={[s.emptySubtext, { color: colors.subtext }]}>
-                  Tap "Re-listen" on any album you've already logged to record another listen.
-                </Text>
-              )}
-            </View>
+            otherLoading ? null : (
+              <EmptyList
+                icon="repeat"
+                title={query.trim() ? 'No albums found' : 'No re-listens yet'}
+                sub={query.trim() || viewingOther ? undefined : "Played an album again? Tap Re-listen on its page and it's counted here."}
+                colors={colors}
+              />
+            )
           }
           renderItem={({ item }) => (
             <ReListenCard
@@ -288,22 +285,17 @@ export default function ReListenedScreen() {
             data={displaySongs}
             keyExtractor={item => songKey(item.title, item.artist)}
             style={{ flex: 1 }}
-            contentContainerStyle={displaySongs.length === 0 ? s.emptyContainer : { paddingBottom: 40 }}
+            contentContainerStyle={{ paddingBottom: 40 }}
             ListEmptyComponent={
               viewingOther && !otherSongs && !songsFailed ? (
                 <ActivityIndicator color={colors.tint} style={{ marginTop: 60 }} />
               ) : (
-                <View style={s.emptyInner}>
-                  <FontAwesome name="repeat" size={40} color={isDark ? '#3a2818' : '#ddd'} />
-                  <Text style={[s.emptyTitle, { color: colors.text }]}>
-                    {songsFailed ? "Couldn't load songs" : query.trim() ? 'No songs found' : 'No song re-listens yet'}
-                  </Text>
-                  {!query.trim() && !songsFailed && !viewingOther && (
-                    <Text style={[s.emptySubtext, { color: colors.subtext }]}>
-                      Tap "Re-listen" on a song you've logged, or re-rate the tracks when you re-listen an album.
-                    </Text>
-                  )}
-                </View>
+                <EmptyList
+                  icon="repeat"
+                  title={songsFailed ? "Couldn't load songs" : query.trim() ? 'No songs found' : 'No song re-listens yet'}
+                  sub={query.trim() || songsFailed || viewingOther ? undefined : "Tap Re-listen on a song you've logged, or re-rate the tracks when you re-listen an album."}
+                  colors={colors}
+                />
               )
             }
             renderItem={({ item }) => (
@@ -380,31 +372,6 @@ export default function ReListenedScreen() {
 }
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
-
-const s = StyleSheet.create({
-  // Empty state
-  emptyContainer: {
-    flex: 1,
-  },
-  emptyInner: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 40,
-    paddingTop: 100,
-    gap: 16,
-  },
-  emptyTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  emptySubtext: {
-    fontSize: 14,
-    textAlign: 'center',
-    lineHeight: 20,
-  },
-});
 
 const ss = StyleSheet.create({
   searchBar: {

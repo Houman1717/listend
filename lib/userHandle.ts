@@ -98,14 +98,16 @@ export function validateUsername(name: string): string | null {
  * A failed lookup reports an error rather than silently allowing the write —
  * the unique constraint would reject it anyway, with a far worse message.
  */
-export async function checkUsernameAvailable(name: string, userId: string): Promise<string | null> {
-  const { data: taken, error } = await supabase
+export async function checkUsernameAvailable(name: string, userId?: string): Promise<string | null> {
+  let query = supabase
     .from('profiles')
     .select('id')
-    .ilike('username', name)
-    .neq('id', userId)
-    .maybeSingle();
+    // "_" matches any letter in ILIKE, so "a_b" would look taken by "axb".
+    .ilike('username', name.replace(/[\\%_]/g, '\\$&'))
+    .limit(1);
+  if (userId) query = query.neq('id', userId);
+  const { data, error } = await query;
 
   if (error) return "Couldn't check that username. Try again.";
-  return taken ? 'That username is taken.' : null;
+  return data?.length ? 'That username is taken.' : null;
 }

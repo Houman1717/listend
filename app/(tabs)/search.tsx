@@ -590,11 +590,21 @@ export default function SearchScreen() {
   const trendSize = (width - 32 - 16) / 3;   // 16 each side, two 8pt gaps
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Each account has its own, or the next person to sign in on this phone sees
+  // them. The first account to open Search keeps the old shared list.
+  const recentKey = `${RECENT_KEY}:${user?.id ?? ''}`;
   useEffect(() => {
-    AsyncStorage.getItem(RECENT_KEY)
-      .then((v) => { if (v) setRecentItems(JSON.parse(v)); })
-      .catch(() => {});
-  }, []);
+    let stale = false;
+    setRecentItems([]);
+    if (!user?.id) return;
+    (async () => {
+      let v = await AsyncStorage.getItem(recentKey);
+      if (!v && (v = await AsyncStorage.getItem(RECENT_KEY))) await AsyncStorage.setItem(recentKey, v);
+      await AsyncStorage.removeItem(RECENT_KEY);
+      if (v && !stale) setRecentItems(JSON.parse(v));
+    })().catch(() => {});
+    return () => { stale = true; };
+  }, [user?.id, recentKey]);
 
   // Gold tick for recently searched members. Looked up fresh rather than
   // saved with the recent entry — Pro can lapse, and a stored flag would
@@ -616,7 +626,7 @@ export default function SearchScreen() {
     const entry = resultToRecentItem(item);
     setRecentItems((prev) => {
       const next = [entry, ...prev.filter((r) => !(r.kind === entry.kind && r.id === entry.id))].slice(0, MAX_RECENT);
-      AsyncStorage.setItem(RECENT_KEY, JSON.stringify(next)).catch(() => {});
+      AsyncStorage.setItem(recentKey, JSON.stringify(next)).catch(() => {});
       return next;
     });
   }
@@ -638,7 +648,7 @@ export default function SearchScreen() {
     };
     setRecentItems((prev) => {
       const next = [entry, ...prev.filter((r) => !(r.kind === 'playlist' && r.id === entry.id))].slice(0, MAX_RECENT);
-      AsyncStorage.setItem(RECENT_KEY, JSON.stringify(next)).catch(() => {});
+      AsyncStorage.setItem(recentKey, JSON.stringify(next)).catch(() => {});
       return next;
     });
   }
@@ -656,7 +666,7 @@ export default function SearchScreen() {
     };
     setRecentItems((prev) => {
       const next = [entry, ...prev.filter((r) => !(r.kind === 'user' && r.id === entry.id))].slice(0, MAX_RECENT);
-      AsyncStorage.setItem(RECENT_KEY, JSON.stringify(next)).catch(() => {});
+      AsyncStorage.setItem(recentKey, JSON.stringify(next)).catch(() => {});
       return next;
     });
   }
@@ -664,14 +674,14 @@ export default function SearchScreen() {
   function removeRecentItem(kind: string, id: string) {
     setRecentItems((prev) => {
       const next = prev.filter((r) => !(r.kind === kind && r.id === id));
-      AsyncStorage.setItem(RECENT_KEY, JSON.stringify(next)).catch(() => {});
+      AsyncStorage.setItem(recentKey, JSON.stringify(next)).catch(() => {});
       return next;
     });
   }
 
   function clearRecentItems() {
     setRecentItems([]);
-    AsyncStorage.removeItem(RECENT_KEY).catch(() => {});
+    AsyncStorage.removeItem(recentKey).catch(() => {});
   }
 
   const search = useCallback(async (text: string, tab: SearchTab) => {

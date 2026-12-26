@@ -15,7 +15,7 @@ import * as Linking from 'expo-linking';
 import { useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
+import Colors, { linkColor } from '@/constants/Colors';
 
 const ACCENT = '#D4A017';
 const INK    = '#1A0F0A';
@@ -27,6 +27,7 @@ export const RESET_REDIRECT_URL = Linking.createURL('reset-password');
 export default function ForgotPasswordScreen() {
   const colorScheme = useColorScheme();
   const colors      = Colors[colorScheme ?? 'dark'];
+  const link        = linkColor(colors);
 
   const router = useRouter();
   const [email, setEmail]     = useState('');
@@ -139,7 +140,7 @@ export default function ForgotPasswordScreen() {
 
         <Pressable onPress={() => router.dismissTo('/login')} style={s.switchRow}>
           <Text style={[s.switchText, { color: colors.subtext }]}>Remembered it? </Text>
-          <Text style={[s.switchText, { color: ACCENT }]}>Sign In</Text>
+          <Text style={[s.switchText, { color: link }]}>Sign In</Text>
         </Pressable>
       </View>
     </KeyboardAvoidingView>

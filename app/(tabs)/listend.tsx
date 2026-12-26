@@ -419,7 +419,7 @@ function FavSlot({
   colors: ColorsShape;
 }) {
   const radius = circular ? FAV_SLOT_SIZE / 2 : 3;
-  const slotColors = { backgroundColor: colors.card, borderColor: colors.border };
+  const slotColors = { backgroundColor: colors.card };
 
   if (!item) {
     if (editMode) {
@@ -1382,7 +1382,6 @@ const s = StyleSheet.create({
   favEmpty: {
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 1,
   },
   favInitialBg: {
     justifyContent: 'center',
@@ -1392,8 +1391,6 @@ const s = StyleSheet.create({
   favEmptyEdit: {
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
   },
   favRemoveBtn: {
     position: 'absolute',

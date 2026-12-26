@@ -227,7 +227,7 @@ export default function EditProfileScreen() {
     if (isOnboarding) Keyboard.dismiss();
 
     const trimmedUsername = username.trim();
-    if (trimmedUsername !== loadedUsername) {
+    if (isOnboarding || trimmedUsername !== loadedUsername) {
       // Save lives in the header, so an inline error alone can be missed when
       // the form is scrolled — surface it both ways.
       const problem = validateUsername(trimmedUsername)

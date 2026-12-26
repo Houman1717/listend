@@ -3,6 +3,7 @@ import { Session, User } from '@supabase/supabase-js';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
 import { unregisterPushToken } from '@/lib/registerPushToken';
+import { normalizeUsername, validateUsername } from '@/lib/userHandle';
 
 // Force-clears the local Supabase auth session no matter what state it's in.
 // supabase.auth.signOut() (default scope 'global') makes a network call to
@@ -61,14 +62,26 @@ async function ensureProfile(user: User, isFreshLogin: boolean): Promise<boolean
   const emailPrefix = (user.email ?? '').split('@')[0].replace(/[^a-z0-9_]/gi, '_').toLowerCase();
   const suffix = user.id.replace(/-/g, '').slice(-12);
   const fallbackUsername = emailPrefix ? `${emailPrefix}_${suffix}` : `user_${suffix}`;
-  const username: string = meta.username ?? fallbackUsername;
+  // What they typed at sign-up, if it's a username they can have.
+  const chosen = normalizeUsername(String(meta.username ?? ''));
+  const username: string = chosen && !validateUsername(chosen) ? chosen : fallbackUsername;
+
+  // Fills in a username that is still null. If somebody else has the one they
+  // chose, a placeholder goes in instead and the profile step asks for another:
+  // giving up here used to drop them on Home with no username and no onboarding.
+  const fillUsername = async (): Promise<boolean> => {
+    for (const name of new Set([username, fallbackUsername])) {
+      const { error } = await supabase
+        .from('profiles').update({ username: name }).eq('id', user.id).is('username', null);
+      if (!error) return true;
+      if (error.code !== '23505') { console.error('[ensureProfile] username patch error:', error.message); return false; }
+    }
+    return false;
+  };
 
   if (existing) {
     // Row exists, username is null — patch ONLY the username column.
-    const { error: patchErr } = await supabase
-      .from('profiles').update({ username }).eq('id', user.id).is('username', null);
-    if (patchErr) { console.error('[ensureProfile] username patch error:', patchErr.message); return false; }
-    return true;
+    return fillUsername();
   }
 
   // No readable row. On a reopen this is almost certainly a transient read
@@ -84,7 +97,7 @@ async function ensureProfile(user: User, isFreshLogin: boolean): Promise<boolean
   // same random id in both columns, which is what surfaced on profiles as a
   // "name". Leave it null and let the user set a real one.
   const realName: string | null = meta.display_name ?? meta.full_name ?? meta.name ?? null;
-  const displayName: string | null = realName ?? (meta.username ? username : null);
+  const displayName: string | null = realName ?? (username === chosen ? username : null);
   const { error: insertErr } = await supabase.from('profiles').insert({
     id:           user.id,
     username,
@@ -97,12 +110,7 @@ async function ensureProfile(user: User, isFreshLogin: boolean): Promise<boolean
     if (insertErr.code === '23505') {
       const { data: row } = await supabase
         .from('profiles').select('username').eq('id', user.id).maybeSingle();
-      if (row && !row.username) {
-        const { error: patchErr } = await supabase
-          .from('profiles').update({ username }).eq('id', user.id).is('username', null);
-        return !patchErr;
-      }
-      return false;
+      return row && !row.username ? fillUsername() : false;
     }
     console.error('[ensureProfile] insert error:', insertErr.message);
     return false;

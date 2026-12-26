@@ -12,11 +12,11 @@ import {
   ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
+import Colors, { linkColor } from '@/constants/Colors';
 import { SocialAuthButtons } from '@/components/SocialAuthButtons';
 import { LegalConsent } from '@/components/LegalConsent';
 import { isEmailNotConfirmed, resendConfirmationEmail } from '@/lib/auth/confirmationEmail';
@@ -28,10 +28,14 @@ const INK    = '#1A0F0A';
 export default function LoginScreen() {
   const colorScheme = useColorScheme();
   const colors      = Colors[colorScheme ?? 'dark'];
+  const link        = linkColor(colors);
 
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  // Straight from sign-up: don't ask for the same email twice.
+  const { email: signedUpEmail } = useLocalSearchParams<{ email?: string }>();
+  useEffect(() => { if (signedUpEmail) setEmail(signedUpEmail); }, [signedUpEmail]);
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -140,7 +144,7 @@ export default function LoginScreen() {
           onPress={() => router.push('/forgot-password')}
           style={s.forgotRow}
           hitSlop={8}>
-          <Text style={[s.forgotText, { color: ACCENT }]}>Forgot password?</Text>
+          <Text style={[s.forgotText, { color: link }]}>Forgot password?</Text>
         </Pressable>
 
         <Text style={[s.orText, { color: colors.subtext }]}>or</Text>
@@ -151,7 +155,7 @@ export default function LoginScreen() {
 
         <Pressable onPress={() => router.push('/signup')} style={s.switchRow}>
           <Text style={[s.switchText, { color: colors.subtext }]}>Don't have an account? </Text>
-          <Text style={[s.switchText, { color: ACCENT }]}>Sign Up</Text>
+          <Text style={[s.switchText, { color: link }]}>Sign Up</Text>
         </Pressable>
       </ScrollView>
     </KeyboardAvoidingView>
