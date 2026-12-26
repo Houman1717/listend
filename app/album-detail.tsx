@@ -37,6 +37,7 @@ import { fetchAllRows, fetchAllRowsIn } from '@/lib/supabaseQuery';
 import { handleOrName } from '@/lib/userHandle';
 import { ReviewComment, CommentsSection, avatarColor } from '@/components/ReviewComments';
 import { useAndroidKeyboardHeight } from '@/hooks/useAndroidKeyboardHeight';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { useCoverPage } from '@/hooks/useCoverPage';
 import type { CoverColors } from '@/lib/coverColor';
 import { CoverStatusBar } from '@/components/CoverStatusBar';
@@ -256,7 +257,8 @@ function VolumeBadge({ rating, isDark, color = '#D4A017', offColor }: { rating: 
 function MyRating({ rating, color, offColor, textColor }: { rating: number; color: string; offColor: string; textColor: string }) {
   return (
     <View style={s.myRating}>
-      <VolumeBars rating={rating} activeColor={color} inactiveColor={offColor} heights={MINE_BAR_HEIGHTS} barWidth={12} gap={4} />
+      <FontAwesome name="volume-up" size={22} color={color} />
+      <VolumeBars rating={rating} activeColor={color} inactiveColor={offColor} heights={MINE_BAR_HEIGHTS} barWidth={11} gap={4} />
       <Text style={[s.myRatingNum, { color: textColor }]}>{rating}</Text>
       <Text style={[s.myRatingWord, { color: textColor }]} numberOfLines={1}>{RATING_LABELS[rating]}</Text>
     </View>
@@ -268,6 +270,20 @@ function MyRating({ rating, color, offColor, textColor }: { rating: number; colo
 const MIN_RATINGS_TO_SHOW = 5;
 
 const SCORE_BAR_MAX = 78;
+// Votes one rating needs before its bar can reach full height. Below that the
+// bars stay low, so two people don't look like a crowd.
+const FULL_BAR_VOTES = 10;
+
+// Rises into place when the page opens, each bar just after the one before it.
+// Already up when the phone is set to reduce motion.
+function ScoreBar({ index, height, color }: { index: number; height: number; color: string }) {
+  const hidden = useSharedValue(1);
+  useEffect(() => {
+    hidden.value = withDelay(150 + index * 45, withTiming(0, { duration: 450, easing: Easing.out(Easing.cubic) }));
+  }, [hidden, index]);
+  const rise = useAnimatedStyle(() => ({ transform: [{ translateY: hidden.value * height }] }));
+  return <Animated.View style={[s.scoreBar, { height, backgroundColor: color }, rise]} />;
+}
 
 // The score under the album's name, and how many people gave each rating.
 function AlbumScore({ ratings, ready, colors, color }: { ratings: number[]; ready: boolean; colors: { text: string; subtext: string }; color: string }) {
@@ -283,7 +299,7 @@ function AlbumScore({ ratings, ready, colors, color }: { ratings: number[]; read
   const avg = (ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(1);
   const votes = Array.from({ length: 10 }, () => 0);
   for (const r of ratings) votes[Math.max(1, Math.min(10, Math.round(r))) - 1]++;
-  const most = Math.max(...votes);
+  const most = Math.max(FULL_BAR_VOTES, ...votes);
   return (
     <View style={s.score} accessible accessibilityLabel={`${avg} out of 10 from ${ratings.length} ratings`}>
       <View>
@@ -293,7 +309,7 @@ function AlbumScore({ ratings, ready, colors, color }: { ratings: number[]; read
       <View style={s.scoreBars}>
         {/* Lifted by the power, or a rating few people gave would hardly show. */}
         {votes.map((v, i) => (
-          <View key={i} style={[s.scoreBar, { height: Math.max(2, Math.round(SCORE_BAR_MAX * (v / most) ** 0.65)), backgroundColor: color }]} />
+          <ScoreBar key={i} index={i} height={Math.max(2, Math.round(SCORE_BAR_MAX * (v / most) ** 0.65))} color={color} />
         ))}
       </View>
     </View>
@@ -806,7 +822,15 @@ const arm = StyleSheet.create({
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
+// A link opened while an album is already on screen reuses this route with new
+// params. Keyed by album, so nothing from the last one (friends, credits,
+// similar albums) stays up under the new one.
 export default function AlbumDetailScreen() {
+  const { id, title } = useLocalSearchParams<{ id?: string; title?: string }>();
+  return <AlbumDetail key={`${id ?? ''}|${title ?? ''}`} />;
+}
+
+function AlbumDetail() {
   const colorScheme  = useColorScheme();
   const colors       = Colors[colorScheme ?? 'light'];
   const isDark       = colorScheme === 'dark';
@@ -2136,87 +2160,7 @@ export default function AlbumDetailScreen() {
           </Pressable>
         )}
 
-        {/* ── 3d. About this album — hidden when no source has anything ─────── */}
-        {about ? (
-          <View style={s.section}>
-            <Text style={[s.sectionLabel, { color: pg.text, marginTop: 0 }]}>About this album</Text>
-            <Text style={[s.aboutText, { color: pg.text }]} numberOfLines={aboutOpen ? undefined : 3}>
-              {about.text}
-            </Text>
-            <View style={s.aboutFoot}>
-              {about.text.length > 130 && (
-                <Pressable onPress={() => setAboutOpen(v => !v)} hitSlop={8}>
-                  <Text style={[s.aboutToggle, { color: pg.text }]}>{aboutOpen ? 'Show less' : 'Read more'}</Text>
-                </Pressable>
-              )}
-              {aboutOpen && about.source && (
-                <Pressable disabled={!about.url} onPress={() => about.url && Linking.openURL(about.url)} hitSlop={8}>
-                  <Text style={[s.aboutSource, { color: pg.subtext }]}>From {about.source}</Text>
-                </Pressable>
-              )}
-            </View>
-          </View>
-        ) : null}
-
-        {albumTags.length > 0 ? (
-          <View style={[s.metaRow, !about && { marginTop: 28 }]}>
-            {albumTags.slice(0, 4).map(tag => (
-              <View key={tag} style={[s.pill, { backgroundColor: inner }]}>
-                <Text style={[s.pillText, { color: pg.text }]}>{tag}</Text>
-              </View>
-            ))}
-          </View>
-        ) : null}
-
-        {/* ── 5. Reviews ────────────────────────────────────────────────────── */}
-        <View style={s.reviewsSection}>
-          <Text style={[s.sectionLabel, { color: pg.text, marginTop: 0, marginBottom: 12, marginLeft: 20 }]}>Reviews</Text>
-          <FlatList
-            horizontal
-            data={previewReviews}
-            keyExtractor={item => item.id}
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={[s.reviewsScroll, { alignItems: 'stretch' }]}
-            ListEmptyComponent={reviewsLoaded ? (
-              <Text style={[s.emptyText, { color: pg.subtext, textAlign: 'left', paddingVertical: 8 }]}>
-                No reviews yet. Be the first!
-              </Text>
-            ) : (
-              <ActivityIndicator size="small" color={accent} style={{ paddingVertical: 8 }} />
-            )}
-            renderItem={({ item }) => (
-              <AlbumReviewCard
-                review={item}
-                liked={reviewLikesMap.get(item.id)?.liked ?? false}
-                onLike={() => handleToggleLike(item)}
-                onPress={() => handleReviewCardPress(item)}
-                onUsernamePress={(username) => navigateToProfile(username, router)}
-                onAuthorPress={(userId) => router.push({ pathname: '/user-profile', params: { userId } } as any)}
-                onCommentCountPress={() => handleReviewCommentCountPress(item)}
-                commentCount={commentsMap.has(item.id) ? (commentsMap.get(item.id)?.length ?? 0) : item.commentCount}
-                currentLikeCount={reviewLikesMap.get(item.id)?.count ?? item.likeCount}
-                isDark={pg.isDark}
-                colors={pn}
-                borderColor={pg.border}
-                cover={innerCard}
-              />
-            )}
-            ListFooterComponent={
-              <Pressable
-                style={({ pressed }) => [
-                  s.reviewCard,
-                  s.showMoreCard,
-                  { backgroundColor: pn.card, borderWidth: 0, opacity: pressed ? 0.7 : 1 },
-                ]}
-                onPress={() => setShowAllReviews(true)}>
-                <FontAwesome name="comments" size={22} color={page ? pg.text : pg.subtext} />
-                <Text style={[s.showMoreText, { color: page ? pg.text : pg.subtext }]}>See{'\n'}More</Text>
-              </Pressable>
-            }
-          />
-        </View>
-
-        {/* ── 6. Friends ────────────────────────────────────────────────────── */}
+        {/* ── 4. Friends — right under your own rating ────────────────────────────────────────────────────────────────────────────── */}
         {friendActivity.length > 0 && (
           <View style={s.section}>
             <Text style={[s.sectionLabel, { color: pg.text, marginTop: 0, marginBottom: 12 }]}>
@@ -2323,6 +2267,54 @@ export default function AlbumDetailScreen() {
           </View>
         )}
 
+        {/* ── 5. Reviews ────────────────────────────────────────────────────── */}
+        <View style={s.reviewsSection}>
+          <Text style={[s.sectionLabel, { color: pg.text, marginTop: 0, marginBottom: 12, marginLeft: 20 }]}>Reviews</Text>
+          <FlatList
+            horizontal
+            data={previewReviews}
+            keyExtractor={item => item.id}
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={[s.reviewsScroll, { alignItems: 'stretch' }]}
+            ListEmptyComponent={reviewsLoaded ? (
+              <Text style={[s.emptyText, { color: pg.subtext, textAlign: 'left', paddingVertical: 8 }]}>
+                No reviews yet. Be the first!
+              </Text>
+            ) : (
+              <ActivityIndicator size="small" color={accent} style={{ paddingVertical: 8 }} />
+            )}
+            renderItem={({ item }) => (
+              <AlbumReviewCard
+                review={item}
+                liked={reviewLikesMap.get(item.id)?.liked ?? false}
+                onLike={() => handleToggleLike(item)}
+                onPress={() => handleReviewCardPress(item)}
+                onUsernamePress={(username) => navigateToProfile(username, router)}
+                onAuthorPress={(userId) => router.push({ pathname: '/user-profile', params: { userId } } as any)}
+                onCommentCountPress={() => handleReviewCommentCountPress(item)}
+                commentCount={commentsMap.has(item.id) ? (commentsMap.get(item.id)?.length ?? 0) : item.commentCount}
+                currentLikeCount={reviewLikesMap.get(item.id)?.count ?? item.likeCount}
+                isDark={pg.isDark}
+                colors={pn}
+                borderColor={pg.border}
+                cover={innerCard}
+              />
+            )}
+            ListFooterComponent={
+              <Pressable
+                style={({ pressed }) => [
+                  s.reviewCard,
+                  s.showMoreCard,
+                  { backgroundColor: pn.card, borderWidth: 0, opacity: pressed ? 0.7 : 1 },
+                ]}
+                onPress={() => setShowAllReviews(true)}>
+                <FontAwesome name="comments" size={22} color={page ? pg.text : pg.subtext} />
+                <Text style={[s.showMoreText, { color: page ? pg.text : pg.subtext }]}>See{'\n'}More</Text>
+              </Pressable>
+            }
+          />
+        </View>
+
         {/* ── 7. Tracklist ──────────────────────────────────────────────────── */}
         <View style={s.section}>
           <View style={s.tracklistHeader}>
@@ -2423,6 +2415,38 @@ export default function AlbumDetailScreen() {
             <Text style={[s.emptyText, { color: pg.subtext }]}>No tracks available</Text>
           )}
         </View>
+
+        {/* ── 8. About this album — hidden when no source has anything ─────── */}
+        {about ? (
+          <View style={s.section}>
+            <Text style={[s.sectionLabel, { color: pg.text, marginTop: 0 }]}>About this album</Text>
+            <Text style={[s.aboutText, { color: pg.text }]} numberOfLines={aboutOpen ? undefined : 3}>
+              {about.text}
+            </Text>
+            <View style={s.aboutFoot}>
+              {about.text.length > 130 && (
+                <Pressable onPress={() => setAboutOpen(v => !v)} hitSlop={8}>
+                  <Text style={[s.aboutToggle, { color: pg.text }]}>{aboutOpen ? 'Show less' : 'Read more'}</Text>
+                </Pressable>
+              )}
+              {aboutOpen && about.source && (
+                <Pressable disabled={!about.url} onPress={() => about.url && Linking.openURL(about.url)} hitSlop={8}>
+                  <Text style={[s.aboutSource, { color: pg.subtext }]}>From {about.source}</Text>
+                </Pressable>
+              )}
+            </View>
+          </View>
+        ) : null}
+
+        {albumTags.length > 0 ? (
+          <View style={[s.metaRow, !about && { marginTop: 28 }]}>
+            {albumTags.slice(0, 4).map(tag => (
+              <View key={tag} style={[s.pill, { backgroundColor: inner }]}>
+                <Text style={[s.pillText, { color: pg.text }]}>{tag}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
 
         {/* ── Credits ───────────────────────────────────────────────────────── */}
         {genius && (genius.credits?.length || genius.producers?.length || genius.writers?.length) ? (() => {
@@ -2799,7 +2823,7 @@ const s = StyleSheet.create({
   score: { alignSelf: 'stretch', minHeight: SCORE_BAR_MAX + 6, marginTop: 18, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
   scoreAvg: { fontSize: 64, lineHeight: 66, fontWeight: '900', letterSpacing: -3 },
   scoreCount: { fontSize: 13, fontWeight: '600' },
-  scoreBars: { flexDirection: 'row', alignItems: 'flex-end', gap: PixelRatio.roundToNearestPixel(4.5), marginBottom: 3 },
+  scoreBars: { overflow: 'hidden', flexDirection: 'row', alignItems: 'flex-end', gap: PixelRatio.roundToNearestPixel(4.5), marginBottom: 3 },
   scoreBar: { width: PixelRatio.roundToNearestPixel(15), borderTopLeftRadius: 3, borderTopRightRadius: 3 },
   scoreNote: { alignSelf: 'stretch', marginTop: 14, fontSize: 14, lineHeight: 20 },
 
