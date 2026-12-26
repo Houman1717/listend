@@ -1195,9 +1195,9 @@ export default function UserProfileScreen() {
                       const sg = profile.top_songs[i];
                       if (sg) openTopSong(sg);
                     }}
-                    onAddPress={isOwnProfile ? () => {
+                    onAddPress={isOwnProfile ? index => {
                     handleEnterEditMode();
-                    setSlotPicker({ type: 'song', index: 0 });
+                    setSlotPicker({ type: 'song', index });
                   } : undefined}
                   />
                 ) : (

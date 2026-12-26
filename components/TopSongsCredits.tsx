@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import Top5EmptySlot from '@/components/Top5EmptySlot';
 
 type CreditSong = { title: string; artist: string; artworkUrl?: string } | null | undefined;
 
@@ -30,24 +30,16 @@ export default function TopSongsCredits({
   songs: CreditSong[];
   colors: { text: string; textMuted: string; subtext?: string; border: string; tint: string; card?: string; surface?: string };
   onSongPress?: (index: number) => void;
-  // Own profile only: with no songs picked, show an invite row instead of nothing.
-  onAddPress?: () => void;
+  /** Own profile only: ends the list with a row that fills the next open spot. */
+  onAddPress?: (index: number) => void;
 }) {
   const filled = songs
     .map((song, i) => (song ? { song, i } : null))
     .filter((x): x is { song: NonNullable<CreditSong>; i: number } => !!x);
 
-  if (filled.length === 0) {
-    if (!onAddPress) return null;
-    return (
-      <Pressable onPress={onAddPress} style={({ pressed }) => [s.row, pressed && { opacity: 0.6 }]}>
-        <View style={[s.thumb, s.addThumb, { backgroundColor: colors.card }]}>
-          <FontAwesome name="plus" size={10} color={colors.tint} />
-        </View>
-        <Text style={[s.line, { color: colors.textMuted }]}>Add your top 5 songs</Text>
-      </Pressable>
-    );
-  }
+  // padTo5 keeps five slots, but older saved lists can be shorter.
+  const open = songs.findIndex(song => !song);
+  const place = open >= 0 ? open : songs.length;
 
   return (
     <View>
@@ -55,27 +47,37 @@ export default function TopSongsCredits({
         <Pressable
           key={i}
           onPress={onSongPress ? () => onSongPress(i) : undefined}
-          style={({ pressed }) => [s.row, pressed && { opacity: 0.6 }]}>
+          style={({ pressed }) => [songRow.row, pressed && { opacity: 0.6 }]}>
           {song.artworkUrl ? (
-            <ExpoImage source={{ uri: song.artworkUrl }} style={s.thumb} contentFit="cover" cachePolicy="disk" />
+            <ExpoImage source={{ uri: song.artworkUrl }} style={songRow.thumb} contentFit="cover" cachePolicy="disk" />
           ) : (
-            <View style={[s.thumb, { backgroundColor: colors.card ?? colors.surface ?? colors.border }]} />
+            <View style={[songRow.thumb, { backgroundColor: colors.card ?? colors.surface ?? colors.border }]} />
           )}
           <View style={{ flex: 1 }}>
-            <Text style={[s.title, { color: colors.text }]}>{cleanSongTitle(song.title)}</Text>
-            {!!song.artist && <Text style={[s.artist, { color: colors.subtext ?? colors.textMuted }]}>{song.artist}</Text>}
+            <Text style={[songRow.title, { color: colors.text }]}>{cleanSongTitle(song.title)}</Text>
+            {!!song.artist && <Text style={[songRow.artist, { color: colors.subtext ?? colors.textMuted }]}>{song.artist}</Text>}
           </View>
         </Pressable>
       ))}
+      {onAddPress && place < 5 && (
+        <Pressable
+          onPress={() => onAddPress(place)}
+          accessibilityRole="button"
+          style={({ pressed }) => [songRow.row, pressed && { opacity: 0.6 }]}>
+          <Top5EmptySlot place={place + 1} next size={THUMB} radius={5} colors={{ tint: colors.tint, subtext: colors.subtext ?? colors.textMuted }} />
+          <Text style={[songRow.title, { color: colors.subtext ?? colors.textMuted }]}>
+            {filled.length === 0 ? 'Add your top 5 songs' : 'Add a song'}
+          </Text>
+        </Pressable>
+      )}
     </View>
   );
 }
 
-const s = StyleSheet.create({
+/** Shared with the editing list, so pressing Edit doesn't move anything. */
+export const songRow = StyleSheet.create({
   row:   { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 50, paddingVertical: 5 },
   thumb: { width: THUMB, height: THUMB, borderRadius: 5 },
-  addThumb: { alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 15, fontWeight: '700', lineHeight: 19 },
   artist: { fontSize: 13, lineHeight: 17, marginTop: 1 },
-  line:  { flex: 1, fontSize: 13, lineHeight: 18 },
 });

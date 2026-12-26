@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { useSharedValue, useAnimatedStyle, withSpring, runOnJS, SharedValue } from 'react-native-reanimated';
+import Animated, { useSharedValue, useAnimatedStyle, withTiming, SharedValue } from 'react-native-reanimated';
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useRouter, useNavigation, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
@@ -26,6 +26,8 @@ import { useFlip } from '@/context/FlipContext';
 import { ProfileStreakCoin } from '@/components/ProfileStreakCoin';
 import { useAlbums, TopAlbum, TopSong, TopArtist } from '@/context/AlbumsContext';
 import TopSongsCredits from '@/components/TopSongsCredits';
+import Top5EmptySlot from '@/components/Top5EmptySlot';
+import TopSongsEditor from '@/components/TopSongsEditor';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme, ThemePreference } from '@/context/ThemeContext';
 import { useNotifications } from '@/context/NotificationsContext';
@@ -409,6 +411,9 @@ function FavSlot({
   onPress,
   onRemove,
   circular = false,
+  place,
+  next,
+  canAdd,
   colors,
 }: {
   item?: { artworkUrl?: string; title: string } | null;
@@ -416,22 +421,26 @@ function FavSlot({
   onPress?: () => void;
   onRemove?: () => void;
   circular?: boolean;
+  place: number;
+  /** The first open spot in the row. */
+  next: boolean;
+  /** Off until the saved Top 5 is read, or a pick could overwrite one that hasn't shown up yet. */
+  canAdd: boolean;
   colors: ColorsShape;
 }) {
   const radius = circular ? FAV_SLOT_SIZE / 2 : 3;
-  const slotColors = { backgroundColor: colors.card };
 
   if (!item) {
-    if (editMode) {
-      return (
-        <Pressable
-          onPress={onPress}
-          style={({ pressed }) => [s.favSlot, s.favEmptyEdit, slotColors, { borderRadius: radius, opacity: pressed ? 0.7 : 1 }]}>
-          <FontAwesome name="plus" size={16} color={colors.tint} />
-        </Pressable>
-      );
-    }
-    return <View style={[s.favSlot, s.favEmpty, slotColors, { borderRadius: radius }]} />;
+    return (
+      <Pressable
+        onPress={onPress}
+        disabled={!canAdd}
+        accessibilityRole="button"
+        accessibilityLabel={`Add number ${place}`}
+        style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+        <Top5EmptySlot place={place} next={next && canAdd} size={FAV_SLOT_SIZE} radius={radius} colors={colors} />
+      </Pressable>
+    );
   }
 
   // The × sits on the slot's top-right. A fixed 3px corner inset only works
@@ -479,178 +488,144 @@ function FavSlot({
 
 // ─── Draggable Top-5 row ─────────────────────────────────────────────────────
 
-type FavItem = { artworkUrl?: string; title: string } | null;
+type FavItem = { id: string; artworkUrl?: string; title: string } | null;
 
 // Per-slot component so useAnimatedStyle is called at the top level of a component (not inside .map())
-function DraggableSlot({
-  index,
-  item,
-  editMode,
-  circular,
-  draggingIdx,
-  hoverIdx,
-  dragX,
-  dragY,
-  onDragStart,
-  onDragMove,
-  onDragEnd,
-  onSlotPress,
-  onRemove,
-  colors,
-}: {
+function DraggableSlot({ index, item, editMode, canAdd, circular, next, held, dragging, shift, dragX, onStart, onMove, onEnd, onSlotPress, onRemove, colors }: {
   index: number;
   item: FavItem;
   editMode: boolean;
+  canAdd: boolean;
   circular: boolean;
-  draggingIdx: number;   // -1 = none
-  hoverIdx: number;
+  next: boolean;
+  held: boolean;
+  /** Any cover in the row is held. */
+  dragging: boolean;
+  shift: number;
   dragX: SharedValue<number>;
-  dragY: SharedValue<number>;
-  onDragStart: (idx: number) => void;
-  onDragMove:  (x: number)   => void;
-  onDragEnd:   (x: number)   => void;
+  onStart: () => void;
+  onMove: (x: number) => void;
+  onEnd: (success: boolean) => void;
   onSlotPress: () => void;
-  onRemove:    () => void;
+  onRemove: () => void;
   colors: ColorsShape;
 }) {
-  const isDragging = draggingIdx === index;
-  const isHover    = hoverIdx === index && draggingIdx !== -1 && !isDragging;
+  const style = useAnimatedStyle(() => (held
+    ? { transform: [{ translateX: dragX.value }, { scale: withTiming(1.08, { duration: 120 }) }], zIndex: 10 }
+    // Straight to 0 on drop: the row is re-ordered in the same moment.
+    : { transform: [{ translateX: dragging ? withTiming(shift, { duration: 150 }) : 0 }, { scale: 1 }], zIndex: 0 }
+  ), [held, dragging, shift]);
 
-  const animStyle = useAnimatedStyle(() => {
-    if (isDragging) {
-      return {
-        transform: [
-          { translateX: dragX.value },
-          { translateY: dragY.value },
-          { scale: withSpring(1.1) },
-        ],
-        zIndex: 10,
-        elevation: 8,
-        shadowColor: '#000',
-        shadowOpacity: 0.35,
-        shadowRadius: 8,
-        shadowOffset: { width: 0, height: 4 },
-      };
-    }
-    return { opacity: withSpring(isHover ? 0.35 : 1), zIndex: 0 };
-  });
-
-  const canDrag = editMode && !!item;
-
-  const longPress = Gesture.LongPress()
-    .minDuration(280)
+  const wire = (g: ReturnType<typeof Gesture.Pan>) => g
+    .enabled(editMode && !!item)
     .runOnJS(true)
-    .onStart(() => { if (canDrag) onDragStart(index); });
-
-  const pan = Gesture.Pan()
-    .runOnJS(true)
-    .onUpdate(e => {
-      if (draggingIdx !== index) return;
-      dragX.value = e.translationX;
-      dragY.value = e.translationY;
-      onDragMove(e.translationX);
-    })
-    .onEnd(e => {
-      if (draggingIdx !== index) return;
-      onDragEnd(e.translationX);
-    });
-
-  const gesture = Gesture.Simultaneous(longPress, pan);
-
-  const slot = (
-    <FavSlot
-      item={item}
-      editMode={editMode}
-      onPress={onSlotPress}
-      onRemove={onRemove}
-      circular={circular}
-      colors={colors}
-    />
+    .onStart(onStart)
+    .onUpdate(e => onMove(e.translationX))
+    .onEnd((_e, success) => onEnd(success));
+  // Sideways drags at once, since the page only scrolls up and down; holding first works too.
+  const gesture = Gesture.Race(
+    wire(Gesture.Pan().activeOffsetX([-6, 6]).failOffsetY([-12, 12])),
+    wire(Gesture.Pan().activateAfterLongPress(250)),
   );
-
-  if (!canDrag) return slot;
 
   return (
     <GestureDetector gesture={gesture}>
-      <Animated.View style={animStyle}>{slot}</Animated.View>
+      <Animated.View style={style}>
+        <FavSlot
+          item={item}
+          editMode={editMode}
+          onPress={onSlotPress}
+          onRemove={onRemove}
+          circular={circular}
+          place={index + 1}
+          next={next}
+          canAdd={canAdd}
+          colors={colors}
+        />
+      </Animated.View>
     </GestureDetector>
   );
 }
 
-function DraggableFavRow({
-  items,
-  editMode,
-  circular = false,
-  onReorder,
-  onRemove,
-  onSlotPress,
-  colors,
-}: {
+function DraggableFavRow({ items, editMode, canAdd, circular = false, onReorder, onRemove, onSlotPress, onDragActive, colors }: {
   items: FavItem[];
   editMode: boolean;
+  canAdd: boolean;
   circular?: boolean;
   onReorder: (from: number, to: number) => void;
   onRemove:    (index: number) => void;
   onSlotPress: (index: number) => void;
+  /** The page must not scroll while a cover is held. */
+  onDragActive: (active: boolean) => void;
   colors: ColorsShape;
 }) {
-  const [order, setOrder]             = useState<FavItem[]>(items);
-  const [draggingIdx, setDraggingIdx] = useState(-1);
-  const [hoverIdx,    setHoverIdx]    = useState(-1);
-  const dragX     = useSharedValue(0);
-  const dragY     = useSharedValue(0);
-  const startSlot = useRef(0);
+  const [order, setOrder] = useState<FavItem[]>(items);
+  const [from, setFrom]   = useState(-1);   // -1 = nothing held
+  const [to, setTo]       = useState(-1);
+  const drag  = useRef({ from: -1, to: -1 });
+  const dragX = useSharedValue(0);
 
   useEffect(() => { setOrder(items); }, [JSON.stringify(items)]);
 
-  function calcTarget(x: number) {
-    return Math.max(0, Math.min(4, Math.round(startSlot.current + x / SLOT_STEP)));
-  }
-
-  function handleDragStart(idx: number) {
-    startSlot.current = idx;
-    setDraggingIdx(idx);
-    setHoverIdx(idx);
-  }
-
-  function handleDragMove(x: number) {
-    setHoverIdx(calcTarget(x));
-  }
-
-  function handleDragEnd(x: number) {
-    const from = startSlot.current;
-    const to   = calcTarget(x);
+  function start(index: number) {
+    drag.current = { from: index, to: index };
     dragX.value = 0;
-    dragY.value = 0;
-    setDraggingIdx(-1);
-    setHoverIdx(-1);
-    if (from === to) return;
+    setFrom(index);
+    setTo(index);
+    onDragActive(true);
+  }
+
+  function move(x: number) {
+    if (drag.current.from < 0) return;
+    dragX.value = x;
+    const next = Math.max(0, Math.min(FAV_SLOTS - 1, Math.round(drag.current.from + x / SLOT_STEP)));
+    if (next !== drag.current.to) { drag.current.to = next; setTo(next); }
+  }
+
+  function end(success: boolean) {
+    const { from: a, to: b } = drag.current;
+    if (a < 0) return;
+    drag.current = { from: -1, to: -1 };
+    setFrom(-1);
+    setTo(-1);
+    onDragActive(false);
+    if (!success || a === b) return;
     // Reorder local display immediately
     setOrder(prev => {
       const next = [...prev];
-      const [moved] = next.splice(from, 1);
-      next.splice(to, 0, moved);
+      const [moved] = next.splice(a, 1);
+      next.splice(b, 0, moved);
       return next;
     });
-    onReorder(from, to);
+    onReorder(a, b);
+  }
+
+  // Covers between the old and new spot step aside by one place.
+  function shiftOf(i: number) {
+    if (from < 0 || i === from) return 0;
+    if (i > from && i <= to) return -SLOT_STEP;
+    if (i < from && i >= to) return SLOT_STEP;
+    return 0;
   }
 
   return (
     <View style={s.favRow}>
       {order.map((item, i) => (
         <DraggableSlot
-          key={i}
+          key={item ? item.id : `empty:${i}`}
           index={i}
           item={item}
           editMode={editMode}
+          canAdd={canAdd}
           circular={circular}
-          draggingIdx={draggingIdx}
-          hoverIdx={hoverIdx}
+          next={i === order.findIndex(x => !x)}
+          held={from === i}
+          dragging={from >= 0}
+          shift={shiftOf(i)}
           dragX={dragX}
-          dragY={dragY}
-          onDragStart={handleDragStart}
-          onDragMove={handleDragMove}
-          onDragEnd={handleDragEnd}
+          onStart={() => start(i)}
+          onMove={move}
+          onEnd={end}
           onSlotPress={() => onSlotPress(i)}
           onRemove={() => onRemove(i)}
           colors={colors}
@@ -901,14 +876,16 @@ export default function ListendScreen() {
   const { user } = useAuth();
   const { unreadCount, unreadDMCount } = useNotifications();
   const { likedArtists } = useLikedArtists();
-  const { topAlbums, topSongs, topArtists, removeTopAlbum, removeTopSong, removeTopArtist, reorderTopAlbums, reorderTopSongs, reorderTopArtists, loggedAlbums, wantToListen, isRemoteLoaded } = useAlbums();
+  const { topAlbums, topSongs, topArtists, removeTopAlbum, removeTopSong, removeTopArtist, reorderTopAlbums, reorderTopSongs, reorderTopArtists, loggedAlbums, wantToListen, isRemoteLoaded, topFavouritesLoaded } = useAlbums();
   const [ratingModalVisible, setRatingModalVisible] = useState(false);
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [top5EditMode, setTop5EditMode] = useState(false);
+  const hasTop5 = top5ModesFor({ albums: topAlbums, artists: topArtists, songs: topSongs }).length > 0;
   // Home's "Start your Top 5" card lands here with a fresh editTop5 value: open
   // the editor and bring it to the top of the screen.
   const { editTop5 } = useLocalSearchParams<{ editTop5?: string }>();
   const scrollRef     = useRef<ScrollView>(null);
+  const [top5Dragging, setTop5Dragging] = useState(false);
   const top5Y         = useRef<number | null>(null);
   const scrollToTop5  = useRef(false);
   const revealTop5 = useCallback(() => {
@@ -1100,6 +1077,7 @@ export default function ListendScreen() {
   return (
     <>
     <ScrollView
+      scrollEnabled={!top5Dragging}
       ref={scrollRef}
       style={[s.container, { backgroundColor: colors.background }]}
       contentContainerStyle={s.content}
@@ -1153,14 +1131,14 @@ export default function ListendScreen() {
         onClose={() => setSettingsVisible(false)}
       />
 
-      {/* Top 5 Albums */}
+      {/* Top 5 — one Edit for all three rows */}
       <View
         style={s.section}
         onLayout={e => { top5Y.current = e.nativeEvent.layout.y; revealTop5(); }}>
         <View style={s.sectionHeader}>
-          <Text style={[s.sectionTitle, { color: colors.text }]}>My Top 5 Albums</Text>
+          <Text style={[s.top5Title, { color: colors.text }]}>My Top 5</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
-            {!top5EditMode && top5ModesFor({ albums: topAlbums, artists: topArtists, songs: topSongs }).length > 0 && (
+            {!top5EditMode && hasTop5 && (
               <Pressable
                 onPress={() => {
                   const modes = top5ModesFor({ albums: topAlbums, artists: topArtists, songs: topSongs });
@@ -1172,11 +1150,14 @@ export default function ListendScreen() {
                 <ShareIcon size={17} color={editColor} />
               </Pressable>
             )}
-            <Pressable
-              onPress={() => setTop5EditMode(v => !v)}
-              style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
-              <Text style={[s.editLabel, { color: editColor }]}>{top5EditMode ? 'Done' : 'Edit'}</Text>
-            </Pressable>
+            {(top5EditMode || hasTop5) && (
+              <Pressable
+                onPress={() => setTop5EditMode(v => !v)}
+                hitSlop={10}
+                style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+                <Text style={[s.editLabel, { color: editColor }]}>{top5EditMode ? 'Done' : 'Edit'}</Text>
+              </Pressable>
+            )}
           </View>
         </View>
         <ShareCardSheet
@@ -1191,10 +1172,14 @@ export default function ListendScreen() {
             <Top5Card mode={top5ShareMode} data={{ albums: topAlbums, artists: topArtists, songs: topSongs }} colors={top5CardColors} handle={handle} />
           )}
         />
+        {top5EditMode && hasTop5 && <Text style={[s.top5Hint, { color: colors.subtext }]}>Drag to reorder</Text>}
+        <Text style={[s.top5Label, { color: colors.text }]}>Albums</Text>
         <DraggableFavRow
           colors={colors}
-          items={topAlbums.map(a => a ? { artworkUrl: a.artworkUrl, title: a.title } : null)}
+          items={topAlbums.map(a => a ? { id: a.id, artworkUrl: a.artworkUrl, title: a.title } : null)}
           editMode={top5EditMode}
+          canAdd={topFavouritesLoaded}
+          onDragActive={setTop5Dragging}
           onReorder={(from, to) => {
             const next = [...topAlbums];
             const [moved] = next.splice(from, 1);
@@ -1204,10 +1189,10 @@ export default function ListendScreen() {
           onRemove={i => { const a = topAlbums[i]; if (a) removeTopAlbum(a.id); }}
           onSlotPress={i => {
             const a = topAlbums[i];
-            if (top5EditMode) {
-              if (!a) router.push({ pathname: '/pick-item', params: { type: 'album', slotIndex: String(i) } });
+            if (!a) {
+              router.push({ pathname: '/pick-item', params: { type: 'album', slotIndex: String(i) } });
             } else {
-              if (a) {
+              if (!top5EditMode) {
                 const logged = loggedAlbums.find(la => la.id === a.id);
                 if (logged) {
                   setSelectedTopAlbum(logged);
@@ -1222,20 +1207,14 @@ export default function ListendScreen() {
 
       {/* Top 5 Artists */}
       <View style={s.section}>
-        <View style={s.sectionHeader}>
-          <Text style={[s.sectionTitle, { color: colors.text }]}>My Top 5 Artists</Text>
-          <Pressable
-            onPress={() => setTop5EditMode(v => !v)}
-            hitSlop={8}
-            style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
-            <Text style={[s.editLabel, { color: editColor }]}>{top5EditMode ? 'Done' : 'Edit'}</Text>
-          </Pressable>
-        </View>
+        <Text style={[s.top5Label, { color: colors.text }]}>Artists</Text>
         <DraggableFavRow
           colors={colors}
           circular
-          items={topArtists.map(a => a ? { artworkUrl: a.artworkUrl, title: a.name } : null)}
+          items={topArtists.map(a => a ? { id: a.id, artworkUrl: a.artworkUrl, title: a.name } : null)}
           editMode={top5EditMode}
+          canAdd={topFavouritesLoaded}
+          onDragActive={setTop5Dragging}
           onReorder={(from, to) => {
             const next = [...topArtists];
             const [moved] = next.splice(from, 1);
@@ -1245,10 +1224,10 @@ export default function ListendScreen() {
           onRemove={i => { const a = topArtists[i]; if (a) removeTopArtist(a.id); }}
           onSlotPress={i => {
             const artist = topArtists[i];
-            if (top5EditMode) {
-              if (!artist) router.push({ pathname: '/pick-item', params: { type: 'artist', slotIndex: String(i) } });
+            if (!artist) {
+              router.push({ pathname: '/pick-item', params: { type: 'artist', slotIndex: String(i) } });
             } else {
-              if (artist) router.push({ pathname: '/artist-detail', params: { id: artist.id, name: artist.name, artworkUrl: artist.artworkUrl } });
+              if (!top5EditMode) router.push({ pathname: '/artist-detail', params: { id: artist.id, name: artist.name, artworkUrl: artist.artworkUrl } });
             }
           }}
         />
@@ -1256,16 +1235,8 @@ export default function ListendScreen() {
 
       {/* Top 5 Songs */}
       <View style={s.section}>
-        <View style={s.sectionHeader}>
-          <Text style={[s.sectionTitle, { color: colors.text }]}>My Top 5 Songs</Text>
-          <Pressable
-            onPress={() => setTop5EditMode(v => !v)}
-            hitSlop={8}
-            style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
-            <Text style={[s.editLabel, { color: editColor }]}>{top5EditMode ? 'Done' : 'Edit'}</Text>
-          </Pressable>
-        </View>
-        {/* Songs read as a pressable list; the cover row only appears for editing */}
+        <Text style={[s.top5Label, { color: colors.text }]}>Songs</Text>
+        {/* A song's cover doesn't say which song it is, so this stays a list while editing */}
         {!top5EditMode ? (
           <TopSongsCredits
             songs={topSongs}
@@ -1274,32 +1245,17 @@ export default function ListendScreen() {
               const song = topSongs[i];
               if (song) openTopSong(song);
             }}
-            onAddPress={() => {
-              // Land back in edit mode so the other four slots are ready to fill
-              setTop5EditMode(true);
-              router.push({ pathname: '/pick-item', params: { type: 'song', slotIndex: '0' } });
-            }}
+            onAddPress={topFavouritesLoaded ? i => router.push({ pathname: '/pick-item', params: { type: 'song', slotIndex: String(i) } }) : undefined}
           />
         ) : (
-          <DraggableFavRow
+          <TopSongsEditor
+            songs={topSongs}
             colors={colors}
-            items={topSongs.map(s => s ? { artworkUrl: s.artworkUrl, title: s.title } : null)}
-            editMode={top5EditMode}
-            onReorder={(from, to) => {
-              const next = [...topSongs];
-              const [moved] = next.splice(from, 1);
-              next.splice(to, 0, moved);
-              reorderTopSongs(next);
-            }}
-            onRemove={i => { const s = topSongs[i]; if (s) removeTopSong(s.id); }}
-            onSlotPress={i => {
-              const song = topSongs[i];
-              if (top5EditMode) {
-                if (!song) router.push({ pathname: '/pick-item', params: { type: 'song', slotIndex: String(i) } });
-              } else {
-                if (song) openTopSong(song);
-              }
-            }}
+            onReorder={reorderTopSongs}
+            onRemove={song => removeTopSong(song.id)}
+            canAdd={topFavouritesLoaded}
+            onAdd={i => router.push({ pathname: '/pick-item', params: { type: 'song', slotIndex: String(i) } })}
+            onDragActive={setTop5Dragging}
           />
         )}
       </View>
@@ -1370,6 +1326,9 @@ const s = StyleSheet.create({
     marginBottom: 12,
   },
   sectionTitle: { fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
+  top5Title: { fontSize: 22, fontWeight: '800', letterSpacing: -0.5 },
+  top5Hint:  { fontSize: 13, marginTop: -8, marginBottom: 12 },
+  top5Label: { fontSize: 15, fontWeight: '700', marginBottom: 8 },
   editLabel: { fontSize: 14, fontWeight: '700' },
 
   favRow: { flexDirection: 'row', gap: FAV_GAP },
@@ -1379,19 +1338,11 @@ const s = StyleSheet.create({
     borderRadius: 3,
     overflow: 'hidden',
   },
-  favEmpty: {
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
   favInitialBg: {
     justifyContent: 'center',
     alignItems: 'center',
   },
   favInitial: { color: '#6B4C35', fontSize: 16, fontWeight: '700' },
-  favEmptyEdit: {
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
   favRemoveBtn: {
     position: 'absolute',
     width: FAV_BADGE_SIZE,
