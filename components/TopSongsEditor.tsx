@@ -4,6 +4,7 @@ import { Image as ExpoImage } from 'expo-image';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
+import { holdPan } from '@/lib/holdPan';
 import Top5EmptySlot from '@/components/Top5EmptySlot';
 import { cleanSongTitle, songRow } from '@/components/TopSongsCredits';
 import type { TopSong } from '@/context/AlbumsContext';
@@ -149,7 +150,7 @@ function SongRow({ song, colors, held, dragging, shift, dragY, onHeight, onStart
     .onUpdate(e => onMove(e.translationY))
     .onEnd((_e, success) => onEnd(success));
   // Hold anywhere on the row, or pull the grip straight away.
-  const holdRow = wire(Gesture.Pan().activateAfterLongPress(250));
+  const holdRow = wire(holdPan(250));
   const pullGrip = wire(Gesture.Pan().minDistance(2)).blocksExternalGesture(holdRow);
   const name = cleanSongTitle(song.title);
 

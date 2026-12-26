@@ -20,12 +20,14 @@ import { useRouter, useNavigation, useFocusEffect, useLocalSearchParams } from '
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { holdPan } from '@/lib/holdPan';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors, { ColorsShape } from '@/constants/Colors';
 import { useFlip } from '@/context/FlipContext';
 import { ProfileStreakCoin } from '@/components/ProfileStreakCoin';
 import { useAlbums, TopAlbum, TopSong, TopArtist } from '@/context/AlbumsContext';
 import TopSongsCredits from '@/components/TopSongsCredits';
+import Top5AlbumBlock from '@/components/Top5AlbumBlock';
 import Top5EmptySlot from '@/components/Top5EmptySlot';
 import TopSongsEditor from '@/components/TopSongsEditor';
 import { useAuth } from '@/context/AuthContext';
@@ -525,7 +527,7 @@ function DraggableSlot({ index, item, editMode, canAdd, circular, next, held, dr
   // Sideways drags at once, since the page only scrolls up and down; holding first works too.
   const gesture = Gesture.Race(
     wire(Gesture.Pan().activeOffsetX([-6, 6]).failOffsetY([-12, 12])),
-    wire(Gesture.Pan().activateAfterLongPress(250)),
+    wire(holdPan(250)),
   );
 
   return (
@@ -1174,20 +1176,15 @@ export default function ListendScreen() {
         />
         {top5EditMode && hasTop5 && <Text style={[s.top5Hint, { color: colors.subtext }]}>Drag to reorder</Text>}
         <Text style={[s.top5Label, { color: colors.text }]}>Albums</Text>
-        <DraggableFavRow
+        <Top5AlbumBlock
           colors={colors}
           items={topAlbums.map(a => a ? { id: a.id, artworkUrl: a.artworkUrl, title: a.title } : null)}
           editMode={top5EditMode}
           canAdd={topFavouritesLoaded}
           onDragActive={setTop5Dragging}
-          onReorder={(from, to) => {
-            const next = [...topAlbums];
-            const [moved] = next.splice(from, 1);
-            next.splice(to, 0, moved);
-            reorderTopAlbums(next);
-          }}
+          onReorder={spots => reorderTopAlbums(spots.map(i => topAlbums[i]))}
           onRemove={i => { const a = topAlbums[i]; if (a) removeTopAlbum(a.id); }}
-          onSlotPress={i => {
+          onPress={i => {
             const a = topAlbums[i];
             if (!a) {
               router.push({ pathname: '/pick-item', params: { type: 'album', slotIndex: String(i) } });

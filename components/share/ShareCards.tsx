@@ -9,6 +9,7 @@ import { RATING_LABELS } from '@/components/VolumeRatingPicker';
 import VolumeBars from '@/components/VolumeBars';
 import { ListendProgress } from '@/components/ListChrome';
 import { useCoverColors } from '@/hooks/useCoverColors';
+import { cleanSongTitle } from '@/components/TopSongsCredits';
 import { accentHero, textOn } from '@/lib/coverColor';
 
 const APP_ICON = require('@/assets/images/icon.png');
@@ -397,6 +398,12 @@ type Top5Data = { albums: (TopAlbum | null)[]; artists: (TopArtist | null)[]; so
 const TOP5_COVER = 60;
 const ALL_TILE = 56;
 const ALL_SONG = 30;
+// With five albums the All card matches the Listend page: number 1 big, 2 to 5
+// beside it. The rest is drawn a little tighter to fit the fixed card height.
+const BIG_GAP = 5;
+const BIG_TILE = (CARD_W - 52 - BIG_GAP * 3) / 4;
+const BIG_LEAD = BIG_TILE * 2 + BIG_GAP;
+const BIG_SONG = 24;
 
 const filled = <T,>(xs: (T | null)[]) => xs.filter((x): x is T => !!x).slice(0, 5);
 
@@ -438,9 +445,10 @@ export function Top5Card({ mode, data, colors, handle }: {
   const songs = filled(data.songs);
   const list = mode === 'albums' ? albums.map(a => ({ id: a.id, url: a.artworkUrl, title: cardTitle(a.title), sub: a.artist }))
     : mode === 'artists' ? artists.map(a => ({ id: a.id, url: a.artworkUrl, title: a.name, sub: undefined }))
-    : mode === 'songs' ? songs.map(a => ({ id: a.id, url: a.artworkUrl, title: a.title, sub: a.artist }))
+    : mode === 'songs' ? songs.map(a => ({ id: a.id, url: a.artworkUrl, title: cleanSongTitle(a.title), sub: a.artist }))
     : [];
   const round = mode === 'artists';
+  const big = albums.length === 5;
 
   return (
     <Frame colors={colors} handle={handle} title={mode === 'all' ? 'My Top 5s' : `My Top 5 ${mode.charAt(0).toUpperCase()}${mode.slice(1)}`}>
@@ -452,13 +460,26 @@ export function Top5Card({ mode, data, colors, handle }: {
       )}
 
       {mode === 'all' && (
-        <View style={{ gap: 18 }}>
+        <View style={{ gap: big ? 13 : 18 }}>
           {albums.length > 0 && (
             <View>
               <SectionLabel colors={colors}>Albums</SectionLabel>
-              <View style={{ flexDirection: 'row', gap: 7 }}>
-                {albums.map(a => <Cover key={a.id} url={a.artworkUrl} size={ALL_TILE} colors={colors} radius={8} />)}
-              </View>
+              {big ? (
+                <View style={{ flexDirection: 'row', gap: BIG_GAP }}>
+                  <Cover url={albums[0].artworkUrl} size={BIG_LEAD} colors={colors} radius={10} />
+                  <View style={{ gap: BIG_GAP }}>
+                    {[albums.slice(1, 3), albums.slice(3)].map((pair, i) => (
+                      <View key={i} style={{ flexDirection: 'row', gap: BIG_GAP }}>
+                        {pair.map(a => <Cover key={a.id} url={a.artworkUrl} size={BIG_TILE} colors={colors} radius={8} />)}
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              ) : (
+                <View style={{ flexDirection: 'row', gap: 7 }}>
+                  {albums.map(a => <Cover key={a.id} url={a.artworkUrl} size={ALL_TILE} colors={colors} radius={8} />)}
+                </View>
+              )}
             </View>
           )}
           {artists.length > 0 && (
@@ -468,7 +489,7 @@ export function Top5Card({ mode, data, colors, handle }: {
                 {artists.map(a => (
                   <View key={a.id} style={{ width: ALL_TILE, alignItems: 'center' }}>
                     <Cover url={a.artworkUrl} size={ALL_TILE} colors={colors} radius={ALL_TILE / 2} />
-                    <Text style={{ color: colors.subtext, fontSize: 9.5, marginTop: 4, textAlign: 'center' }} numberOfLines={1}>{a.name}</Text>
+                    {!big && <Text style={{ color: colors.subtext, fontSize: 9.5, marginTop: 4, textAlign: 'center' }} numberOfLines={1}>{a.name}</Text>}
                   </View>
                 ))}
               </View>
@@ -477,12 +498,12 @@ export function Top5Card({ mode, data, colors, handle }: {
           {songs.length > 0 && (
             <View>
               <SectionLabel colors={colors}>Songs</SectionLabel>
-              <View style={{ gap: 7 }}>
+              <View style={{ gap: big ? 5 : 7 }}>
                 {songs.map(a => (
                   <View key={a.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
-                    <Cover url={a.artworkUrl} size={ALL_SONG} colors={colors} radius={6} />
+                    <Cover url={a.artworkUrl} size={big ? BIG_SONG : ALL_SONG} colors={colors} radius={big ? 5 : 6} />
                     <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700', flex: 1 }} numberOfLines={1}>
-                      {a.title}<Text style={{ color: colors.subtext, fontWeight: '500' }}>{`  ${a.artist}`}</Text>
+                      {cleanSongTitle(a.title)}<Text style={{ color: colors.subtext, fontWeight: '500' }}>{`  ${a.artist}`}</Text>
                     </Text>
                   </View>
                 ))}
@@ -498,8 +519,13 @@ export function Top5Card({ mode, data, colors, handle }: {
 export function top5CardImages(mode: Top5Mode, d: Top5Data): string[] {
   const covers = (xs: ({ artworkUrl?: string } | null)[], pt: number, first = pt) =>
     filled(xs).map((x, i) => coverAt(x.artworkUrl, i === 0 ? first : pt));
+  const big = filled(d.albums).length === 5;
   const urls = mode === 'all'
-    ? [...covers(d.albums, ALL_TILE), ...covers(d.artists, ALL_TILE), ...covers(d.songs, ALL_SONG)]
+    ? [
+        ...(big ? covers(d.albums, BIG_TILE, BIG_LEAD) : covers(d.albums, ALL_TILE)),
+        ...covers(d.artists, ALL_TILE),
+        ...covers(d.songs, big ? BIG_SONG : ALL_SONG),
+      ]
     : covers(d[mode], TOP5_COVER, HERO_COVER);
   return urls.filter((u): u is string => !!u);
 }

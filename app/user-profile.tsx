@@ -40,6 +40,7 @@ import { ProAttributionSheet } from '@/components/ProAttributionSheet';
 import { usePro } from '@/context/ProContext';
 import { getProTheme, themeToColors } from '@/lib/proThemes';
 import { AlbumReviewModal } from '@/components/AlbumReviewModal';
+import { TOP5_LEAD, top5Frame, top5Size } from '@/lib/top5Layout';
 import TopSongsCredits from '@/components/TopSongsCredits';
 import { LoggedAlbum } from '@/context/AlbumsContext';
 import { fetchFriendActivityBell, setFriendActivityBell, bellIsOn, BELL_OFF, type BellPrefs } from '@/lib/friendActivity';
@@ -121,24 +122,29 @@ function FavSlotReadOnly({
   item,
   circular = false,
   onPress,
+  leadIndex,
   colors: colorsProp,
 }: {
   item?: { artworkUrl?: string; title: string };
   circular?: boolean;
   onPress?: () => void;
+  /** Its spot, 0 to 4, when the row is laid out with number 1 big. */
+  leadIndex?: number;
   colors?: ColorsShape;
 }) {
   const systemC     = useAppColors();
   const colors      = colorsProp ?? systemC;
-  const radius      = circular ? FAV_SLOT_SIZE / 2 : 3;
+  const lead        = leadIndex !== undefined;
+  const size        = lead ? top5Size(leadIndex) : FAV_SLOT_SIZE;
+  const radius      = circular ? size / 2 : lead ? 6 : 3;
 
   let inner: React.ReactNode;
   if (item?.artworkUrl) {
     inner = (
-      <View style={[s.favSlot, { borderRadius: radius, backgroundColor: colors.surface }]}>
+      <View style={[s.favSlot, { width: size, height: size, borderRadius: radius, backgroundColor: colors.surface }]}>
         <ExpoImage
           source={{ uri: item.artworkUrl }}
-          style={{ width: FAV_SLOT_SIZE, height: FAV_SLOT_SIZE, borderRadius: radius }}
+          style={{ width: size, height: size, borderRadius: radius }}
           contentFit="cover"
           cachePolicy="disk"
         />
@@ -146,24 +152,23 @@ function FavSlotReadOnly({
     );
   } else if (item) {
     inner = (
-      <View style={[s.favSlot, { borderRadius: radius, backgroundColor: colors.surface }]}>
-        <View style={[s.favInitialBg, { borderRadius: radius, backgroundColor: colors.surface }]}>
+      <View style={[s.favSlot, { width: size, height: size, borderRadius: radius, backgroundColor: colors.surface }]}>
+        <View style={[s.favInitialBg, { width: size, height: size, borderRadius: radius, backgroundColor: colors.surface }]}>
           <Text style={[s.favInitial, { color: colors.subtext }]}>{item.title.charAt(0)}</Text>
         </View>
       </View>
     );
   } else {
-    return <View style={[s.favSlot, { borderRadius: radius, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }]} />;
+    inner = <View style={[s.favSlot, { width: size, height: size, borderRadius: radius, backgroundColor: colors.surface }]} />;
   }
 
-  if (onPress) {
-    return (
-      <Pressable style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })} onPress={onPress}>
-        {inner}
-      </Pressable>
-    );
-  }
-  return <>{inner}</>;
+  return (
+    <View style={lead && top5Frame(leadIndex)}>
+      {onPress
+        ? <Pressable style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })} onPress={onPress}>{inner}</Pressable>
+        : inner}
+    </View>
+  );
 }
 
 // ─── Edit fav slot ────────────────────────────────────────────────────────────
@@ -172,23 +177,28 @@ function FavSlotEdit({
   item,
   circular = false,
   onPress,
+  leadIndex,
 }: {
   item?: { artworkUrl?: string; title: string };
   circular?: boolean;
   onPress: () => void;
+  /** Its spot, 0 to 4, when the row is laid out with number 1 big. */
+  leadIndex?: number;
 }) {
   const colors      = useAppColors();
-  const radius      = circular ? FAV_SLOT_SIZE / 2 : 3;
+  const lead        = leadIndex !== undefined;
+  const size        = lead ? top5Size(leadIndex) : FAV_SLOT_SIZE;
+  const radius      = circular ? size / 2 : lead ? 6 : 3;
 
   return (
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => ({ opacity: pressed ? 0.65 : 1 })}>
+      style={({ pressed }) => [lead && top5Frame(leadIndex), { opacity: pressed ? 0.65 : 1 }]}>
       {item?.artworkUrl ? (
-        <View style={[s.favSlot, { borderRadius: radius, backgroundColor: colors.surface }]}>
+        <View style={[s.favSlot, { width: size, height: size, borderRadius: radius, backgroundColor: colors.surface }]}>
           <ExpoImage
             source={{ uri: item.artworkUrl }}
-            style={{ width: FAV_SLOT_SIZE, height: FAV_SLOT_SIZE, borderRadius: radius }}
+            style={{ width: size, height: size, borderRadius: radius }}
             contentFit="cover"
             cachePolicy="disk"
           />
@@ -197,8 +207,8 @@ function FavSlotEdit({
           </View>
         </View>
       ) : item ? (
-        <View style={[s.favSlot, { borderRadius: radius, backgroundColor: colors.surface }]}>
-          <View style={[s.favInitialBg, { borderRadius: radius, backgroundColor: colors.surface }]}>
+        <View style={[s.favSlot, { width: size, height: size, borderRadius: radius, backgroundColor: colors.surface }]}>
+          <View style={[s.favInitialBg, { width: size, height: size, borderRadius: radius, backgroundColor: colors.surface }]}>
             <Text style={[s.favInitial, { color: colors.subtext }]}>{item.title.charAt(0)}</Text>
           </View>
           <View style={[s.favEditOverlay, { borderRadius: radius }]}>
@@ -206,7 +216,7 @@ function FavSlotEdit({
           </View>
         </View>
       ) : (
-        <View style={[s.favSlot, {
+        <View style={[s.favSlot, { width: size, height: size,
           borderRadius: radius,
           borderWidth: 1.5,
           borderColor: colors.border,
@@ -1104,13 +1114,14 @@ export default function UserProfileScreen() {
                 )
               )}
             </View>
-            <View style={s.favRow}>
+            <View style={{ height: TOP5_LEAD }}>
               {Array.from({ length: 5 }).map((_, i) => {
                 const a = top5EditMode ? draftTopAlbums[i] : profile.top_albums[i];
                 if (top5EditMode) {
                   return (
                     <FavSlotEdit
                       key={i}
+                      leadIndex={i}
                       item={a ? { artworkUrl: a.artworkUrl, title: a.title } : undefined}
                       onPress={() => setSlotPicker({ type: 'album', index: i })}
                     />
@@ -1119,6 +1130,7 @@ export default function UserProfileScreen() {
                 return (
                   <FavSlotReadOnly
                     key={i}
+                    leadIndex={i}
                     item={a ? { artworkUrl: a.artworkUrl, title: a.title } : undefined}
                     onPress={a ? () => {
                       const found = userAlbums.find((ua: any) => ua.spotify_id === a.id);
