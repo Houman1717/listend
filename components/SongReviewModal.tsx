@@ -18,12 +18,12 @@ import { useEffect, useState } from 'react';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { textOn } from '@/lib/coverColor';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import Colors from '@/constants/Colors';
 import { VolumeRatingPicker } from '@/components/VolumeRatingPicker';
 import { MentionInput } from '@/components/MentionInput';
 import { useSongReviews } from '@/context/SongReviewsContext';
 import { useAndroidKeyboardHeight } from '@/hooks/useAndroidKeyboardHeight';
 import type { SongMeta } from '@/lib/songReviews';
+import { useAppColors } from '@/hooks/useAppColors';
 
 
 /**
@@ -47,7 +47,8 @@ export function SongReviewModal({
   colors?: any;
   reListen?: boolean;
 }) {
-  const colors = colorsProp ?? Colors[isDark ? 'dark' : 'light'];
+  const app = useAppColors();
+  const colors = colorsProp ?? app;
   const { getSongReview, saveSongReview, addSongReListen, removeSongReview, setFavoriteSong } = useSongReviews();
   const insets = useSafeAreaInsets();
   const keyboardHeight = useAndroidKeyboardHeight();

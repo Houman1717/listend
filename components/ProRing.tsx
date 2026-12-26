@@ -1,12 +1,11 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import Colors from '@/constants/Colors';
-import { useColorScheme } from '@/components/useColorScheme';
 import { useAuth } from '@/context/AuthContext';
 import { usePro } from '@/context/ProContext';
 import { contrast, hex, mix, rgb } from '@/lib/coverColor';
 import { getProTheme } from '@/lib/proThemes';
 import { useProRingTheme } from '@/lib/proRings';
+import { useAppColors } from '@/hooks/useAppColors';
 
 const GOLD = '#D4A017';
 
@@ -38,7 +37,7 @@ export function ProRing({ who, theme, size, on, gap: ownGap, style, children }: 
   style?: StyleProp<ViewStyle>;
   children: ReactNode;
 }) {
-  const scheme = useColorScheme();
+  const app = useAppColors();
   const { user } = useAuth();
   const { isPro, proTheme } = usePro();
   const mine = !!user && who === user.id;
@@ -58,7 +57,7 @@ export function ProRing({ who, theme, size, on, gap: ownGap, style, children }: 
           style={[s.ring, {
             top: -out, left: -out, width: size + out * 2, height: size + out * 2,
             borderRadius: size / 2 + out, borderWidth: width,
-            borderColor: ringColor(key, on ?? Colors[scheme ?? 'light'].background),
+            borderColor: ringColor(key, on ?? app.background),
           }]}
         />
       )}

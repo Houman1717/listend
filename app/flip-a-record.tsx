@@ -35,6 +35,7 @@ import { StreakCard as StreakShareCard, useOwnCardColors } from '@/components/sh
 import { ShareIcon } from '@/components/share/ShareIcon';
 import { getStreakTier, STREAK_META, currentFlipStreak, nextTierProgress, readableTierColor } from '@/lib/flipStreak';
 import { StreakMedal } from '@/components/StreakMedal';
+import { useAppColors, vinylOn, type AppColors } from '@/hooks/useAppColors';
 
 const API_URL   = process.env.EXPO_PUBLIC_API_URL ?? '';
 const { width: SCREEN_W } = Dimensions.get('window');
@@ -101,18 +102,19 @@ function formatCountdown(ms: number): string {
 // Tiers and streak maths live in lib/flipStreak so My Stats counts the same way.
 
 function StreakCard({ streak, isDark }: { streak: number; isDark: boolean }) {
+  const colors = useAppColors();
   const tier = getStreakTier(streak);
   if (tier === 0) return null;
   const meta = STREAK_META[tier];
   const next = nextTierProgress(streak);
 
-  const dimText = isDark ? '#A08060' : '#6B4C35';
+  const dimText = colors.subtext;
   // The bright golds vanish on the light card — darken them for text.
   const ink     = readableTierColor(meta.color, !isDark);
   const nextInk = next ? readableTierColor(STREAK_META[next.next].color, !isDark) : ink;
 
   return (
-    <View style={[ssc.card, { backgroundColor: isDark ? '#241811' : '#FFFFFF' }]}>
+    <View style={[ssc.card, { backgroundColor: colors.surface }]}>
       <StreakMedal streak={streak} size={56} />
       <View style={{ flex: 1, gap: 4 }}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 7 }}>
@@ -259,7 +261,7 @@ function ListenedRow({
   year: number;
   coverColor: string;
   status: ListenedStatus;
-  colors: (typeof Colors)['light'] | (typeof Colors)['dark'];
+  colors: AppColors;
   onClose?: () => void;
 }) {
   const [artworkUrl, setArtworkUrl] = useState(poolCache[id] ?? '');
@@ -304,8 +306,8 @@ function ListenedRow({
       </View>
       {status === 'logged' && (
         <View style={{ width: 28, height: 28 }}>
-          <View style={[sfl.statusDot, { backgroundColor: '#D4A017' }]}>
-            <Ionicons name="checkmark" size={14} color="#1A0F0A" />
+          <View style={[sfl.statusDot, { backgroundColor: colors.tint }]}>
+            <Ionicons name="checkmark" size={14} color={colors.onTint} />
           </View>
           {/* Marks this as an album you actually flipped (not just a library match) */}
           <View style={[sfl.flipBadge, { backgroundColor: colors.text, borderColor: colors.background }]}>
@@ -314,8 +316,8 @@ function ListenedRow({
         </View>
       )}
       {status === 'library' && (
-        <View style={[sfl.statusDot, { backgroundColor: '#D4A017' }]}>
-          <Ionicons name="checkmark" size={14} color="#1A0F0A" />
+        <View style={[sfl.statusDot, { backgroundColor: colors.tint }]}>
+          <Ionicons name="checkmark" size={14} color={colors.onTint} />
         </View>
       )}
       {status === 'pending' && (
@@ -340,7 +342,7 @@ function PoolRow({ item, status, libraryLogged, colors, onClose }: {
   item: PoolItem;
   status: FlipStatus | null;
   libraryLogged: boolean;
-  colors: (typeof Colors)['light'] | (typeof Colors)['dark'];
+  colors: AppColors;
   onClose?: () => void;
 }) {
   const resolvedStatus: ListenedStatus | null = status ?? (libraryLogged ? 'library' : null);
@@ -362,8 +364,9 @@ function PoolRow({ item, status, libraryLogged, colors, onClose }: {
 // ─── HistoryThumb ─────────────────────────────────────────────────────────────
 
 function HistoryThumb({ artworkUrl, coverColor, letter }: { artworkUrl: string; coverColor?: string; letter: string }) {
+  const colors = useAppColors();
   return (
-    <View style={[sfl.thumb, { backgroundColor: coverColor ?? '#2a1e14' }]}>
+    <View style={[sfl.thumb, { backgroundColor: coverColor ?? colors.placeholder }]}>
       {artworkUrl
         ? <ExpoImage source={{ uri: artworkUrl }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
         : <Text style={sfl.thumbLetter}>{letter.toUpperCase()}</Text>
@@ -388,7 +391,7 @@ function FullPoolModal({
   history: FlippedRecord[];
 }) {
   const colorScheme = useColorScheme();
-  const colors      = Colors[colorScheme ?? 'light'];
+  const colors      = useAppColors();
 
   const { libraryLoggedIds } = useFlip();
 
@@ -438,13 +441,13 @@ function FullPoolModal({
                 </Text>
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <FontAwesome name="headphones" size={13} color="#D4A017" />
+                <FontAwesome name="headphones" size={13} color={colors.tint} />
                 <Text style={[sfl.summaryCount, sfl.summarySubCount, { color: colors.subtext }]}>
                   {loggedCount}/{total} listened ({listenedPct}%)
                 </Text>
               </View>
               <View style={[sfl.track, { backgroundColor: colors.surface }]}>
-                <View style={[sfl.fill, { width: `${Math.max(listenedPct, listenedPct > 0 ? 2 : 0)}%` as any }]} />
+                <View style={[sfl.fill, { backgroundColor: colors.tint }, { width: `${Math.max(listenedPct, listenedPct > 0 ? 2 : 0)}%` as any }]} />
               </View>
             </View>
 
@@ -465,7 +468,7 @@ function FullPoolModal({
           </>
         ) : (
           <View style={sfl.emptyWrap}>
-            <FontAwesome name="random" size={36} color="#D4A017" />
+            <FontAwesome name="random" size={36} color={colors.tint} />
             <Text style={[sfl.emptyText, { color: colors.subtext }]}>
               Flip your first record to start building your history.
             </Text>
@@ -501,11 +504,12 @@ const sfl = StyleSheet.create({
 // ─── Status badge ─────────────────────────────────────────────────────────────
 
 function StatusBadge({ status }: { status: FlipStatus }) {
+  const colors = useAppColors();
   const isDark = useColorScheme() === 'dark';
   const config: Record<FlipStatus, { label: string; bg: string; text: string }> = {
-    logged:       { label: 'Logged',        bg: '#D4A017', text: '#1A0F0A' },
-    didnt_listen: { label: "Didn't Listen", bg: isDark ? '#3A2820' : '#EDE9E3', text: isDark ? '#C0A080' : '#6B4C35' },
-    pending:      { label: 'Pending',       bg: isDark ? '#4A3510' : '#EBDDB9', text: isDark ? '#F5ECD8' : '#1A0F0A' },
+    logged:       { label: 'Logged',        bg: colors.tint, text: colors.onTint },
+    didnt_listen: { label: "Didn't Listen", bg: colors.elevated, text: colors.themed ? colors.text : isDark ? '#C0A080' : '#6B4C35' },
+    pending:      { label: 'Pending',       bg: colors.themed ? colors.border : isDark ? '#4A3510' : '#EBDDB9', text: colors.text },
   };
   const { label, bg, text } = config[status];
   return (
@@ -524,7 +528,7 @@ const st = StyleSheet.create({
 
 function FlipHistoryModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const colorScheme = useColorScheme();
-  const colors      = Colors[colorScheme ?? 'light'];
+  const colors      = useAppColors();
   const router      = useRouter();
   const { history } = useFlip();
 
@@ -616,7 +620,8 @@ const sm = StyleSheet.create({
 
 export default function FlipARecordScreen() {
   const colorScheme = useColorScheme();
-  const colors      = Colors[colorScheme ?? 'light'];
+  const colors      = useAppColors();
+  const vinyl       = vinylOn(colors);
   const isDark      = colorScheme === 'dark';
   const router      = useRouter();
   const navigation  = useNavigation();
@@ -958,7 +963,7 @@ export default function FlipARecordScreen() {
       {/* ── Streaming sheet ────────────────────────────────────────────────── */}
       <Modal visible={showStreamSheet} transparent animationType="slide" onRequestClose={() => setShowStreamSheet(false)}>
         <Pressable style={sf.streamOverlay} onPress={() => setShowStreamSheet(false)}>
-          <Pressable style={[sf.streamSheet, { backgroundColor: isDark ? '#1A110B' : '#F2EBE0' }]} onPress={() => {}}>
+          <Pressable style={[sf.streamSheet, { backgroundColor: colors.sheet }]} onPress={() => {}}>
             <View style={sf.streamHandle} />
             <Text style={[sf.streamTitle, { color: colors.text }]}>Listen on…</Text>
             {flipStreamLinks && ([
@@ -1000,7 +1005,7 @@ export default function FlipARecordScreen() {
         {/* ── Pool exhausted ──────────────────────────────────────────── */}
         {poolExhausted && (
           <View style={[sf.emptyCard, { backgroundColor: colors.surface }]}>
-            <FontAwesome name="trophy" size={40} color="#D4A017" />
+            <FontAwesome name="trophy" size={40} color={colors.tint} />
             <Text style={[sf.emptyTitle, { color: colors.text }]}>You've flipped every record!</Text>
             <Text style={[sf.emptySubtext, { color: colors.subtext }]}>
               Albums return to the pool once you dismiss or log them.
@@ -1010,34 +1015,34 @@ export default function FlipARecordScreen() {
 
         {/* ── Idle: spinning vinyl ────────────────────────────────────── */}
         {showFlipButton && (
-          <View style={sf.idleSection}>
+          <View style={[sf.idleSection, { backgroundColor: colors.solid }]}>
             {/* Vinyl — tap or use button below */}
             <Pressable onPress={handleFlipPress}>
               <Animated.View
-                style={[sf.vinyl, isDark && sf.vinylDark, { transform: [{ rotate: vinylIdleRotate }, { rotate: vinylFlipRotate }] }]}>
+                style={[sf.vinyl, isDark && sf.vinylDark, vinyl.disc, { transform: [{ rotate: vinylIdleRotate }, { rotate: vinylFlipRotate }] }]}>
                 {/* Groove rings */}
                 {[220, 196, 172, 148, 124].map((d) => (
-                  <View key={d} style={[sf.groove, isDark && sf.grooveDark, { width: d, height: d, borderRadius: d / 2 }]} />
+                  <View key={d} style={[sf.groove, isDark && sf.grooveDark, vinyl.groove, { width: d, height: d, borderRadius: d / 2 }]} />
                 ))}
                 {/* Center label */}
-                <View style={sf.vinylLabel}>
-                  <Text style={sf.vinylLabelText}>LISTEND</Text>
+                <View style={[sf.vinylLabel, { backgroundColor: colors.solid }]}>
+                  <Text style={[sf.vinylLabelText, { color: colors.onSolid }]}>LISTEND</Text>
                 </View>
                 {/* Center hole */}
-                <View style={sf.vinylHole} />
+                <View style={[sf.vinylHole, { backgroundColor: colors.onSolid }]} />
               </Animated.View>
             </Pressable>
 
             {/* Flip button */}
             <View style={sf.idleTextWrap}>
-              <Text style={sf.idleTitle}>Flip into something legendary</Text>
-              <Text style={sf.idleHint}>One of {FLIP_POOL.length.toLocaleString()} must hears</Text>
+              <Text style={[sf.idleTitle, { color: colors.onSolid }]}>Flip into something legendary</Text>
+              <Text style={[sf.idleHint, { color: colors.onSolid }]}>One of {FLIP_POOL.length.toLocaleString()} must hears</Text>
               <Pressable
                 accessibilityRole="button"
-                style={({ pressed }) => [sf.flipBtn, { opacity: pressed ? 0.85 : 1 }]}
+                style={({ pressed }) => [sf.flipBtn, { backgroundColor: colors.onSolid, opacity: pressed ? 0.85 : 1 }]}
                 onPress={handleFlipPress}>
-                <FontAwesome name="random" size={16} color="#F5ECD8" />
-                <Text style={sf.flipBtnText}>Flip a Record</Text>
+                <FontAwesome name="random" size={16} color={colors.themed ? colors.solid : '#F5ECD8'} />
+                <Text style={[sf.flipBtnText, colors.themed && { color: colors.solid }]}>Flip a Record</Text>
               </Pressable>
             </View>
           </View>
@@ -1061,7 +1066,7 @@ export default function FlipARecordScreen() {
                 />
                 {isAlreadyLogged && (
                   <View style={sf.loggedBadge}>
-                    <Ionicons name="headset" size={13} color="#D4A017" />
+                    <Ionicons name="headset" size={13} color={colors.tint} />
                     <Text style={sf.loggedBadgeText}>Listend</Text>
                   </View>
                 )}
@@ -1219,8 +1224,8 @@ export default function FlipARecordScreen() {
                   onPress={() => setStreakShareOpen(true)}
                   hitSlop={6}
                   style={({ pressed }) => ({ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, opacity: pressed ? 0.6 : 1 })}>
-                  <ShareIcon size={16} color="#D4A017" />
-                  <Text style={{ color: '#D4A017', fontSize: 13.5, fontWeight: '700' }}>Share your streak</Text>
+                  <ShareIcon size={16} color={colors.tint} />
+                  <Text style={{ color: colors.tint, fontSize: 13.5, fontWeight: '700' }}>Share your streak</Text>
                 </Pressable>
               )}
               <Pressable
@@ -1236,13 +1241,13 @@ export default function FlipARecordScreen() {
                   <Ionicons name="chevron-forward" size={14} color={colors.subtext} />
                 </View>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                  <FontAwesome name="headphones" size={13} color="#D4A017" />
+                  <FontAwesome name="headphones" size={13} color={colors.tint} />
                   <Text style={[sf.statsLabel, sf.statsSubLabel, { color: colors.subtext }]}>
                     {loggedCount}/{total} listened ({listenedPct}%)
                   </Text>
                 </View>
                 <View style={[sf.track, { backgroundColor: colors.background }]}>
-                  <View style={[sf.fill, { width: `${Math.max(flipPct * 100, flipPct > 0 ? 2 : 0)}%` as any }]} />
+                  <View style={[sf.fill, { backgroundColor: colors.tint }, { width: `${Math.max(flipPct * 100, flipPct > 0 ? 2 : 0)}%` as any }]} />
                 </View>
               </Pressable>
             </>
@@ -1297,8 +1302,8 @@ export default function FlipARecordScreen() {
                 {f.avatarUrl ? (
                   <ExpoImage source={{ uri: f.avatarUrl }} style={sf.friendAvatar} contentFit="cover" cachePolicy="disk" />
                 ) : (
-                  <View style={[sf.friendAvatar, { backgroundColor: isDark ? '#2a1e14' : '#e8e0d0', justifyContent: 'center', alignItems: 'center' }]}>
-                    <Text style={{ color: '#D4A017', fontSize: 13, fontWeight: '700' }}>{f.handle.replace(/^@/, '').charAt(0).toUpperCase()}</Text>
+                  <View style={[sf.friendAvatar, { backgroundColor: colors.placeholder, justifyContent: 'center', alignItems: 'center' }]}>
+                    <Text style={{ color: colors.tint, fontSize: 13, fontWeight: '700' }}>{f.handle.replace(/^@/, '').charAt(0).toUpperCase()}</Text>
                   </View>
                 )}
                 <View style={{ flex: 1, gap: 2 }}>
@@ -1309,8 +1314,8 @@ export default function FlipARecordScreen() {
                 </View>
                 {f.streak > 0 && (
                   <View style={sf.friendStreak}>
-                    <FontAwesome name="fire" size={12} color="#D4A017" />
-                    <Text style={sf.friendStreakNum}>{f.streak}</Text>
+                    <FontAwesome name="fire" size={12} color={colors.tint} />
+                    <Text style={[sf.friendStreakNum, { color: colors.tint }]}>{f.streak}</Text>
                   </View>
                 )}
               </View>

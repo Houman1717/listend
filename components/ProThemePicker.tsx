@@ -3,20 +3,22 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image as ExpoImage } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { usePro } from '@/context/ProContext';
+import { usePro, type AppThemeChoice } from '@/context/ProContext';
 import { useThemeAlbum } from '@/hooks/useAlbumThemePick';
 import { useCoverCard } from '@/hooks/useCoverColors';
 import { albumThemeKey, getAlbumTheme, parseAlbumTheme } from '@/lib/albumTheme';
 import { textOn } from '@/lib/coverColor';
-import { PRO_THEMES, type ProTheme, type ProThemeKey } from '@/lib/proThemes';
+import { getProTheme, PRO_THEMES, type ProTheme, type ProThemeKey } from '@/lib/proThemes';
 
 const FAMILIES: ProThemeKey[] = ['mono', 'ocean', 'rose', 'violet', 'forest', 'ember', 'midnight'];
 
 /** One theme, painted in its own colours. The one in use gets a ring and a tick. */
-function ThemeTile({ theme, active, locked, onPress }: {
+function ThemeTile({ theme, active, locked, plain, onPress }: {
   theme: ProTheme;
   active: boolean;
   locked: boolean;
+  /** Without the sun or moon. */
+  plain?: boolean;
   onPress: () => void;
 }) {
   return (
@@ -38,18 +40,19 @@ function ThemeTile({ theme, active, locked, onPress }: {
       </View>
       <View style={s.bottom}>
         <Text style={[s.name, { color: theme.text }]} numberOfLines={1}>{theme.name}</Text>
-        <Ionicons name={theme.isDark ? 'moon' : 'sunny'} size={13} color={theme.subtext} />
+        {!plain && <Ionicons name={theme.isDark ? 'moon' : 'sunny'} size={13} color={theme.subtext} />}
       </View>
     </Pressable>
   );
 }
 
 /** The theme made from an album's cover, painted in that cover's colour. */
-function AlbumThemeCard({ isDark }: { isDark: boolean }) {
-  const { isPro, proTheme, setProTheme, showPaywall } = usePro();
+function AlbumThemeCard({ isDark, forApp }: { isDark: boolean; forApp?: boolean }) {
+  const { isPro, proTheme, setProTheme, appTheme, setAppTheme, showPaywall } = usePro();
   const router = useRouter();
-  const current = isPro ? parseAlbumTheme(proTheme) : null;
-  const album = useThemeAlbum(current?.albumId, proTheme);
+  const key = forApp ? appTheme : proTheme;
+  const current = isPro ? parseAlbumTheme(key) : null;
+  const album = useThemeAlbum(current?.albumId, key, forApp);
   const c = useCoverCard(album?.artworkUrl, isDark);
 
   const modes = current
@@ -59,7 +62,7 @@ function AlbumThemeCard({ isDark }: { isDark: boolean }) {
   return (
     <View style={{ gap: 10 }}>
       <Pressable
-        onPress={() => { if (isPro) router.push('/album-theme' as any); else showPaywall('album_theme'); }}
+        onPress={() => { if (isPro) router.push(`/album-theme${forApp ? '?for=app' : ''}` as any); else showPaywall(forApp ? 'app_theme' : 'album_theme'); }}
         accessibilityRole="button"
         accessibilityState={{ selected: !!current }}
         style={({ pressed }) => [s.album, { backgroundColor: c.bg, opacity: pressed ? 0.85 : 1 }]}>
@@ -71,7 +74,7 @@ function AlbumThemeCard({ isDark }: { isDark: boolean }) {
           <Text style={[s.albumSub, { color: c.subtext }]} numberOfLines={2}>
             {current
               ? (album ? `${album.title}\nTap to change album` : 'Tap to change album')
-              : 'Pick an album and your profile takes its colours'}
+              : `Pick an album and ${forApp ? 'the app' : 'your profile'} takes its colours`}
           </Text>
         </View>
         <FontAwesome name={isPro ? 'chevron-right' : 'lock'} size={15} color={c.text} />
@@ -84,7 +87,7 @@ function AlbumThemeCard({ isDark }: { isDark: boolean }) {
               theme={{ ...theme, name: mode === 'dark' ? 'Dark' : 'Light', accent: theme.hero ?? theme.accent }}
               active={current.mode === mode}
               locked={false}
-              onPress={() => setProTheme(theme.key)}
+              onPress={() => (forApp ? setAppTheme : setProTheme)(theme.key)}
             />
           ))}
         </View>
@@ -94,23 +97,28 @@ function AlbumThemeCard({ isDark }: { isDark: boolean }) {
 }
 
 // Free users see every theme, but only the default is theirs — the rest are
-// locked and open the paywall. Each colour is a dark and light pair.
-export default function ProThemePicker({ isDark }: { isDark: boolean }) {
-  const { isPro, proTheme, setProTheme, showPaywall } = usePro();
+// locked and open the paywall. Each colour is a dark and light pair. The app has
+// the same choices as the profile, plus wearing whatever the profile does.
+export default function ProThemePicker({ isDark, forApp }: { isDark: boolean; forApp?: boolean }) {
+  const { isPro, proTheme, setProTheme, appTheme, setAppTheme, showPaywall } = usePro();
   const fallback = PRO_THEMES[0];
-  const currentTheme = isPro ? proTheme : fallback.key;
+  const current = (isPro && (forApp ? appTheme : proTheme)) || fallback.key;
 
-  const tile = (theme: ProTheme) => {
-    const locked = !isPro && theme.key !== fallback.key;
+  const tile = (theme: ProTheme, choice: AppThemeChoice = theme.key, name = theme.name) => {
+    const locked = !isPro && choice !== fallback.key;
     return (
       <ThemeTile
-        key={theme.key}
-        theme={theme}
-        active={currentTheme === theme.key}
+        key={choice}
+        theme={{ ...theme, name }}
+        active={current === choice}
         locked={locked}
+        // Listend's own colours go by light and dark mode, so they're neither.
+        plain={theme.key === fallback.key}
         onPress={() => {
-          if (isPro) setProTheme(theme.key);
-          else if (locked) showPaywall('theme_picker');
+          if (locked) showPaywall(forApp ? 'app_theme' : 'theme_picker');
+          else if (!isPro) return;
+          else if (forApp) setAppTheme(choice);
+          else if (choice !== 'profile') setProTheme(choice);
         }}
       />
     );
@@ -118,11 +126,14 @@ export default function ProThemePicker({ isDark }: { isDark: boolean }) {
 
   return (
     <View style={s.grid}>
-      <AlbumThemeCard isDark={isDark} />
-      <View style={s.pair}>{tile(fallback)}</View>
+      <AlbumThemeCard isDark={isDark} forApp={forApp} />
+      <View style={s.pair}>
+        {forApp && tile(isPro ? getProTheme(proTheme) : fallback, 'profile', 'Same as profile')}
+        {tile(fallback)}
+      </View>
       {FAMILIES.map(key => (
         <View key={key} style={s.pair}>
-          {PRO_THEMES.filter(t => t.key === key || t.key === `${key}-light`).map(tile)}
+          {PRO_THEMES.filter(t => t.key === key || t.key === `${key}-light`).map(t => tile(t))}
         </View>
       ))}
     </View>
@@ -130,7 +141,7 @@ export default function ProThemePicker({ isDark }: { isDark: boolean }) {
 }
 
 const s = StyleSheet.create({
-  grid: { gap: 10 },
+  grid: { gap: 10, paddingHorizontal: 16 },
   pair: { flexDirection: 'row', gap: 10 },
   album:      { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 18, padding: 14 },
   albumArt:   { width: 84, height: 84, borderRadius: 10 },

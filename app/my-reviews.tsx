@@ -1199,6 +1199,7 @@ export default function MyReviewsScreen() {
             renderItem={renderReviewRow}
           />
           <SortSheet
+            colors={colors}
             visible={sheetOpen}
             activeKey={sortKey}
             onSelect={handleSelectSort}
@@ -1256,7 +1257,7 @@ export default function MyReviewsScreen() {
       {activeTab === 'liked' && (
         likedLoading ? (
           <View style={s.likedLoading}>
-            <ActivityIndicator color="#D4A017" size="large" />
+            <ActivityIndicator color={colors.tint} size="large" />
           </View>
         ) : (
           <FlatList

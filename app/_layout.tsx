@@ -10,7 +10,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import * as Linking from 'expo-linking';
 import { supabase } from '@/lib/supabase';
 import { isAutoUsername } from '@/lib/userHandle';
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import 'react-native-reanimated';
 import { PostHogProvider } from 'posthog-react-native';
 import { posthog, identifyUser, resetAnalytics, capture } from '@/lib/analytics';
@@ -35,6 +35,7 @@ import { restoreYearCard } from '@/components/YearInReviewHomeCard';
 import { ProPaywallModal } from '@/components/ProPaywallModal';
 import { HeaderBackButton, needsJsBackButton } from '@/components/HeaderBackButton';
 import { configureGoogleSignIn } from '@/lib/auth/googleAuth';
+import { useAppColors } from '@/hooks/useAppColors';
 
 // presentation: 'modal' screens open their own native nav controller and show
 // no back button — never give them one.
@@ -363,9 +364,104 @@ function RootLayoutNav() {
   );
 }
 
-function ThemedApp() {
-  const colorScheme = useColorScheme();
+// Inside the Pro provider, so headers and the space behind pages take the
+// app's colour too.
+function AppNavigator() {
+  const colors = useAppColors();
+  const header = { headerStyle: { backgroundColor: colors.background }, headerTintColor: colors.text };
+  const navTheme = useMemo(() => {
+    const base = colors.isDark ? DarkTheme : DefaultTheme;
+    return { ...base, colors: { ...base.colors, primary: colors.tint, background: colors.background, card: colors.background, text: colors.text, border: colors.border } };
+  }, [colors]);
 
+  return (
+    <NavThemeProvider value={navTheme}>
+      <AuthGate />
+      <AnalyticsIdentity />
+      <FavoritesSyncer />
+      <MonthlyRecapScheduler />
+      <OfflineBanner />
+      <ProPaywallModal />
+      <Stack
+        screenOptions={({ navigation, route }) => ({
+          headerBackTitle: '',
+          headerBackButtonDisplayMode: 'minimal',
+          headerTitleStyle: { fontSize: 18, fontWeight: '800' },
+          headerShadowVisible: false,
+          // iOS 26 native back button is dead on RNScreens 4.16 — see HeaderBackButton.
+          ...(needsJsBackButton && !MODAL_ROUTES.has(route.name) && {
+            headerLeft: ({ canGoBack, tintColor }: { canGoBack?: boolean; tintColor?: string }) =>
+              canGoBack ? <HeaderBackButton onPress={() => navigation.goBack()} tintColor={tintColor} /> : null,
+          }),
+        })}
+      >
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="welcome" options={{ headerShown: false }} />
+        <Stack.Screen name="login" options={{ headerShown: false }} />
+        <Stack.Screen name="signup" options={{ headerShown: false }} />
+        <Stack.Screen name="forgot-password" options={{ headerShown: false }} />
+        <Stack.Screen name="reset-password" options={{ headerShown: false }} />
+        <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="log-album" options={{ presentation: 'modal', title: 'Log Album', ...header }} />
+        <Stack.Screen name="album-detail" options={{ headerShown: false }} />
+        <Stack.Screen name="pick-item" options={{ presentation: 'modal', title: 'Search', ...header }} />
+        <Stack.Screen name="discover-results" options={{ ...header }} />
+        <Stack.Screen name="discover-new-releases" options={{ headerShown: false }} />
+        <Stack.Screen name="discover-coming-soon" options={{ title: 'Coming Soon', ...header }} />
+        <Stack.Screen name="discover-top-rated" options={{ title: 'Highest Rated Albums', ...header }} />
+        <Stack.Screen name="discover-most-popular" options={{ title: 'Most Listend Albums', ...header }} />
+        <Stack.Screen name="discover-all-time-classics" options={{ title: 'All-Time Classics', ...header }} />
+        <Stack.Screen name="discover-recommended" options={{ title: 'Based on Your Taste', ...header }} />
+        <Stack.Screen name="discover-top-artists" options={{ title: 'Top Artists', ...header }} />
+        <Stack.Screen name="discover-top-songs" options={{ title: 'Songs', ...header }} />
+        <Stack.Screen name="discover-genres" options={{ title: 'Genres', ...header }} />
+        <Stack.Screen name="discover-decades" options={{ title: 'By Decade', ...header }} />
+        <Stack.Screen name="discover-decade-grid" options={{ headerShown: false }} />
+        <Stack.Screen name="discover-genre-grid" options={{ headerShown: false }} />
+        <Stack.Screen name="my-listend" options={{ title: 'My Listend', ...header }} />
+        <Stack.Screen name="my-playlists" options={{ title: 'My Playlists', ...header }} />
+        <Stack.Screen name="playlist-detail" options={{ headerShown: false }} />
+        <Stack.Screen name="playlist-add-albums" options={{ title: 'Add Albums', ...header }} />
+        <Stack.Screen name="my-stats" options={{ title: 'My Stats', ...header }} />
+        <Stack.Screen name="want-to-listen" options={{ title: 'Want to Listen', ...header }} />
+        <Stack.Screen name="recent-listens" options={{ title: 'Recent Listens', ...header }} />
+        <Stack.Screen name="my-reviews" options={{ title: 'My Reviews', ...header }} />
+        <Stack.Screen name="my-songs" options={{ title: 'My Songs', ...header }} />
+        <Stack.Screen name="song-detail" options={{ headerShown: false }} />
+        <Stack.Screen name="song-playlist-detail" options={{ headerShown: false }} />
+        <Stack.Screen name="song-playlist-add" options={{ title: 'Add Songs', ...header }} />
+        <Stack.Screen name="profile" options={{ title: 'Profile', ...header }} />
+        <Stack.Screen name="edit-profile" options={{ title: 'Edit Profile', ...header }} />
+        {/* The nudge on an account that never picked a username. */}
+        <Stack.Screen name="choose-username" options={{ headerShown: false, gestureEnabled: false }} />
+        <Stack.Screen name="user-profile" options={{ title: 'Profile', ...header }} />
+        <Stack.Screen name="followers-following" options={{ title: '', ...header }} />
+        <Stack.Screen name="first-albums" options={{ title: 'Log Albums', gestureEnabled: false }} />
+        <Stack.Screen name="find-people" options={{ title: 'Find People', gestureEnabled: false }} />
+        <Stack.Screen name="share-profile" options={{ title: 'Share Profile', ...header }} />
+        <Stack.Screen name="artist-detail" options={{ headerShown: false }} />
+        <Stack.Screen name="dms" options={{ title: 'Messages', ...header }} />
+        <Stack.Screen name="dm-conversation" options={{ title: '', ...header }} />
+        <Stack.Screen name="sessions" options={{ title: 'Sessions', ...header }} />
+        <Stack.Screen name="recent-activity" options={{ title: 'Recent Activity', ...header }} />
+        <Stack.Screen name="notifications" options={{ title: 'Notifications', ...header }} />
+        <Stack.Screen name="home-list" options={{ title: '', ...header }} />
+        <Stack.Screen name="popular-reviews" options={{ title: 'Popular Reviews This Week', ...header }} />
+        <Stack.Screen name="liked-artists" options={{ title: 'Liked Artists', ...header }} />
+        <Stack.Screen name="discover-featured-playlist" options={{ headerShown: false }} />
+        <Stack.Screen name="liked-featured-playlists" options={{ title: 'Liked Playlists', ...header }} />
+        <Stack.Screen name="privacy-settings" options={{ title: 'Privacy', ...header }} />
+        <Stack.Screen name="notification-settings" options={{ title: 'Notifications', ...header }} />
+        <Stack.Screen name="blocked-users" options={{ title: 'Blocked Users', ...header }} />
+        <Stack.Screen name="pro-settings" options={{ title: 'Listend Pro', ...header }} />
+        <Stack.Screen name="profile-theme" options={{ title: 'Theme', ...header }} />
+        <Stack.Screen name="album-theme" options={{ title: 'Pick an Album', ...header }} />
+      </Stack>
+    </NavThemeProvider>
+  );
+}
+
+function ThemedApp() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
     <AnalyticsProvider>
@@ -379,89 +475,7 @@ function ThemedApp() {
     <LikedArtistsProvider>
     <LikedFeaturedPlaylistsProvider>
     <FlipProvider>
-      <NavThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-        <AuthGate />
-        <AnalyticsIdentity />
-        <FavoritesSyncer />
-        <MonthlyRecapScheduler />
-        <OfflineBanner />
-        <ProPaywallModal />
-        <Stack
-          screenOptions={({ navigation, route }) => ({
-            headerBackTitle: '',
-            headerBackButtonDisplayMode: 'minimal',
-            headerTitleStyle: { fontSize: 18, fontWeight: '800' },
-            headerShadowVisible: false,
-            // iOS 26 native back button is dead on RNScreens 4.16 — see HeaderBackButton.
-            ...(needsJsBackButton && !MODAL_ROUTES.has(route.name) && {
-              headerLeft: ({ canGoBack, tintColor }: { canGoBack?: boolean; tintColor?: string }) =>
-                canGoBack ? <HeaderBackButton onPress={() => navigation.goBack()} tintColor={tintColor} /> : null,
-            }),
-          })}
-        >
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="welcome" options={{ headerShown: false }} />
-          <Stack.Screen name="login" options={{ headerShown: false }} />
-          <Stack.Screen name="signup" options={{ headerShown: false }} />
-          <Stack.Screen name="forgot-password" options={{ headerShown: false }} />
-          <Stack.Screen name="reset-password" options={{ headerShown: false }} />
-          <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="log-album" options={{ presentation: 'modal', title: 'Log Album', headerStyle: { backgroundColor: colorScheme === 'dark' ? '#0F0A07' : '#F2EBE0' } }} />
-          <Stack.Screen name="album-detail" options={{ headerShown: false }} />
-          <Stack.Screen name="pick-item" options={{ presentation: 'modal', title: 'Search', headerStyle: { backgroundColor: colorScheme === 'dark' ? '#0F0A07' : '#F2EBE0' } }} />
-          <Stack.Screen name="discover-results" options={{ headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="discover-new-releases" options={{ headerShown: false }} />
-          <Stack.Screen name="discover-coming-soon" options={{ title: 'Coming Soon', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="discover-top-rated" options={{ title: 'Highest Rated Albums', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="discover-most-popular" options={{ title: 'Most Listend Albums', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="discover-all-time-classics" options={{ title: 'All-Time Classics', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="discover-recommended" options={{ title: 'Based on Your Taste', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="discover-top-artists" options={{ title: 'Top Artists', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="discover-top-songs" options={{ title: 'Songs', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="discover-genres" options={{ title: 'Genres', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="discover-decades" options={{ title: 'By Decade', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="discover-decade-grid" options={{ headerShown: false }} />
-          <Stack.Screen name="discover-genre-grid" options={{ headerShown: false }} />
-          <Stack.Screen name="my-listend" options={{ title: 'My Listend', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="my-playlists" options={{ title: 'My Playlists', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="playlist-detail" options={{ headerShown: false }} />
-          <Stack.Screen name="playlist-add-albums" options={{ title: 'Add Albums', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="my-stats" options={{ title: 'My Stats', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="want-to-listen" options={{ title: 'Want to Listen', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="recent-listens" options={{ title: 'Recent Listens', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="my-reviews" options={{ title: 'My Reviews', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="my-songs" options={{ title: 'My Songs', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="song-detail" options={{ headerShown: false }} />
-          <Stack.Screen name="song-playlist-detail" options={{ headerShown: false }} />
-          <Stack.Screen name="song-playlist-add" options={{ title: 'Add Songs', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="profile" options={{ title: 'Profile', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="edit-profile" options={{ title: 'Edit Profile', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          {/* The nudge on an account that never picked a username. */}
-          <Stack.Screen name="choose-username" options={{ headerShown: false, gestureEnabled: false }} />
-          <Stack.Screen name="user-profile" options={{ title: 'Profile', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="followers-following" options={{ title: '', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="first-albums" options={{ title: 'Log Albums', gestureEnabled: false }} />
-          <Stack.Screen name="find-people" options={{ title: 'Find People', gestureEnabled: false }} />
-          <Stack.Screen name="share-profile" options={{ title: 'Share Profile', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="artist-detail" options={{ headerShown: false }} />
-          <Stack.Screen name="dms" options={{ title: 'Messages', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="dm-conversation" options={{ title: '', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="sessions" options={{ title: 'Sessions', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="recent-activity" options={{ title: 'Recent Activity', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="notifications" options={{ title: 'Notifications', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="home-list" options={{ title: '', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="popular-reviews" options={{ title: 'Popular Reviews This Week', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="liked-artists" options={{ title: 'Liked Artists', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="discover-featured-playlist" options={{ headerShown: false }} />
-          <Stack.Screen name="liked-featured-playlists" options={{ title: 'Liked Playlists', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="privacy-settings" options={{ title: 'Privacy', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="notification-settings" options={{ title: 'Notifications', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="blocked-users" options={{ title: 'Blocked Users', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="pro-settings" options={{ title: 'Listend Pro', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="profile-theme" options={{ title: 'Profile Theme', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-          <Stack.Screen name="album-theme" options={{ title: 'Pick an Album', headerStyle: { backgroundColor: '#1c1410' }, headerTintColor: '#f5e6c8' }} />
-        </Stack>
-      </NavThemeProvider>
+      <AppNavigator />
     </FlipProvider>
     </LikedFeaturedPlaylistsProvider>
     </LikedArtistsProvider>

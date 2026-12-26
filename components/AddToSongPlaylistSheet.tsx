@@ -5,6 +5,7 @@ import { useSongPlaylists } from '@/context/SongPlaylistsContext';
 import { SongPlaylistMosaic } from '@/components/SongPlaylistsTab';
 import type { SongMeta } from '@/lib/songReviews';
 import { textOn, dangerOn } from '@/lib/coverColor';
+import { useAppStyles, useAppColors } from '@/hooks/useAppColors';
 
 /**
  * Bottom sheet listing your song playlists; tap one to add (or remove) the
@@ -19,7 +20,9 @@ export function AddToSongPlaylistSheet({ song, visible, onClose, isDark, colors,
   /** The sheet's own colour, on a page painted in a cover's colour. */
   sheetBg?: string;
 }) {
-  const sheetBg = ownSheetBg ?? (isDark ? '#1A110B' : '#F2EBE0');
+  const app = useAppColors();
+  const s = useAppStyles(sBase);
+  const sheetBg = ownSheetBg ?? app.sheet;
   const { songPlaylists, songPlaylistsLoaded, addSongsToPlaylist, removeSongFromPlaylist } = useSongPlaylists();
   const [busy, setBusy] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -55,7 +58,7 @@ export function AddToSongPlaylistSheet({ song, visible, onClose, isDark, colors,
                   key={pl.id}
                   onPress={() => toggle(pl.id, inIt)}
                   style={({ pressed }) => [s.row, { opacity: pressed || busy === pl.id ? 0.6 : 1 }]}>
-                  <SongPlaylistMosaic playlist={pl} size={40} fallbackColor={isDark ? '#3a2820' : '#EDE9E3'} />
+                  <SongPlaylistMosaic playlist={pl} size={40} fallbackColor={app.elevated} />
                   <View style={{ flex: 1 }}>
                     <Text style={[s.name, { color: colors.text }]} numberOfLines={1}>{pl.name}</Text>
                     <Text style={[s.meta, { color: failed === pl.id ? dangerOn(sheetBg, isDark, colors.text) : colors.subtext }]}>
@@ -76,7 +79,7 @@ export function AddToSongPlaylistSheet({ song, visible, onClose, isDark, colors,
   );
 }
 
-const s = StyleSheet.create({
+const sBase = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' },
   sheet: { maxHeight: '70%', borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 10, paddingHorizontal: 20, paddingBottom: Platform.OS === 'ios' ? 34 : 20 },
   handle: { width: 36, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 14 },

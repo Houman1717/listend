@@ -429,7 +429,7 @@ export default function MyPlaylistsScreen() {
   if (loadingOther) {
     return (
       <View style={[s.root, { backgroundColor: colors.background, justifyContent: 'center', alignItems: 'center' }]}>
-        <ActivityIndicator color="#D4A017" size="large" />
+        <ActivityIndicator color={colors.tint} size="large" />
       </View>
     );
   }
@@ -600,7 +600,7 @@ export default function MyPlaylistsScreen() {
       {activeTab === 'liked' && (
         (viewingOther ? otherLikedLoading : likedLoading) ? (
           <View style={s.likedLoadingWrap}>
-            <ActivityIndicator color="#D4A017" size="large" />
+            <ActivityIndicator color={colors.tint} size="large" />
           </View>
         ) : (
           <ScrollView contentContainerStyle={s.listWrap} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">

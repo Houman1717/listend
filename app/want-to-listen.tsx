@@ -385,6 +385,7 @@ export default function WantToListenScreen() {
       />
 
       <SortSheet
+        colors={colors}
         visible={sheetOpen}
         activeKey={sortKey}
         onSelect={handleSelectSort}

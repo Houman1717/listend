@@ -1,14 +1,12 @@
 import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
 import { PlaylistRow, handCovers } from '@/components/PlaylistLook';
 import { useLikedFeaturedPlaylists } from '@/context/LikedFeaturedPlaylistsContext';
+import { useAppColors } from '@/hooks/useAppColors';
 
 export default function LikedFeaturedPlaylistsScreen() {
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useAppColors();
   const router = useRouter();
   const { likedPlaylists } = useLikedFeaturedPlaylists();
 

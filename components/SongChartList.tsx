@@ -1,18 +1,21 @@
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import type { CatalogTrack } from '@/context/CatalogService';
+import { useAppStyles, useAppColors } from '@/hooks/useAppColors';
 
 const TOP = 5;
 
 /** The first five songs of a chart as a numbered list, on Home and Discover. */
-export function SongChartList({ songs, isDark, onPress }: { songs: CatalogTrack[]; isDark: boolean; onPress: (song: CatalogTrack) => void }) {
-  const text = isDark ? '#f5e6c8' : '#1A0F0A';
-  const subtext = isDark ? '#A08060' : '#6B4C35';
+export function SongChartList({ songs, onPress }: { songs: CatalogTrack[]; onPress: (song: CatalogTrack) => void }) {
+  const s = useAppStyles(sBase);
+  const colors = useAppColors();
+  const text = colors.text;
+  const subtext = colors.subtext;
   return (
-    <View style={[s.list, { backgroundColor: isDark ? '#241811' : '#FFFFFF' }]}>
+    <View style={[s.list, { backgroundColor: colors.surface }]}>
       {songs.slice(0, TOP).map((song, i) => (
         <Pressable key={song.id} onPress={() => onPress(song)} style={({ pressed }) => [s.row, { opacity: pressed ? 0.7 : 1 }]}>
-          <Text style={[s.rank, { color: i === 0 ? '#D4A017' : subtext }]}>{i + 1}</Text>
+          <Text style={[s.rank, { color: i === 0 ? colors.tint : subtext }]}>{i + 1}</Text>
           {song.artworkUrl ? (
             <ExpoImage source={{ uri: song.artworkUrl }} style={s.cover} contentFit="cover" cachePolicy="disk" />
           ) : (
@@ -30,7 +33,7 @@ export function SongChartList({ songs, isDark, onPress }: { songs: CatalogTrack[
   );
 }
 
-const s = StyleSheet.create({
+const sBase = StyleSheet.create({
   list:   { marginHorizontal: 16, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 6 },
   row:    { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
   rank:   { width: 18, fontSize: 17, fontWeight: '800', textAlign: 'center' },

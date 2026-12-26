@@ -4,8 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { getProTheme, themeToColors, type ProThemeKey } from '@/lib/proThemes';
 import { textOn } from '@/lib/flipStreak';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
+import { useAppColors } from '@/hooks/useAppColors';
 
 const ACCENT = '#D4A017';
 
@@ -34,8 +33,8 @@ export function ProAttributionSheet({
   // The sheet wears the profile's theme — it's a preview of exactly what Pro
   // gets you. No theme: the viewer's own light/dark. StyleSheet.create() runs
   // once at load, so every colour is inline.
-  const colorScheme = useColorScheme();
-  const c = theme ? themeToColors(theme) : Colors[colorScheme ?? 'light'];
+  const app = useAppColors();
+  const c = theme ? themeToColors(theme) : app;
   const goldTint = 'rgba(212,160,23,0.14)';
   // The button takes the theme's accent; the tick stays gold — gold is Pro.
   const ctaBg   = theme ? c.tint : ACCENT;

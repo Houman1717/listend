@@ -10,6 +10,7 @@ import {
 import Ionicons from '@expo/vector-icons/Ionicons';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { textOn } from '@/lib/coverColor';
+import { useAppColors, sheetOver } from '@/hooks/useAppColors';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -161,7 +162,7 @@ export function SortBar({
   onSearchPress,
   searchActive,
   filterActive,
-  tint = '#D4A017',
+  tint: tintProp,
   bg,
   surface: surfaceProp,
   subtext: subtextProp,
@@ -181,10 +182,12 @@ export function SortBar({
   subtext?: string;
   labelColor?: string;
 }) {
-  const subtext    = subtextProp  ?? (isDark ? '#a07850' : '#7a5535');
-  const surface    = surfaceProp  ?? (isDark ? '#241811' : '#FFFFFF');
-  const barBg      = bg           ?? (isDark ? '#0F0A07' : '#F2EBE0');
-  const labelColor = labelColorProp ?? (isDark ? '#f5e6c8' : '#1A0F0A');
+  const app = useAppColors();
+  const tint = tintProp ?? app.tint;
+  const subtext    = subtextProp  ?? app.subtext;
+  const surface    = surfaceProp  ?? app.surface;
+  const barBg      = bg           ?? app.background;
+  const labelColor = labelColorProp ?? app.text;
   return (
     <View style={[sb.bar, { backgroundColor: barBg }]}>
       <Text style={[sb.count, { color: labelColor }]} numberOfLines={1}>{count} {noun}</Text>
@@ -287,7 +290,8 @@ export function SortSheet({
   onSelect,
   onClose,
   isDark,
-  tint = '#D4A017',
+  tint: tintProp,
+  colors,
   excludeKeys = [],
   filters = [],
   showShuffle = true,
@@ -299,6 +303,8 @@ export function SortSheet({
   onClose: () => void;
   isDark: boolean;
   tint?: string;
+  /** The page it opens over, when that isn't in the app's own colours. */
+  colors?: { background: string; surface: string; text: string; subtext: string; border: string; isDark: boolean };
   excludeKeys?: SortKey[];
   filters?: FilterSection[];
   showShuffle?: boolean;
@@ -306,10 +312,13 @@ export function SortSheet({
   // the rest keep their usual order below.
   leadKeys?: SortKey[];
 }) {
-  const bg      = isDark ? '#1A110B' : '#F2EBE0';
-  const text    = isDark ? '#f5e6c8' : '#1A0F0A';
-  const subtext = isDark ? '#A08060' : '#6B4C35';
-  const surface = isDark ? '#241811' : '#FFFFFF';
+  const app = useAppColors();
+  const tint = tintProp ?? app.tint;
+  const c       = colors ?? app;
+  const bg      = sheetOver(c);
+  const text    = c.text;
+  const subtext = c.subtext;
+  const surface = c.surface;
 
   const listRef = useRef<ScrollView>(null);
 
@@ -324,7 +333,7 @@ export function SortSheet({
       <Pressable style={ss.overlay} onPress={onClose} />
       <View style={[ss.sheet, { backgroundColor: bg }]}>
         {/* Handle */}
-        <View style={[ss.handle, { backgroundColor: isDark ? '#3a2818' : '#ddd' }]} />
+        <View style={[ss.handle, { backgroundColor: c.border }]} />
 
         <Text style={[ss.title, { color: text }]}>{filters.length > 0 ? 'Sort & Filter' : 'Sort By'}</Text>
 

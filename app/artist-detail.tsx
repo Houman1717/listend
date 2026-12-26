@@ -18,7 +18,6 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import Reanimated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
 import { useLikedArtists } from '@/context/LikedArtistsContext';
 import { useAlbums } from '@/context/AlbumsContext';
 import { supabase } from '@/lib/supabase';
@@ -32,6 +31,7 @@ import { CoverStatusBar, useInSheet } from '@/components/CoverStatusBar';
 import { useCoverColors } from '@/hooks/useCoverColors';
 import { coverBar } from '@/lib/coverColor';
 import { ListendMark } from '@/components/AlbumGridCard';
+import { useAppColors, useAppStyles } from '@/hooks/useAppColors';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080';
 
@@ -144,6 +144,7 @@ const largePhoto = (url: string) =>
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
 function SectionHeader({ label, color }: { label: string; color: string }) {
+  const sc = useAppStyles(scBase);
   return <Text style={[sc.sectionLabel, { color }]}>{label}</Text>;
 }
 
@@ -163,6 +164,7 @@ function AlbumBar({ index, title, year, artworkUrl, score, tallest, logged, colo
   plain: string;
   onPress: () => void;
 }) {
+  const sc = useAppStyles(scBase);
   const cover = useCoverColors(artworkUrl);
   const bar = score !== null && cover ? coverBar(cover, colors.background) : { bg: plain, text: colors.text };
   const height = barHeight(score);
@@ -212,16 +214,18 @@ function TrackRow({
   textColor: string;
   subColor: string;
 }) {
+  const colors = useAppColors();
+  const sc = useAppStyles(scBase);
   return (
     <Pressable
       onPress={onPress}
       disabled={!onPress}
       style={({ pressed }) => [sc.trackRow, { opacity: pressed ? 0.6 : 1 }]}>
-      <Text style={[sc.trackNum, { color: index === 0 ? '#D4A017' : subColor }]}>{index + 1}</Text>
+      <Text style={[sc.trackNum, { color: index === 0 ? colors.tint : subColor }]}>{index + 1}</Text>
       {artworkUrl ? (
         <ExpoImage source={{ uri: artworkUrl }} style={sc.trackArt} contentFit="cover" cachePolicy="disk" />
       ) : (
-        <View style={[sc.trackArt, { backgroundColor: '#2a1e14' }]} />
+        <View style={[sc.trackArt, { backgroundColor: colors.placeholder }]} />
       )}
       <View style={sc.trackInfo}>
         <Text style={[sc.trackTitle, { color: textColor }]} numberOfLines={1}>{title}</Text>
@@ -247,8 +251,9 @@ type ArtistRating = {
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function ArtistDetailScreen() {
+  const sc = useAppStyles(scBase);
   const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useAppColors();
   const isDark = colorScheme === 'dark';
   const router = useRouter();
 
@@ -343,8 +348,8 @@ export default function ArtistDetailScreen() {
   const hasScore    = !!artistRating?.eligible && artistRating.score !== null;
   const hasListened = listenedPct !== null;
 
-  const sectionBg   = isDark ? '#241811' : '#fff';
-  const borderColor = isDark ? '#3a2820' : '#E6DDCF';
+  const sectionBg   = colors.surface;
+  const borderColor = colors.placeholder;
   const mutedText   = colors.subtext;
   const GRID_PAD = 20;
 
@@ -724,7 +729,7 @@ export default function ArtistDetailScreen() {
           accessibilityState={{ selected: liked }}
           accessibilityLabel={liked ? 'Unlike this artist' : 'Like this artist'}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-          <FontAwesome name={liked ? 'heart' : 'heart-o'} size={22} color={liked ? '#D4A017' : colors.text} />
+          <FontAwesome name={liked ? 'heart' : 'heart-o'} size={22} color={liked ? colors.tint : colors.text} />
           {artistLikeCount !== null && (
             <Text style={[sc.heartCount, { color: colors.text }]}>{artistLikeCount}</Text>
           )}
@@ -787,7 +792,7 @@ export default function ArtistDetailScreen() {
           )}
         </View>
         {albumsLoading ? (
-          <ActivityIndicator size="small" color="#D4A017" style={{ marginVertical: 16 }} />
+          <ActivityIndicator size="small" color={colors.tint} style={{ marginVertical: 16 }} />
         ) : albumsError ? (
           <Text style={[sc.empty, { color: mutedText, paddingHorizontal: GRID_PAD }]}>Couldn't load this discography</Text>
         ) : (
@@ -816,7 +821,7 @@ export default function ArtistDetailScreen() {
             {sortedDiscItems.length > 0
               ? barsReady
                 ? renderAlbumRow(sortedDiscItems)
-                : <View style={sc.barsWaiting}><ActivityIndicator size="small" color="#D4A017" /></View>
+                : <View style={sc.barsWaiting}><ActivityIndicator size="small" color={colors.tint} /></View>
               : <Text style={[sc.empty, { color: mutedText, paddingHorizontal: GRID_PAD }]}>Nothing here yet</Text>}
           </>
         )}
@@ -862,7 +867,7 @@ export default function ArtistDetailScreen() {
             />
           ))
         ) : tracksLoading || (listendTopSongs === null && !songsWaited) ? (
-          <ActivityIndicator size="small" color="#D4A017" style={{ marginVertical: 16 }} />
+          <ActivityIndicator size="small" color={colors.tint} style={{ marginVertical: 16 }} />
         ) : tracksError ? (
           <Text style={[sc.empty, { color: mutedText }]}>No tracks available</Text>
         ) : topTracks && topTracks.length > 0 ? (
@@ -928,7 +933,7 @@ export default function ArtistDetailScreen() {
                   {appleImageUrl ? (
                     <ExpoImage source={{ uri: appleImageUrl }} style={sc.similarAvatar} contentFit="cover" cachePolicy="disk" transition={150} />
                   ) : (
-                    <View style={[sc.similarAvatar, { backgroundColor: isDark ? '#2a1e14' : '#e0e0e0', justifyContent: 'center', alignItems: 'center' }]}>
+                    <View style={[sc.similarAvatar, { backgroundColor: colors.placeholder, justifyContent: 'center', alignItems: 'center' }]}>
                       <Text style={[sc.similarInitial, { color: colors.subtext }]}>{sim.name.charAt(0)}</Text>
                     </View>
                   )}
@@ -958,11 +963,12 @@ export default function ArtistDetailScreen() {
       hitSlop={8}
       accessibilityRole="button"
       accessibilityLabel="Back"
-      style={({ pressed }) => [sc.backBtn, { top: barTop + 4, backgroundColor: isDark ? '#3a2820' : '#FBF6EE', opacity: pressed ? 0.7 : 1 }]}>
+      style={({ pressed }) => [sc.backBtn, { top: barTop + 4, backgroundColor: colors.themed ? colors.surface : isDark ? '#3a2820' : '#FBF6EE', opacity: pressed ? 0.7 : 1 }]}>
       <Ionicons name="chevron-back" size={24} color={colors.text} style={{ marginLeft: -2 }} />
     </Pressable>
 
     <SortSheet
+      colors={colors}
       visible={discSortOpen}
       activeKey={discSortKey}
       onSelect={setDiscSortKey}
@@ -979,7 +985,7 @@ export default function ArtistDetailScreen() {
   );
 }
 
-const sc = StyleSheet.create({
+const scBase = StyleSheet.create({
   container: { paddingBottom: 48 },
 
   // Photo, and the panel over it

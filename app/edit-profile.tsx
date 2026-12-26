@@ -37,12 +37,11 @@ import { useColorScheme } from '@/context/ThemeContext';
 import Colors from '@/constants/Colors';
 import { usePro } from '@/context/ProContext';
 import { getProTheme, themeToColors } from '@/lib/proThemes';
+import { useMemberColors } from '@/hooks/useAppColors';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const DARK_BG   = '#0F0A07';
 
-const BORDER    = '#2a1e14';
 const TEXT      = '#f5e6c8';
 const SUBTEXT   = '#a07850';
 const ACCENT    = '#D4A017';
@@ -149,21 +148,10 @@ export default function EditProfileScreen() {
   const { user }   = useAuth();
   const colorScheme = useColorScheme();
   const isDark = colorScheme === 'dark';
-  const { isPro, proTheme } = usePro();
-  const proColors = (isPro && proTheme !== 'default') ? themeToColors(getProTheme(proTheme))
-    // Same palette as the onboarding steps that follow.
-    : isOnboarding ? Colors[isDark ? 'dark' : 'light'] : null;
-
-  // Dynamic colors — pro theme overrides dark/light defaults
-  const bg      = proColors ? proColors.background : isDark ? DARK_BG  : '#F2EBE0';
-  const cardBg  = proColors ? proColors.surface    : isDark ? '#241811' : '#FFFFFF';
-  const border  = proColors ? proColors.border     : isDark ? BORDER   : '#e8ddd0';
-  const text    = proColors ? proColors.text       : isDark ? TEXT     : '#1A0F0A';
-  const subtext = proColors ? proColors.subtext    : isDark ? SUBTEXT  : '#7a5c3a';
-  const accent  = proColors ? proColors.tint       : ACCENT;
+  const palette = useMemberColors();
+  const { background: bg, surface: cardBg, border, text, subtext, tint: accent } = palette;
 
   // The profile's own solid top.
-  const palette = proColors ?? Colors[isDark ? 'dark' : 'light'];
   const top = accentHero(palette);
 
   // Form state

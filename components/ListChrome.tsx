@@ -3,6 +3,7 @@ import { Image as ExpoImage } from 'expo-image';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { textOn } from '@/lib/coverColor';
 import { useCoverCard } from '@/hooks/useCoverColors';
+import { useAppStyles } from '@/hooks/useAppColors';
 
 // The pieces every list page behind the main tabs shares, so they match the
 // front pages: solid chips, no hairlines, and charts led by their number one.
@@ -18,6 +19,7 @@ export function FilterTabs<K extends string>({ tabs, active, onChange, colors, c
   /** Sits at the right-hand end, e.g. a search button. */
   children?: React.ReactNode;
 }) {
+  const s = useAppStyles(sBase);
   return (
     <View style={s.tabs}>
       {tabs.map(t => {
@@ -40,6 +42,7 @@ export function FilterTabs<K extends string>({ tabs, active, onChange, colors, c
 
 /** Round search toggle that fills with the accent while search is open. */
 export function SearchToggle({ active, onPress, colors }: { active: boolean; onPress: () => void; colors: Tint }) {
+  const s = useAppStyles(sBase);
   return (
     <Pressable
       onPress={onPress}
@@ -54,6 +57,7 @@ export function SearchToggle({ active, onPress, colors }: { active: boolean; onP
 
 /** Title row of a full-screen "See more" page, in line with the tab headers. */
 export function SheetHeader({ title, onClose, colors }: { title: string; onClose: () => void; colors: Tint }) {
+  const s = useAppStyles(sBase);
   return (
     <View style={s.header}>
       <Text style={[s.headerTitle, { color: colors.text }]}>{title}</Text>
@@ -73,6 +77,7 @@ export function SheetHeader({ title, onClose, colors }: { title: string; onClose
 export function ListendProgress({ done, total, text, subtext, fill, track }: {
   done: number; total: number; text: string; subtext: string; fill: string; track: string;
 }) {
+  const s = useAppStyles(sBase);
   const pct = total > 0 ? Math.round((done / total) * 100) : 0;
   return (
     <View style={{ gap: 8 }}>
@@ -91,6 +96,7 @@ export function ListendProgress({ done, total, text, subtext, fill, track }: {
 
 /** Chart position, tucked into a cover's bottom-left corner. */
 export function RankCorner({ rank, round }: { rank: number; /** On a circular photo: a free-standing dot. */ round?: boolean }) {
+  const s = useAppStyles(sBase);
   return (
     <View style={[s.rank, round && s.rankRound]}>
       <Text style={s.rankText}>{rank}</Text>
@@ -107,6 +113,7 @@ export function ChartHero({ title, subtitle, artworkUrl, circle, isDark, onPress
   isDark: boolean;
   onPress: () => void;
 }) {
+  const s = useAppStyles(sBase);
   const c = useCoverCard(artworkUrl, isDark);
   const radius = circle ? 52 : 10;
   return (
@@ -125,7 +132,7 @@ export function ChartHero({ title, subtitle, artworkUrl, circle, isDark, onPress
   );
 }
 
-const s = StyleSheet.create({
+const sBase = StyleSheet.create({
   tabs:    { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 10 },
   tab:     { height: 36, paddingHorizontal: 16, borderRadius: 18, justifyContent: 'center' },
   tabText: { fontSize: 14, fontWeight: '700' },

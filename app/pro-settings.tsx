@@ -13,19 +13,12 @@ import Purchases from 'react-native-purchases';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { PRO_FEATURES } from '@/components/ProPaywallModal';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
-import { usePro } from '@/context/ProContext';
-import { getProTheme, themeToColors } from '@/lib/proThemes';
 import { textOn } from '@/lib/coverColor';
+import { useMemberColors } from '@/hooks/useAppColors';
 
 export default function ProSettingsScreen() {
   // Light/dark like the rest of the app, or the user's pro theme when one is set.
-  const colorScheme = useColorScheme();
-  const { isPro, proTheme } = usePro();
-  const colors = (isPro && proTheme && proTheme !== 'default')
-    ? themeToColors(getProTheme(proTheme))
-    : Colors[colorScheme ?? 'light'];
+  const colors = useMemberColors();
   const accent = colors.tint;
   const onAccent = textOn(accent);
   // Store page for cancelling / switching plan. Null for Pro granted by hand

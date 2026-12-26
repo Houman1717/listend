@@ -31,6 +31,7 @@ import { useSearchPicks } from '@/hooks/useSearchPicks';
 import { ProBadge } from '@/components/ProBadge';
 import { ProRing } from '@/components/ProRing';
 import { fetchMembers, rankMembers, memberQuery } from '@/lib/memberSearch';
+import { useAppColors, useAppStyles, type AppColors } from '@/hooks/useAppColors';
 
 // ─── Backend URL ──────────────────────────────────────────────────────────────
 
@@ -273,7 +274,7 @@ function AlbumRow({
 }: {
   item: CatalogAlbum & { kind: 'album' };
   isDark: boolean;
-  colors: typeof Colors.light;
+  colors: AppColors;
   isBookmarked: boolean;
   isLogged: boolean;
   onView: () => void;
@@ -281,12 +282,13 @@ function AlbumRow({
   onBookmark: () => void;
   onSaveRecent: () => void;
 }) {
+  const s = useAppStyles(sBase);
   return (
     <View style={s.resultRow}>
       <Pressable
         style={({ pressed }) => [
           s.resultMain,
-          { backgroundColor: pressed ? (isDark ? '#2a1e14' : '#F2EBE0') : 'transparent' },
+          { backgroundColor: pressed ? colors.placeholder : 'transparent' },
         ]}
         onPress={() => { onSaveRecent(); onView(); }}>
         {item.artworkUrl ? (
@@ -294,7 +296,7 @@ function AlbumRow({
             contentFit="cover" cachePolicy="disk"
           />
         ) : (
-          <View style={[s.artwork, s.artPlaceholder, { backgroundColor: isDark ? '#2a1e14' : '#EDE8E0' }]} />
+          <View style={[s.artwork, s.artPlaceholder, { backgroundColor: colors.placeholder }]} />
         )}
         <View style={s.resultText}>
           <Text style={[s.resultTitle, { color: colors.text }]} numberOfLines={1}>{item.title}</Text>
@@ -310,7 +312,7 @@ function AlbumRow({
         <FontAwesome
           name={isBookmarked ? 'bookmark' : 'bookmark-o'}
           size={17}
-          color={isBookmarked ? '#D4A017' : colors.subtext}
+          color={isBookmarked ? colors.tint : colors.subtext}
         />
       </Pressable>
       <Pressable onPress={() => { onSaveRecent(); onLog(); }} hitSlop={8} style={s.actionBtn}>
@@ -323,15 +325,16 @@ function AlbumRow({
 function SongRow({ item, isDark, colors, myRating, onSaveRecent, onPress }: {
   item: CatalogTrack & { kind: 'song' };
   isDark: boolean;
-  colors: typeof Colors.light;
+  colors: AppColors;
   /** The user's own rating, when they've logged this song (0 = listened, unrated). */
   myRating?: number;
   onSaveRecent: () => void;
   onPress: () => void;
 }) {
+  const s = useAppStyles(sBase);
   return (
     <Pressable
-      style={({ pressed }) => [s.resultRow, { paddingRight: 16, backgroundColor: pressed ? (isDark ? '#2a1e14' : '#F2EBE0') : 'transparent' }]}
+      style={({ pressed }) => [s.resultRow, { paddingRight: 16, backgroundColor: pressed ? colors.placeholder : 'transparent' }]}
       onPress={() => { onSaveRecent(); onPress(); }}>
       <View style={s.resultMain}>
         {item.artworkUrl ? (
@@ -339,7 +342,7 @@ function SongRow({ item, isDark, colors, myRating, onSaveRecent, onPress }: {
             contentFit="cover" cachePolicy="disk"
           />
         ) : (
-          <View style={[s.artwork, s.artPlaceholder, { backgroundColor: isDark ? '#2a1e14' : '#EDE8E0' }]}>
+          <View style={[s.artwork, s.artPlaceholder, { backgroundColor: colors.placeholder }]}>
             <FontAwesome name="music" size={18} color={colors.subtext} />
           </View>
         )}
@@ -353,7 +356,7 @@ function SongRow({ item, isDark, colors, myRating, onSaveRecent, onPress }: {
               <CompactRating value={myRating} />
             </View>
           ) : (
-            <FontAwesome name="check" size={12} color="#D4A017" />
+            <FontAwesome name="check" size={12} color={colors.tint} />
           )
         )}
       </View>
@@ -364,13 +367,14 @@ function SongRow({ item, isDark, colors, myRating, onSaveRecent, onPress }: {
 function ArtistRow({ item, isDark, colors, onPress, onSaveRecent }: {
   item: CatalogArtist & { kind: 'artist' };
   isDark: boolean;
-  colors: typeof Colors.light;
+  colors: AppColors;
   onPress: () => void;
   onSaveRecent: () => void;
 }) {
+  const s = useAppStyles(sBase);
   return (
     <Pressable
-      style={({ pressed }) => [s.resultRow, { paddingRight: 16, backgroundColor: pressed ? (isDark ? '#2a1e14' : '#F2EBE0') : 'transparent' }]}
+      style={({ pressed }) => [s.resultRow, { paddingRight: 16, backgroundColor: pressed ? colors.placeholder : 'transparent' }]}
       onPress={() => { onSaveRecent(); onPress(); }}>
       <View style={s.resultMain}>
         {item.artworkUrl ? (
@@ -378,7 +382,7 @@ function ArtistRow({ item, isDark, colors, onPress, onSaveRecent }: {
             contentFit="cover" cachePolicy="disk"
           />
         ) : (
-          <View style={[s.artwork, { borderRadius: 26, backgroundColor: isDark ? '#2a1e14' : '#DDD5C8', justifyContent: 'center', alignItems: 'center' }]}>
+          <View style={[s.artwork, { borderRadius: 26, backgroundColor: colors.placeholder, justifyContent: 'center', alignItems: 'center' }]}>
             <Text style={[s.artistInitial, { color: colors.subtext }]}>{item.name.charAt(0).toUpperCase()}</Text>
           </View>
         )}
@@ -404,19 +408,20 @@ function PlaylistRow({
 }: {
   item: PlaylistSearchResult;
   isDark: boolean;
-  colors: typeof Colors.light;
+  colors: AppColors;
   onPress: () => void;
   onSaveRecent: () => void;
 }) {
+  const s = useAppStyles(sBase);
   const half       = 26;
-  const emptyColor = isDark ? '#2e2018' : '#d4c4a8';
+  const emptyColor = colors.themed ? colors.border : isDark ? '#2e2018' : '#d4c4a8';
 
   return (
     <Pressable
       onPress={() => { onSaveRecent(); onPress(); }}
       style={({ pressed }) => [
         s.resultRow,
-        { paddingRight: 16, backgroundColor: pressed ? (isDark ? '#2a1e14' : '#F2EBE0') : 'transparent' },
+        { paddingRight: 16, backgroundColor: pressed ? colors.placeholder : 'transparent' },
       ]}>
       <View style={s.resultMain}>
         {/* 2×2 mosaic */}
@@ -434,8 +439,8 @@ function PlaylistRow({
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             <Text style={[s.resultTitle, { color: colors.text }]} numberOfLines={1}>{item.name}</Text>
             {item.isFeatured && (
-              <View style={{ backgroundColor: '#D4A017', borderRadius: 4, paddingHorizontal: 5, paddingVertical: 1 }}>
-                <Text style={{ color: '#0F0A07', fontSize: 9, fontWeight: '700' }}>by Listend</Text>
+              <View style={{ backgroundColor: colors.tint, borderRadius: 4, paddingHorizontal: 5, paddingVertical: 1 }}>
+                <Text style={{ color: colors.onTint, fontSize: 9, fontWeight: '700' }}>by Listend</Text>
               </View>
             )}
           </View>
@@ -447,7 +452,7 @@ function PlaylistRow({
           </Text>
         </View>
       </View>
-      <FontAwesome name="chevron-right" size={13} color={isDark ? '#6B4C35' : '#A08060'} />
+      <FontAwesome name="chevron-right" size={13} color={colors.textMuted} />
     </Pressable>
   );
 }
@@ -460,12 +465,13 @@ const RECENT_TILE = 72;
 function RecentTile({ item, isDark, colors, onPress, onRemove, isPro = false }: {
   item: RecentItem;
   isDark: boolean;
-  colors: typeof Colors.light;
+  colors: AppColors;
   onPress: () => void;
   onRemove: () => void;
   isPro?: boolean;
 }) {
-  const empty = isDark ? '#241811' : '#FFFFFF';
+  const s = useAppStyles(sBase);
+  const empty = colors.surface;
   const shape = { width: RECENT_TILE, height: RECENT_TILE, borderRadius: item.circular ? RECENT_TILE / 2 : 8 };
 
   function confirmRemove() {
@@ -515,10 +521,11 @@ function UserRow({
 }: {
   item: UserProfile;
   isDark: boolean;
-  colors: typeof Colors.light;
+  colors: AppColors;
   onPress: () => void;
   onSaveRecent: () => void;
 }) {
+  const s = useAppStyles(sBase);
   const name    = nameOrHandle(item.display_name, item.username, item.id, 'Unknown');
   const initial = name.charAt(0).toUpperCase();
 
@@ -527,7 +534,7 @@ function UserRow({
       onPress={() => { onSaveRecent(); onPress(); }}
       style={({ pressed }) => [
         s.resultRow,
-        { paddingRight: 16, backgroundColor: pressed ? (isDark ? '#2a1e14' : '#F2EBE0') : 'transparent' },
+        { paddingRight: 16, backgroundColor: pressed ? colors.placeholder : 'transparent' },
       ]}>
       <View style={s.resultMain}>
         {/* Avatar */}
@@ -537,7 +544,7 @@ function UserRow({
               contentFit="cover" cachePolicy="disk"
             />
           ) : (
-            <View style={[s.userAvatar, s.userAvatarFallback, { backgroundColor: isDark ? '#2a1e14' : '#EDE8E0' }]}>
+            <View style={[s.userAvatar, s.userAvatarFallback, { backgroundColor: colors.placeholder }]}>
               <Text style={[s.userAvatarInitial, { color: colors.subtext }]}>{initial}</Text>
             </View>
           )}
@@ -552,7 +559,7 @@ function UserRow({
             <Text style={[s.resultSub, { color: colors.subtext }]} numberOfLines={1}>{handleText(item.username, item.id)}</Text>
           ) : null}
         </View>
-        <FontAwesome name="chevron-right" size={13} color={isDark ? '#6B4C35' : '#A08060'} />
+        <FontAwesome name="chevron-right" size={13} color={colors.textMuted} />
       </View>
     </Pressable>
   );
@@ -561,8 +568,9 @@ function UserRow({
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function SearchScreen() {
+  const s = useAppStyles(sBase);
   const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useAppColors();
   const isDark = colorScheme === 'dark';
   const router = useRouter();
   const { user } = useAuth();
@@ -839,7 +847,7 @@ export default function SearchScreen() {
 
       {/* Search bar */}
       <View style={[s.searchBar, {
-        backgroundColor: isDark ? '#241811' : '#FFFFFF',
+        backgroundColor: colors.surface,
       }]}>
         <FontAwesome name="search" size={15} color={colors.subtext} style={s.searchIcon} />
         <TextInput
@@ -883,9 +891,9 @@ export default function SearchScreen() {
                   height: 36,
                   justifyContent: 'center',
                   borderRadius: 18,
-                  backgroundColor: active ? '#D4A017' : (isDark ? '#241811' : '#FFFFFF'),
+                  backgroundColor: active ? colors.tint : colors.surface,
                 }}>
-                <Text style={{ color: active ? '#1A0F0A' : colors.text, fontSize: 14, fontWeight: '700' }} numberOfLines={1}>
+                <Text style={{ color: active ? colors.onTint : colors.text, fontSize: 14, fontWeight: '700' }} numberOfLines={1}>
                   {label}
                 </Text>
               </Pressable>
@@ -907,7 +915,7 @@ export default function SearchScreen() {
                 <View style={s.recentHeader}>
                   <Text style={[s.recentHeading, { color: colors.text }]}>Recent searches</Text>
                   <Pressable onPress={clearRecentItems} hitSlop={8}>
-                    <Text style={[s.clearAll, { color: isDark ? '#D4A017' : '#805E00' }]}>Clear</Text>
+                    <Text style={[s.clearAll, { color: colors.themed || isDark ? colors.tint : '#805E00' }]}>Clear</Text>
                   </Pressable>
                 </View>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={s.recentStrip}>
@@ -946,7 +954,7 @@ export default function SearchScreen() {
                       {album.artworkUrl ? (
                         <ExpoImage source={{ uri: album.artworkUrl }} style={{ width: trendSize, height: trendSize, borderRadius: 10 }} contentFit="cover" cachePolicy="disk" transition={200} />
                       ) : (
-                        <View style={{ width: trendSize, height: trendSize, borderRadius: 10, padding: 8, justifyContent: 'center', backgroundColor: isDark ? '#241811' : '#FFFFFF' }}>
+                        <View style={{ width: trendSize, height: trendSize, borderRadius: 10, padding: 8, justifyContent: 'center', backgroundColor: colors.surface }}>
                           <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700', textAlign: 'center' }} numberOfLines={3}>{album.title}</Text>
                         </View>
                       )}
@@ -958,7 +966,7 @@ export default function SearchScreen() {
           </ScrollView>
         ) : (
           <View style={s.emptyState}>
-            <FontAwesome name="search" size={36} color={isDark ? '#2a1e14' : '#ddd'} />
+            <FontAwesome name="search" size={36} color={colors.faint} />
             <Text style={[s.emptyTitle, { color: colors.text }]}>
               {activeTab === 'users' ? 'Find people'
                : activeTab === 'playlists' ? 'Search playlists'
@@ -974,10 +982,10 @@ export default function SearchScreen() {
           </View>
         )
       ) : loading ? (
-        <ActivityIndicator style={s.spinner} color="#D4A017" />
+        <ActivityIndicator style={s.spinner} color={colors.tint} />
       ) : searched && activeTab === 'users' && userResults.length === 0 ? (
         <View style={s.emptyState}>
-          <FontAwesome name="user-o" size={36} color={isDark ? '#2a1e14' : '#ddd'} />
+          <FontAwesome name="user-o" size={36} color={colors.faint} />
           <Text style={[s.emptyTitle, { color: colors.text }]}>No users found</Text>
           <Text style={[s.emptySub, { color: colors.subtext }]}>
             No one matched "{query}". Try a different name or username.
@@ -1101,7 +1109,7 @@ export default function SearchScreen() {
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-const s = StyleSheet.create({
+const sBase = StyleSheet.create({
   container: { flex: 1 },
 
   searchBar: {

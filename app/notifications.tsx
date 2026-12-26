@@ -16,16 +16,13 @@ import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/context/NotificationsContext';
 import { supabase } from '@/lib/supabase';
 import { nameOrHandle } from '@/lib/userHandle';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
 import { DayHeading } from '@/components/ActivityRows';
 import { textOn } from '@/lib/coverColor';
 import { periodHeading } from '@/lib/dayHeading';
 import { parseReviewTargetId, parseSongReviewTargetId, type ReviewTarget, type SongReviewTarget } from '@/lib/reviewTargets';
-import { usePro } from '@/context/ProContext';
-import { getProTheme, themeToColors } from '@/lib/proThemes';
 import { navigateToReviewNotification } from '@/lib/navigateToReviewNotification';
 import { DM_NOTIFICATION_TYPES_FILTER } from '@/lib/directMessages';
+import { useMemberColors, type AppColors } from '@/hooks/useAppColors';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -49,19 +46,19 @@ type NotificationItem = {
 // ─── Row ──────────────────────────────────────────────────────────────────────
 
 const NOTIF_META: Record<NotificationItem['type'], { body: string; iconName: string; iconColor: string }> = {
-  follow:          { body: 'started following you',        iconName: 'user-plus', iconColor: '#D4A017' },
-  follow_request:  { body: 'requested to follow you',      iconName: 'user-plus', iconColor: '#D4A017' },
-  follow_accepted: { body: 'accepted your follow request', iconName: 'check',     iconColor: '#D4A017' },
-  message:       { body: 'sent you a message',       iconName: 'envelope',  iconColor: '#B8880F' },
-  like_review:   { body: 'liked your review',        iconName: 'heart',     iconColor: '#D4A017' },
-  like_playlist: { body: 'liked your playlist',      iconName: 'heart',     iconColor: '#D4A017' },
-  like_comment:  { body: 'liked your comment',       iconName: 'heart',     iconColor: '#D4A017' },
-  like_reply:    { body: 'liked your reply',         iconName: 'heart',     iconColor: '#D4A017' },
-  like_message:  { body: 'liked your message',       iconName: 'heart',     iconColor: '#D4A017' },
-  comment:       { body: 'commented on your review', iconName: 'comment',  iconColor: '#D4A017' },
-  comment_reply: { body: 'replied to your comment',  iconName: 'comment',  iconColor: '#D4A017' },
-  mention:       { body: 'mentioned you in a review', iconName: 'at',     iconColor: '#D4A017' },
-  friend_activity: { body: 'logged an album',          iconName: 'music',    iconColor: '#D4A017' },
+  follow:          { body: 'started following you',        iconName: 'user-plus', iconColor: 'tint' },
+  follow_request:  { body: 'requested to follow you',      iconName: 'user-plus', iconColor: 'tint' },
+  follow_accepted: { body: 'accepted your follow request', iconName: 'check',     iconColor: 'tint' },
+  message:       { body: 'sent you a message',       iconName: 'envelope',  iconColor: 'message' },
+  like_review:   { body: 'liked your review',        iconName: 'heart',     iconColor: 'tint' },
+  like_playlist: { body: 'liked your playlist',      iconName: 'heart',     iconColor: 'tint' },
+  like_comment:  { body: 'liked your comment',       iconName: 'heart',     iconColor: 'tint' },
+  like_reply:    { body: 'liked your reply',         iconName: 'heart',     iconColor: 'tint' },
+  like_message:  { body: 'liked your message',       iconName: 'heart',     iconColor: 'tint' },
+  comment:       { body: 'commented on your review', iconName: 'comment',  iconColor: 'tint' },
+  comment_reply: { body: 'replied to your comment',  iconName: 'comment',  iconColor: 'tint' },
+  mention:       { body: 'mentioned you in a review', iconName: 'at',     iconColor: 'tint' },
+  friend_activity: { body: 'logged an album',          iconName: 'music',    iconColor: 'tint' },
 };
 
 // Rows about one of your reviews say which, e.g. "liked your review of NITROUS".
@@ -115,7 +112,7 @@ function NotifRow({
   onAvatarPress: () => void;
   onRespond: (accept: boolean) => void;
   responding: boolean;
-  colors: ReturnType<typeof themeToColors>;
+  colors: AppColors;
 }) {
   const initial = item.actorName.charAt(0).toUpperCase();
   const date = new Date(item.createdAt).toLocaleDateString('en-US', {
@@ -144,8 +141,8 @@ function NotifRow({
               </View>
             )}
           </ProRing>
-          <View style={[n.typeBadge, { backgroundColor: meta.iconColor, borderColor: colors.background }]}>
-            <FontAwesome name={meta.iconName as any} size={10} color="#1A0F0A" />
+          <View style={[n.typeBadge, { backgroundColor: meta.iconColor.startsWith('#') ? meta.iconColor : meta.iconColor === 'message' && !colors.themed ? '#B8880F' : colors.tint, borderColor: colors.background }]}>
+            <FontAwesome name={meta.iconName as any} size={10} color={meta.iconColor.startsWith('#') ? '#1A0F0A' : colors.onTint} />
           </View>
         </View>
       </Pressable>
@@ -187,11 +184,7 @@ export default function NotificationsScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const { markAllRead } = useNotifications();
-  const colorScheme = useColorScheme();
-  const { isPro, proTheme } = usePro();
-  const colors = (isPro && proTheme && proTheme !== 'default')
-    ? themeToColors(getProTheme(proTheme))
-    : Colors[colorScheme ?? 'dark'];
+  const colors = useMemberColors();
 
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [loading, setLoading] = useState(true);

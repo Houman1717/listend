@@ -13,12 +13,9 @@ import { Stack, useFocusEffect } from 'expo-router';
 import { supabase } from '@/lib/supabase';
 import { handleText, nameOrHandle } from '@/lib/userHandle';
 import { useAuth } from '@/context/AuthContext';
-import { useColorScheme } from '@/components/useColorScheme';
 import { SettingsTop, settingsHeader } from '@/components/SettingsLook';
-import Colors from '@/constants/Colors';
-import { usePro } from '@/context/ProContext';
-import { getProTheme, themeToColors } from '@/lib/proThemes';
 import { textOn } from '@/lib/coverColor';
+import { useMemberColors } from '@/hooks/useAppColors';
 
 type BlockedUser = {
   id: string;
@@ -35,11 +32,7 @@ function avatarColor(id: string): string {
 }
 
 export default function BlockedUsersScreen() {
-  const colorScheme = useColorScheme();
-  const { isPro, proTheme } = usePro();
-  const colors      = (isPro && proTheme !== 'default')
-    ? themeToColors(getProTheme(proTheme))
-    : Colors[colorScheme ?? 'light'];
+  const colors      = useMemberColors();
   const { user }    = useAuth();
 
   const [blockedUsers, setBlockedUsers] = useState<BlockedUser[]>([]);

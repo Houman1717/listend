@@ -168,6 +168,7 @@ export function SongReviewsTab({ viewingUserId, colors, isDark, onOpen }: {
         )}
       />
       <SortSheet
+        colors={colors}
         visible={sheetOpen}
         activeKey={sortKey}
         onSelect={key => {

@@ -20,6 +20,7 @@ import { songKey, type SongMeta } from '@/lib/songReviews';
 import { songReviewTargetId } from '@/lib/reviewTargets';
 import { useReviewEngagement, type ReviewEngagement } from '@/hooks/useReviewEngagement';
 import { useAndroidKeyboardHeight } from '@/hooks/useAndroidKeyboardHeight';
+import { useAppColors } from '@/hooks/useAppColors';
 
 export type SongReviewAuthor = {
   userId:       string;
@@ -63,6 +64,7 @@ export function SongReviewDetailModal({
   openComments?: boolean;
   highlightCommentId?: string;
 }) {
+  const app = useAppColors();
   const insets = useSafeAreaInsets();
   const keyboardHeight = useAndroidKeyboardHeight();
   const { user } = useAuth();
@@ -73,7 +75,7 @@ export function SongReviewDetailModal({
   useEffect(() => { setCommentsOpen(openComments); }, [targetId, openComments]);
   useEffect(() => { if (targetId && commentsOpen) engagement.loadComments(targetId); }, [targetId, commentsOpen]);
   // From the Song page (`card`) it's already in the cover's colours.
-  const theme = colorsProp ?? Colors[isDark ? 'dark' : 'light'];
+  const theme = colorsProp ?? app;
   const sheet = useReviewSheet(song.artworkUrl, theme, isDark);
   const page = card ? null : sheet.page;
   const colors = card ? theme : sheet.colors;

@@ -9,6 +9,7 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useReviewSheet } from '@/hooks/useReviewSheet';
 import { textOn, dangerOn } from '@/lib/coverColor';
 import { supabase } from '@/lib/supabase';
+import { useAppStyles } from '@/hooks/useAppColors';
 
 // Every listen of one album — the first log plus each re-listen — newest
 // first. Shared by the Re-listend screen and the album page.
@@ -144,6 +145,7 @@ const REVIEW_COLLAPSED_LINES = 3;
 // or "Read more" now shows all of it. An invisible uncapped copy measures the
 // real line count, so the toggle only appears when something is actually cut.
 function ExpandableReview({ review, color, toggleColor, onMentionPress }: { review: string; color: string; toggleColor: string; onMentionPress: (username: string) => void }) {
+  const hm = useAppStyles(hmBase);
   const [expanded, setExpanded] = useState(false);
   const [truncated, setTruncated] = useState(false);
   const text = `"${review}"`;
@@ -183,6 +185,7 @@ export function AlbumListenHistoryModal({
   onAlbumPress: () => void;
   onDeleteEntry?: (entry: SessionEntry) => void;
 }) {
+  const hm = useAppStyles(hmBase);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { album, entries } = data;
@@ -277,7 +280,7 @@ export function AlbumListenHistoryModal({
   );
 }
 
-const hm = StyleSheet.create({
+const hmBase = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 14 },
   headerTitle: { fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
   body: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 48, gap: 20 },

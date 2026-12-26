@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Text } from 'react-native';
 import { lookupMention, mentionCandidates, resolveMentions, splitMentions } from '@/lib/mentions';
+import { useAppColors } from '@/hooks/useAppColors';
 
 /**
  * A review's text with its @mentions tappable. Render it inside the <Text> that
@@ -8,11 +9,13 @@ import { lookupMention, mentionCandidates, resolveMentions, splitMentions } from
  *
  * `onPress` gets the username. Inside a Modal, close it before navigating.
  */
-export function MentionText({ text, onPress, color = '#D4A017' }: {
+export function MentionText({ text, onPress, color: colorProp }: {
   text: string;
   onPress: (username: string) => void;
   color?: string;
 }) {
+  const app = useAppColors();
+  const color = colorProp ?? app.tint;
   const names = useMemo(() => mentionCandidates(text), [text]);
   const [, refresh] = useState(0);
 

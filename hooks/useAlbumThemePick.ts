@@ -7,18 +7,19 @@ export type ThemeAlbum = { id: string; title: string; artist: string; artworkUrl
 
 // The saved theme only holds the album's id and colour. This remembers its
 // cover and title too, for an album that was searched for and never logged.
-const storageKey = (userId: string) => `album_theme_pick:${userId}`;
+// The app can wear a different album from the profile, so each has its own.
+const storageKey = (userId: string, forApp?: boolean) => `album_theme_pick${forApp ? '_app' : ''}:${userId}`;
 
-export function rememberThemeAlbum(userId: string, album: ThemeAlbum) {
+export function rememberThemeAlbum(userId: string, album: ThemeAlbum, forApp?: boolean) {
   const { id, title, artist, artworkUrl } = album;
-  return AsyncStorage.setItem(storageKey(userId), JSON.stringify({ id, title, artist, artworkUrl })).catch(() => {});
+  return AsyncStorage.setItem(storageKey(userId, forApp), JSON.stringify({ id, title, artist, artworkUrl })).catch(() => {});
 }
 
 /**
  * The album to show on the Album theme card: the one in use, or else a preview
  * (their last pick, or the top of their Top 5). Null when there's nothing to show.
  */
-export function useThemeAlbum(activeAlbumId?: string, refresh?: unknown): ThemeAlbum | null {
+export function useThemeAlbum(activeAlbumId?: string, refresh?: unknown, forApp?: boolean): ThemeAlbum | null {
   const { user } = useAuth();
   const { topAlbums, loggedAlbums, wantToListen } = useAlbums();
   const [picked, setPicked] = useState<ThemeAlbum | null>(null);
@@ -26,11 +27,11 @@ export function useThemeAlbum(activeAlbumId?: string, refresh?: unknown): ThemeA
   useEffect(() => {
     if (!user?.id) return;
     let cancelled = false;
-    AsyncStorage.getItem(storageKey(user.id))
+    AsyncStorage.getItem(storageKey(user.id, forApp))
       .then(raw => { if (!cancelled) setPicked(raw ? JSON.parse(raw) : null); })
       .catch(() => {});
     return () => { cancelled = true; };
-  }, [user?.id, refresh]);
+  }, [user?.id, refresh, forApp]);
 
   const top = topAlbums.filter(a => a != null);
   if (activeAlbumId) {

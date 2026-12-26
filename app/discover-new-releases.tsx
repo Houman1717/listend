@@ -2,12 +2,12 @@ import { useState, useEffect } from 'react';
 import { StyleSheet, View, ScrollView, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
 import { AlbumGridCard, AlbumGridCardPlaceholder, cardWidth, GAP, PADDING } from '@/components/AlbumGridCard';
 import { PlaylistBar, PlaylistHero, usePlaylistTop, handCovers, playlistPanel } from '@/components/PlaylistLook';
 import { CatalogAlbum } from '@/context/CatalogService';
 import { discoverSections } from '@/context/discoverSections';
 import { useAlbums } from '@/context/AlbumsContext';
+import { useAppColors } from '@/hooks/useAppColors';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? '';
 const PLACEHOLDER_COUNT = 20;
@@ -15,7 +15,7 @@ const PLACEHOLDER_COUNT = 20;
 export default function DiscoverNewReleasesScreen() {
   const { width } = useWindowDimensions();
   const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useAppColors();
   const isDark = colorScheme === 'dark';
   const router = useRouter();
   const cw = cardWidth(width);

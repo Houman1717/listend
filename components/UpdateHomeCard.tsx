@@ -3,11 +3,11 @@ import { View, Text, Pressable, StyleSheet, Platform, Linking } from 'react-nati
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import * as Application from 'expo-application';
+import { useAppColors } from '@/hooks/useAppColors';
 
 const API_URL      = process.env.EXPO_PUBLIC_API_URL ?? '';
 const DISMISS_KEY  = 'updateHomeCardDismissed'; // stores "<latest version>|<timestamp>"
 const DISMISS_DAYS = 3;
-const ACCENT       = '#D4A017';
 
 const STORE_URL = Platform.OS === 'ios'
   ? 'https://apps.apple.com/app/id6768100093'
@@ -42,6 +42,7 @@ export function UpdateHomeCard({
   colors: { card: string; border: string; text: string; subtext: string };
   onVisibleChange?: (visible: boolean) => void;
 }) {
+  const app = useAppColors();
   const [latest, setLatest] = useState<string | null>(null);
 
   useEffect(() => { onVisibleChange?.(latest !== null); }, [latest, onVisibleChange]);
@@ -83,10 +84,10 @@ export function UpdateHomeCard({
       onPress={() => Linking.openURL(STORE_URL).catch(() => {})}
       style={({ pressed }) => [
         s.card,
-        { backgroundColor: colors.card, opacity: pressed ? 0.85 : 1 },
+        { backgroundColor: colors.card, borderColor: app.tint + '8C', opacity: pressed ? 0.85 : 1 },
       ]}>
-      <View style={s.iconWrap}>
-        <FontAwesome name="download" size={16} color={ACCENT} />
+      <View style={[s.iconWrap, { backgroundColor: app.tint + '24' }]}>
+        <FontAwesome name="download" size={16} color={app.tint} />
       </View>
 
       <View style={{ flex: 1 }}>

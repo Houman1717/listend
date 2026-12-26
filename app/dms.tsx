@@ -15,12 +15,9 @@ import { useNotifications } from '@/context/NotificationsContext';
 import { supabase } from '@/lib/supabase';
 import { nameOrHandle } from '@/lib/userHandle';
 import { DM_NOTIFICATION_TYPES } from '@/lib/directMessages';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
-import { usePro } from '@/context/ProContext';
-import { getProTheme, themeToColors } from '@/lib/proThemes';
 import { ProBadge } from '@/components/ProBadge';
 import { ProRing } from '@/components/ProRing';
+import { useMemberColors } from '@/hooks/useAppColors';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -46,11 +43,7 @@ type Conversation = {
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function DMsScreen() {
-  const colorScheme = useColorScheme();
-  const { isPro, proTheme } = usePro();
-  const colors = (isPro && proTheme !== 'default')
-    ? themeToColors(getProTheme(proTheme))
-    : Colors[colorScheme ?? 'dark'];
+  const colors = useMemberColors();
 
   const { user } = useAuth();
   const router   = useRouter();

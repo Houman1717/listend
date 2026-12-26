@@ -14,6 +14,7 @@ import { ProRing } from '@/components/ProRing';
 import { DMAlbum, DMFriend, fetchDMFriends, sendAlbumMessage, sendSongMessage } from '@/lib/directMessages';
 import { useSongReviews } from '@/context/SongReviewsContext';
 import type { SongMeta } from '@/lib/songReviews';
+import { useAppColors } from '@/hooks/useAppColors';
 
 type SendState = 'sending' | 'sent' | 'failed';
 
@@ -32,6 +33,7 @@ type Props = {
 
 /** Bottom sheet listing your friends (mutual follows with DMs on); tap Send to DM them the album or song. */
 export function SendAlbumSheet({ visible, album, song, isDark, colors, sheetBg: ownSheetBg, onClose }: Props) {
+  const app = useAppColors();
   const accent = colors.tint;
   const onAccent = textOn(accent);
   const { user } = useAuth();
@@ -112,7 +114,7 @@ export function SendAlbumSheet({ visible, album, song, isDark, colors, sheetBg: 
     setSendState(prev => ({ ...prev, [friend.id]: ok ? 'sent' : 'failed' }));
   }
 
-  const sheetBg = ownSheetBg ?? (isDark ? '#1A110B' : '#F2EBE0');
+  const sheetBg = ownSheetBg ?? app.sheet;
 
   let body;
   if (friends === null && !loadFailed) {

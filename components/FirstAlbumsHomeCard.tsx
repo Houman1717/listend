@@ -3,6 +3,7 @@ import { Image as ExpoImage } from 'expo-image';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useRouter } from 'expo-router';
 import { FIRST_ALBUMS } from '@/constants/FirstAlbums';
+import { useAppStyles, useAppColors } from '@/hooks/useAppColors';
 
 const ACCENT = '#D4A017';
 const INK    = '#1A0F0A';
@@ -24,6 +25,8 @@ const SHELF = ['1109714933', '1463409338', '1065973699', '1146195596', '66309796
 export function FirstAlbumsHomeCard({ colors }: {
   colors: { card: string; text: string; subtext: string };
 }) {
+  const app = useAppColors();
+  const s = useAppStyles(sBase);
   const router = useRouter();
   const { width } = useWindowDimensions();
   // card has 16 margin + 16 padding each side
@@ -34,10 +37,10 @@ export function FirstAlbumsHomeCard({ colors }: {
       onPress={() => router.push('/first-albums?source=home_card')}
       accessibilityRole="button"
       accessibilityLabel="Your diary is empty. Log your first album."
-      style={({ pressed }) => [s.card, { backgroundColor: colors.card, opacity: pressed ? 0.9 : 1 }]}>
+      style={({ pressed }) => [s.card, { backgroundColor: colors.card, borderColor: app.tint + '8C', opacity: pressed ? 0.9 : 1 }]}>
       <View style={s.topRow}>
-        <View style={s.badge}>
-          <FontAwesome name="book" size={13} color={ACCENT} />
+        <View style={[s.badge, { backgroundColor: app.tint + '26' }]}>
+          <FontAwesome name="book" size={13} color={app.tint} />
         </View>
         <Text style={[s.eyebrow, { color: colors.subtext }]}>YOUR DIARY IS EMPTY</Text>
       </View>
@@ -52,12 +55,12 @@ export function FirstAlbumsHomeCard({ colors }: {
           <View key={a.id} style={{ width: size, height: size }}>
             <ExpoImage
               source={{ uri: a.artworkUrl }}
-              style={[s.cover, { width: size, height: size, borderColor: i === 0 ? ACCENT : 'transparent' }]}
+              style={[s.cover, { width: size, height: size, borderColor: i === 0 ? app.tint : 'transparent' }]}
               contentFit="cover"
             />
             {i === 0 ? (
               <View style={s.tick}>
-                <FontAwesome name="check" size={10} color={INK} />
+                <FontAwesome name="check" size={10} color={app.onTint} />
               </View>
             ) : (
               <View style={s.plusWrap}>
@@ -72,13 +75,13 @@ export function FirstAlbumsHomeCard({ colors }: {
 
       <View style={s.cta}>
         <Text style={s.ctaText}>Log your first album</Text>
-        <FontAwesome name="arrow-right" size={12} color={INK} />
+        <FontAwesome name="arrow-right" size={12} color={app.onTint} />
       </View>
     </Pressable>
   );
 }
 
-const s = StyleSheet.create({
+const sBase = StyleSheet.create({
   card: {
     marginHorizontal: 16, marginTop: 14, marginBottom: 2,
     padding: 16, borderRadius: 18,

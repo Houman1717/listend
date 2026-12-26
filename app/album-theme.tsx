@@ -2,11 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   StyleSheet, View, Text, TextInput, Pressable, FlatList, ActivityIndicator, Alert, useWindowDimensions,
 } from 'react-native';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Image as ExpoImage } from 'expo-image';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
 import { useAuth } from '@/context/AuthContext';
 import { usePro } from '@/context/ProContext';
 import { useAlbums } from '@/context/AlbumsContext';
@@ -14,7 +12,7 @@ import { loadCoverColors } from '@/hooks/useCoverColors';
 import { rememberThemeAlbum, type ThemeAlbum } from '@/hooks/useAlbumThemePick';
 import { albumThemeKey, parseAlbumTheme } from '@/lib/albumTheme';
 import { textOn, tinyCoverUrl } from '@/lib/coverColor';
-import { getProTheme, themeToColors } from '@/lib/proThemes';
+import { useAppColors, useProfileColors } from '@/hooks/useAppColors';
 
 // Pick the album your Pro theme takes its colours from: your Top 5 and diary to
 // start with, or search for any album.
@@ -28,10 +26,13 @@ export default function AlbumThemeScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
   const { user } = useAuth();
-  const scheme = useColorScheme();
-  const { isPro, proTheme, setProTheme, showPaywall } = usePro();
-  const colors = isPro && proTheme !== 'default' ? themeToColors(getProTheme(proTheme)) : Colors[scheme ?? 'dark'];
-  const activeId = isPro ? parseAlbumTheme(proTheme)?.albumId : undefined;
+  // for=app: the album colours the app instead of the profile.
+  const forApp = useLocalSearchParams<{ for?: string }>().for === 'app';
+  const { isPro, proTheme, setProTheme, appTheme, setAppTheme, showPaywall } = usePro();
+  const appColors = useAppColors();
+  const profileColors = useProfileColors();
+  const colors = forApp ? appColors : profileColors;
+  const activeId = isPro ? parseAlbumTheme(forApp ? appTheme : proTheme)?.albumId : undefined;
   const { topAlbums, loggedAlbums } = useAlbums();
 
   const [query, setQuery]         = useState('');
@@ -79,9 +80,10 @@ export default function AlbumThemeScreen() {
       Alert.alert("Couldn't read that cover", 'Check your connection and try again, or pick another album.');
       return;
     }
-    if (user?.id) await rememberThemeAlbum(user.id, album);
+    if (user?.id) await rememberThemeAlbum(user.id, album, forApp);
     // Stays dark or light, whichever they're looking at now.
-    setProTheme(albumThemeKey(colors.isDark ? 'dark' : 'light', cover.bg, album.id));
+    const key = albumThemeKey(colors.isDark ? 'dark' : 'light', cover.bg, album.id);
+    if (forApp) setAppTheme(key); else setProTheme(key);
     router.back();
   }
 
@@ -105,7 +107,7 @@ export default function AlbumThemeScreen() {
         contentContainerStyle={{ paddingBottom: 40, gap: 18 }}
         ListHeaderComponent={
           <View style={s.header}>
-            <Text style={[s.lead, { color: colors.subtext }]}>Your profile takes its colours from the cover you pick.</Text>
+            <Text style={[s.lead, { color: colors.subtext }]}>{forApp ? 'The app' : 'Your profile'} takes its colours from the cover you pick.</Text>
             <View style={[s.searchBox, { backgroundColor: colors.surface }]}>
               <FontAwesome name="search" size={14} color={colors.subtext} />
               <TextInput

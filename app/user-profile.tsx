@@ -24,7 +24,6 @@ import { SongReviewCard } from '@/components/SongReviewCard';
 import { SONG_REVIEW_COLUMNS, rowToSongReview, songKey, applySongReListens, fetchUserSongReListens, type SongReview } from '@/lib/songReviews';
 import { countOrNull, displayCount, fetchAllRows } from '@/lib/supabaseQuery';
 import { openSongPage } from '@/lib/openSong';
-import { useColorScheme } from '@/components/useColorScheme';
 import Colors, { type ColorsShape } from '@/constants/Colors';
 import { navigateToAlbum } from '@/lib/navigateToAlbum';
 import { RatingBreakdownSheet, type RatedAlbum } from '@/components/RatingBreakdownSheet';
@@ -46,6 +45,7 @@ import { LoggedAlbum } from '@/context/AlbumsContext';
 import { fetchFriendActivityBell, setFriendActivityBell, bellIsOn, BELL_OFF, type BellPrefs } from '@/lib/friendActivity';
 import { FriendActivityMenu } from '@/components/FriendActivityMenu';
 import { useHeaderHeight } from '@react-navigation/elements';
+import { useAppColors } from '@/hooks/useAppColors';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -128,8 +128,7 @@ function FavSlotReadOnly({
   onPress?: () => void;
   colors?: ColorsShape;
 }) {
-  const colorScheme = useColorScheme();
-  const systemC     = Colors[colorScheme ?? 'dark'] as ColorsShape;
+  const systemC     = useAppColors();
   const colors      = colorsProp ?? systemC;
   const radius      = circular ? FAV_SLOT_SIZE / 2 : 3;
 
@@ -178,8 +177,7 @@ function FavSlotEdit({
   circular?: boolean;
   onPress: () => void;
 }) {
-  const colorScheme = useColorScheme();
-  const colors      = Colors[colorScheme ?? 'light'];
+  const colors      = useAppColors();
   const radius      = circular ? FAV_SLOT_SIZE / 2 : 3;
 
   return (
@@ -237,8 +235,7 @@ function SlotPickerModal({
   onSelect: (item: FavAlbum | FavSong | FavArtist) => void;
   onClose: () => void;
 }) {
-  const colorScheme = useColorScheme();
-  const colors      = Colors[colorScheme ?? 'light'];
+  const colors      = useAppColors();
 
   const [query,     setQuery]     = useState('');
   const [results,   setResults]   = useState<any[]>([]);
@@ -310,7 +307,7 @@ function SlotPickerModal({
 
           {/* Results */}
           {searching ? (
-            <ActivityIndicator color={ACCENT} style={{ marginTop: 32 }} />
+            <ActivityIndicator color={colors.tint} style={{ marginTop: 32 }} />
           ) : (
             <FlatList
               data={results}
@@ -359,8 +356,7 @@ function SlotPickerModal({
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function UserProfileScreen() {
-  const colorScheme  = useColorScheme();
-  const systemColors = Colors[colorScheme ?? 'dark'];
+  const systemColors = useAppColors();
 
   const { userId }     = useLocalSearchParams<{ userId: string }>();
   const viewedUserId   = userId;
@@ -858,7 +854,7 @@ export default function UserProfileScreen() {
   if (loading) {
     return (
       <View style={[s.center, { backgroundColor: colors.background }]}>
-        <ActivityIndicator color={ACCENT} size="large" />
+        <ActivityIndicator color={systemColors.tint} size="large" />
       </View>
     );
   }
@@ -878,9 +874,9 @@ export default function UserProfileScreen() {
         </Text>
         <Pressable
           onPress={() => setReloadKey(k => k + 1)}
-          style={{ marginTop: 20, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 10, backgroundColor: ACCENT }}
+          style={{ marginTop: 20, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 10, backgroundColor: systemColors.tint }}
         >
-          <Text style={{ color: '#fff', fontWeight: '700' }}>Retry</Text>
+          <Text style={{ color: systemColors.onBadge, fontWeight: '700' }}>Retry</Text>
         </Pressable>
       </View>
     );
@@ -1098,12 +1094,12 @@ export default function UserProfileScreen() {
                     disabled={isSaving}
                     style={({ pressed }) => ({ opacity: pressed || isSaving ? 0.6 : 1 })}>
                     {isSaving
-                      ? <ActivityIndicator size="small" color={ACCENT} />
-                      : <Text style={[s.editBtn, { color: ACCENT }]}>Done</Text>}
+                      ? <ActivityIndicator size="small" color={colors.tint} />
+                      : <Text style={[s.editBtn, { color: colors.tint }]}>Done</Text>}
                   </Pressable>
                 ) : (
                   <Pressable onPress={handleEnterEditMode} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
-                    <Text style={[s.editBtn, { color: ACCENT }]}>Edit</Text>
+                    <Text style={[s.editBtn, { color: colors.tint }]}>Edit</Text>
                   </Pressable>
                 )
               )}

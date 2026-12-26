@@ -3,10 +3,10 @@ import { StyleSheet, View, Text, Pressable, FlatList, useWindowDimensions, Activ
 import { Image as ExpoImage } from 'expo-image';
 import { Stack, useRouter } from 'expo-router';
 import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
 import { ChartHero, RankCorner } from '@/components/ListChrome';
 import { CatalogArtist } from '@/context/CatalogService';
 import { discoverSections } from '@/context/discoverSections';
+import { useAppColors } from '@/hooks/useAppColors';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? '';
 const GAP = 12;
@@ -15,7 +15,7 @@ const COLS = 3;
 export default function DiscoverTopArtistsScreen() {
   const { width } = useWindowDimensions();
   const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useAppColors();
   const isDark = colorScheme === 'dark';
   const router = useRouter();
 
@@ -41,7 +41,7 @@ export default function DiscoverTopArtistsScreen() {
       <Stack.Screen options={{ title: 'Top Artists', headerStyle: { backgroundColor: colors.background }, headerTintColor: colors.text, headerShadowVisible: false }} />
       {loading ? (
         <View style={{ flex: 1, backgroundColor: colors.background }}>
-          <ActivityIndicator color="#D4A017" style={{ marginTop: 48 }} />
+          <ActivityIndicator color={colors.tint} style={{ marginTop: 48 }} />
         </View>
       ) : (
         <FlatList
@@ -79,7 +79,7 @@ export default function DiscoverTopArtistsScreen() {
                   transition={200}
                 />
               ) : (
-                <View style={[s.fallback, { width: cardSize, height: cardSize, borderRadius: cardSize / 2, backgroundColor: isDark ? '#241811' : '#E6DDCF' }]}>
+                <View style={[s.fallback, { width: cardSize, height: cardSize, borderRadius: cardSize / 2, backgroundColor: colors.placeholder }]}>
                   <Text style={[s.fallbackText, { fontSize: cardSize * 0.35, color: colors.subtext }]}>
                     {artist.name[0]?.toUpperCase()}
                   </Text>

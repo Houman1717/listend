@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback } from 'react';
 import { StyleSheet, View, ScrollView, useWindowDimensions } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
 import { ListendProgress } from '@/components/ListChrome';
 import { PlaylistBar, PlaylistHero, usePlaylistTop, handCovers, playlistPanel } from '@/components/PlaylistLook';
 import { AlbumGridCard, AlbumGridCardPlaceholder, cardWidth, GAP, PADDING } from '@/components/AlbumGridCard';
@@ -11,6 +10,7 @@ import { useAlbums } from '@/context/AlbumsContext';
 import { useLikedFeaturedPlaylists } from '@/context/LikedFeaturedPlaylistsContext';
 import { supabase } from '@/lib/supabase';
 import { navigateToAlbum } from '@/lib/navigateToAlbum';
+import { useAppColors } from '@/hooks/useAppColors';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? '';
 const PLACEHOLDER_COUNT = 12;
@@ -18,7 +18,7 @@ const PLACEHOLDER_COUNT = 12;
 export default function FeaturedPlaylistScreen() {
   const { width } = useWindowDimensions();
   const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useAppColors();
   const isDark = colorScheme === 'dark';
   const router = useRouter();
   const cw = cardWidth(width);

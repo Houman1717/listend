@@ -3,11 +3,11 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { usePro } from '@/context/ProContext';
+import { useAppColors } from '@/hooks/useAppColors';
 
 const DISMISS_KEY  = 'proHomeCardDismissedAt';
 const VARIANT_KEY  = 'proHomeCardVariant';
 const DISMISS_DAYS = 14;
-const ACCENT       = '#D4A017';
 
 /**
  * Three pitches for the same product, rotated one per appearance: the feature
@@ -48,6 +48,7 @@ export function ProHomeCard({
   onPress: () => void;
   onVisibleChange?: (visible: boolean) => void;
 }) {
+  const app = useAppColors();
   const { isPro, proLoaded } = usePro();
   // null = still reading storage; don't flash the card in before we know
   const [dismissed, setDismissed] = useState<boolean | null>(null);
@@ -94,10 +95,10 @@ export function ProHomeCard({
       onPress={onPress}
       style={({ pressed }) => [
         s.card,
-        { backgroundColor: colors.card, opacity: pressed ? 0.85 : 1 },
+        { backgroundColor: colors.card, borderColor: app.tint + '8C', opacity: pressed ? 0.85 : 1 },
       ]}>
-      <View style={s.iconWrap}>
-        <FontAwesome name={copy.icon as any} size={16} color={ACCENT} />
+      <View style={[s.iconWrap, { backgroundColor: app.tint + '24' }]}>
+        <FontAwesome name={copy.icon as any} size={16} color={app.tint} />
       </View>
 
       <View style={{ flex: 1 }}>

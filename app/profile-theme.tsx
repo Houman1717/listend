@@ -1,64 +1,52 @@
+import { useState } from 'react';
 import { Text, StyleSheet, ScrollView } from 'react-native';
-import { Stack } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { usePro } from '@/context/ProContext';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
-import { getProTheme, themeToColors } from '@/lib/proThemes';
+import { useAppColors, useProfileColors } from '@/hooks/useAppColors';
+import { FilterTabs } from '@/components/ListChrome';
 import ProThemePicker from '@/components/ProThemePicker';
 
-const ACCENT = '#D4A017';
+type Tab = 'profile' | 'app';
 
-export default function ProfileThemeScreen() {
-  const colorScheme = useColorScheme();
-  const colors      = Colors[colorScheme ?? 'light'];
-  const { isPro, proLoaded, proTheme } = usePro();
-  const proColors = (isPro && proTheme !== 'default') ? themeToColors(getProTheme(proTheme)) : null;
+const TABS: { key: Tab; label: string }[] = [
+  { key: 'profile', label: 'Profile' },
+  { key: 'app',     label: 'App' },
+];
 
-  const bg         = proColors ? proColors.background : colors.background;
-  const textColor  = proColors ? proColors.text       : colors.text;
-  const subColor   = proColors ? proColors.subtext    : colors.subtext;
-  const mutedColor = proColors ? proColors.textMuted : colors.textMuted;
-  const accent     = proColors ? proColors.tint       : ACCENT;
+const ABOUT: Record<Tab, string> = {
+  profile: 'What everyone sees when they open your profile.',
+  app:     'The rest of the app. Only you see this.',
+};
+
+/** Two colours to choose: your profile's, and the app's. Each tab wears its own. */
+export default function ThemeScreen() {
+  const appColors = useAppColors();
+  const profileColors = useProfileColors();
+  const { isPro, proLoaded } = usePro();
+  const [tab, setTab] = useState<Tab>(useLocalSearchParams<{ tab?: string }>().tab === 'app' ? 'app' : 'profile');
+  const colors = tab === 'profile' ? profileColors : appColors;
 
   return (
     <>
     <Stack.Screen options={{
-      headerStyle: { backgroundColor: bg },
-      headerTintColor: textColor,
+      headerStyle: { backgroundColor: colors.background },
+      headerTintColor: colors.text,
       headerShadowVisible: false,
     }} />
-    <ScrollView style={[s.container, { backgroundColor: bg }]} contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
-      <Text style={[s.sectionSub, { color: subColor }]}>Choose a theme that visitors see when they open your profile.</Text>
+    <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
+      <FilterTabs tabs={TABS} active={tab} onChange={setTab} colors={colors} />
+      <Text style={[s.about, { color: colors.subtext }]}>{ABOUT[tab]}</Text>
       {proLoaded && !isPro && (
-        <Text style={[s.proHint, { color: textColor }]}>Unlock every theme with Listend Pro.</Text>
+        <Text style={[s.proHint, { color: colors.text }]}>Unlock every colour with Listend Pro.</Text>
       )}
-      <ProThemePicker isDark={(proColors ?? colors).isDark} />
-      <Text style={[s.footer, { color: mutedColor }]}>Changes are visible to anyone who visits your profile.</Text>
+      <ProThemePicker key={tab} isDark={colors.isDark} forApp={tab === 'app'} />
     </ScrollView>
     </>
   );
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1 },
-  content:   { padding: 16, paddingBottom: 40 },
-
-  sectionSub: {
-    fontSize: 14,
-    marginBottom: 16,
-    lineHeight: 20,
-  },
-  proHint: {
-    fontSize: 14,
-    fontWeight: '700',
-    marginTop: -10,
-    marginBottom: 16,
-  },
-
-  footer: {
-    fontSize: 12,
-    textAlign: 'center',
-    marginTop: 24,
-    lineHeight: 18,
-  },
+  content: { paddingBottom: 40 },
+  about:   { fontSize: 14, lineHeight: 20, marginHorizontal: 16, marginTop: 4, marginBottom: 16 },
+  proHint: { fontSize: 14, fontWeight: '700', marginHorizontal: 16, marginTop: -8, marginBottom: 16 },
 });

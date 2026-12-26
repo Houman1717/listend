@@ -16,13 +16,13 @@ import { useSongReviews } from '@/context/SongReviewsContext';
 import { CompactVolumePicker } from '@/components/VolumeRatingPicker';
 import { MentionInput } from '@/components/MentionInput';
 import type { SongMeta } from '@/lib/songReviews';
+import { useAppColors } from '@/hooks/useAppColors';
 
 // The optional "Rate the tracks" section — per-track rating, review and a
 // favourite track — shared by Log Album and album-detail's edit mode. The
 // draft lives in useTrackRatingsDraft; nothing is written until save().
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080';
-const ACCENT  = '#D4A017';
 
 export type AlbumTrack = { number: number; id: string; title: string; durationMs: number };
 
@@ -172,9 +172,10 @@ export function TrackRatingsEditor({ draft, isDark, colors, page }: {
   /** On a page painted in a cover's colour: what to use instead of gold and the theme. */
   page?: { accent: string; off: string; background: string } | null;
 }) {
-  const accent = page?.accent ?? ACCENT;
+  const app = useAppColors();
+  const accent = page?.accent ?? app.tint;
   const insets  = useSafeAreaInsets();
-  const divider = page?.off ?? (isDark ? '#2a1e14' : '#ececec');
+  const divider = page?.off ?? app.border;
   const { open, tracks, failed, ready } = draft;
 
   return (
@@ -281,7 +282,7 @@ export function TrackRatingsEditor({ draft, isDark, colors, page }: {
         animationType="slide"
         onRequestClose={() => draft.setFavPickerOpen(false)}>
         <Pressable style={s.backdrop} onPress={() => draft.setFavPickerOpen(false)} />
-        <View style={[s.sheet, { backgroundColor: page?.background ?? (isDark ? '#1A110B' : '#F2EBE0'), paddingBottom: 20 + insets.bottom }]}>
+        <View style={[s.sheet, { backgroundColor: page?.background ?? app.sheet, paddingBottom: 20 + insets.bottom }]}>
           <View style={s.handle} />
           <Text style={[s.sheetTitle, { color: colors.text }]}>Favourite track</Text>
           <ScrollView style={{ flexGrow: 0 }} showsVerticalScrollIndicator={false}>

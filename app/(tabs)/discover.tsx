@@ -14,7 +14,6 @@ import { Image as ExpoImage } from 'expo-image';
 import { useRouter, useFocusEffect } from 'expo-router';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
 import { CatalogAlbum, CatalogTrack, CatalogArtist } from '@/context/CatalogService';
 import { discoverSections } from '@/context/discoverSections';
 import { openSongPage } from '@/lib/openSong';
@@ -26,6 +25,7 @@ import { RankCorner } from '@/components/ListChrome';
 import { CoverHand, handCovers } from '@/components/PlaylistLook';
 import { useCoverCard } from '@/hooks/useCoverColors';
 import { SectionTitle } from '@/components/SectionTitle';
+import { useAppColors, vinylOn } from '@/hooks/useAppColors';
 
 // ─── Backend URL ──────────────────────────────────────────────────────────────
 
@@ -142,7 +142,7 @@ function FeaturedPlaylistCard({ playlist, isDark, onPress }: { playlist: Feature
 
 function Section({ title, onSeeAll, children }: { title: string; onSeeAll?: () => void; children: React.ReactNode }) {
   const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useAppColors();
   return (
     <View style={s.section}>
       <View style={s.sectionHeader}>
@@ -154,8 +154,9 @@ function Section({ title, onSeeAll, children }: { title: string; onSeeAll?: () =
 }
 
 function ArtFallback({ size, radius, label }: { size: number; radius: number; label: string }) {
+  const colors = useAppColors();
   return (
-    <View style={[s.fallback, { width: size, height: size, borderRadius: radius }]}>
+    <View style={[s.fallback, { width: size, height: size, borderRadius: radius }, colors.themed && { backgroundColor: colors.placeholder }]}>
       <Text style={[s.fallbackText, { fontSize: size * 0.32 }]}>{label[0]?.toUpperCase()}</Text>
     </View>
   );
@@ -165,6 +166,7 @@ function ArtFallback({ size, radius, label }: { size: number; radius: number; la
 
 // Highest Rated and Most Listend: big covers with their place in the chart.
 function RankedAlbumCard({ item, rank, isDark, isLogged, onPress }: { item: CatalogAlbum; rank: number; isDark: boolean; isLogged?: boolean; onPress: () => void }) {
+  const colors = useAppColors();
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [s.card, { width: CARD_SIZE, opacity: pressed ? 0.7 : 1 }]}>
       <View style={s.rankedCover}>
@@ -175,10 +177,10 @@ function RankedAlbumCard({ item, rank, isDark, isLogged, onPress }: { item: Cata
         )}
         <RankCorner rank={rank} />
       </View>
-      <Text style={[s.cardTitle, { color: isDark ? '#f5e6c8' : '#1A0F0A' }]} numberOfLines={1}>
+      <Text style={[s.cardTitle, { color: colors.text }]} numberOfLines={1}>
         {isLogged && <ListendMark />}{item.title}
       </Text>
-      <Text style={[s.cardSub,   { color: isDark ? '#A08060' : '#6B4C35' }]} numberOfLines={1}>{item.artist}</Text>
+      <Text style={[s.cardSub,   { color: colors.subtext }]} numberOfLines={1}>{item.artist}</Text>
     </Pressable>
   );
 }
@@ -202,6 +204,7 @@ function NewReleaseCard({ item, isDark, isLogged, onPress }: { item: CatalogAlbu
 }
 
 function ArtistCard({ item, isDark, onPress }: { item: CatalogArtist; isDark: boolean; onPress: () => void }) {
+  const colors = useAppColors();
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [s.card, { width: ARTIST_SIZE, alignItems: 'center', opacity: pressed ? 0.7 : 1 }]}>
       {item.artworkUrl ? (
@@ -211,8 +214,8 @@ function ArtistCard({ item, isDark, onPress }: { item: CatalogArtist; isDark: bo
       ) : (
         <ArtFallback size={ARTIST_SIZE} radius={ARTIST_SIZE / 2} label={item.name} />
       )}
-      <Text style={[s.cardTitle, { color: isDark ? '#f5e6c8' : '#1A0F0A', textAlign: 'center' }]} numberOfLines={1}>{item.name}</Text>
-      <Text style={[s.cardSub,   { color: isDark ? '#a07850'   : '#7a5535', textAlign: 'center' }]} numberOfLines={1}>{item.genre}</Text>
+      <Text style={[s.cardTitle, { color: colors.text, textAlign: 'center' }]} numberOfLines={1}>{item.name}</Text>
+      <Text style={[s.cardSub,   { color: colors.subtext, textAlign: 'center' }]} numberOfLines={1}>{item.genre}</Text>
     </Pressable>
   );
 }
@@ -220,6 +223,7 @@ function ArtistCard({ item, isDark, onPress }: { item: CatalogArtist; isDark: bo
 // ─── Placeholder row ─────────────────────────────────────────────────────────
 
 function PlaceholderRow({ isDark, width = CARD_SIZE, height = CARD_SIZE }: { isDark: boolean; width?: number; height?: number }) {
+  const colors = useAppColors();
   return (
     <FlatList
       horizontal
@@ -228,7 +232,7 @@ function PlaceholderRow({ isDark, width = CARD_SIZE, height = CARD_SIZE }: { isD
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={s.row}
       renderItem={({ index }) => (
-        <View style={{ width, height, borderRadius: 14, backgroundColor: isDark ? PLACEHOLDER_COLORS[index] : '#EDE8E0' }} />
+        <View style={{ width, height, borderRadius: 14, backgroundColor: colors.themed ? colors.placeholder : isDark ? PLACEHOLDER_COLORS[index] : '#EDE8E0' }} />
       )}
     />
   );
@@ -239,15 +243,16 @@ function PlaceholderRow({ isDark, width = CARD_SIZE, height = CARD_SIZE }: { isD
 // A row whose request failed. An empty row draws the loading
 // placeholders, so a failed row used to look like it was loading forever.
 function RetryRow({ isDark, onRetry }: { isDark: boolean; onRetry: () => void }) {
+  const colors = useAppColors();
   return (
     <Pressable
       onPress={onRetry}
       style={({ pressed }) => [s.retryRow, {
-        backgroundColor: isDark ? '#241811' : '#EDE8E0',
+        backgroundColor: colors.placeholder,
         opacity: pressed ? 0.7 : 1,
       }]}>
-      <Text style={[s.retryText, { color: isDark ? '#a07850' : '#7a5535' }]}>Couldn't load this right now</Text>
-      <Text style={s.retryAction}>Tap to retry</Text>
+      <Text style={[s.retryText, { color: colors.subtext }]}>Couldn't load this right now</Text>
+      <Text style={[s.retryAction, { color: colors.tint }]}>Tap to retry</Text>
     </Pressable>
   );
 }
@@ -277,14 +282,15 @@ function RankedAlbumRow({ data, isDark, loggedIds, onAlbumPress }: {
 
 // `solid` = gold with dark text, so the decade row reads apart from the genres.
 function Chip({ label, onPress, isDark, solid }: { label: string; onPress: () => void; isDark: boolean; solid?: boolean }) {
+  const colors = useAppColors();
   return (
     <Pressable
       style={({ pressed }) => [
         s.chip,
-        { backgroundColor: solid ? '#D4A017' : isDark ? '#241811' : '#FFFFFF', opacity: pressed ? 0.7 : 1 },
+        { backgroundColor: solid ? colors.tint : colors.surface, opacity: pressed ? 0.7 : 1 },
       ]}
       onPress={onPress}>
-      <Text style={[s.chipText, { color: !solid && isDark ? '#f5e6c8' : '#1A0F0A' }]}>{label}</Text>
+      <Text style={[s.chipText, { color: solid ? colors.onTint : colors.text }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -303,25 +309,27 @@ function dailyCover(topRated: CatalogAlbum[]): string | undefined {
 // Gold in both themes, with the record sliding out of its sleeve and off the
 // right edge. Cream vinyl in dark mode, where the black one melted into the page.
 function FlipEntryCard({ isDark, onPress, coverUrl }: { isDark: boolean; onPress: () => void; coverUrl?: string }) {
+  const colors = useAppColors();
+  const vinyl = vinylOn(colors);
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel="Flip a Record"
-      style={({ pressed }) => [se.card, { opacity: pressed ? 0.88 : 1 }]}>
-      <View style={[se.record, isDark && se.recordDark]}>
-        <View style={[se.groove, isDark && se.grooveDark, { width: 104, height: 104 }]} />
-        <View style={[se.groove, isDark && se.grooveDark, { width: 88, height: 88 }]} />
-        <View style={[se.groove, isDark && se.grooveDark, { width: 72, height: 72 }]} />
-        <ExpoImage source={coverUrl ? { uri: coverUrl } : undefined} style={se.label} contentFit="cover" cachePolicy="disk" />
-        <View style={se.hole} />
+      style={({ pressed }) => [se.card, { backgroundColor: colors.solid, opacity: pressed ? 0.88 : 1 }]}>
+      <View style={[se.record, isDark && se.recordDark, vinyl.disc]}>
+        <View style={[se.groove, isDark && se.grooveDark, vinyl.groove, { width: 104, height: 104 }]} />
+        <View style={[se.groove, isDark && se.grooveDark, vinyl.groove, { width: 88, height: 88 }]} />
+        <View style={[se.groove, isDark && se.grooveDark, vinyl.groove, { width: 72, height: 72 }]} />
+        <ExpoImage source={coverUrl ? { uri: coverUrl } : undefined} style={[se.label, { backgroundColor: colors.solid }]} contentFit="cover" cachePolicy="disk" />
+        <View style={[se.hole, { backgroundColor: colors.onSolid }]} />
       </View>
       <ExpoImage source={coverUrl ? { uri: coverUrl } : undefined} style={se.sleeve} contentFit="cover" cachePolicy="disk" transition={200} />
 
-      <Text style={se.title}>Flip a Record</Text>
-      <Text style={se.subtitle}>One of {FLIP_POOL.length.toLocaleString()} must hears</Text>
-      <View style={se.pill}>
-        <Text style={se.pillText}>Flip</Text>
+      <Text style={[se.title, { color: colors.onSolid }]}>Flip a Record</Text>
+      <Text style={[se.subtitle, { color: colors.onSolid }]}>One of {FLIP_POOL.length.toLocaleString()} must hears</Text>
+      <View style={[se.pill, { backgroundColor: colors.onSolid }]}>
+        <Text style={[se.pillText, colors.themed && { color: colors.solid }]}>Flip</Text>
       </View>
     </Pressable>
   );
@@ -350,7 +358,7 @@ const se = StyleSheet.create({
 
 export default function DiscoverScreen() {
   const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useAppColors();
   const isDark = colorScheme === 'dark';
   const router = useRouter();
   const { loggedAlbums } = useAlbums();
@@ -528,7 +536,7 @@ export default function DiscoverScreen() {
       {/* ── Top Artists ── */}
       <Section title="Top Artists" onSeeAll={() => router.push('/discover-top-artists' as any)}>
         {pending.has('topArtists') && topArtists.length === 0 ? (
-          <View style={s.loader}><ActivityIndicator color="#D4A017" /></View>
+          <View style={s.loader}><ActivityIndicator color={colors.tint} /></View>
         ) : failed.has('topArtists') && topArtists.length === 0 ? (
           <RetryRow isDark={isDark} onRetry={() => loadSections(['topArtists'])} />
         ) : (
@@ -556,7 +564,7 @@ export default function DiscoverScreen() {
           <View style={fp.badge}><Text style={fp.badgeText}>✦ by Listend</Text></View>
         </View>
         {featuredLoading && featuredPlaylists.length === 0 ? (
-          <View style={s.loader}><ActivityIndicator color="#D4A017" /></View>
+          <View style={s.loader}><ActivityIndicator color={colors.tint} /></View>
         ) : (
           <FlatList
             horizontal
@@ -583,11 +591,11 @@ export default function DiscoverScreen() {
       {/* ── Highest Rated Songs ── */}
       <Section title="Highest Rated Songs" onSeeAll={() => router.push({ pathname: '/discover-top-songs', params: { kind: 'rated' } } as any)}>
         {pending.has('highestRatedSongs') && highestRatedSongs.length === 0 ? (
-          <View style={s.loader}><ActivityIndicator color="#D4A017" /></View>
+          <View style={s.loader}><ActivityIndicator color={colors.tint} /></View>
         ) : failed.has('highestRatedSongs') && highestRatedSongs.length === 0 ? (
           <RetryRow isDark={isDark} onRetry={() => loadSections(['highestRatedSongs'])} />
         ) : (
-          <SongChartList songs={highestRatedSongs} isDark={isDark} onPress={openSong} />
+          <SongChartList songs={highestRatedSongs} onPress={openSong} />
         )}
       </Section>
 

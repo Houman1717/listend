@@ -11,10 +11,10 @@ import { Stack, useRouter, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
 import { CatalogAlbum } from '@/context/CatalogService';
 import { loadChartLists } from '@/lib/chartLists';
 import { useAlbums } from '@/context/AlbumsContext';
+import { useAppColors, useAppStyles } from '@/hooks/useAppColors';
 
 // ─── Backend URL ──────────────────────────────────────────────────────────────
 
@@ -55,8 +55,9 @@ async function fetchForCategory(category: string, value?: string): Promise<Catal
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function DiscoverResultsScreen() {
+  const s = useAppStyles(sBase);
   const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useAppColors();
   const isDark = colorScheme === 'dark';
   const router = useRouter();
   const { loggedAlbums } = useAlbums();
@@ -93,7 +94,7 @@ export default function DiscoverResultsScreen() {
       <Stack.Screen options={{ title: title ?? 'Discover', headerStyle: { backgroundColor: colors.background }, headerTintColor: colors.text, headerShadowVisible: false }} />
       {loading ? (
         <View style={s.center}>
-          <ActivityIndicator color="#D4A017" size="large" />
+          <ActivityIndicator color={colors.tint} size="large" />
         </View>
       ) : error ? (
         <View style={[s.center, { backgroundColor: colors.background }]}>
@@ -150,7 +151,7 @@ export default function DiscoverResultsScreen() {
   );
 }
 
-const s = StyleSheet.create({
+const sBase = StyleSheet.create({
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   errorText: { fontSize: 15 },
   list: { paddingBottom: 40 },

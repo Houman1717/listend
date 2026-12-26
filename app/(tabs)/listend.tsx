@@ -60,6 +60,7 @@ import { handleText, isAutoUsername, nameOrHandle } from '@/lib/userHandle';
 import { ShareCardSheet } from '@/components/share/ShareCardSheet';
 import { Top5Card, top5CardImages, top5ModesFor, TOP5_MODES, useOwnCardColors, type Top5Mode } from '@/components/share/ShareCards';
 import { ShareIcon } from '@/components/share/ShareIcon';
+import { useMemberColors } from '@/hooks/useAppColors';
 
 const DARK_BG   = '#0F0A07';
 const CARD_BG   = '#2E2018';
@@ -667,11 +668,8 @@ function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => 
   const router = useRouter();
   const { signOut, user } = useAuth();
   const { preference, setPreference } = useTheme();
-  const { isPro, proLoaded, showPaywall, proTheme: activeProTheme } = usePro();
-  const colorScheme = useColorScheme();
-  const colors: ColorsShape = (isPro && activeProTheme !== 'default')
-    ? themeToColors(getProTheme(activeProTheme))
-    : Colors[colorScheme ?? 'dark'];
+  const { isPro, proLoaded, showPaywall, appThemeKey } = usePro();
+  const colors = useMemberColors();
   const accent   = colors.tint;
   const onAccent = textOn(accent);
   const danger   = colors.isDark ? '#E07A6E' : '#8B1A1A';
@@ -796,7 +794,7 @@ function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => 
               {/* Free users see the picker with locked themes */}
               {proLoaded && row(
                 <SettingsIcon colors={colors}>{ink => <Ionicons name="color-palette" size={18} color={ink} />}</SettingsIcon>,
-                'Profile Theme',
+                'Theme',
                 go('/profile-theme'),
                 isPro ? chevron : (
                   <View style={[ss.proPill, { backgroundColor: accent }]}>
@@ -806,7 +804,13 @@ function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => 
               )}
               {row(fa('lock'), 'Privacy', go('/privacy-settings'), chevron)}
               {row(fa('bell'), 'Notifications', go('/notification-settings'), chevron)}
-              {row(fa('moon-o'), 'Dark Mode', undefined, (
+              {/* A theme is dark or light itself, so there's nothing to switch. */}
+              {appThemeKey ? row(fa('moon-o'), 'Dark Mode', go('/profile-theme?tab=app'), (
+                <>
+                  <Text style={[ss.rowNote, { color: colors.subtext }]}>Set by your theme</Text>
+                  {chevron}
+                </>
+              )) : row(fa('moon-o'), 'Dark Mode', undefined, (
                 <View style={[ss.segmented, { backgroundColor: colors.background }]}>
                   {THEME_OPTIONS.map(opt => {
                     const on = preference === opt.value;
@@ -868,6 +872,7 @@ const ss = StyleSheet.create({
 
   card:     { borderRadius: 18, paddingVertical: 4 },
   row:      { flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: 14, gap: 13 },
+  rowNote:  { fontSize: 14 },
   rowLabel: { flex: 1, fontSize: 16, fontWeight: '700', letterSpacing: -0.2 },
   proPill:     { height: 24, borderRadius: 12, paddingHorizontal: 10, justifyContent: 'center' },
   proPillText: { fontSize: 13, fontWeight: '800' },

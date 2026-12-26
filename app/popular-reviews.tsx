@@ -12,7 +12,6 @@ import { Image as ExpoImage } from 'expo-image';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { Stack, useRouter } from 'expo-router';
 import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
 import { useCoverCard } from '@/hooks/useCoverColors';
 import type { CoverColors } from '@/lib/coverColor';
 import VolumeBars from '@/components/VolumeBars';
@@ -30,6 +29,7 @@ import { navigateToProfile } from '@/lib/navigateToProfile';
 import { ProBadge } from '@/components/ProBadge';
 import { ProRing } from '@/components/ProRing';
 import { MentionText } from '@/components/MentionText';
+import { useAppColors } from '@/hooks/useAppColors';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? '';
 
@@ -175,7 +175,7 @@ function prHandle(r: PopularReview): string {
 
 export default function PopularReviewsScreen() {
   const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useAppColors();
   const isDark = colorScheme === 'dark';
   const router = useRouter();
   const { user } = useAuth();

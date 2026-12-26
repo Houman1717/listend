@@ -13,6 +13,7 @@ import { useColorScheme } from '@/components/useColorScheme';
 import Colors, { VOLUME_EMPTY_DARK, VOLUME_EMPTY_LIGHT } from '@/constants/Colors';
 import VolumeBars from '@/components/VolumeBars';
 import { useAlbums, LoggedAlbum } from '@/context/AlbumsContext';
+import { useAppColors, useAppStyles } from '@/hooks/useAppColors';
 
 const PADDING = 16;
 const GAP     = 12;
@@ -21,17 +22,20 @@ const COLS    = 3;
 const BAR_HEIGHTS = [3, 4, 5, 6, 7, 9, 11, 13, 15, 17];
 
 function VolumeBadge({ rating, isDark }: { rating: number; isDark?: boolean }) {
+  const colors = useAppColors();
+  const s = useAppStyles(sBase);
   const inactive = isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT;
   return (
     <View style={s.badge}>
-      <FontAwesome name="volume-up" size={9} color={rating > 0 ? '#D4A017' : inactive} />
-      <VolumeBars rating={rating} activeColor={'#D4A017'} inactiveColor={inactive} heights={BAR_HEIGHTS} barWidth={2.5} gap={1.5} />
+      <FontAwesome name="volume-up" size={9} color={rating > 0 ? colors.tint : inactive} />
+      <VolumeBars rating={rating} activeColor={colors.tint} inactiveColor={inactive} heights={BAR_HEIGHTS} barWidth={2.5} gap={1.5} />
       {rating > 0 && <Text style={s.badgeNum}>{rating}</Text>}
     </View>
   );
 }
 
 function AlbumCard({ album, cardWidth, isDark, onPress }: { album: LoggedAlbum; cardWidth: number; isDark: boolean; onPress: () => void }) {
+  const s = useAppStyles(sBase);
   return (
     <Pressable
       onPress={onPress}
@@ -55,10 +59,11 @@ function AlbumCard({ album, cardWidth, isDark, onPress }: { album: LoggedAlbum; 
 }
 
 export default function RecentListensScreen() {
+  const s = useAppStyles(sBase);
   const { width } = useWindowDimensions();
   const cardWidth = (width - PADDING * 2 - GAP * (COLS - 1)) / COLS;
   const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useAppColors();
   const router = useRouter();
   const { loggedAlbums } = useAlbums();
 
@@ -90,7 +95,7 @@ export default function RecentListensScreen() {
   );
 }
 
-const s = StyleSheet.create({
+const sBase = StyleSheet.create({
   container: { flex: 1 },
   gridWrap:  { padding: PADDING, paddingBottom: 48 },
   grid:      { flexDirection: 'row', flexWrap: 'wrap', gap: GAP },

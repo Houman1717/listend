@@ -6,6 +6,7 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { Image as ExpoImage } from 'expo-image';
 import { useAlbums } from '@/context/AlbumsContext';
 import { effectiveRating } from '@/lib/effectiveRating';
+import { useAppColors } from '@/hooks/useAppColors';
 
 const ACCENT = '#D4A017';
 const MIN_ALBUMS = 5;
@@ -49,6 +50,7 @@ export function YearInReviewHomeCard({
   onPress: (year: number) => void;
   onVisibleChange?: (visible: boolean) => void;
 }) {
+  const app = useAppColors();
   const { loggedAlbums, isLoaded } = useAlbums();
   const year = reviewSeasonYear();
   // null = still reading storage; don't flash the card in before we know
@@ -78,6 +80,9 @@ export function YearInReviewHomeCard({
 
   if (!visible || !year) return null;
 
+  // In the app's own colour, when a Pro member picked one.
+  const on = app.themed ? { color: app.onSolid } : null;
+
   // On a dark Home the near-black card would sink into the page.
   const isDark = textOn(colors.text) === '#1A0F0A';
 
@@ -103,22 +108,22 @@ export function YearInReviewHomeCard({
   return (
     <Pressable
       onPress={() => onPress(year)}
-      style={({ pressed }) => [s.card, { backgroundColor: isDark ? colors.card : DARK, opacity: pressed ? 0.9 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] }]}>
+      style={({ pressed }) => [s.card, { backgroundColor: app.themed ? app.solid : isDark ? colors.card : DARK, opacity: pressed ? 0.9 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] }]}>
       <View style={{ flex: 1, zIndex: 3 }}>
-        <Text style={s.eyebrow}>Your year in music</Text>
-        <Text style={s.year}>{year}</Text>
-        <Text style={s.sub} numberOfLines={2}>
+        <Text style={[s.eyebrow, on]}>Your year in music</Text>
+        <Text style={[s.year, on]}>{year}</Text>
+        <Text style={[s.sub, on]} numberOfLines={2}>
           {yearAlbums.length} albums, wrapped into stories to share
         </Text>
-        <View style={s.cta}>
-          <Text style={s.ctaText}>Play your {year}</Text>
-          <FontAwesome name="play" size={10} color={DARK} />
+        <View style={[s.cta, on && { backgroundColor: app.onSolid }]}>
+          <Text style={[s.ctaText, on && { color: app.solid }]}>Play your {year}</Text>
+          <FontAwesome name="play" size={10} color={on ? app.solid : DARK} />
         </View>
       </View>
 
       <View style={s.fan}>
         {fan.map(f => covers[f.i] ? (
-          <View key={f.i} style={[s.fanCover, { left: f.left, top: f.top, zIndex: f.z, transform: [{ rotate: f.rotate }] }]}>
+          <View key={f.i} style={[s.fanCover, on && { borderColor: app.solid }, { left: f.left, top: f.top, zIndex: f.z, transform: [{ rotate: f.rotate }] }]}>
             <ExpoImage source={{ uri: covers[f.i] }} style={s.fanImg} contentFit="cover" />
           </View>
         ) : null)}
@@ -128,7 +133,7 @@ export function YearInReviewHomeCard({
         onPress={dismiss}
         hitSlop={12}
         style={({ pressed }) => [s.close, { opacity: pressed ? 0.5 : 1 }]}>
-        <FontAwesome name="times" size={12} color="rgba(245,230,200,0.6)" />
+        <FontAwesome name="times" size={12} color={on ? app.onSolid : 'rgba(245,230,200,0.6)'} />
       </Pressable>
     </Pressable>
   );

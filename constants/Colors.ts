@@ -37,7 +37,7 @@ export type ColorsShape = {
   isDark: boolean;
 };
 
-export default {
+const Colors: { light: ColorsShape; dark: ColorsShape } = {
   light: {
     text:            '#1A0F0A',  // dark coffee
     background:      '#F2EBE0',  // warm ivory
@@ -67,3 +67,5 @@ export default {
     isDark:          true,
   },
 };
+
+export default Colors;

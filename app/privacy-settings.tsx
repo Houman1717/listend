@@ -10,17 +10,12 @@ import { useRouter, Stack } from 'expo-router';
 import { SettingsCard, SettingsRow, SettingsTop, settingsHeader } from '@/components/SettingsLook';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
-import { usePro } from '@/context/ProContext';
-import { getProTheme, themeToColors } from '@/lib/proThemes';
+import { useMemberColors } from '@/hooks/useAppColors';
 
 export default function PrivacySettingsScreen() {
-  const colorScheme = useColorScheme();
   const router      = useRouter();
   const { user }    = useAuth();
-  const { isPro, proTheme } = usePro();
-  const colors      = (isPro && proTheme !== 'default') ? themeToColors(getProTheme(proTheme)) : Colors[colorScheme ?? 'light'];
+  const colors      = useMemberColors();
 
   const [isPrivate,  setIsPrivate]  = useState(false);
   const [allowDms,   setAllowDms]   = useState(true);

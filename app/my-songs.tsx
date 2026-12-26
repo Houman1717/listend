@@ -352,6 +352,7 @@ export default function MySongsScreen() {
       />
 
       <SortSheet
+        colors={colors}
         visible={sheetOpen}
         activeKey={sortKey}
         onSelect={handleSelectSort}

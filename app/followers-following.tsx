@@ -16,13 +16,12 @@ import { fetchAllRows } from '@/lib/supabaseQuery';
 import { rankMembers, memberQuery } from '@/lib/memberSearch';
 import { handleText, nameOrHandle } from '@/lib/userHandle';
 import { useAuth } from '@/context/AuthContext';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
 import { SearchToggle } from '@/components/ListChrome';
 import { ProBadge } from '@/components/ProBadge';
 import { ProRing } from '@/components/ProRing';
 import { usePro } from '@/context/ProContext';
 import { getProTheme, themeToColors } from '@/lib/proThemes';
+import { useAppColors } from '@/hooks/useAppColors';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -39,7 +38,6 @@ type UserRow = {
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function FollowersFollowingScreen() {
-  const colorScheme = useColorScheme();
   const { userId, type, proTheme: paramProTheme } = useLocalSearchParams<{ userId: string; type: ListType; proTheme?: string }>();
   const router     = useRouter();
   const { user: currentUser } = useAuth();
@@ -49,9 +47,10 @@ export default function FollowersFollowingScreen() {
   const { isPro, proTheme: ownProTheme } = usePro();
   const isOwn     = !!currentUser?.id && userId === currentUser.id;
   const themeKey  = isOwn ? (isPro ? ownProTheme : 'default') : (paramProTheme ?? 'default');
+  const appColors = useAppColors();
   const colors    = useMemo(
-    () => (themeKey !== 'default' ? themeToColors(getProTheme(themeKey)) : Colors[colorScheme ?? 'light']),
-    [themeKey, colorScheme],
+    () => (themeKey !== 'default' ? themeToColors(getProTheme(themeKey)) : appColors),
+    [themeKey, appColors],
   );
   const header = (
     <Stack.Screen options={{

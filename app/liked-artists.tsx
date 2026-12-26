@@ -147,7 +147,7 @@ export default function LikedArtistsScreen() {
   if (loading || (!userId && !proLoaded)) {
     return (
       <View style={[s.container, { backgroundColor: colors.background, justifyContent: 'center', alignItems: 'center' }]}>
-        <ActivityIndicator color="#D4A017" size="large" />
+        <ActivityIndicator color={colors.tint} size="large" />
       </View>
     );
   }

@@ -8,9 +8,6 @@ import { Image as ExpoImage } from 'expo-image';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useColorScheme } from '@/components/useColorScheme';
 import { SettingsTop, settingsHeader } from '@/components/SettingsLook';
-import Colors from '@/constants/Colors';
-import { usePro } from '@/context/ProContext';
-import { getProTheme, themeToColors } from '@/lib/proThemes';
 import { useAlbums } from '@/context/AlbumsContext';
 import type { CatalogAlbum } from '@/context/CatalogService';
 import { CompactVolumePicker } from '@/components/VolumeRatingPicker';
@@ -18,6 +15,7 @@ import { FIRST_ALBUMS } from '@/constants/FirstAlbums';
 import { effectiveRating } from '@/lib/effectiveRating';
 import { capture } from '@/lib/analytics';
 import { textOn } from '@/lib/coverColor';
+import { useMemberColors, useAppStyles } from '@/hooks/useAppColors';
 
 // "Tap the albums you've heard": an onboarding step (after edit-profile,
 // before Find People) and the screen behind Home's "Log your first album"
@@ -35,15 +33,13 @@ const SIDE = 16;
 type Source = 'onboarding' | 'home_card' | 'push';
 
 export default function FirstAlbumsScreen() {
+  const s = useAppStyles(sBase, useMemberColors());
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const colorScheme = useColorScheme();
   const isDark = colorScheme === 'dark';
-  const { isPro, proTheme } = usePro();
-  const colors = (isPro && proTheme && proTheme !== 'default')
-    ? themeToColors(getProTheme(proTheme))
-    : Colors[colorScheme ?? 'dark'];
+  const colors = useMemberColors();
   const { source: sourceParam } = useLocalSearchParams<{ source?: string }>();
   const source: Source = sourceParam === 'home_card' || sourceParam === 'push' ? sourceParam : 'onboarding';
   const onboarding = source === 'onboarding';
@@ -250,13 +246,13 @@ export default function FirstAlbumsScreen() {
                 <View>
                   <ExpoImage
                     source={{ uri: item.artworkUrl }}
-                    style={[s.cover, { width: cell, height: cell, borderColor: isLogged ? ACCENT : 'transparent' }]}
+                    style={[s.cover, { width: cell, height: cell, borderColor: isLogged ? colors.tint : 'transparent' }]}
                     contentFit="cover"
                     transition={150}
                   />
                   {isLogged && (
                     <View style={s.tick}>
-                      <FontAwesome name="check" size={13} color="#1A0F0A" />
+                      <FontAwesome name="check" size={13} color={colors.onTint} />
                     </View>
                   )}
                   {busy.has(item.id) && (
@@ -307,7 +303,7 @@ export default function FirstAlbumsScreen() {
   );
 }
 
-const s = StyleSheet.create({
+const sBase = StyleSheet.create({
   container:    { flex: 1 },
   header:       { paddingHorizontal: SIDE },
   searchBox:    { flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, borderRadius: 18, paddingHorizontal: 12 },

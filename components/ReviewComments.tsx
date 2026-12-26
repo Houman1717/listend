@@ -13,6 +13,7 @@ import { supabase } from '@/lib/supabase';
 import { handleOrName } from '@/lib/userHandle';
 import { ProBadge } from '@/components/ProBadge';
 import { ProRing } from '@/components/ProRing';
+import { useAppStyles, useAppColors } from '@/hooks/useAppColors';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -62,6 +63,8 @@ export function CommentBubble({
   onReply: () => void;
   onUsernamePress?: (username: string) => void;
 }) {
+  const cms = useAppStyles(cmsBase);
+  const app = useAppColors();
   const { user } = useAuth();
   const [liked, setLiked] = useState(false);
   const [likeCount, setLikeCount] = useState(0);
@@ -156,20 +159,20 @@ export function CommentBubble({
             replying to {comment.replyToUsername}
           </Text>
         )}
-        <Text style={[cms.commentText, { color: accent ? colors.text : isDark ? '#a07850' : '#3a2818', fontSize: bodyTextSz, lineHeight: bodyLineH }]}>{comment.body}</Text>
+        <Text style={[cms.commentText, { color: accent || app.themed ? colors.text : isDark ? '#a07850' : '#3a2818', fontSize: bodyTextSz, lineHeight: bodyLineH }]}>{comment.body}</Text>
         <View style={cms.commentActions}>
-          <Pressable onPress={onReply} hitSlop={8} style={[cms.replyBtn, { backgroundColor: colors.surface ?? (isDark ? '#241811' : '#FFFFFF') }]}>
-            <FontAwesome name="reply" size={large ? 11 : 9} color={accent ?? '#D4A017'} />
+          <Pressable onPress={onReply} hitSlop={8} style={[cms.replyBtn, { backgroundColor: colors.surface ?? app.surface }]}>
+            <FontAwesome name="reply" size={large ? 11 : 9} color={accent ?? app.tint} />
             <Text style={[cms.replyBtnText, { fontSize: actionSz }, accent && { color: accent }]}>Reply</Text>
           </Pressable>
           <Pressable onPress={handleLike} hitSlop={6} style={cms.commentLikeBtn}>
             <FontAwesome
               name={liked ? 'heart' : 'heart-o'}
               size={heartSz}
-              color={liked ? (accent ?? '#D4A017') : colors.subtext}
+              color={liked ? (accent ?? app.tint) : colors.subtext}
             />
             {likeCount > 0 && (
-              <Text style={[cms.commentLikeCount, { color: liked ? (accent ?? '#D4A017') : colors.subtext, fontSize: actionSz }]}>
+              <Text style={[cms.commentLikeCount, { color: liked ? (accent ?? app.tint) : colors.subtext, fontSize: actionSz }]}>
                 {likeCount}
               </Text>
             )}
@@ -210,6 +213,8 @@ export function CommentsSection({
   large?: boolean;
   highlightCommentId?: string;
 }) {
+  const cms = useAppStyles(cmsBase);
+  const app = useAppColors();
   const { user } = useAuth();
   const [myUsername, setMyUsername]         = useState('');
   const [myHandle,   setMyHandle]           = useState('');
@@ -296,7 +301,7 @@ export function CommentsSection({
       <View
         key={comment.id}
         style={isHighlighted ? {
-          backgroundColor: isDark ? 'rgba(212,160,23,0.14)' : 'rgba(212,160,23,0.12)',
+          backgroundColor: app.tint + (isDark ? '24' : '1F'),
           borderRadius: 10,
         } : undefined}>
         <CommentBubble
@@ -321,7 +326,7 @@ export function CommentsSection({
         {isReplyOpen && (
           <View style={[cms.replyInputRow, { paddingLeft: replyIndent }]}>
             <TextInput
-              style={[cms.replyInput, { color: colors.text, backgroundColor: colors.surface ?? (isDark ? '#241811' : '#FFFFFF'), fontSize: inputFontSize, paddingVertical: inputPadV }]}
+              style={[cms.replyInput, { color: colors.text, backgroundColor: colors.surface ?? app.surface, fontSize: inputFontSize, paddingVertical: inputPadV }]}
               placeholder={`Reply to ${comment.handle ?? `@${comment.username}`}…`}
               placeholderTextColor={colors.subtext}
               value={replyText}
@@ -336,7 +341,7 @@ export function CommentsSection({
               onPress={submitReply}
               hitSlop={8}
               style={[cms.sendBtn, { opacity: replyText.trim() ? 1 : 0.35 }]}>
-              <FontAwesome name="send" size={sendIconSize} color={accent ?? '#D4A017'} />
+              <FontAwesome name="send" size={sendIconSize} color={accent ?? app.tint} />
             </Pressable>
           </View>
         )}
@@ -379,7 +384,7 @@ export function CommentsSection({
       {/* New top-level comment */}
       <View style={[cms.newCommentRow, { marginTop: large ? 8 : 4, paddingTop: large ? 14 : 10 }]}>
         <TextInput
-          style={[cms.commentInput, { flex: 1, color: colors.text, backgroundColor: colors.surface ?? (isDark ? '#241811' : '#FFFFFF'), fontSize: inputFontSize, paddingVertical: inputPadV }]}
+          style={[cms.commentInput, { flex: 1, color: colors.text, backgroundColor: colors.surface ?? app.surface, fontSize: inputFontSize, paddingVertical: inputPadV }]}
           placeholder="Add a comment…"
           placeholderTextColor={colors.subtext}
           value={commentText}
@@ -393,7 +398,7 @@ export function CommentsSection({
           onPress={submitComment}
           hitSlop={8}
           style={[cms.sendBtn, { opacity: commentText.trim() ? 1 : 0.35 }]}>
-          <FontAwesome name="send" size={sendIconSize} color={accent ?? '#D4A017'} />
+          <FontAwesome name="send" size={sendIconSize} color={accent ?? app.tint} />
         </Pressable>
       </View>
     </View>
@@ -402,7 +407,7 @@ export function CommentsSection({
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-const cms = StyleSheet.create({
+const cmsBase = StyleSheet.create({
   section: {
     paddingTop: 12,
     marginTop: 8,

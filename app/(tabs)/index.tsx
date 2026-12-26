@@ -62,6 +62,7 @@ import { useCoverPage } from '@/hooks/useCoverPage';
 import { CoverStatusBar } from '@/components/CoverStatusBar';
 import { SectionTitle } from '@/components/SectionTitle';
 import type { CoverColors } from '@/lib/coverColor';
+import { useAppColors, useAppStyles, type AppColors } from '@/hooks/useAppColors';
 
 // ─── Placeholder friends ──────────────────────────────────────────────────────
 
@@ -181,8 +182,9 @@ const FALLBACK_BG      = '#2e2018';
 // ─── Shared components ────────────────────────────────────────────────────────
 
 function Section({ title, loading, onSeeAll, children }: { title: string; loading: boolean; onSeeAll?: () => void; children: React.ReactNode }) {
+  const s = useAppStyles(sBase);
   const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useAppColors();
   return (
     <View style={s.section}>
       <View style={s.sectionHeader}>
@@ -190,7 +192,7 @@ function Section({ title, loading, onSeeAll, children }: { title: string; loadin
       </View>
       {loading ? (
         <View style={s.sectionLoader}>
-          <ActivityIndicator color="#D4A017" />
+          <ActivityIndicator color={colors.tint} />
         </View>
       ) : children}
     </View>
@@ -198,6 +200,7 @@ function Section({ title, loading, onSeeAll, children }: { title: string; loadin
 }
 
 function ArtFallback({ size, radius, label }: { size: number; radius: number; label: string }) {
+  const s = useAppStyles(sBase);
   return (
     <View style={[s.fallback, { width: size, height: size, borderRadius: radius }]}>
       <Text style={[s.fallbackText, { fontSize: size * 0.32 }]}>{(label ?? '?')[0]?.toUpperCase()}</Text>
@@ -210,8 +213,9 @@ function ArtFallback({ size, radius, label }: { size: number; radius: number; la
 const COVER_BARS = [4, 5, 6, 7, 8, 10, 11, 13, 14, 16];
 
 export function VolumeBadge({ rating, showNumber, isDark, cover }: { rating: number; showNumber?: boolean; isDark?: boolean; /** On a cover-coloured card: bars in the card's own ink. */ cover?: CoverColors }) {
+  const colors = useAppColors();
   const inactive = cover?.off ?? (isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT);
-  const active = cover?.text ?? '#D4A017';
+  const active = cover?.text ?? colors.tint;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
       <FontAwesome name="volume-up" size={10} color={rating > 0 ? active : inactive} />
@@ -227,6 +231,8 @@ export function VolumeBadge({ rating, showNumber, isDark, cover }: { rating: num
 // ─── Album card ───────────────────────────────────────────────────────────────
 
 function AlbumCard({ item, rank, isDark, isLogged, onPress }: { item: CatalogAlbum; rank: number; isDark: boolean; isLogged?: boolean; onPress: () => void }) {
+  const colors = useAppColors();
+  const s = useAppStyles(sBase);
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [s.card, { width: ALBUM_CARD, opacity: pressed ? 0.7 : 1 }]}>
       <View>
@@ -237,10 +243,10 @@ function AlbumCard({ item, rank, isDark, isLogged, onPress }: { item: CatalogAlb
         )}
         <RankCorner rank={rank} />
       </View>
-      <Text style={[s.cardTitle, { color: isDark ? '#f5e6c8' : '#1A0F0A' }]} numberOfLines={1}>
+      <Text style={[s.cardTitle, { color: colors.text }]} numberOfLines={1}>
         {isLogged && <ListendMark />}{item.title}
       </Text>
-      <Text style={[s.cardSub,   { color: isDark ? '#A08060' : '#6B4C35' }]} numberOfLines={1}>{item.artist}</Text>
+      <Text style={[s.cardSub,   { color: colors.subtext }]} numberOfLines={1}>{item.artist}</Text>
     </Pressable>
   );
 }
@@ -248,6 +254,8 @@ function AlbumCard({ item, rank, isDark, isLogged, onPress }: { item: CatalogAlb
 // ─── Artist card (circular) ───────────────────────────────────────────────────
 
 function ArtistCard({ item, isDark, onPress }: { item: CatalogArtist; isDark: boolean; onPress: () => void }) {
+  const colors = useAppColors();
+  const s = useAppStyles(sBase);
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [s.card, { width: ARTIST_CARD, alignItems: 'center', opacity: pressed ? 0.7 : 1 }]}>
       {item.artworkUrl ? (
@@ -255,8 +263,8 @@ function ArtistCard({ item, isDark, onPress }: { item: CatalogArtist; isDark: bo
       ) : (
         <ArtFallback size={ARTIST_CARD} radius={ARTIST_CARD / 2} label={item.name} />
       )}
-      <Text style={[s.cardTitle, { color: isDark ? '#f5e6c8' : '#1A0F0A', textAlign: 'center' }]} numberOfLines={1}>{item.name}</Text>
-      {!!item.genre && <Text style={[s.cardSub, { color: isDark ? '#A08060' : '#6B4C35', textAlign: 'center' }]} numberOfLines={1}>{item.genre}</Text>}
+      <Text style={[s.cardTitle, { color: colors.text, textAlign: 'center' }]} numberOfLines={1}>{item.name}</Text>
+      {!!item.genre && <Text style={[s.cardSub, { color: colors.subtext, textAlign: 'center' }]} numberOfLines={1}>{item.genre}</Text>}
     </Pressable>
   );
 }
@@ -405,6 +413,7 @@ function PopularReviewModal({
   onLike: () => void;
   isDark: boolean;
 }) {
+  const rm = useAppStyles(rmBase);
   const commentCount = comments.length;
   // The whole pop-up takes the album's colour, like the album page's own.
   const { page, colors, card: c, accent } = useCoverPage(review.artworkUrl);
@@ -567,6 +576,7 @@ function FriendCard({
   onPress: () => void;
   onUsernamePress?: () => void;
 }) {
+  const s = useAppStyles(sBase);
   return (
     <Pressable
       onPress={onPress}
@@ -581,7 +591,7 @@ function FriendCard({
         {/* They wrote something — tap to read it. */}
         {!!friend.review && (
           <View style={s.quoteBadge}>
-            <FontAwesome name="quote-left" size={12} color="#1A0F0A" />
+            <FontAwesome name="quote-left" size={12} color={colors.onTint} />
           </View>
         )}
       </View>
@@ -600,7 +610,7 @@ function FriendCard({
       {(!!friend.rating || friend.isReListened) && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           {!!friend.rating && <VolumeBadge rating={friend.rating} showNumber isDark={isDark} />}
-          {friend.isReListened && <FontAwesome name="repeat" size={11} color="#D4A017" />}
+          {friend.isReListened && <FontAwesome name="repeat" size={11} color={colors.tint} />}
         </View>
       )}
     </Pressable>
@@ -632,6 +642,7 @@ function FriendReviewModal({
   onUsernamePress?: (username: string) => void;
   onReport?: () => void;
 }) {
+  const rm = useAppStyles(rmBase);
   const [commentsExpanded, setCommentsExpanded] = useState(false);
 
   // The whole pop-up takes the album's colour, like the album page's own.
@@ -1036,13 +1047,13 @@ function FriendActivityCard({
 }: {
   item: FriendActivityItem;
   isDark: boolean;
-  colors: typeof Colors.light;
+  colors: AppColors;
   onPress: () => void;
   onUsernamePress: () => void;
 }) {
   const look = friendActivityLook(item);
   const artSize = FRIEND_CARD - 24;
-  const fallback = isDark ? '#3a2820' : '#E6DDCF';
+  const fallback = colors.placeholder;
   const radius = look.round ? artSize / 2 : 10;
 
   // Two or more covers are fanned out, which takes a wider card.
@@ -1055,7 +1066,7 @@ function FriendActivityCard({
       style={({ pressed }) => [{
         width: fanned ? FRIEND_PLAYLIST_CARD : FRIEND_CARD, borderRadius: 18, padding: 12,
         gap: 3,
-        backgroundColor: isDark ? '#241811' : '#FFFFFF',
+        backgroundColor: colors.surface,
         opacity: pressed ? 0.7 : 1,
       }]}>
       {fanned ? (
@@ -1117,8 +1128,9 @@ export function openFriendActivity(router: ReturnType<typeof useRouter>, item: F
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function HomeScreen() {
+  const s = useAppStyles(sBase);
   const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useAppColors();
   const isDark = colorScheme === 'dark';
   const router = useRouter();
 
@@ -1583,7 +1595,7 @@ export default function HomeScreen() {
 
       {/* Most Listend Songs This Week */}
       <Section title="Most Listend Songs This Week" loading={loading} onSeeAll={songs.length > 5 ? () => openList('songs') : undefined}>
-        <SongChartList songs={songs} isDark={isDark} onPress={handleSongPress} />
+        <SongChartList songs={songs} onPress={handleSongPress} />
       </Section>
 
     </ScrollView>
@@ -1593,7 +1605,7 @@ export default function HomeScreen() {
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-const s = StyleSheet.create({
+const sBase = StyleSheet.create({
   content: { paddingTop: 20, paddingBottom: 48, gap: 32 },
 
   section:      { gap: 12 },
@@ -1691,7 +1703,7 @@ const pr = StyleSheet.create({
 
 // ─── Review modal styles ──────────────────────────────────────────────────────
 
-const rm = StyleSheet.create({
+const rmBase = StyleSheet.create({
   // Equal-width sides keep the title centred with one or two icons on the right.
   headerSide:    { width: 64 },
   headerActions: { width: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 18 },

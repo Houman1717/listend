@@ -23,8 +23,6 @@ import Animated, {
   scrollTo,
   SharedValue,
 } from 'react-native-reanimated';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
 import { useAlbums, LoggedAlbum, saveAlbumCatalogRow } from '@/context/AlbumsContext';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
@@ -37,6 +35,7 @@ import { libraryMatcher } from '@/lib/albumMatch';
 import { ListendProgress } from '@/components/ListChrome';
 import { PlaylistBar, PlaylistHero, usePlaylistTop, handCovers, playlistPanel, BarButton, BarDone, PlaylistEditMenu } from '@/components/PlaylistLook';
 import { ListendMark } from '@/components/AlbumGridCard';
+import { useAppColors } from '@/hooks/useAppColors';
 
 const PADDING = 16;
 const GAP     = 12;
@@ -113,7 +112,7 @@ function AlbumCard({
         )}
         <Text style={[s.cardTitle, { color: colors.text }]} numberOfLines={1}>
           <Text style={[s.cardRank, { color: colors.tint }]}>{rank}  </Text>
-          {listened && <ListendMark />}{album.title}
+          {listened && <ListendMark color={colors.tint} />}{album.title}
         </Text>
         <Text style={[s.cardArtist, { color: colors.subtext }]} numberOfLines={1}>{album.artist}</Text>
       </Pressable>
@@ -227,7 +226,6 @@ function ReorderRow({
 export default function PlaylistDetailScreen() {
   const { width } = useWindowDimensions();
   const cardWidth = (width - PADDING * 2 - GAP * (COLS - 1)) / COLS;
-  const colorScheme = useColorScheme();
   const router = useRouter();
   const { id, userId: paramUserId } = useLocalSearchParams<{ id: string; userId?: string }>();
   const { playlists, loggedAlbums, wantToListen, removeAlbumFromPlaylist, reorderPlaylistAlbums, updatePlaylist, deletePlaylist } = useAlbums();
@@ -253,12 +251,13 @@ export default function PlaylistDetailScreen() {
       });
   }, [viewingOther, user?.id]);
 
+  const appColors = useAppColors();
   const themeKey = (!viewingOther || viewingOther === user?.id)
     ? (isPro ? ownProTheme : null)
     : ownerTheme;
   const colors = themeKey && themeKey !== 'default'
     ? themeToColors(getProTheme(themeKey as any))
-    : Colors[colorScheme ?? 'light'];
+    : appColors;
   // Liking your own playlist means nothing — the heart is for other people's.
   const canLike = !!viewingOther && viewingOther !== user?.id;
 

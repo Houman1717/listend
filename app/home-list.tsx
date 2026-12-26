@@ -8,7 +8,6 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
 import { ActivityLine, ActivityStack, ActivityThumb, DayHeading } from '@/components/ActivityRows';
 import { AlbumGridCard, cardWidth, COLS, GAP, PADDING } from '@/components/AlbumGridCard';
 import { ChartHero, RankCorner } from '@/components/ListChrome';
@@ -32,6 +31,7 @@ import {
   FriendActivityItem, FriendEntry, HomeListKey, VolumeBadge,
   fetchFriendsActivity, fetchFriendsRecentListened, friendActivityLook, getHomeLists, openFriendActivity,
 } from './(tabs)/index';
+import { useAppColors } from '@/hooks/useAppColors';
 
 // The pages behind Home's "See all" links, laid out like Discover's.
 
@@ -57,7 +57,7 @@ export default function HomeListScreen() {
 }
 
 function HomeList({ list }: { list: HomeListKey }) {
-  const colors = Colors[useColorScheme() ?? 'light'];
+  const colors = useAppColors();
   const { user } = useAuth();
 
   const [items, setItems] = useState<unknown[] | undefined>(() => getHomeLists(user?.id)[list]);
@@ -75,7 +75,7 @@ function HomeList({ list }: { list: HomeListKey }) {
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <Stack.Screen options={{ title: TITLES[list], headerStyle: { backgroundColor: colors.background }, headerTintColor: colors.text, headerShadowVisible: false }} />
-      {!items ? <ActivityIndicator color="#D4A017" style={{ marginTop: 48 }} />
+      {!items ? <ActivityIndicator color={colors.tint} style={{ marginTop: 48 }} />
         : items.length === 0 ? <Text style={[s.empty, { color: colors.subtext }]}>Nothing here yet.</Text>
         : list === 'friends' ? <FriendsList friends={items as FriendEntry[]} userId={user?.id} />
         : list === 'activity' ? <ActivityList items={items as FriendActivityItem[]} />
@@ -91,7 +91,7 @@ type ChartItem = CatalogAlbum | CatalogTrack | CatalogArtist;
 function ChartGrid({ list, items }: { list: 'albums' | 'songs' | 'artists'; items: ChartItem[] }) {
   const { width } = useWindowDimensions();
   const scheme = useColorScheme();
-  const colors = Colors[scheme ?? 'light'];
+  const colors = useAppColors();
   const isDark = scheme === 'dark';
   const router = useRouter();
   const cw = cardWidth(width);
@@ -137,7 +137,7 @@ function ChartGrid({ list, items }: { list: 'albums' | 'songs' | 'artists'; item
             {item.artworkUrl
               ? <ExpoImage source={{ uri: item.artworkUrl }} style={{ width: cw, height: cw, borderRadius: cw / 2 }} contentFit="cover" cachePolicy="disk" transition={200} />
               : (
-                <View style={[s.letter, { width: cw, height: cw, borderRadius: cw / 2, backgroundColor: isDark ? '#241811' : '#E6DDCF' }]}>
+                <View style={[s.letter, { width: cw, height: cw, borderRadius: cw / 2, backgroundColor: colors.placeholder }]}>
                   <Text style={{ fontSize: cw * 0.35, fontWeight: '700', color: colors.subtext }}>{item.name[0]?.toUpperCase()}</Text>
                 </View>
               )}
@@ -328,7 +328,7 @@ function stackTitle(items: FriendActivityItem[]): string {
 }
 
 function ActivityList({ items }: { items: FriendActivityItem[] }) {
-  const colors = Colors[useColorScheme() ?? 'light'];
+  const colors = useAppColors();
   const router = useRouter();
   const [opened, setOpened] = useState<Set<string>>(new Set());
   const rows = useMemo(() => toActivityRows(items, opened), [items, opened]);

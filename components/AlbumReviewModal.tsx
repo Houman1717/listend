@@ -23,8 +23,11 @@ import { VOLUME_EMPTY_DARK, VOLUME_EMPTY_LIGHT } from '@/constants/Colors';
 import VolumeBars from '@/components/VolumeBars';
 import { ReviewTrackRatings } from '@/components/ReviewTrackRatings';
 import { ReviewShareButton } from '@/components/share/ReviewShareButton';
+import { useAppColors } from '@/hooks/useAppColors';
 
-function VolumeBadge({ rating, isDark, tint = '#D4A017', offColor }: { rating: number; isDark?: boolean; tint?: string; offColor?: string }) {
+function VolumeBadge({ rating, isDark, tint: tintProp, offColor }: { rating: number; isDark?: boolean; tint?: string; offColor?: string }) {
+  const app = useAppColors();
+  const tint = tintProp ?? app.tint;
   const inactive = offColor ?? (isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>

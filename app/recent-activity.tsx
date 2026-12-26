@@ -25,7 +25,6 @@ import { supabase } from '@/lib/supabase';
 import { fetchPlaylistCovers } from '@/lib/playlistArtwork';
 import { PlaylistThumb } from '@/components/PlaylistLook';
 import { handleText, handleOrName, nameOrHandle } from '@/lib/userHandle';
-import { useColorScheme } from '@/components/useColorScheme';
 import Colors, { type ColorsShape, VOLUME_EMPTY_DARK, VOLUME_EMPTY_LIGHT } from '@/constants/Colors';
 import VolumeBars from '@/components/VolumeBars';
 import { dayHeadings } from '@/lib/dayHeading';
@@ -47,6 +46,7 @@ import { fetchUserSongReviews, fetchUserSongReListens, firstListenView, type Son
 import {
   SONG_PLAYLIST_LIKE_PREFIX, fetchSongPlaylistsByIds, fetchUserSongPlaylists, isSongPlaylistLikeId, songPlaylistCovers,
 } from '@/lib/songPlaylists';
+import { useAppColors } from '@/hooks/useAppColors';
 
 // ─── Static metadata ──────────────────────────────────────────────────────────
 
@@ -823,13 +823,13 @@ function toRows(feed: FeedItem[], opened: Set<string>): ListRow[] {
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function RecentActivityScreen() {
-  const colorScheme = useColorScheme();
   const { isPro, proTheme: ownProTheme } = usePro();
   const { userId: paramUserId, proTheme: paramProTheme } = useLocalSearchParams<{ userId?: string; proTheme?: string }>();
+  const appColors = useAppColors();
   const _themeKey = !paramUserId ? ownProTheme : (paramProTheme ?? 'default');
   const colors = ((!paramUserId ? isPro : !!paramProTheme) && _themeKey !== 'default')
     ? themeToColors(getProTheme(_themeKey))
-    : Colors[colorScheme ?? 'dark'];
+    : appColors;
 
   const router = useRouter();
   const { user } = useAuth();
@@ -1136,7 +1136,7 @@ export default function RecentActivityScreen() {
   if (loadingOther) {
     return (
       <View style={[s.loadingWrap, { backgroundColor: colors.background }]}>
-        <ActivityIndicator color="#D4A017" size="large" />
+        <ActivityIndicator color={colors.tint} size="large" />
       </View>
     );
   }
@@ -1145,7 +1145,7 @@ export default function RecentActivityScreen() {
     return (
       <View style={[s.emptyWrap, { backgroundColor: colors.background }]}>
         <View style={[s.emptyRing, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <FontAwesome name="clock-o" size={36} color="#D4A017" />
+          <FontAwesome name="clock-o" size={36} color={colors.tint} />
         </View>
         <Text style={[s.emptyTitle, { color: colors.text }]}>No activity yet</Text>
         <Text style={[s.emptySub, { color: colors.subtext }]}>

@@ -47,6 +47,7 @@ import {
   type SongMeta,
   type SongRatingStats,
 } from '@/lib/songReviews';
+import { useAppColors } from '@/hooks/useAppColors';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080';
 const ACCENT = '#D4A017';
@@ -175,6 +176,7 @@ function formatDate(iso: string): string {
 // app lands here (lib/openSong.ts): your rating, the Listend average, and
 // everyone's reviews, each of which opens on its own.
 export default function SongDetailScreen() {
+  const app = useAppColors();
   const router = useRouter();
   const params = useLocalSearchParams<{
     id: string; title?: string; artist?: string; artworkUrl?: string;
@@ -392,8 +394,8 @@ export default function SongDetailScreen() {
   const pn = { ...colors, background: card.bg, card: card.chip, surface: card.chip };
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const artSize = Math.round(Math.min(windowWidth * 0.67, windowHeight * 0.3));
-  const border    = page?.off ?? (isDark ? '#2a1e14' : '#e8e8e8');
-  const muted     = page?.subtext ?? (isDark ? '#7a5535' : '#a07850');
+  const border    = page?.off ?? colors.border;
+  const muted     = colors.subtext;
 
   const year = releaseDate.slice(0, 4);
 
@@ -556,13 +558,13 @@ export default function SongDetailScreen() {
                           </View>
                         </ProRing>
                         {f.rating > 0 && (
-                          <View style={s.friendRatingBadge}>
-                            <Text style={s.friendRatingText}>{f.rating}</Text>
+                          <View style={[s.friendRatingBadge, { backgroundColor: app.tint }]}>
+                            <Text style={[s.friendRatingText, { color: app.onTint }]}>{f.rating}</Text>
                           </View>
                         )}
                         {!!f.review && (
-                          <View style={s.friendPenBadge}>
-                            <FontAwesome name="quote-left" size={7} color="#1A0F0A" />
+                          <View style={[s.friendPenBadge, { backgroundColor: app.tint }]}>
+                            <FontAwesome name="quote-left" size={7} color={app.onTint} />
                           </View>
                         )}
                       </View>

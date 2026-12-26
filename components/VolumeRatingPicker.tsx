@@ -3,6 +3,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import { GestureDetector, Gesture } from 'react-native-gesture-handler';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { VOLUME_EMPTY_DARK, VOLUME_EMPTY_LIGHT } from '@/constants/Colors';
+import { useAppColors } from '@/hooks/useAppColors';
 
 // The Volume dial (1–10) — same look and gestures as album-detail's picker.
 // Inside a <Modal> this needs a GestureHandlerRootView above it.
@@ -17,7 +18,9 @@ export const RATING_LABELS: Record<number, string> = {
 const BAR_HEIGHTS = [6, 9, 12, 15, 18, 22, 26, 30, 34, 38];
 const ACCENT = '#D4A017';
 
-export function VolumeRatingPicker({ rating, onChange, isDark, tint = ACCENT }: { rating: number; onChange: (r: number) => void; isDark: boolean; tint?: string }) {
+export function VolumeRatingPicker({ rating, onChange, isDark, tint: tintProp }: { rating: number; onChange: (r: number) => void; isDark: boolean; tint?: string }) {
+  const app = useAppColors();
+  const tint = tintProp ?? app.tint;
   const [trackWidth, setTrackWidth] = useState(0);
   const inactiveColor = isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT;
 
@@ -58,7 +61,7 @@ export function VolumeRatingPicker({ rating, onChange, isDark, tint = ACCENT }: 
           </Text>
         </View>
       </View>
-      <Text style={[s.hint, { color: tint === ACCENT ? '#a07850' : tint }]}>
+      <Text style={[s.hint, { color: tint === ACCENT ? '#a07850' : tintProp ? tint : app.subtext }]}>
         {rating > 0 ? RATING_LABELS[rating] : ' '}
       </Text>
     </View>
@@ -81,7 +84,7 @@ const s = StyleSheet.create({
 
 const COMPACT_HEIGHTS = [4, 5, 7, 8, 10, 11, 13, 14, 16, 18];
 
-export function CompactVolumePicker({ rating, onChange, isDark, width = 120, color = ACCENT, offColor }: {
+export function CompactVolumePicker({ rating, onChange, isDark, width = 120, color: colorProp, offColor }: {
   rating: number;
   onChange: (r: number) => void;
   isDark: boolean;
@@ -90,6 +93,8 @@ export function CompactVolumePicker({ rating, onChange, isDark, width = 120, col
   color?: string;
   offColor?: string;
 }) {
+  const app = useAppColors();
+  const color = colorProp ?? app.tint;
   const inactiveColor = offColor ?? (isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT);
   const valueAt = (x: number) => Math.max(1, Math.min(10, Math.ceil((x / width) * 10)));
 

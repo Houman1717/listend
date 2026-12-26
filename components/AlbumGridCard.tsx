@@ -3,6 +3,7 @@ import { Image as ExpoImage } from 'expo-image';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { RankCorner } from '@/components/ListChrome';
+import { useAppColors } from '@/hooks/useAppColors';
 
 const GAP = 12;
 const COLS = 3;
@@ -41,6 +42,7 @@ export function AlbumGridCard({
   /** Chart position, shown in the cover's corner. */
   rank?: number;
 }) {
+  const app = useAppColors();
   return (
     <Pressable
       onPress={onPress}
@@ -55,8 +57,8 @@ export function AlbumGridCard({
             transition={200}
           />
         ) : (
-          <View style={[s.fallback, { width, height: width, backgroundColor: isDark ? '#241811' : '#E6DDCF' }]}>
-            <FontAwesome name="music" size={width * 0.28} color={isDark ? '#A08060' : '#6B4C35'} />
+          <View style={[s.fallback, { width, height: width, backgroundColor: app.themed ? app.placeholder : isDark ? '#241811' : '#E6DDCF' }]}>
+            <FontAwesome name="music" size={width * 0.28} color={app.subtext} />
           </View>
         )}
         {rank !== undefined && <RankCorner rank={rank} />}
@@ -76,11 +78,12 @@ export function AlbumGridCardPlaceholder({
   width: number;
   isDark: boolean;
 }) {
+  const app = useAppColors();
   return (
     <View style={[s.card, { width }]}>
-      <View style={{ width, height: width, borderRadius: 10, backgroundColor: isDark ? '#241811' : '#E6DDCF' }} />
-      <View style={[s.placeholderText, { width: width * 0.7, backgroundColor: isDark ? '#241811' : '#E6DDCF' }]} />
-      <View style={[s.placeholderText, { width: width * 0.5, backgroundColor: isDark ? '#241811' : '#E6DDCF' }]} />
+      <View style={{ width, height: width, borderRadius: 10, backgroundColor: app.themed ? app.placeholder : isDark ? '#241811' : '#E6DDCF' }} />
+      <View style={[s.placeholderText, { width: width * 0.7, backgroundColor: app.themed ? app.placeholder : isDark ? '#241811' : '#E6DDCF' }]} />
+      <View style={[s.placeholderText, { width: width * 0.5, backgroundColor: app.themed ? app.placeholder : isDark ? '#241811' : '#E6DDCF' }]} />
     </View>
   );
 }
@@ -98,7 +101,9 @@ const s = StyleSheet.create({
  * inside the title's <Text> so it truncates with it. Off the cover so it never
  * hides the art or blends into a warm one.
  */
-export function ListendMark({ size = 11, color = '#D4A017' }: { size?: number; color?: string }) {
+export function ListendMark({ size = 11, color: colorProp }: { size?: number; color?: string }) {
+  const app = useAppColors();
+  const color = colorProp ?? app.tint;
   return (
     <Text>
       <Ionicons name="headset" size={size} color={color} />{' '}

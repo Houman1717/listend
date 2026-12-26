@@ -2,12 +2,12 @@ import { useState, useEffect } from 'react';
 import { StyleSheet, FlatList, useWindowDimensions } from 'react-native';
 import { Stack, useRouter, useLocalSearchParams } from 'expo-router';
 import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
 import { ChartHero } from '@/components/ListChrome';
 import { AlbumGridCard, AlbumGridCardPlaceholder, cardWidth, COLS, GAP, PADDING } from '@/components/AlbumGridCard';
 import { CatalogTrack } from '@/context/CatalogService';
 import { openSongPage } from '@/lib/openSong';
 import { discoverSections } from '@/context/discoverSections';
+import { useAppColors } from '@/hooks/useAppColors';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? '';
 const PLACEHOLDER_COUNT = 20;
@@ -21,7 +21,7 @@ const CHARTS = {
 export default function DiscoverTopSongsScreen() {
   const { width } = useWindowDimensions();
   const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useAppColors();
   const isDark = colorScheme === 'dark';
   const router = useRouter();
   const cw = cardWidth(width);

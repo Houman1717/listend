@@ -486,6 +486,7 @@ export default function MyListendScreen() {
       />
 
       <SortSheet
+        colors={colors}
         visible={sheetOpen}
         activeKey={sortKey}
         onSelect={handleSelectSort}

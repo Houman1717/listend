@@ -1,6 +1,7 @@
 import { PixelRatio, View, Text } from 'react-native';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { VOLUME_EMPTY_DARK, VOLUME_EMPTY_LIGHT } from '@/constants/Colors';
+import { useAppColors } from '@/hooks/useAppColors';
 
 // A community average on the Volume dial — the same look as the album page's
 // Ratings block: bars filled up to the average, the bar the average lands in
@@ -14,7 +15,7 @@ const SIZES = {
   lg: { heights: [8, 12, 16, 20, 24, 30, 35, 41, 46, 51], bar: 0, gap: 4, icon: 18, font: 15 },
 } as const;
 
-export function AverageVolume({ avg, isDark, size = 'sm', color = '#D4A017', offColor, numberColor, showNumber = true }: {
+export function AverageVolume({ avg, isDark, size = 'sm', color: colorProp, offColor, numberColor, showNumber = true }: {
   avg: number;
   isDark: boolean;
   /** lg stretches its bars to fill the row, like the album page's Ratings block. */
@@ -25,6 +26,8 @@ export function AverageVolume({ avg, isDark, size = 'sm', color = '#D4A017', off
   numberColor?: string;
   showNumber?: boolean;
 }) {
+  const app = useAppColors();
+  const color = colorProp ?? app.tint;
   const stretch = size === 'lg';
   const cfg = SIZES[size];
   const inactive = offColor ?? (isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT);

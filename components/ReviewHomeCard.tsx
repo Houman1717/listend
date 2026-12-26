@@ -9,6 +9,7 @@ import { useAlbums } from '@/context/AlbumsContext';
 import { effectiveRating } from '@/lib/effectiveRating';
 import { navigateToAlbum } from '@/lib/navigateToAlbum';
 import { capture } from '@/lib/analytics';
+import { useAppStyles, useAppColors } from '@/hooks/useAppColors';
 
 const ACCENT = '#D4A017';
 const INK    = '#1A0F0A';
@@ -28,6 +29,8 @@ export function ReviewHomeCard({ colors, onVisibleChange }: {
   colors: { card: string; border: string; text: string; subtext: string };
   onVisibleChange?: (visible: boolean) => void;
 }) {
+  const app = useAppColors();
+  const s = useAppStyles(sBase);
   const router = useRouter();
   const { user } = useAuth();
   const { loggedAlbums, isRemoteLoaded } = useAlbums();
@@ -70,7 +73,7 @@ export function ReviewHomeCard({ colors, onVisibleChange }: {
   return (
     <Pressable
       onPress={open}
-      style={({ pressed }) => [s.card, { backgroundColor: colors.card, opacity: pressed ? 0.85 : 1 }]}>
+      style={({ pressed }) => [s.card, { backgroundColor: colors.card, borderColor: app.tint + '8C', opacity: pressed ? 0.85 : 1 }]}>
       <View>
         <ExpoImage
           source={{ uri: album.artworkUrl }}
@@ -95,7 +98,7 @@ export function ReviewHomeCard({ colors, onVisibleChange }: {
           {rating >= 8 ? 'What makes it so good?' : 'What did you think of it?'}
         </Text>
         <View style={s.cta}>
-          <FontAwesome name="pencil" size={12} color={INK} />
+          <FontAwesome name="pencil" size={12} color={app.onTint} />
           <Text style={s.ctaText}>Write a review</Text>
         </View>
       </View>
@@ -107,7 +110,7 @@ export function ReviewHomeCard({ colors, onVisibleChange }: {
   );
 }
 
-const s = StyleSheet.create({
+const sBase = StyleSheet.create({
   card: {
     flexDirection: 'row', alignItems: 'center', gap: 20,
     marginHorizontal: 16, marginTop: 14, marginBottom: 2,

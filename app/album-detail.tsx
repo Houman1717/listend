@@ -59,6 +59,7 @@ import { ReviewShareButton } from '@/components/share/ReviewShareButton';
 import { RATING_LABELS } from '@/components/VolumeRatingPicker';
 import { useSongReviews } from '@/context/SongReviewsContext';
 import { fetchSongCommunityRatings, fetchSongReviewCounts, withOwnRating, type SongMeta, type SongRatingStats } from '@/lib/songReviews';
+import { useAppColors, useAppStyles } from '@/hooks/useAppColors';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080';
 
@@ -185,7 +186,10 @@ function sortReviews(reviews: CommunityReview[], sort: ReviewSort): CommunityRev
 
 const BAR_HEIGHTS = [6, 9, 12, 15, 18, 22, 26, 30, 34, 38];
 
-function RatingPicker({ rating, onChange, isDark, color = '#D4A017', offColor }: { rating: number; onChange: (r: number) => void; isDark: boolean; color?: string; offColor?: string }) {
+function RatingPicker({ rating, onChange, isDark, color: colorProp, offColor }: { rating: number; onChange: (r: number) => void; isDark: boolean; color?: string; offColor?: string }) {
+  const app = useAppColors();
+  const color = colorProp ?? app.tint;
+  const s = useAppStyles(sBase);
   const [trackWidth, setTrackWidth] = useState(0);
   const activeColor   = color;
   const inactiveColor = offColor ?? (isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT);
@@ -227,7 +231,7 @@ function RatingPicker({ rating, onChange, isDark, color = '#D4A017', offColor }:
           </Text>
         </View>
       </View>
-      <Text style={[s.ratingHint, { color: offColor ? color : '#a07850' }]}>
+      <Text style={[s.ratingHint, { color: offColor ? color : app.themed ? app.subtext : '#a07850' }]}>
         {rating > 0 ? RATING_LABELS[rating] : ' '}
       </Text>
     </View>
@@ -236,7 +240,9 @@ function RatingPicker({ rating, onChange, isDark, color = '#D4A017', offColor }:
 
 // ─── Volume badge (speaker + bars + number) ──────────────────────────────────
 
-function VolumeBadge({ rating, isDark, color = '#D4A017', offColor }: { rating: number; isDark?: boolean; color?: string; offColor?: string }) {
+function VolumeBadge({ rating, isDark, color: colorProp, offColor }: { rating: number; isDark?: boolean; color?: string; offColor?: string }) {
+  const app = useAppColors();
+  const color = colorProp ?? app.tint;
   const inactive = offColor ?? (isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -272,7 +278,7 @@ function ReviewCard({
   dateStr?: string;
   isOwn?: boolean;
   isDark: boolean;
-  colors: { text: string; subtext: string; background: string };
+  colors: { text: string; subtext: string; background: string; surface: string; tint: string };
   sectionBg: string;
   borderColor: string;
   likeCount?: number;
@@ -280,6 +286,8 @@ function ReviewCard({
   /** Defined only when the viewer can like this review (i.e. belongs to another user). */
   onLike?: () => void;
 }) {
+  const app = useAppColors();
+  const s = useAppStyles(sBase);
   return (
     <View
       style={[
@@ -287,12 +295,12 @@ function ReviewCard({
         { backgroundColor: sectionBg },
       ]}>
       <View style={s.reviewCardHeader}>
-        <Text style={[s.reviewCardUsername, { color: isOwn ? '#D4A017' : colors.text }]}>
+        <Text style={[s.reviewCardUsername, { color: isOwn ? colors.tint : colors.text }]}>
           {username}
         </Text>
         {rating >= 1 && (
           <View style={s.ratingBadge}>
-            <Text style={s.ratingBadgeText}>{rating}</Text>
+            <Text style={[s.ratingBadgeText, { color: app.onBadge }]}>{rating}</Text>
           </View>
         )}
       </View>
@@ -313,18 +321,18 @@ function ReviewCard({
               <FontAwesome
                 name={isLiked ? 'heart' : 'heart-o'}
                 size={12}
-                color={isLiked ? '#D4A017' : '#7a5535'}
+                color={isLiked ? colors.tint : colors.subtext}
               />
               {likeCount > 0 && (
-                <Text style={[s.reviewCardLikeCount, { color: isLiked ? '#D4A017' : '#7a5535' }]}>
+                <Text style={[s.reviewCardLikeCount, { color: isLiked ? colors.tint : colors.subtext }]}>
                   {likeCount}
                 </Text>
               )}
             </Pressable>
           ) : likeCount > 0 ? (
             <View style={s.reviewCardLikeBtn}>
-              <FontAwesome name="heart" size={12} color="#D4A017" />
-              <Text style={[s.reviewCardLikeCount, { color: '#D4A017' }]}>{likeCount}</Text>
+              <FontAwesome name="heart" size={12} color={colors.tint} />
+              <Text style={[s.reviewCardLikeCount, { color: colors.tint }]}>{likeCount}</Text>
             </View>
           ) : null}
         </View>
@@ -365,7 +373,7 @@ function AlbumReviewCard({
   onUsernamePress?: (username: string) => void;
   onAuthorPress?: (userId: string) => void;
   isDark: boolean;
-  colors: { text: string; subtext: string; background: string };
+  colors: { text: string; subtext: string; background: string; surface: string; tint: string };
   borderColor: string;
   isOwn?: boolean;
   fullWidth?: boolean;
@@ -382,12 +390,13 @@ function AlbumReviewCard({
   cover?: CoverColors | null;
   shareAlbum?: { title: string; artist: string; year?: number; artworkUrl?: string };
 }) {
+  const s = useAppStyles(sBase);
   const displayCount = currentLikeCount ?? review.likeCount;
-  const gold     = cover?.text ?? '#D4A017';
+  const gold     = cover?.text ?? colors.tint;
   const iconTint = cover?.subtext ?? colors.subtext;
   const cardStyle = [
     s.reviewCard,
-    { backgroundColor: isDark ? '#241811' : '#fff' },
+    { backgroundColor: colors.surface },
     fullWidth && { width: '100%' },
     cover && { backgroundColor: cover.bg },
     highlighted && { borderColor: gold, borderWidth: 1.5 },
@@ -402,8 +411,8 @@ function AlbumReviewCard({
           style={[arc.userRow, { alignItems: 'flex-start' }]}
           onPress={isOwn ? undefined : () => onAuthorPress?.(review.userId)}
           hitSlop={6}>
-          <ProRing who={review.userId} size={24} on={cover?.bg ?? (isDark ? '#241811' : '#ffffff')}>
-            <View style={[arc.avatar, { backgroundColor: isOwn ? '#D4A017' : avatarColor(review.username), overflow: 'hidden' }]}>
+          <ProRing who={review.userId} size={24} on={cover?.bg ?? colors.surface}>
+            <View style={[arc.avatar, { backgroundColor: isOwn ? colors.tint : avatarColor(review.username), overflow: 'hidden' }]}>
               {review.avatarUrl
                 ? <ExpoImage source={{ uri: review.avatarUrl }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
                 : <Text style={arc.avatarLetter}>{reviewHandle(review).replace(/^@/, '')[0]?.toUpperCase() ?? '?'}</Text>
@@ -552,7 +561,7 @@ function AlbumSingleReviewModal({
   card: CoverColors;
   /** Used instead of gold when the page is in the cover's colour. */
   accent?: string;
-  colors: { text: string; subtext: string; background: string; tint?: string };
+  colors: { text: string; subtext: string; background: string; surface: string; tint: string };
 }) {
   const hasInteractedRef = useRef(false);
   const [localLiked, setLocalLiked] = useState(liked);
@@ -597,7 +606,7 @@ function AlbumSingleReviewModal({
                 album={{ title: albumTitle, artist: albumArtist, year: albumYear || undefined, artworkUrl: albumArtwork }}
                 rating={review.rating}
                 review={review.text}
-                color={colors.tint ?? '#D4A017'} />
+                color={colors.tint} />
               {onReport ? (
                 <Pressable onPress={onReport} hitSlop={12}>
                   <FontAwesome name="flag-o" size={15} color={colors.subtext} />
@@ -679,9 +688,9 @@ function AlbumSingleReviewModal({
                 <FontAwesome
                   name={localLiked ? 'heart' : 'heart-o'}
                   size={15}
-                  color={localLiked ? (accent ?? '#D4A017') : colors.subtext}
+                  color={localLiked ? (accent ?? colors.tint) : colors.subtext}
                 />
-                <Text style={[arm.likeCount, { color: localLiked ? (accent ?? '#D4A017') : colors.subtext }]}>
+                <Text style={[arm.likeCount, { color: localLiked ? (accent ?? colors.tint) : colors.subtext }]}>
                   {localLikeCount}
                 </Text>
               </Pressable>
@@ -765,8 +774,10 @@ export default function AlbumDetailScreen() {
 }
 
 function AlbumDetail() {
+  const app = useAppColors();
+  const s = useAppStyles(sBase);
   const colorScheme  = useColorScheme();
-  const colors       = Colors[colorScheme ?? 'light'];
+  const colors       = useAppColors();
   const isDark       = colorScheme === 'dark';
   const router       = useRouter();
 
@@ -2161,22 +2172,22 @@ function AlbumDetail() {
                         </ProRing>
                         {isWant && (
                           <View style={s.friendWantBadge}>
-                            <FontAwesome name="bookmark" size={8} color="#fff" />
+                            <FontAwesome name="bookmark" size={8} color={app.onBadge} />
                           </View>
                         )}
                         {!isWant && displayRating > 0 && (
                           <View style={s.friendRatingBadge}>
-                            <Text style={s.friendRatingText}>{displayRating}</Text>
+                            <Text style={[s.friendRatingText, { color: app.onBadge }]}>{displayRating}</Text>
                           </View>
                         )}
                         {hasAnyReview && (
                           <View style={s.friendPenBadge}>
-                            <FontAwesome name="quote-left" size={7} color="#fff" />
+                            <FontAwesome name="quote-left" size={7} color={app.onBadge} />
                           </View>
                         )}
                         {hasReListens && (
                           <View style={s.friendRelistenBadge}>
-                            <FontAwesome name="repeat" size={7} color="#fff" />
+                            <FontAwesome name="repeat" size={7} color={app.onBadge} />
                           </View>
                         )}
                       </View>
@@ -2558,7 +2569,7 @@ function AlbumDetail() {
       {/* ── Streaming links sheet ────────────────────────────────────────────── */}
       <Modal visible={showStreamSheet} transparent animationType="slide" onRequestClose={() => setShowStreamSheet(false)}>
         <Pressable style={s.modalOverlay} onPress={() => setShowStreamSheet(false)}>
-          <Pressable style={[s.modalSheet, { backgroundColor: page?.card ?? (isDark ? '#1A110B' : '#F2EBE0') }]} onPress={() => {}}>
+          <Pressable style={[s.modalSheet, { backgroundColor: page?.card ?? sheet.sheet }]} onPress={() => {}}>
             <View style={[s.modalHandle, page && { backgroundColor: page.off }]} />
             <Text style={[s.modalTitle, { color: pg.text }]}>Listen on…</Text>
             {([
@@ -2599,7 +2610,7 @@ function AlbumDetail() {
       <Modal visible={showPlaylists} transparent animationType="slide" onRequestClose={() => setShowPlaylists(false)}>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={s.modalOverlay}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowPlaylists(false)} />
-          <View style={[s.modalSheet, { backgroundColor: page?.card ?? (isDark ? '#1A110B' : '#F2EBE0') }]}>
+          <View style={[s.modalSheet, { backgroundColor: page?.card ?? sheet.sheet }]}>
             <View style={[s.modalHandle, page && { backgroundColor: page.off }]} />
             <Text style={[s.modalTitle, { color: pg.text }]}>Add to Playlist</Text>
             {playlists.length === 0 ? (
@@ -2653,7 +2664,7 @@ function AlbumDetail() {
   );
 }
 
-const s = StyleSheet.create({
+const sBase = StyleSheet.create({
   container: { flexGrow: 1 },
   panel: { flexGrow: 1, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 20, paddingTop: 24, paddingBottom: 48 },
 

@@ -1,8 +1,18 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from './AuthContext';
-import type { ProThemeKey } from '@/lib/proThemes';
+import { getProTheme, type ProThemeKey } from '@/lib/proThemes';
+import { SchemeOverride } from './ThemeContext';
 import { capture } from '@/lib/analytics';
+
+/** What a Pro member picked for the app: a theme, or whatever their profile has. */
+export type AppThemeChoice = ProThemeKey | 'profile';
+
+// Kept on the phone, like light and dark mode: only its owner ever sees it.
+const appThemeStorage = (userId: string) => `app_theme:${userId}`;
+// The profile's theme as last seen, so an app that follows it opens in colour.
+const lastThemeStorage = (userId: string) => `last_pro_theme:${userId}`;
 
 interface ProContextValue {
   isPro: boolean;
@@ -11,6 +21,11 @@ interface ProContextValue {
   proLoaded: boolean;
   proTheme: ProThemeKey;
   setProTheme: (theme: ProThemeKey) => Promise<void>;
+  /** Null until they pick one. */
+  appTheme: AppThemeChoice | null;
+  setAppTheme: (theme: AppThemeChoice) => void;
+  /** The theme the app is in now, or null for Listend's own colours, which follow light and dark mode. */
+  appThemeKey: ProThemeKey | null;
   paywallVisible: boolean;
   /** Which screen opened the paywall, for the funnel in PostHog. */
   paywallSource: string;
@@ -26,6 +41,9 @@ const ProContext = createContext<ProContextValue>({
   proLoaded: false,
   proTheme: 'default',
   setProTheme: async () => {},
+  appTheme: null,
+  setAppTheme: () => {},
+  appThemeKey: null,
   paywallVisible: false,
   paywallSource: 'unknown',
   showPaywall: () => {},
@@ -39,6 +57,10 @@ export function ProProvider({ children }: { children: React.ReactNode }) {
   const [isPro,           setIsPro]           = useState(false);
   const [proLoaded,       setProLoaded]       = useState(false);
   const [proTheme,        setProThemeState]   = useState<ProThemeKey>('default');
+  const [appTheme,        setAppThemeState]   = useState<AppThemeChoice | null>(null);
+  // Only once their profile has said so: offline, or while it's still loading,
+  // the app keeps the colour it had.
+  const [knownFree,       setKnownFree]       = useState(false);
   const [paywallVisible,  setPaywallVisible]  = useState(false);
   const [paywallSource,   setPaywallSource]   = useState('unknown');
   const loadedFor = useRef<string | null>(null);
@@ -62,7 +84,9 @@ export function ProProvider({ children }: { children: React.ReactNode }) {
         if (data) {
           setIsPro(data.is_pro ?? false);
           setProThemeState((data.pro_theme as ProThemeKey) ?? 'default');
+          setKnownFree(!data.is_pro);
           loadedFor.current = user.id;
+          AsyncStorage.setItem(lastThemeStorage(user.id), data.pro_theme ?? 'default').catch(() => {});
         }
         // Mark loaded even when the row is missing or the query failed, so a
         // free user isn't left staring at permanently suppressed upsells.
@@ -80,9 +104,34 @@ export function ProProvider({ children }: { children: React.ReactNode }) {
     if (loadedFor.current !== user.id) loadPro();
   }, [user?.id, authLoading, loadPro]);
 
+  useEffect(() => {
+    setAppThemeState(null);
+    setKnownFree(false);
+    if (!user?.id) return;
+    let cancelled = false;
+    AsyncStorage.multiGet([appThemeStorage(user.id), lastThemeStorage(user.id)])
+      .then(([[, app], [, last]]) => {
+        if (cancelled) return;
+        if (app) setAppThemeState(app as AppThemeChoice);
+        if (last && loadedFor.current !== user.id) setProThemeState(last as ProThemeKey);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [user?.id]);
+
+  function setAppTheme(theme: AppThemeChoice) {
+    if (!user) return;
+    setAppThemeState(theme);
+    AsyncStorage.setItem(appThemeStorage(user.id), theme).catch(() => {});
+  }
+
+  const appPick = !user || !appTheme || (knownFree && !isPro) ? 'default' : appTheme === 'profile' ? proTheme : appTheme;
+  const appThemeKey = appPick === 'default' ? null : appPick;
+
   async function setProTheme(theme: ProThemeKey) {
     if (!user) return;
     setProThemeState(theme);
+    AsyncStorage.setItem(lastThemeStorage(user.id), theme).catch(() => {});
     await supabase.from('profiles').update({ pro_theme: theme }).eq('id', user.id);
   }
 
@@ -92,6 +141,9 @@ export function ProProvider({ children }: { children: React.ReactNode }) {
       proLoaded,
       proTheme,
       setProTheme,
+      appTheme,
+      setAppTheme,
+      appThemeKey,
       paywallVisible,
       paywallSource,
       showPaywall,
@@ -102,7 +154,9 @@ export function ProProvider({ children }: { children: React.ReactNode }) {
       // mirror write that syncCustomerInfo kicks off in RevenueCatContext.
       markProActive: () => { loadedFor.current = user?.id ?? null; setIsPro(true); setProLoaded(true); },
     }}>
-      {children}
+      <SchemeOverride scheme={appThemeKey && (getProTheme(appThemeKey).isDark ? 'dark' : 'light')}>
+        {children}
+      </SchemeOverride>
     </ProContext.Provider>
   );
 }

@@ -14,13 +14,10 @@ import { SettingsCard, SettingsHeading, SettingsIcon, SettingsRow, SettingsTop, 
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
-import { usePro } from '@/context/ProContext';
-import { getProTheme, themeToColors } from '@/lib/proThemes';
 import { nameOrHandle } from '@/lib/userHandle';
 import { setFriendActivityBell, BELL_OFF, type BellPrefs } from '@/lib/friendActivity';
 import { accentHero } from '@/lib/coverColor';
+import { useMemberColors } from '@/hooks/useAppColors';
 
 type BelledFriend = {
   id: string;
@@ -37,11 +34,9 @@ function prefsSummary(p: BellPrefs): string {
 }
 
 export default function NotificationSettingsScreen() {
-  const colorScheme = useColorScheme();
   const router      = useRouter();
   const { user }    = useAuth();
-  const { isPro, proTheme } = usePro();
-  const colors      = (isPro && proTheme !== 'default') ? themeToColors(getProTheme(proTheme)) : Colors[colorScheme ?? 'light'];
+  const colors      = useMemberColors();
 
   const [friends,  setFriends]  = useState<BelledFriend[]>([]);
   const [loading,  setLoading]  = useState(true);

@@ -10,9 +10,9 @@ import {
 import { Image as ExpoImage } from 'expo-image';
 import { Stack, useRouter } from 'expo-router';
 import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
 import { CatalogAlbum } from '@/context/CatalogService';
 import { loadChartLists } from '@/lib/chartLists';
+import { useAppColors } from '@/hooks/useAppColors';
 
 // ─── Display order for decade sections ───────────────────────────────────────
 
@@ -53,6 +53,7 @@ function AlbumCard({
   onPress: () => void;
   isDark: boolean;
 }) {
+  const colors = useAppColors();
   return (
     <Pressable style={({ pressed }) => [s.card, { opacity: pressed ? 0.7 : 1 }]} onPress={onPress}>
       {album.artworkUrl ? (
@@ -60,12 +61,12 @@ function AlbumCard({
             contentFit="cover" cachePolicy="disk"
           />
       ) : (
-        <View style={[s.cardImage, { backgroundColor: isDark ? '#2a1e14' : '#E6DDCF' }]} />
+        <View style={[s.cardImage, { backgroundColor: colors.placeholder }]} />
       )}
-      <Text style={[s.cardTitle, { color: isDark ? '#f5e6c8' : '#1c1410' }]} numberOfLines={1}>
+      <Text style={[s.cardTitle, { color: colors.text }]} numberOfLines={1}>
         {album.title}
       </Text>
-      <Text style={[s.cardArtist, { color: isDark ? '#a07850' : '#7a5535' }]} numberOfLines={1}>
+      <Text style={[s.cardArtist, { color: colors.subtext }]} numberOfLines={1}>
         {album.artist}
       </Text>
     </Pressable>
@@ -105,7 +106,7 @@ function DecadeSection({
       <Text style={[s.sectionLabel, { color: colors.text }]}>{label}</Text>
       {loading ? (
         <View style={s.sectionLoader}>
-          <ActivityIndicator color="#D4A017" />
+          <ActivityIndicator color={colors.tint} />
         </View>
       ) : albums.length === 0 ? (
         <View style={s.sectionLoader}>
@@ -132,7 +133,7 @@ function DecadeSection({
 export default function DiscoverDecadesScreen() {
   const router = useRouter();
   const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useAppColors();
   const isDark = colorScheme === 'dark';
   useEffect(() => {
     loadDecades(); // prefetch all decades on mount

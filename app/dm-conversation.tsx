@@ -44,10 +44,8 @@ import { fetchAllRows } from '@/lib/supabaseQuery';
 import { notifyMessageRecipient, sendAlbumMessage } from '@/lib/directMessages';
 import { useSongReviews } from '@/context/SongReviewsContext';
 import { openSongPage } from '@/lib/openSong';
-import { useColorScheme } from '@/components/useColorScheme';
 import Colors, { type ColorsShape } from '@/constants/Colors';
-import { usePro } from '@/context/ProContext';
-import { getProTheme, themeToColors } from '@/lib/proThemes';
+import { useMemberColors } from '@/hooks/useAppColors';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -101,11 +99,7 @@ type AlbumResult = {
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function DMConversationScreen() {
-  const colorScheme  = useColorScheme();
-  const { isPro, proTheme } = usePro();
-  const colors = (isPro && proTheme !== 'default')
-    ? themeToColors(getProTheme(proTheme))
-    : Colors[colorScheme ?? 'dark'] as typeof Colors.dark;
+  const colors = useMemberColors();
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
 
@@ -599,7 +593,7 @@ export default function DMConversationScreen() {
 
         <Pressable
           style={({ pressed }) => [
-            s.sendBtn,
+            s.sendBtn, { backgroundColor: colors.tint },
             { backgroundColor: colors.tint },
             (!inputText.trim() || sending) && s.sendBtnDisabled,
             { opacity: pressed ? 0.7 : 1 },

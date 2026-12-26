@@ -9,6 +9,7 @@ import { useAlbums } from '@/context/AlbumsContext';
 import { FIRST_ALBUMS } from '@/constants/FirstAlbums';
 import { effectiveRating } from '@/lib/effectiveRating';
 import { capture } from '@/lib/analytics';
+import { useAppStyles, useAppColors } from '@/hooks/useAppColors';
 
 const ACCENT = '#D4A017';
 const INK    = '#1A0F0A';
@@ -25,6 +26,8 @@ export function Top5HomeCard({ colors, onVisibleChange }: {
   colors: { card: string; border: string; text: string; subtext: string };
   onVisibleChange?: (visible: boolean) => void;
 }) {
+  const app = useAppColors();
+  const s = useAppStyles(sBase);
   const router = useRouter();
   const { user } = useAuth();
   const { loggedAlbums, topAlbums, topFavouritesLoaded } = useAlbums();
@@ -71,7 +74,7 @@ export function Top5HomeCard({ colors, onVisibleChange }: {
   return (
     <Pressable
       onPress={open}
-      style={({ pressed }) => [s.card, { backgroundColor: colors.card, opacity: pressed ? 0.85 : 1 }]}>
+      style={({ pressed }) => [s.card, { backgroundColor: colors.card, borderColor: app.tint + '8C', opacity: pressed ? 0.85 : 1 }]}>
       <View style={s.podium}>
         {podium.map((uri, i) => (
           <View
@@ -90,7 +93,7 @@ export function Top5HomeCard({ colors, onVisibleChange }: {
         <Text style={[s.sub, { color: colors.subtext }]}>Show it off on your profile.</Text>
         <View style={s.cta}>
           <Text style={s.ctaText}>Choose mine</Text>
-          <FontAwesome name="arrow-right" size={11} color={INK} />
+          <FontAwesome name="arrow-right" size={11} color={app.onTint} />
         </View>
       </View>
 
@@ -101,7 +104,7 @@ export function Top5HomeCard({ colors, onVisibleChange }: {
   );
 }
 
-const s = StyleSheet.create({
+const sBase = StyleSheet.create({
   card: {
     flexDirection: 'row', alignItems: 'center', gap: 16,
     marginHorizontal: 16, marginTop: 14, marginBottom: 2,

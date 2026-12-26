@@ -11,13 +11,13 @@ import { Image as ExpoImage } from 'expo-image';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useState, useRef, useCallback, useMemo } from 'react';
 import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
 import { useAlbums, TopAlbum, TopSong, TopArtist } from '@/context/AlbumsContext';
 import { useSongReviews } from '@/context/SongReviewsContext';
 import { useLikedArtists } from '@/context/LikedArtistsContext';
 import { effectiveRating } from '@/lib/effectiveRating';
 import { songKey } from '@/lib/songReviews';
 import { CatalogAlbum, CatalogTrack, CatalogArtist } from '@/context/CatalogService';
+import { useAppColors } from '@/hooks/useAppColors';
 
 // ─── Backend URL ──────────────────────────────────────────────────────────────
 
@@ -29,7 +29,7 @@ const MAX_SUGGESTIONS = 50;
 
 export default function PickItemScreen() {
   const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useAppColors();
   const isDark = colorScheme === 'dark';
   const router = useRouter();
   const { type, replaceId, slotIndex } = useLocalSearchParams<{ type: 'album' | 'song' | 'artist'; replaceId?: string; slotIndex?: string }>();
@@ -125,7 +125,7 @@ export default function PickItemScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={[styles.searchBar, { backgroundColor: isDark ? '#241811' : '#FFFFFF' }]}>
+      <View style={[styles.searchBar, { backgroundColor: colors.surface }]}>
         <Text style={[styles.searchIcon, { color: colors.subtext }]}>⌕</Text>
         <TextInput
           style={[styles.input, { color: colors.text }]}
@@ -186,7 +186,7 @@ export default function PickItemScreen() {
             <Pressable
               style={({ pressed }) => [
                 styles.resultRow,
-                { backgroundColor: pressed ? (isDark ? '#2a1e14' : '#f5e6c8') : 'transparent' },
+                { backgroundColor: pressed ? colors.placeholder : 'transparent' },
               ]}
               onPress={() => handleSelect(item)}>
               {item.artworkUrl ? (
@@ -194,7 +194,7 @@ export default function PickItemScreen() {
             contentFit="cover" cachePolicy="disk"
           />
               ) : (
-                <View style={[styles.artwork, { borderRadius: artworkRadius, backgroundColor: isDark ? '#241811' : '#E6DDCF' }]} />
+                <View style={[styles.artwork, { borderRadius: artworkRadius, backgroundColor: colors.placeholder }]} />
               )}
               <View style={styles.resultText}>
                 <Text style={[styles.resultTitle, { color: colors.text }]} numberOfLines={1}>{title}</Text>

@@ -20,6 +20,7 @@ import { useAlbums } from '@/context/AlbumsContext';
 import { useLibraryFilters } from '@/hooks/useLibraryFilters';
 import { navigateToAlbum } from '@/lib/navigateToAlbum';
 import { ChartAlbum, ChartKind, cachedChartLists, loadChartLists } from '@/lib/chartLists';
+import { useAppColors } from '@/hooks/useAppColors';
 
 // The Genre and By Decade list screens: one stat-ranked list (most-listend
 // first, hand-picked albums topping up thin lists), with My Listend's Sort &
@@ -44,7 +45,7 @@ const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 export function ChartListGrid({ kind, label, title }: { kind: ChartKind; label: string; title: string }) {
   const { width } = useWindowDimensions();
   const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useAppColors();
   const isDark = colorScheme === 'dark';
   const router = useRouter();
   const cw = cardWidth(width);
@@ -247,6 +248,7 @@ export function ChartListGrid({ kind, label, title }: { kind: ChartKind; label: 
       />
 
       <SortSheet
+        colors={colors}
         visible={sheetOpen}
         activeKey={sortKey}
         onSelect={handleSelectSort}

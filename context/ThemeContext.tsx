@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { useColorScheme as useSystemColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -43,6 +43,13 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       {children}
     </ThemeContext.Provider>
   );
+}
+
+/** Puts everything inside in dark or light, for a Pro app colour that is one or the other. */
+export function SchemeOverride({ scheme, children }: { scheme: 'dark' | 'light' | null; children: React.ReactNode }) {
+  const theme = useContext(ThemeContext);
+  const value = useMemo(() => (scheme ? { ...theme, colorScheme: scheme } : theme), [theme, scheme]);
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
 export function useTheme() {
