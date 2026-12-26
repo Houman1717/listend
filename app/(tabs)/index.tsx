@@ -1456,9 +1456,9 @@ export default function HomeScreen() {
         onSeePro={() => showPaywall('home_year_story')}
         onOpenFull={year => router.push({ pathname: '/year-in-review', params: { year: String(year) } } as any)}
       />
-      {!updateCardShown && !yearCardShown && !showFirstAlbums && <ReviewHomeCard colors={colors} onVisibleChange={setReviewCardShown} />}
-      {!updateCardShown && !yearCardShown && !reviewCardShown && !showFirstAlbums && <Top5HomeCard colors={colors} onVisibleChange={setTop5CardShown} />}
-      {!updateCardShown && !yearCardShown && !reviewCardShown && !top5CardShown && !showFirstAlbums && <ProHomeCard colors={colors} onPress={() => showPaywall('home_card')} onVisibleChange={setProCardShown} />}
+      {!updateCardShown && !yearCardShown && !showFirstAlbums && <Top5HomeCard colors={colors} onVisibleChange={setTop5CardShown} />}
+      {!updateCardShown && !yearCardShown && !top5CardShown && !showFirstAlbums && <ReviewHomeCard colors={colors} onVisibleChange={setReviewCardShown} />}
+      {!updateCardShown && !yearCardShown && !top5CardShown && !reviewCardShown && !showFirstAlbums && <ProHomeCard colors={colors} onPress={() => showPaywall('home_card')} onVisibleChange={setProCardShown} />}
       </View>
 
       {/* 1 — Most Listend Albums This Week */}
