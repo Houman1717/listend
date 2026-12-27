@@ -585,7 +585,7 @@ export default function SearchScreen() {
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
   const [recentItems, setRecentItems] = useState<RecentItem[]>([]);
-  const { kind: picksKind, albums: picks } = useSearchPicks();
+  const { kind: picksKind, albums: picks, loading: picksLoading } = useSearchPicks();
   const { width } = useWindowDimensions();
   const trendSize = (width - 32 - 16) / 3;   // 16 each side, two 8pt gaps
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -914,7 +914,7 @@ export default function SearchScreen() {
 
       {/* Body */}
       {isEmpty ? (
-        recentItems.length > 0 || picks.length > 0 ? (
+        recentItems.length > 0 || picks.length > 0 || picksLoading ? (
           <ScrollView
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
@@ -942,6 +942,13 @@ export default function SearchScreen() {
                   ))}
                 </ScrollView>
               </>
+            )}
+            {picksLoading && (
+              <View style={[s.trendGrid, { paddingTop: 16 }]} accessibilityLabel="Loading albums">
+                {Array.from({ length: 12 }, (_, i) => (
+                  <View key={i} style={{ width: trendSize, height: trendSize, borderRadius: 10, backgroundColor: colors.surface }} />
+                ))}
+              </View>
             )}
             {picks.length > 0 && (
               <>
