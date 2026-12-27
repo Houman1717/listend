@@ -17,7 +17,7 @@ export function ReviewChapter({ title, color, children }: { title: string; color
 }
 
 const s = StyleSheet.create({
-  title: { fontSize: 24, fontWeight: '800', letterSpacing: -0.8, marginTop: 14, marginBottom: 12 },
+  title: { fontSize: 29, fontWeight: '800', letterSpacing: -1.1, marginTop: 14, marginBottom: 12 },
   body:  { gap: 14 },
   // Cancels the page's gap, so a missing part leaves no hole.
   empty: { marginTop: -14 },

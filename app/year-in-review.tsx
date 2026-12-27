@@ -1,16 +1,9 @@
-import { useState, useEffect, useRef } from 'react';
-import {
-  StyleSheet, View, Text, ScrollView, Pressable, FlatList,
-  Modal, useWindowDimensions,
-} from 'react-native';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { View, Text, ScrollView, Pressable } from 'react-native';
 import { Stack, useRouter, useLocalSearchParams } from 'expo-router';
-import { Image as ExpoImage } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { SpeakerIcon } from '@/components/SpeakerIcon';
 import { useColorScheme } from '@/components/useColorScheme';
-import Colors, { VOLUME_EMPTY_DARK, VOLUME_EMPTY_LIGHT } from '@/constants/Colors';
-import VolumeBars from '@/components/VolumeBars';
+import Colors from '@/constants/Colors';
 import { fetchAllRows } from '@/lib/supabaseQuery';
 import { fetchAlbumDurations } from '@/lib/albumDurations';
 import { usePro } from '@/context/ProContext';
@@ -18,20 +11,20 @@ import { getProTheme, themeToColors } from '@/lib/proThemes';
 import { useAlbums, LoggedAlbum } from '@/context/AlbumsContext';
 import { supabase } from '@/lib/supabase';
 import { effectiveRating } from '@/lib/effectiveRating';
-import { AlbumReviewModal } from '@/components/AlbumReviewModal';
+import { useLoggedPage } from '@/hooks/useLoggedPage';
 import { ProLockedSection } from '@/components/ProLockedSection';
-import { ReleaseYearChart } from '@/components/ReleaseYearChart';
 import { ReviewHero } from '@/components/ReviewHero';
-import { PeriodAlbumCard } from '@/components/PeriodAlbumCard';
 import { ReviewChapter } from '@/components/ReviewChapter';
-import { PillToggle } from '@/components/PillToggle';
-import { StatTile } from '@/components/StatTile';
-import { ActivityChart, bestCover, peakIndexes, type ActivityBucket } from '@/components/ActivityChart';
-import { SongStatsCard } from '@/components/SongStatsCard';
-import { WriterStatsCard } from '@/components/WriterStatsCard';
+import { AlbumListSheet } from '@/components/stats/AlbumListSheet';
+import { ReviewStats } from '@/components/stats/HabitsStats';
+import { OverviewNumbers } from '@/components/stats/OverviewStats';
+import { ActivityCard, HighestRated, MostRelistened, PeriodAverage, YearMarks, YearSplits, peakIndexes, type ActivityBucket, type YearMark } from '@/components/stats/PeriodStats';
+import { RatingsCard } from '@/components/stats/RatingsStats';
+import { SongStats } from '@/components/stats/SongStats';
+import { DecadesCard, GenreTiles, TopArtists } from '@/components/stats/TasteStats';
+import { plural } from '@/components/stats/StatsKit';
+import { MAIN_GENRES } from '@/lib/genres';
 import { hasReview } from '@/lib/albumReview';
-import { GenresCard } from '@/components/GenresCard';
-import { RatingChart } from '@/components/RatingChart';
 import { openSongPage } from '@/lib/openSong';
 import { ShareCardSheet } from '@/components/share/ShareCardSheet';
 import { useOwnCardColors } from '@/components/share/ShareCards';
@@ -40,30 +33,14 @@ import { ShareIcon } from '@/components/share/ShareIcon';
 import { textOn } from '@/lib/coverColor';
 import { countRatings } from '@/lib/volume';
 
-// ─── Style constants (match my-stats.tsx) ─────────────────────────────────────
-
-const CARD_BG  = '#2E2018';
-const BORDER   = '#2a1e14';
-const TEXT     = '#f5e6c8';
-const SUBTEXT  = '#A08060';
-// Top Artists: two rows of three, then three more rows per "See more".
+// Top artists, then this many more per "See more".
 const ARTISTS_SHOWN = 6;
 const ARTISTS_MORE  = 9;
-const ACCENT   = '#D4A017';
-
-const INITIAL_COLORS = ['#7a5018', '#5c3a10', '#6B4422', '#4a3218', '#8B6914', '#3d2a0e'];
-
-const MAIN_GENRES = new Set([
-  'Hip-Hop / Rap', 'Pop', 'Rock', 'Latin', 'Afrobeats',
-  'R&B / Soul', 'Electronic', 'Indie / Alternative', 'Metal',
-  'Country', 'Jazz', 'Classical', 'Folk / Singer-Songwriter', 'Blues', 'Reggae',
-]);
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
-const DOW_LABELS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 // ─── Data helpers ──────────────────────────────────────────────────────────────
 
@@ -164,181 +141,7 @@ function computeYearStats(albums: LoggedAlbum[]) {
   };
 }
 
-// ─── ArtistGridCard ───────────────────────────────────────────────────────────
-
-function ArtistGridCard({ artist, label, imageUrl, onPress, cardW, textColor = TEXT, subtextColor = SUBTEXT }: {
-  artist: string; label: string; imageUrl?: string; onPress: () => void; cardW: number;
-  textColor?: string; subtextColor?: string;
-}) {
-  const imgSize = cardW - 20;
-  const initial = artist.trim().charAt(0).toUpperCase();
-  const bgColor = INITIAL_COLORS[artist.charCodeAt(0) % INITIAL_COLORS.length];
-  return (
-    <Pressable onPress={onPress} style={({ pressed }) => [{ width: cardW, alignItems: 'center', gap: 6, opacity: pressed ? 0.7 : 1 }]}>
-      {imageUrl ? (
-        <ExpoImage
-          source={{ uri: imageUrl }}
-          style={{ width: imgSize, height: imgSize, borderRadius: imgSize / 2 }}
-          contentFit="cover"
-          cachePolicy="disk"
-        />
-      ) : (
-        <View style={{ width: imgSize, height: imgSize, borderRadius: imgSize / 2, backgroundColor: bgColor, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ color: '#f5e6c8', fontSize: imgSize * 0.38, fontWeight: '700' }}>{initial}</Text>
-        </View>
-      )}
-      <Text style={{ color: textColor, fontSize: 12, fontWeight: '600', textAlign: 'center' }} numberOfLines={2}>{artist}</Text>
-      <Text style={{ color: subtextColor, fontSize: 11, fontWeight: '500', textAlign: 'center' }}>{label}</Text>
-    </Pressable>
-  );
-}
-
-// ─── Solid pie chart ──────────────────────────────────────────────────────────
-// Pure-RN implementation using the two-half-disc rotation trick (no react-native-svg).
-// Each half-disc rotates around the circle's center point, which works because
-// the disc is sized = full circle and positioned so its center aligns with the
-// circle's center, meaning React Native's default center-based transform is correct.
-
-function PieChart({ aCount, bCount, aColor, bColor, size = 110 }: {
-  aCount: number; bCount: number;
-  aColor: string; bColor: string;
-  size?: number;
-}) {
-  const total = aCount + bCount;
-  const aPct = total > 0 ? aCount / total : 0;
-  const r = size / 2;
-  const fillDeg = aPct * 360;
-
-  return (
-    <View style={{ width: size, height: size, borderRadius: r, backgroundColor: bColor, overflow: 'hidden' }}>
-      {/* Right half-disc: covers 0–180°, pivot at circle center (left edge of disc) */}
-      <View style={{ position: 'absolute', left: r, top: 0, width: r, height: size, overflow: 'hidden' }}>
-        <View style={{
-          position: 'absolute', left: 0, top: 0,
-          width: r, height: size,
-          borderTopRightRadius: r, borderBottomRightRadius: r,
-          backgroundColor: aColor,
-          transform: [
-            { translateX: -(r / 2) },
-            { rotate: `${Math.min(fillDeg, 180) - 180}deg` },
-            { translateX: r / 2 },
-          ],
-        }} />
-      </View>
-      {/* Left half-disc: covers 180–360°, pivot at circle center (right edge of disc) */}
-      {fillDeg > 180 && (
-        <View style={{ position: 'absolute', left: 0, top: 0, width: r, height: size, overflow: 'hidden' }}>
-          <View style={{
-            position: 'absolute', left: 0, top: 0,
-            width: r, height: size,
-            borderTopLeftRadius: r, borderBottomLeftRadius: r,
-            backgroundColor: aColor,
-            transform: [
-              { translateX: r / 2 },
-              { rotate: `${360 - fillDeg}deg` },
-              { translateX: -(r / 2) },
-            ],
-          }} />
-        </View>
-      )}
-    </View>
-  );
-}
-
-// ─── Album list modal ─────────────────────────────────────────────────────────
-
-function AlbumListModal({ title, albums, onClose, onAlbumPress, onReviewPress, onTitlePress, themeColors }: {
-  title: string | null; albums: LoggedAlbum[];
-  onClose: () => void; onAlbumPress: (a: LoggedAlbum) => void;
-  onReviewPress?: (a: LoggedAlbum) => void;
-  onTitlePress?: () => void;
-  themeColors?: { background: string; surface: string; text: string; subtext: string; tint: string; border: string; isDark?: boolean };
-}) {
-  const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
-  const COLS = 3; const GAP = 10; const PAD = 16;
-  const cw = (width - PAD * 2 - GAP * (COLS - 1)) / COLS;
-  const bg     = themeColors?.background ?? '#161616';
-  const txt    = themeColors?.text       ?? TEXT;
-  const sub    = themeColors?.subtext    ?? SUBTEXT;
-  const tint   = themeColors?.tint       ?? ACCENT;
-  const border = themeColors?.border     ?? BORDER;
-  const surface= themeColors?.surface    ?? CARD_BG;
-  return (
-    <Modal visible={title !== null} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.6)' }}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View style={{ backgroundColor: bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '85%', paddingBottom: Math.max(insets.bottom + 16, 32) }}>
-          <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: border, alignSelf: 'center', marginTop: 10, marginBottom: 4 }} />
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 14 }}>
-            <Pressable onPress={onTitlePress} disabled={!onTitlePress} style={{ flex: 1, marginRight: 12 }}>
-              <Text style={{ color: onTitlePress ? tint : txt, fontSize: 18, fontWeight: '700' }}>{title}</Text>
-              {onTitlePress && <Text style={{ color: sub, fontSize: 12, marginTop: 2 }}>View artist profile →</Text>}
-            </Pressable>
-            <Pressable onPress={onClose} hitSlop={12}>
-              <FontAwesome name="times" size={16} color={sub} />
-            </Pressable>
-          </View>
-          <Text style={{ color: sub, fontSize: 13, paddingHorizontal: 16, marginBottom: 8 }}>
-            {albums.length} album{albums.length !== 1 ? 's' : ''}
-          </Text>
-          <FlatList
-            data={albums}
-            keyExtractor={a => a.id + a.dateLogged}
-            numColumns={COLS}
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ paddingHorizontal: PAD, paddingTop: 12, paddingBottom: 8 }}
-            columnWrapperStyle={{ gap: GAP, marginBottom: GAP }}
-            renderItem={({ item }) => (
-              <Pressable
-                style={({ pressed }) => [{ width: cw, opacity: pressed ? 0.7 : 1 }]}
-                onPress={() => {
-                  if (onReviewPress) { onReviewPress(item); }
-                  else { onClose(); setTimeout(() => onAlbumPress(item), 300); }
-                }}>
-                {item.artworkUrl
-                  ? <ExpoImage source={{ uri: item.artworkUrl }} style={{ width: cw, height: cw, borderRadius: 8 }} contentFit="cover" cachePolicy="disk" />
-                  : <View style={{ width: cw, height: cw, borderRadius: 8, backgroundColor: surface, justifyContent: 'center', alignItems: 'center' }}>
-                      <FontAwesome name="music" size={cw * 0.28} color={sub} />
-                    </View>}
-                <Text style={{ color: txt, fontSize: 12, fontWeight: '600', marginTop: 4 }} numberOfLines={1}>{item.title}</Text>
-                <Text style={{ color: sub, fontSize: 11, marginTop: 1 }} numberOfLines={1}>{item.artist}</Text>
-                <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6, marginTop: 4 }}>
-                  {effectiveRating(item) > 0 && <VolumeBadge rating={effectiveRating(item)} tint={tint} isDark={themeColors?.isDark ?? true} />}
-                  {onReviewPress && <FontAwesome name="quote-left" size={10} color={tint} />}
-                </View>
-              </Pressable>
-            )}
-          />
-        </View>
-      </View>
-    </Modal>
-  );
-}
-
-// ─── Volume badge ─────────────────────────────────────────────────────────────
-
-function VolumeBadge({ rating, tint = ACCENT, isDark = true }: { rating: number; tint?: string; isDark?: boolean }) {
-  const inactive = isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT;
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 }}>
-      <SpeakerIcon rating={rating} offColor={inactive} size={9} color={tint} />
-      <VolumeBars rating={rating} activeColor={tint} inactiveColor={inactive} />
-      <Text style={{ color: tint, fontSize: 10, fontWeight: '700' }}>{rating}</Text>
-    </View>
-  );
-}
-
 // ─── Screen ───────────────────────────────────────────────────────────────────
-
-// Solid mix of two #rrggbb colours (t = share of `a`). Used for the
-// "everything else" fill in bars and pies so it follows the theme; on the
-// default dark theme it lands on the old #4a3020.
-function mixHex(a: string, b: string, t: number): string {
-  const p = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-  const [x, y] = [p(a), p(b)];
-  return '#' + x.map((v, i) => Math.round(v * t + y[i] * (1 - t)).toString(16).padStart(2, '0')).join('');
-}
 
 export default function YearInReviewScreen() {
   const colorScheme = useColorScheme();
@@ -357,7 +160,6 @@ export default function YearInReviewScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { loggedAlbums: ownAlbums, isLoaded: ownLoaded, updateDurations } = useAlbums();
-  const { width: screenWidth } = useWindowDimensions();
 
   // Fetch other user's albums if viewing someone else
   const [otherAlbums, setOtherAlbums] = useState<LoggedAlbum[]>([]);
@@ -453,12 +255,9 @@ export default function YearInReviewScreen() {
   }, [libraryLoaded, viewedUserId]);
 
   const cardBg = colors.surface;
-  const cardBorder = colors.border;
   const tint = colors.tint;
   const txt = colors.text;
   const sub = colors.subtext;
-  const muted = colors.textMuted;
-  const mutedFill = mixHex(colors.textMuted, colors.surface, 0.45);
 
   // ── Year list ──
   const availYears = [...new Set(loggedAlbums.map(a => new Date(a.dateLogged).getFullYear()))]
@@ -474,13 +273,7 @@ export default function YearInReviewScreen() {
   useEffect(() => { setArtistsShown(ARTISTS_SHOWN); }, [selectedYear]);
   // Artist photos are one lookup each, so only fetch the ones on screen.
   const requestedArtists = useRef(new Set<string>());
-  const [highestRatedView, setHighestRatedView] = useState<'thisYear' | 'previous'>('thisYear');
   const [modal, setModal] = useState<{ title: string; albums: LoggedAlbum[]; onTitlePress?: () => void } | null>(null);
-  const [reviewAlbum, setReviewAlbum] = useState<LoggedAlbum | null>(null);
-  const [ownUserId, setOwnUserId] = useState<string | null>(null);
-  const [ownUsername, setOwnUsername] = useState('');
-  const [ownDisplayName, setOwnDisplayName] = useState('');
-  const [ownAvatarUrl, setOwnAvatarUrl] = useState<string | null>(null);
   const [artistImages, setArtistImages] = useState<Record<string, string>>({});
 
   const yearAlbums = loggedAlbums.filter(a => new Date(a.dateLogged).getFullYear() === selectedYear);
@@ -523,43 +316,35 @@ export default function YearInReviewScreen() {
     });
   }, [selectedYear, loggedAlbums.length, artistsShown]);
 
-  // Fetch own username for review modal
-  useEffect(() => {
-    if (viewedUserId) return;
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (!session?.user?.id) return;
-      setOwnUserId(session.user.id);
-      const { data } = await supabase.from('profiles').select('username, display_name, avatar_url').eq('id', session.user.id).single();
-      if (data?.username) setOwnUsername(data.username);
-      setOwnDisplayName((data as any)?.display_name ?? '');
-      if (data?.avatar_url) setOwnAvatarUrl(data.avatar_url);
-    });
-  }, [viewedUserId]);
-
   // All-time avg
   const allRated = loggedAlbums.filter(a => effectiveRating(a) > 0);
   const allTimeAvg = allRated.length > 0
     ? (allRated.reduce((s, a) => s + effectiveRating(a), 0) / allRated.length)
     : null;
 
-  const milestones: { album: LoggedAlbum; label: string }[] = [
-    { album: stats.firstAlbum, label: `First of ${selectedYear}` },
-    { album: stats.album10, label: '10th album' },
-    { album: stats.album25, label: '25th album' },
-    { album: stats.album50, label: '50th album' },
-    { album: stats.album100, label: '100th album' },
-    { album: stats.lastAlbum !== stats.firstAlbum ? stats.lastAlbum : null, label: `Last of ${selectedYear}` },
-  ].filter((m): m is { album: LoggedAlbum; label: string } => !!m.album);
+  const marks: YearMark[] = [
+    { album: stats.firstAlbum, label: `First of ${selectedYear}`, short: 'First' },
+    { album: stats.album10, label: '10th album', short: '10th' },
+    { album: stats.album25, label: '25th album', short: '25th' },
+    { album: stats.album50, label: '50th album', short: '50th' },
+    { album: stats.album100, label: '100th album', short: '100th' },
+    { album: stats.lastAlbum !== stats.firstAlbum ? stats.lastAlbum : null, label: `Last of ${selectedYear}`, short: 'Last' },
+  ].filter((m): m is YearMark => !!m.album);
 
+  // Kept the same between renders, so the review and song sums aren't redone each time.
+  const inYear = useCallback((d: Date) => d.getFullYear() === selectedYear, [selectedYear]);
+  const theirs = !!viewedUserId;
+  const logged = useLoggedPage(viewedUserId ?? undefined, colors);
+  const showAlbums = (title: string, albums: LoggedAlbum[]) => setModal({ title, albums });
+  const rated = yearAlbums.filter(a => effectiveRating(a) > 0);
+
+  // Their rating and review of it (or yours); the album itself when there's neither.
   function goToAlbum(a: LoggedAlbum) {
+    if (logged.show(a)) return;
     router.push({
       pathname: '/album-detail',
       params: { id: a.id, title: a.title, artist: a.artist, year: String(a.year), artworkUrl: a.artworkUrl ?? '' },
     } as any);
-  }
-
-  function goToArtist(name: string) {
-    router.push({ pathname: '/artist', params: { name } } as any);
   }
 
   // New releases vs older
@@ -614,29 +399,17 @@ export default function YearInReviewScreen() {
         }}
       />
 
-      <AlbumListModal
+      <AlbumListSheet
         title={modal?.title ?? null}
         albums={modal?.albums ?? []}
         onClose={() => setModal(null)}
-        onAlbumPress={a => { setModal(null); setTimeout(() => goToAlbum(a), 300); }}
-        onReviewPress={modal?.title?.includes('Review') ? a => { setModal(null); setReviewAlbum(a); } : undefined}
+        onAlbumPress={goToAlbum}
+        reviews={!!modal?.title.includes('Reviews')}
         onTitlePress={modal?.onTitlePress}
-        themeColors={colors}
+        colors={colors}
       />
 
-      {reviewAlbum && (
-        <AlbumReviewModal
-          album={reviewAlbum}
-          reviewUserId={viewedUserId ?? ownUserId ?? ''}
-          username={viewedUserId ? (params.displayName ?? '') : ownUsername}
-          displayName={viewedUserId ? (params.displayName ?? '') : ownDisplayName}
-          avatarUrl={viewedUserId ? null : ownAvatarUrl}
-          onClose={() => setReviewAlbum(null)}
-          onAlbumPress={() => { setReviewAlbum(null); setTimeout(() => goToAlbum(reviewAlbum), 300); }}
-          isDark={colors.isDark}
-          colors={colors}
-        />
-      )}
+      {logged.page}
 
       <ScrollView
         style={{ flex: 1, backgroundColor: colors.background }}
@@ -684,16 +457,20 @@ export default function YearInReviewScreen() {
                   colors={colors}
                 />
 
-                {/* ── Headline stats as tiles (the hero has the album count) ── */}
-                <View style={{ flexDirection: 'row', gap: 10 }}>
-                  <StatTile icon="headphones" value={hoursPending ? '…' : (stats.hours || '—')} unit=" hrs" label="Listening"
-                    tint={tint} textColor={txt} subtextColor={sub} bg={cardBg} border={cardBorder} />
-                  <StatTile icon="users" value={new Set(yearAlbums.map(a => a.artist)).size || '—'} label="Artists"
-                    tint={tint} textColor={txt} subtextColor={sub} bg={cardBg} border={cardBorder} />
-                  <StatTile icon="pencil" value={stats.reviewCount || '—'} label="Reviews"
-                    onPress={stats.reviewCount > 0 ? () => setModal({ title: `${selectedYear} Reviews`, albums: yearAlbums.filter(hasReview) }) : undefined}
-                    tint={tint} textColor={txt} subtextColor={sub} bg={cardBg} border={cardBorder} />
-                </View>
+                <OverviewNumbers
+                  hours={hoursPending ? '…' : (stats.hours || '—')}
+                  reviews={{
+                    count: stats.reviewCount,
+                    sub: `${Math.round((stats.reviewCount / yearAlbums.length) * 100)}% of albums`,
+                    onPress: stats.reviewCount > 0 ? () => showAlbums(`${selectedYear} Reviews`, yearAlbums.filter(hasReview)) : undefined,
+                  }}
+                  artistCount={stats.topArtistsByCount.length}
+                  // Who came first is part of what Pro unlocks.
+                  topArtists={recapLocked ? [] : stats.topArtistsByCount.map(a => a.artist)}
+                  tied={stats.topArtistsByCount.length > 1 && stats.topArtistsByCount[0].count === stats.topArtistsByCount[1].count}
+                  artistImages={artistImages}
+                  colors={colors}
+                />
 
                 {!viewedUserId && (
                   <Pressable
@@ -720,397 +497,97 @@ export default function YearInReviewScreen() {
 
                 <ReviewChapter title={viewedUserId ? 'Their year' : 'Your year'} color={txt}>
 
-                {/* ── Monthly Activity ── */}
-                <View style={[st.card, { backgroundColor: cardBg }]}>
-
-                  {(() => {
-                    const now = new Date();
-                    const buckets: ActivityBucket[] = MONTH_NAMES.map((name, i) => ({
-                      label: name[0],
-                      albums: yearAlbums.filter(a => new Date(a.dateLogged).getMonth() === i),
-                      future: selectedYear === now.getFullYear() && i > now.getMonth(),
-                    }));
-                    const peaks = peakIndexes(buckets);
-                    const peakCount = peaks.length > 0 ? buckets[peaks[0]].albums.length : 0;
-                    const pct = yearAlbums.length > 0 ? Math.round(peakCount / yearAlbums.length * 100) : 0;
-                    const headline = peaks.length === 1 ? `${MONTH_NAMES[peaks[0]]} was the biggest month`
-                      : peaks.length === 2 ? `${MONTH_NAMES[peaks[0]]} and ${MONTH_NAMES[peaks[1]]} tied for biggest month`
-                      : `${peaks.length} months tied for biggest`;
-                    const subline = peaks.length === 1
-                      ? `${peakCount} album${peakCount === 1 ? '' : 's'} · ${pct}% of the year`
-                      : `${peakCount} album${peakCount === 1 ? '' : 's'} each`;
-                    return (
-                      <ActivityChart
-                        buckets={buckets}
-                        headline={headline}
-                        subline={subline}
-                        headlineCover={bestCover(peaks.flatMap(i => buckets[i].albums))?.artworkUrl}
-                        onBarPress={i => router.push({ pathname: '/month-in-review', params: { year: selectedYear, month: i, ...(viewedUserId ? { userId: viewedUserId, displayName: params.displayName ?? '', proTheme: params.proTheme ?? '' } : {}) } } as any)}
-                        tint={tint}
-                        textColor={txt}
-                        subtextColor={sub}
-                        faintColor={mutedFill}
-                      />
-                    );
-                  })()}
-
-                  {/* Avg per month */}
-                  <Text style={{ color: sub, fontSize: 13, marginTop: 14 }}>
-                    Avg <Text style={{ color: tint, fontWeight: '700' }}>{avgPerMonth}</Text> albums/month
-                  </Text>
-                </View>
-
-                {/* ── Milestones, each in its cover's colour ── */}
-                {milestones.length > 0 && (
-                  <View style={{ gap: 10 }}>
-                    <Text style={[st.label, { color: txt, marginTop: 4 }]}>Milestones</Text>
-                    {milestones.map(m => (
-                      <PeriodAlbumCard
-                        key={m.label}
-                        album={m.album}
-                        label={m.label}
-                        date={`${MONTH_NAMES[new Date(m.album.dateLogged).getMonth()].slice(0, 3)} ${new Date(m.album.dateLogged).getDate()}`}
-                        isDark={colors.isDark}
-                        onPress={() => goToAlbum(m.album)}
-                      />
-                    ))}
-                  </View>
-                )}
-
-                {/* ── Three Breakdowns ── */}
-                <View style={[st.card, { backgroundColor: cardBg }]}>
-                  <Text style={[st.label, { color: txt }]}>How the year split</Text>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-around', marginTop: 20, gap: 8 }}>
-
-                    {/* New Releases vs Older */}
-                    <View style={{ alignItems: 'center', flex: 1, gap: 10 }}>
-                      <PieChart aCount={newReleasesCount} bCount={olderCount} aColor={tint} bColor={mutedFill} size={100} />
-                      <View style={{ alignItems: 'center', gap: 4 }}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: tint }} />
-                          <Text style={{ color: sub, fontSize: 11 }}>New {selectedYear}</Text>
-                          <Text style={{ color: txt, fontSize: 11, fontWeight: '700' }}>{newReleasesCount}</Text>
-                        </View>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: mutedFill }} />
-                          <Text style={{ color: sub, fontSize: 11 }}>Older</Text>
-                          <Text style={{ color: txt, fontSize: 11, fontWeight: '700' }}>{olderCount}</Text>
-                        </View>
-                      </View>
-                      <Text style={{ color: txt, fontSize: 13, fontWeight: '800', letterSpacing: -0.2, textAlign: 'center' }}>New vs older</Text>
-                    </View>
-
-                    {/* First Listens vs Re-listens */}
-                    <View style={{ alignItems: 'center', flex: 1, gap: 10 }}>
-                      <PieChart aCount={stats.firstListens} bCount={stats.relistens} aColor={tint} bColor={mutedFill} size={100} />
-                      <View style={{ alignItems: 'center', gap: 4 }}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: tint }} />
-                          <Text style={{ color: sub, fontSize: 11 }}>First listen</Text>
-                          <Text style={{ color: txt, fontSize: 11, fontWeight: '700' }}>{stats.firstListens}</Text>
-                        </View>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: mutedFill }} />
-                          <Text style={{ color: sub, fontSize: 11 }}>Re-listen</Text>
-                          <Text style={{ color: txt, fontSize: 11, fontWeight: '700' }}>{stats.relistens}</Text>
-                        </View>
-                      </View>
-                      <Text style={{ color: txt, fontSize: 13, fontWeight: '800', letterSpacing: -0.2, textAlign: 'center' }}>First vs repeat</Text>
-                    </View>
-
-                    {/* Reviewed vs Not */}
-                    <View style={{ alignItems: 'center', flex: 1, gap: 10 }}>
-                      <PieChart aCount={stats.reviewCount} bCount={yearAlbums.length - stats.reviewCount} aColor={tint} bColor={mutedFill} size={100} />
-                      <View style={{ alignItems: 'center', gap: 4 }}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: tint }} />
-                          <Text style={{ color: sub, fontSize: 11 }}>Reviewed</Text>
-                          <Text style={{ color: txt, fontSize: 11, fontWeight: '700' }}>{stats.reviewCount}</Text>
-                        </View>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: mutedFill }} />
-                          <Text style={{ color: sub, fontSize: 11 }}>No review</Text>
-                          <Text style={{ color: txt, fontSize: 11, fontWeight: '700' }}>{yearAlbums.length - stats.reviewCount}</Text>
-                        </View>
-                      </View>
-                      <Text style={{ color: txt, fontSize: 13, fontWeight: '800', letterSpacing: -0.2, textAlign: 'center' }}>Reviewed</Text>
-                    </View>
-                  </View>
-                </View>
-
-                </ReviewChapter>
-
-                <ReviewChapter title={viewedUserId ? 'Their favourites' : 'Your favourites'} color={txt}>
-
-                {/* ── Highest Rated ── */}
-                {(highestRatedThisYear.length > 0 || highestRatedPrevious.length > 0) && (
-                  <View style={[st.card, { backgroundColor: cardBg }]}>
-                    {/* Header + toggle */}
-                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-                      <Text style={[st.label, { color: txt, flexShrink: 1, marginRight: 10 }]}>Highest rated</Text>
-                      <PillToggle
-                        options={[{ key: 'thisYear', label: String(selectedYear) }, { key: 'previous', label: 'Previous' }]}
-                        value={highestRatedView}
-                        onChange={setHighestRatedView}
-                        colors={{ tint, track: colors.background, subtext: sub }}
-                      />
-                    </View>
-
-                    {(() => {
-                      const list = highestRatedView === 'thisYear' ? highestRatedThisYear : highestRatedPrevious;
-                      if (list.length === 0) {
-                        return (
-                          <Text style={{ color: sub, fontSize: 13, textAlign: 'center', paddingVertical: 16 }}>
-                            {highestRatedView === 'thisYear'
-                              ? `No rated albums released in ${selectedYear} yet.`
-                              : 'No rated albums from previous years.'}
-                          </Text>
-                        );
-                      }
-                      return (
-                        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-                          {list.map(album => (
-                            <Pressable
-                              key={album.id + album.dateLogged}
-                              onPress={() => goToAlbum(album)}
-                              style={({ pressed }) => ({ width: 108, opacity: pressed ? 0.7 : 1 })}>
-                              {album.artworkUrl
-                                ? <ExpoImage source={{ uri: album.artworkUrl }} style={{ width: 108, height: 108, borderRadius: 10 }} contentFit="cover" cachePolicy="disk" />
-                                : <View style={{ width: 108, height: 108, borderRadius: 10, backgroundColor: CARD_BG, alignItems: 'center', justifyContent: 'center' }}>
-                                    <FontAwesome name="music" size={28} color={SUBTEXT} />
-                                  </View>}
-                              <VolumeBadge rating={effectiveRating(album)} tint={tint} isDark={colors.isDark} />
-                              <Text style={{ color: txt, fontSize: 13, fontWeight: '700', marginTop: 4 }} numberOfLines={1}>{album.title}</Text>
-                              <Text style={{ color: sub, fontSize: 12, marginTop: 1 }} numberOfLines={1}>{album.artist}</Text>
-                              <Text style={{ color: sub, fontSize: 12, marginTop: 1 }}>{album.year}</Text>
-                            </Pressable>
-                          ))}
-                        </ScrollView>
-                      );
-                    })()}
-                  </View>
-                )}
-
-                {/* ── Top Artists ── */}
-                {stats.topArtistsByCount.length > 0 && (
-                  <View style={[st.card, { backgroundColor: cardBg }]}>
-                    {/* Header + toggle */}
-                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-                      <Text style={[st.label, { color: txt, flexShrink: 1, marginRight: 10 }]}>Top artists</Text>
-                      <PillToggle
-                        options={[{ key: 'listend', label: 'Most Listend' }, { key: 'rated', label: 'Highest rated' }]}
-                        value={artistView}
-                        onChange={setArtistView}
-                        colors={{ tint, track: colors.background, subtext: sub }}
-                      />
-                    </View>
-
-                    {(() => {
-                      const GAP = 10;
-                      const cardW = Math.floor((screenWidth - 32 - 36 - GAP * 2) / 3);
-                      const items: [string, string][] = artistView === 'listend'
-                        ? stats.topArtistsByCount.map(({ artist, count }) => [artist, `${count} album${count !== 1 ? 's' : ''}`])
-                        : stats.topArtistsByRating.map(({ artist, avg }) => [artist, `${avg.toFixed(1)} avg`]);
-
-                      if (items.length === 0) {
-                        return (
-                          <Text style={{ color: sub, fontSize: 13, textAlign: 'center', paddingVertical: 20 }}>
-                            {artistView === 'rated' ? 'Rate at least 2 albums per artist to see ratings.' : 'No artist data yet.'}
-                          </Text>
-                        );
-                      }
-
-                      // Chunk into rows of 3 — same as all-time stats
-                      const rows: [string, string][][] = [];
-                      const shown = items.slice(0, artistsShown);
-                      for (let i = 0; i < shown.length; i += 3) rows.push(shown.slice(i, i + 3));
-
-                      return (
-                        <View style={{ gap: 16 }}>
-                          {rows.map((row, ri) => (
-                            <View key={ri} style={{ flexDirection: 'row', gap: GAP }}>
-                              {row.map(([artist, lbl]) => (
-                                <ArtistGridCard
-                                  key={artist}
-                                  artist={artist}
-                                  label={lbl}
-                                  imageUrl={artistImages[artist]}
-                                  cardW={cardW}
-                                  textColor={txt}
-                                  subtextColor={sub}
-                                  onPress={() => setModal({
-                                    title: artist,
-                                    albums: artistView === 'listend'
-                                      ? yearAlbums.filter(a => a.artist === artist)
-                                      : yearAlbums.filter(a => a.artist === artist && effectiveRating(a) > 0),
-                                    onTitlePress: () => {
-                                      setModal(null);
-                                      setTimeout(() => router.push({ pathname: '/artist-detail', params: { name: artist } } as any), 300);
-                                    },
-                                  })}
-                                />
-                              ))}
-                            </View>
-                          ))}
-                          {items.length > ARTISTS_SHOWN && (
-                            <Pressable
-                              onPress={() => setArtistsShown(n => (n >= items.length ? ARTISTS_SHOWN : n + ARTISTS_MORE))}
-                              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingTop: 4, opacity: pressed ? 0.6 : 1 })}>
-                              <Text style={{ color: tint, fontSize: 13, fontWeight: '700' }}>
-                                {artistsShown >= items.length ? 'Show fewer' : `See more · ${items.length - artistsShown} left`}
-                              </Text>
-                              <FontAwesome name={artistsShown >= items.length ? 'chevron-up' : 'chevron-down'} size={11} color={tint} />
-                            </Pressable>
-                          )}
-                        </View>
-                      );
-                    })()}
-                  </View>
-                )}
-
-                {/* ── Genres ── */}
-                {stats.topGenres.length > 0 && (
-                  <GenresCard
-                    albums={yearAlbums}
-                    onShowAlbums={(title, albums) => setModal({ title, albums })}
-                    colors={{ tint, text: txt, subtext: sub, muted, cardBg, cardBorder, toggleBg: colors.background }}
-                  />
-                )}
-
-                {/* ── Decades: when the year's albums came out ── */}
-                {yearAlbums.some(a => a.year) && (
-                  <View style={[st.card, { backgroundColor: cardBg }]}>
-                    <ReleaseYearChart
-                      albums={yearAlbums}
-                      onShowAlbums={(title, albums) => setModal({ title, albums })}
-                      livesIn={`${viewedUserId ? 'Their' : 'Your'} ${selectedYear} lived`}
-                      tint={tint}
-                      textColor={txt}
-                      subtextColor={sub}
-                      borderColor={colors.background}
-                    />
-                  </View>
-                )}
-
-                {/* ── Most Re-Listened ── */}
-                {stats.mostRelistened.length > 0 && (
-                  <View style={[st.card, { backgroundColor: cardBg }]}>
-                    <Text style={[st.label, { color: txt }]}>Most re-listend</Text>
-                    <View style={{ marginTop: 12, gap: 0 }}>
-                      {stats.mostRelistened.map((album, index) => (
-                        <Pressable
-                          key={album.id}
-                          onPress={() => goToAlbum(album)}
-                          style={({ pressed }) => ({
-                            flexDirection: 'row', alignItems: 'center', gap: 12,
-                            paddingVertical: 7,
-                            opacity: pressed ? 0.7 : 1,
-                          })}>
-                          {album.artworkUrl
-                            ? <ExpoImage source={{ uri: album.artworkUrl }} style={{ width: 52, height: 52, borderRadius: 8 }} contentFit="cover" cachePolicy="disk" />
-                            : <View style={{ width: 52, height: 52, borderRadius: 8, backgroundColor: CARD_BG, alignItems: 'center', justifyContent: 'center' }}>
-                                <FontAwesome name="music" size={16} color={SUBTEXT} />
-                              </View>}
-                          <View style={{ flex: 1 }}>
-                            <Text style={{ color: txt, fontSize: 14, fontWeight: '600' }} numberOfLines={1}>{album.title}</Text>
-                            <Text style={{ color: sub, fontSize: 12, marginTop: 2 }} numberOfLines={1}>{album.artist}</Text>
-                          </View>
-                          <View style={{ alignItems: 'flex-end', gap: 3 }}>
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                              <FontAwesome name="repeat" size={11} color={tint} />
-                              <Text style={{ color: tint, fontSize: 13, fontWeight: '800' }}>{album.reListenCount}×</Text>
-                            </View>
-                            {effectiveRating(album) > 0 && (
-                              <Text style={{ color: sub, fontSize: 12, fontWeight: '600' }}>{effectiveRating(album)}</Text>
-                            )}
-                          </View>
-                        </Pressable>
-                      ))}
-                    </View>
-                  </View>
-                )}
-
-                </ReviewChapter>
-
-                <ReviewChapter title={viewedUserId ? 'Their ratings' : 'Your ratings'} color={txt}>
-
-                {/* ── Rating Breakdown ── */}
                 {(() => {
-                  const rated = yearAlbums.filter(a => effectiveRating(a) > 0);
-                  if (rated.length === 0) return null;
-                  const avg = rated.reduce((n, a) => n + effectiveRating(a), 0) / rated.length;
+                  const buckets: ActivityBucket[] = MONTH_NAMES.map((name, i) => ({
+                    label: name[0],
+                    albums: yearAlbums.filter(a => new Date(a.dateLogged).getMonth() === i),
+                  }));
+                  const peaks = peakIndexes(buckets);
+                  const peakCount = peaks.length > 0 ? buckets[peaks[0]].albums.length : 0;
                   return (
-                    <View style={[st.card, { backgroundColor: cardBg }]}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-                        <Text style={[st.label, { color: txt }]}>Rating breakdown</Text>
-                        <Text style={{ color: txt, fontSize: 15, fontWeight: '700' }}>{avg.toFixed(1)} avg</Text>
-                      </View>
-                      <RatingChart
-                        albums={rated.map(a => ({ id: a.id, title: a.title, artist: a.artist, artworkUrl: a.artworkUrl, year: a.year, rating: effectiveRating(a), listenedAt: a.dateLogged, album: a }))}
-                        whose={viewedUserId ? 'their' : 'your'}
-                        period={String(selectedYear)}
-                        onAlbumPress={r => goToAlbum(r.album)}
-                        colors={{ text: txt, subtext: sub, tint, border: cardBorder }}
-                      />
-                    </View>
+                    <ActivityCard
+                      buckets={buckets}
+                      title={peaks.length === 1 ? `${MONTH_NAMES[peaks[0]]} was the biggest month`
+                        : peaks.length === 2 ? `${MONTH_NAMES[peaks[0]]} and ${MONTH_NAMES[peaks[1]]} tied for biggest month`
+                        : `${peaks.length} months tied for biggest`}
+                      sub={peaks.length === 1
+                        ? `${plural(peakCount, 'album')}, ${Math.round((peakCount / yearAlbums.length) * 100)}% of the year`
+                        : `${plural(peakCount, 'album')} each`}
+                      footer={`${avgPerMonth} albums a month on average. Tap a month to open it.`}
+                      onBar={i => router.push({ pathname: '/month-in-review', params: { year: selectedYear, month: i, ...(viewedUserId ? { userId: viewedUserId, displayName: params.displayName ?? '', proTheme: params.proTheme ?? '' } : {}) } } as any)}
+                      colors={colors}
+                    />
                   );
                 })()}
 
-                {/* ── Avg rating vs all-time ── */}
-                {allTimeAvg !== null && stats.avgRating !== '—' && (
-                  <View style={[st.card, { backgroundColor: cardBg }]}>
-                    <Text style={[st.label, { color: txt }]}>Rating vs all time</Text>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', marginTop: 8 }}>
-                      <View style={{ alignItems: 'center', gap: 4 }}>
-                        <Text style={{ color: tint, fontSize: 28, fontWeight: '800' }}>{stats.avgRating}</Text>
-                        <Text style={{ color: sub, fontSize: 12 }}>{selectedYear} avg</Text>
-                      </View>
-                      <View style={{ alignItems: 'center', gap: 4 }}>
-                        {(() => {
-                          const diff = (parseFloat(stats.avgRating) - allTimeAvg).toFixed(1);
-                          const isUp = parseFloat(diff) > 0;
-                          const isEq = parseFloat(diff) === 0;
-                          return (
-                            <>
-                              <Text style={{ color: isEq ? sub : isUp ? '#a8c44a' : '#B85040', fontSize: 22, fontWeight: '800' }}>
-                                {isEq ? '=' : isUp ? `+${diff}` : diff}
-                              </Text>
-                              <Text style={{ color: sub, fontSize: 12 }}>vs all-time</Text>
-                            </>
-                          );
-                        })()}
-                      </View>
-                      <View style={{ alignItems: 'center', gap: 4 }}>
-                        <Text style={{ color: sub, fontSize: 28, fontWeight: '800' }}>{allTimeAvg.toFixed(1)}</Text>
-                        <Text style={{ color: sub, fontSize: 12 }}>all-time avg</Text>
-                      </View>
-                    </View>
-                  </View>
-                )}
+                <YearMarks marks={marks} onAlbumPress={goToAlbum} colors={colors} />
+
+                <YearSplits
+                  title={newReleasesCount > olderCount ? 'Mostly new releases' : newReleasesCount === olderCount ? 'Half new, half older' : 'Mostly older albums'}
+                  splits={[
+                    { a: newReleasesCount, aLabel: `from ${selectedYear}`, b: olderCount, bLabel: 'older' },
+                    { a: stats.firstListens, aLabel: stats.firstListens === 1 ? 'first listen' : 'first listens', b: stats.relistens, bLabel: 're-listend' },
+                    { a: stats.reviewCount, aLabel: 'reviewed', b: yearAlbums.length - stats.reviewCount, bLabel: 'not reviewed' },
+                  ]}
+                  colors={colors}
+                />
 
                 </ReviewChapter>
 
-                <ReviewChapter title="Reviews and songs" color={txt}>
+                <ReviewChapter title={theirs ? 'Their favourites' : 'Your favourites'} color={txt}>
 
-                {/* ── Writing: what the year's reviews actually say ── */}
-                <WriterStatsCard
-                  userId={viewedUserId}
-                  albums={loggedAlbums}
-                  colors={colors}
-                  within={d => d.getFullYear() === selectedYear}
-                  period={`in ${selectedYear}`}
-                  minReviews={3}
+                <HighestRated
+                  key={selectedYear}
+                  year={selectedYear}
+                  released={highestRatedThisYear}
+                  older={highestRatedPrevious}
+                  theirs={theirs}
                   onAlbumPress={goToAlbum}
+                  colors={colors}
                 />
+                <TopArtists
+                  listend={stats.topArtistsByCount.map(a => [a.artist, a.count])}
+                  listendTotal={stats.topArtistsByCount.length}
+                  rated={stats.topArtistsByRating.map(a => [a.artist, a.avg])}
+                  ratedTotal={stats.topArtistsByRating.length}
+                  view={artistView}
+                  onView={setArtistView}
+                  images={artistImages}
+                  onArtist={(artist, ratedOnly) => setModal({
+                    title: artist,
+                    albums: (ratedOnly ? rated : yearAlbums).filter(a => a.artist === artist),
+                    onTitlePress: () => {
+                      setModal(null);
+                      setTimeout(() => router.push({ pathname: '/artist-detail', params: { name: artist } } as any), 300);
+                    },
+                  })}
+                  shown={artistsShown}
+                  onSeeAll={() => setArtistsShown(n => (n >= (artistView === 'listend' ? stats.topArtistsByCount : stats.topArtistsByRating).length ? ARTISTS_SHOWN : n + ARTISTS_MORE))}
+                  theirs={theirs}
+                  colors={colors}
+                />
+                {stats.topGenres.length > 0 && <GenreTiles first={false} albums={yearAlbums} onShowAlbums={showAlbums} colors={colors} />}
+                {yearAlbums.some(a => a.year) && <DecadesCard key={`decades-${selectedYear}`} albums={yearAlbums} theirs={theirs} onShowAlbums={showAlbums} colors={colors} />}
+                <MostRelistened albums={stats.mostRelistened} onAlbumPress={goToAlbum} colors={colors} />
 
-                {/* ── Songs logged in this period ── */}
-                <SongStatsCard
+                </ReviewChapter>
+
+                <ReviewChapter title="Ratings, reviews and songs" color={txt}>
+
+                {rated.length > 0 && allTimeAvg !== null && (
+                  <>
+                    <PeriodAverage rated={rated} allTime={allTimeAvg} period={String(selectedYear)} theirs={theirs} colors={colors} />
+                    <RatingsCard rated={rated} theirs={theirs} onAlbumPress={goToAlbum} colors={colors} />
+                  </>
+                )}
+                <ReviewStats userId={viewedUserId} albums={loggedAlbums} within={inYear} onAlbumPress={goToAlbum} colors={colors} />
+                <SongStats
                   userId={viewedUserId}
                   albums={loggedAlbums}
-                  colors={colors}
-                  within={d => d.getFullYear() === selectedYear}
+                  within={inYear}
                   minSongs={3}
                   onSongPress={song => openSongPage(router, { id: song.songId, title: song.title, artist: song.artist, artworkUrl: song.artworkUrl, albumId: song.albumId, albumTitle: song.albumTitle, durationMs: song.durationMs })}
+                  colors={colors}
                 />
 
                 </ReviewChapter>
@@ -1124,10 +601,3 @@ export default function YearInReviewScreen() {
     </>
   );
 }
-
-// ─── Styles ────────────────────────────────────────────────────────────────────
-
-const st = StyleSheet.create({
-  card: { borderRadius: 18, padding: 18 },
-  label: { fontSize: 17, fontWeight: '800', letterSpacing: -0.4 },
-});

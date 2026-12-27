@@ -317,3 +317,6 @@ export function textOn(bg: string): string {
   const c = rgb(bg);
   return contrast(c, INK) >= contrast(c, [255, 255, 255]) ? '#1A0F0A' : '#FFFFFF';
 }
+
+/** `a` moved towards `b` by `t` (0–1), for lighter steps of a theme's colour. */
+export const blend = (a: string, b: string, t: number): string => hex(mix(rgb(a), rgb(b), t));

@@ -1,15 +1,9 @@
-import { useState, useEffect, useRef } from 'react';
-import {
-  StyleSheet, View, Text, ScrollView, Pressable, FlatList, Modal, useWindowDimensions,
-} from 'react-native';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { View, Text, ScrollView, Pressable } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { Image as ExpoImage } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { SpeakerIcon } from '@/components/SpeakerIcon';
 import { useColorScheme } from '@/components/useColorScheme';
-import Colors, { VOLUME_EMPTY_DARK, VOLUME_EMPTY_LIGHT } from '@/constants/Colors';
-import VolumeBars from '@/components/VolumeBars';
+import Colors from '@/constants/Colors';
 import { fetchAllRows } from '@/lib/supabaseQuery';
 import { fetchAlbumDurations } from '@/lib/albumDurations';
 import { usePro } from '@/context/ProContext';
@@ -17,20 +11,19 @@ import { getProTheme, themeToColors } from '@/lib/proThemes';
 import { useAlbums, LoggedAlbum } from '@/context/AlbumsContext';
 import { supabase } from '@/lib/supabase';
 import { effectiveRating } from '@/lib/effectiveRating';
-import { AlbumReviewModal } from '@/components/AlbumReviewModal';
+import { useLoggedPage } from '@/hooks/useLoggedPage';
 import { ProLockedSection } from '@/components/ProLockedSection';
-import { ReleaseYearChart } from '@/components/ReleaseYearChart';
 import { ReviewHero } from '@/components/ReviewHero';
-import { PeriodAlbumCard } from '@/components/PeriodAlbumCard';
 import { ReviewChapter } from '@/components/ReviewChapter';
-import { PillToggle } from '@/components/PillToggle';
-import { StatTile } from '@/components/StatTile';
-import { ActivityChart, peakIndexes, type ActivityBucket } from '@/components/ActivityChart';
-import { SongStatsCard } from '@/components/SongStatsCard';
-import { WriterStatsCard } from '@/components/WriterStatsCard';
+import { AlbumListSheet } from '@/components/stats/AlbumListSheet';
+import { ReviewStats } from '@/components/stats/HabitsStats';
+import { OverviewNumbers } from '@/components/stats/OverviewStats';
+import { ActivityCard, FirstAndLast, HighestRated, PeriodAlbums, PeriodAverage, peakIndexes, type ActivityBucket } from '@/components/stats/PeriodStats';
+import { RatingsCard } from '@/components/stats/RatingsStats';
+import { SongStats } from '@/components/stats/SongStats';
+import { DecadesCard, GenreTiles, TopArtists } from '@/components/stats/TasteStats';
+import { plural } from '@/components/stats/StatsKit';
 import { hasReview } from '@/lib/albumReview';
-import { GenresCard } from '@/components/GenresCard';
-import { RatingChart } from '@/components/RatingChart';
 import { openSongPage } from '@/lib/openSong';
 import { MAIN_GENRES } from '@/lib/genres';
 import { ShareCardSheet } from '@/components/share/ShareCardSheet';
@@ -38,16 +31,9 @@ import { PeriodCard, periodCardImages, useOwnCardColors } from '@/components/sha
 import { ShareIcon } from '@/components/share/ShareIcon';
 import { textOn } from '@/lib/coverColor';
 
-const CARD_BG = '#2E2018';
-const BORDER  = '#2a1e14';
-const TEXT    = '#f5e6c8';
-const SUBTEXT = '#A08060';
-// Top Artists: two rows of three, then three more rows per "See more".
+// Top artists, then this many more per "See more".
 const ARTISTS_SHOWN = 6;
 const ARTISTS_MORE  = 9;
-const ACCENT  = '#D4A017';
-
-const INITIAL_COLORS = ['#7a5018', '#5c3a10', '#6B4422', '#4a3218', '#8B6914', '#3d2a0e'];
 
 const MONTH_NAMES = [
   'January','February','March','April','May','June',
@@ -131,93 +117,7 @@ function computeMonthStats(albums: LoggedAlbum[], selectedYear: number) {
   };
 }
 
-// ─── Album list modal ─────────────────────────────────────────────────────────
-
-function AlbumListModal({ title, albums, onClose, onAlbumPress, onReviewPress, themeColors }: {
-  title: string | null; albums: LoggedAlbum[];
-  onClose: () => void; onAlbumPress: (a: LoggedAlbum) => void;
-  onReviewPress?: (a: LoggedAlbum) => void;
-  themeColors?: { background: string; surface: string; text: string; subtext: string; tint: string; border: string; isDark?: boolean };
-}) {
-  const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
-  const COLS = 3; const GAP = 10; const PAD = 16;
-  const cw = (width - PAD * 2 - GAP * (COLS - 1)) / COLS;
-  const bg     = themeColors?.background ?? '#161616';
-  const txt    = themeColors?.text       ?? TEXT;
-  const sub    = themeColors?.subtext    ?? SUBTEXT;
-  const tint   = themeColors?.tint       ?? ACCENT;
-  const border = themeColors?.border     ?? BORDER;
-  const surface= themeColors?.surface    ?? CARD_BG;
-  return (
-    <Modal visible={title !== null} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.6)' }}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View style={{ backgroundColor: bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '85%', paddingBottom: Math.max(insets.bottom + 16, 32) }}>
-          <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: border, alignSelf: 'center', marginTop: 10, marginBottom: 4 }} />
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 14 }}>
-            <Text style={{ color: txt, fontSize: 20, fontWeight: '800', letterSpacing: -0.5, flex: 1 }}>{title}</Text>
-            <Pressable onPress={onClose} hitSlop={12}><FontAwesome name="times" size={16} color={sub} /></Pressable>
-          </View>
-          <Text style={{ color: sub, fontSize: 13, paddingHorizontal: 16, marginBottom: 8 }}>
-            {albums.length} album{albums.length !== 1 ? 's' : ''}
-          </Text>
-          <FlatList
-            data={albums}
-            keyExtractor={a => a.id + a.dateLogged}
-            numColumns={COLS}
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ paddingHorizontal: PAD, paddingTop: 12, paddingBottom: 8 }}
-            columnWrapperStyle={{ gap: GAP, marginBottom: GAP }}
-            renderItem={({ item }) => (
-              <Pressable style={({ pressed }) => [{ width: cw, opacity: pressed ? 0.7 : 1 }]}
-                onPress={() => {
-                  if (onReviewPress) { onReviewPress(item); }
-                  else { onClose(); setTimeout(() => onAlbumPress(item), 300); }
-                }}>
-                {item.artworkUrl
-                  ? <ExpoImage source={{ uri: item.artworkUrl }} style={{ width: cw, height: cw, borderRadius: 8 }} contentFit="cover" cachePolicy="disk" />
-                  : <View style={{ width: cw, height: cw, borderRadius: 8, backgroundColor: surface, justifyContent: 'center', alignItems: 'center' }}>
-                      <FontAwesome name="music" size={cw * 0.28} color={sub} />
-                    </View>}
-                <Text style={{ color: txt, fontSize: 12, fontWeight: '600', marginTop: 4 }} numberOfLines={1}>{item.title}</Text>
-                <Text style={{ color: sub, fontSize: 11, marginTop: 1 }} numberOfLines={1}>{item.artist}</Text>
-                <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6, marginTop: 4 }}>
-                  {effectiveRating(item) > 0 && <VolumeBadge rating={effectiveRating(item)} tint={tint} isDark={themeColors?.isDark ?? true} />}
-                  {onReviewPress && <FontAwesome name="quote-left" size={10} color={tint} />}
-                </View>
-              </Pressable>
-            )}
-          />
-        </View>
-      </View>
-    </Modal>
-  );
-}
-
-// ─── Volume badge ─────────────────────────────────────────────────────────────
-
-function VolumeBadge({ rating, tint = ACCENT, isDark = true }: { rating: number; tint?: string; isDark?: boolean }) {
-  const inactive = isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT;
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 }}>
-      <SpeakerIcon rating={rating} offColor={inactive} size={9} color={tint} />
-      <VolumeBars rating={rating} activeColor={tint} inactiveColor={inactive} />
-      <Text style={{ color: tint, fontSize: 10, fontWeight: '700' }}>{rating}</Text>
-    </View>
-  );
-}
-
 // ─── Screen ───────────────────────────────────────────────────────────────────
-
-// Solid mix of two #rrggbb colours (t = share of `a`). Used for the
-// "everything else" fill in bars and pies so it follows the theme; on the
-// default dark theme it lands on the old #4a3020.
-function mixHex(a: string, b: string, t: number): string {
-  const p = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-  const [x, y] = [p(a), p(b)];
-  return '#' + x.map((v, i) => Math.round(v * t + y[i] * (1 - t)).toString(16).padStart(2, '0')).join('');
-}
 
 export default function MonthInReviewScreen() {
   const colorScheme = useColorScheme();
@@ -332,14 +232,10 @@ export default function MonthInReviewScreen() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [libraryLoaded, viewedUserId]);
 
-  const { width: screenWidth } = useWindowDimensions();
   const cardBg = colors.surface;
-  const cardBorder = colors.border;
   const tint = colors.tint;
   const txt = colors.text;
   const sub = colors.subtext;
-  const muted = colors.textMuted;
-  const mutedFill = mixHex(colors.textMuted, colors.surface, 0.45);
 
   // Build months with data
   const monthsWithData = (() => {
@@ -371,7 +267,6 @@ export default function MonthInReviewScreen() {
     // A reused screen keeps its scroll; open the month at its hero.
     pageRef.current?.scrollTo({ y: 0, animated: false });
   }, [params.year, params.month, params.at]);
-  const [highestRatedView, setHighestRatedView] = useState<'thisYear' | 'previous'>('thisYear');
   const [artistView, setArtistView] = useState<'listend' | 'rated'>('listend');
   // Top Artists starts at two rows; each "See more" adds three. Resets on a new month.
   const [artistsShown, setArtistsShown] = useState(ARTISTS_SHOWN);
@@ -379,11 +274,6 @@ export default function MonthInReviewScreen() {
   // Artist photos are one lookup each, so only fetch the ones on screen.
   const requestedArtists = useRef(new Set<string>());
   const [modal, setModal] = useState<{ title: string; albums: LoggedAlbum[] } | null>(null);
-  const [reviewAlbum, setReviewAlbum] = useState<LoggedAlbum | null>(null);
-  const [ownUserId, setOwnUserId] = useState<string | null>(null);
-  const [ownUsername, setOwnUsername] = useState('');
-  const [ownDisplayName, setOwnDisplayName] = useState('');
-  const [ownAvatarUrl, setOwnAvatarUrl] = useState<string | null>(null);
   const [artistImages, setArtistImages] = useState<Record<string, string>>({});
 
   const monthAlbums = loggedAlbums.filter(a => {
@@ -416,21 +306,24 @@ export default function MonthInReviewScreen() {
       if (Object.keys(images).length > 0) setArtistImages(prev => ({ ...prev, ...images }));
     });
   }, [selectedYear, selectedMonth, loggedAlbums.length, artistsShown]);
-  const maxArtist = stats.topArtists[0]?.count ?? 1;
 
-  useEffect(() => {
-    if (viewedUserId) return;
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (!session?.user?.id) return;
-      setOwnUserId(session.user.id);
-      const { data } = await supabase.from('profiles').select('username, display_name, avatar_url').eq('id', session.user.id).single();
-      if (data?.username) setOwnUsername(data.username);
-      setOwnDisplayName((data as any)?.display_name ?? '');
-      if (data?.avatar_url) setOwnAvatarUrl(data.avatar_url);
-    });
-  }, [viewedUserId]);
+  // Kept the same between renders, so the review and song sums aren't redone each time.
+  const inMonth = useCallback(
+    (d: Date) => d.getFullYear() === selectedYear && d.getMonth() === selectedMonth,
+    [selectedYear, selectedMonth],
+  );
+  const theirs = !!viewedUserId;
+  const logged = useLoggedPage(viewedUserId ?? undefined, colors);
+  const monthName = MONTH_NAMES[selectedMonth];
+  const showAlbums = (title: string, albums: LoggedAlbum[]) => setModal({ title, albums });
+  const reviewed = monthAlbums.filter(hasReview);
+  const rated = monthAlbums.filter(a => effectiveRating(a) > 0);
+  const everRated = loggedAlbums.filter(a => effectiveRating(a) > 0);
+  const allTimeAvg = everRated.reduce((n, a) => n + effectiveRating(a), 0) / Math.max(everRated.length, 1);
 
+  // Their rating and review of it (or yours); the album itself when there's neither.
   function goToAlbum(a: LoggedAlbum) {
+    if (logged.show(a)) return;
     router.push({ pathname: '/album-detail', params: { id: a.id, title: a.title, artist: a.artist, year: String(a.year), artworkUrl: a.artworkUrl ?? '' } } as any);
   }
 
@@ -467,28 +360,16 @@ export default function MonthInReviewScreen() {
         }}
       />
 
-      <AlbumListModal
+      <AlbumListSheet
         title={modal?.title ?? null}
         albums={modal?.albums ?? []}
         onClose={() => setModal(null)}
-        onAlbumPress={a => { setModal(null); setTimeout(() => goToAlbum(a), 300); }}
-        onReviewPress={modal?.title?.includes('Review') ? a => { setModal(null); setReviewAlbum(a); } : undefined}
-        themeColors={colors}
+        onAlbumPress={goToAlbum}
+        reviews={!!modal?.title.includes('Reviews')}
+        colors={colors}
       />
 
-      {reviewAlbum && (
-        <AlbumReviewModal
-          album={reviewAlbum}
-          reviewUserId={viewedUserId ?? ownUserId ?? ''}
-          username={viewedUserId ? (params.displayName ?? '') : ownUsername}
-          displayName={viewedUserId ? (params.displayName ?? '') : ownDisplayName}
-          avatarUrl={viewedUserId ? null : ownAvatarUrl}
-          onClose={() => setReviewAlbum(null)}
-          onAlbumPress={() => { setReviewAlbum(null); setTimeout(() => goToAlbum(reviewAlbum), 300); }}
-          isDark={colors.isDark}
-          colors={colors}
-        />
-      )}
+      {logged.page}
 
       <ScrollView
         ref={pageRef}
@@ -548,16 +429,20 @@ export default function MonthInReviewScreen() {
                   colors={colors}
                 />
 
-                {/* ── Headline stats as tiles (the hero has the album count) ── */}
-                <View style={{ flexDirection: 'row', gap: 10 }}>
-                  <StatTile icon="headphones" value={hoursPending ? '…' : (stats.hours || '—')} unit=" hrs" label="Listening"
-                    tint={tint} textColor={txt} subtextColor={sub} bg={cardBg} border={cardBorder} />
-                  <StatTile icon="users" value={stats.artistCount || '—'} label="Artists"
-                    tint={tint} textColor={txt} subtextColor={sub} bg={cardBg} border={cardBorder} />
-                  <StatTile icon="pencil" value={stats.reviewCount || '—'} label="Reviews"
-                    onPress={stats.reviewCount > 0 ? () => setModal({ title: `${MONTH_NAMES[selectedMonth]} Reviews`, albums: monthAlbums.filter(a => a.review && a.review.trim().length > 0) }) : undefined}
-                    tint={tint} textColor={txt} subtextColor={sub} bg={cardBg} border={cardBorder} />
-                </View>
+                <OverviewNumbers
+                  hours={hoursPending ? '…' : (stats.hours || '—')}
+                  reviews={{
+                    count: stats.reviewCount,
+                    sub: `${Math.round((stats.reviewCount / monthAlbums.length) * 100)}% of albums`,
+                    onPress: stats.reviewCount > 0 ? () => showAlbums(`${monthName} Reviews`, reviewed) : undefined,
+                  }}
+                  artistCount={stats.artistCount}
+                  // Who came first is part of what Pro unlocks.
+                  topArtists={recapLocked ? [] : stats.topArtists.map(a => a.artist)}
+                  tied={stats.topArtists.length > 1 && stats.topArtists[0].count === stats.topArtists[1].count}
+                  artistImages={artistImages}
+                  colors={colors}
+                />
 
                 {!viewedUserId && (
                   <Pressable
@@ -585,268 +470,83 @@ export default function MonthInReviewScreen() {
 
                 <ReviewChapter title={viewedUserId ? 'Their month' : 'Your month'} color={txt}>
 
-                {/* ── Day of Week ── */}
-                <View style={[st.card, { backgroundColor: cardBg }]}>
-                  {(() => {
-                    const buckets: ActivityBucket[] = DOW_LABELS.map((label, i) => ({
-                      label,
-                      albums: monthAlbums.filter(a => (new Date(a.dateLogged).getDay() + 6) % 7 === i),
-                    }));
-                    const peaks = peakIndexes(buckets);
-                    const peakCount = peaks.length > 0 ? buckets[peaks[0]].albums.length : 0;
-                    const weekend = peaks.length === 2 && peaks[0] === 5 && peaks[1] === 6;
-                    const names = peaks.map(i => DOW_LABELS[i]);
-                    const headline = weekend ? 'Weekends are for listening'
-                      : peaks.length === 1 ? `${DOW_FULL[peaks[0]]}s are ${viewedUserId ? 'their' : 'your'} listening day`
-                      : `Most listening on ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-                    const subline = peaks.length === 1
-                      ? `${peakCount} of ${monthAlbums.length} albums`
-                      : `${peakCount} album${peakCount === 1 ? '' : 's'} each`;
-                    return (
-                      <ActivityChart
-                        buckets={buckets}
-                        headline={headline}
-                        subline={subline}
-                        onBarPress={i => setModal({ title: `${DOW_FULL[i]}s in ${MONTH_NAMES[selectedMonth]}`, albums: buckets[i].albums })}
-                        tint={tint}
-                        textColor={txt}
-                        subtextColor={sub}
-                        faintColor={mutedFill}
-                      />
-                    );
-                  })()}
-                </View>
+                {(() => {
+                  const buckets: ActivityBucket[] = DOW_LABELS.map((label, i) => ({
+                    label,
+                    albums: monthAlbums.filter(a => (new Date(a.dateLogged).getDay() + 6) % 7 === i),
+                  }));
+                  const peaks = peakIndexes(buckets);
+                  const peakCount = peaks.length > 0 ? buckets[peaks[0]].albums.length : 0;
+                  const names = peaks.map(i => DOW_LABELS[i]);
+                  const title = peaks.length === 2 && peaks[0] === 5 && peaks[1] === 6 ? 'Weekends are for listening'
+                    : peaks.length === 1 ? `${DOW_FULL[peaks[0]]}s are ${theirs ? 'their' : 'your'} listening day`
+                    : `Most listening on ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+                  return (
+                    <ActivityCard
+                      buckets={buckets}
+                      title={title}
+                      sub={peaks.length === 1 ? `${peakCount} of ${plural(monthAlbums.length, 'album')}` : `${plural(peakCount, 'album')} each`}
+                      onBar={i => showAlbums(`${DOW_FULL[i]}s in ${monthName}`, buckets[i].albums)}
+                      colors={colors}
+                    />
+                  );
+                })()}
 
-                {/* ── First and last album of the month ── */}
-                {stats.firstAlbum && (
-                  <PeriodAlbumCard album={stats.firstAlbum} label="First album this month" isDark={colors.isDark} onPress={() => goToAlbum(stats.firstAlbum!)} />
-                )}
-                {stats.lastAlbum && (
-                  <PeriodAlbumCard album={stats.lastAlbum} label="Last album this month" isDark={colors.isDark} onPress={() => goToAlbum(stats.lastAlbum!)} />
-                )}
+                {stats.firstAlbum && <FirstAndLast first={stats.firstAlbum} last={stats.lastAlbum} onAlbumPress={goToAlbum} colors={colors} />}
 
                 </ReviewChapter>
 
-                <ReviewChapter title={viewedUserId ? 'Their favourites' : 'Your favourites'} color={txt}>
+                <ReviewChapter title={theirs ? 'Their favourites' : 'Your favourites'} color={txt}>
 
-                {/* ── Highest Rated ── */}
-                {(stats.highestRatedThisYear.length > 0 || stats.highestRatedPrevious.length > 0) && (
-                  <View style={[st.card, { backgroundColor: cardBg }]}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-                      <Text style={[st.label, { color: txt, flexShrink: 1, marginRight: 10 }]}>Highest rated</Text>
-                      <PillToggle
-                        options={[{ key: 'thisYear', label: String(selectedYear) }, { key: 'previous', label: 'Previous' }]}
-                        value={highestRatedView}
-                        onChange={setHighestRatedView}
-                        colors={{ tint, track: colors.background, subtext: sub }}
-                      />
-                    </View>
-                    {(() => {
-                      const list = highestRatedView === 'thisYear' ? stats.highestRatedThisYear : stats.highestRatedPrevious;
-                      if (list.length === 0) {
-                        return (
-                          <Text style={{ color: sub, fontSize: 13, textAlign: 'center', paddingVertical: 12 }}>
-                            {highestRatedView === 'thisYear' ? `No rated ${selectedYear} releases this month.` : 'No rated albums from previous years this month.'}
-                          </Text>
-                        );
-                      }
-                      return (
-                        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-                          {list.map(album => (
-                            <Pressable key={album.id + album.dateLogged} onPress={() => goToAlbum(album)}
-                              style={({ pressed }) => ({ width: 108, opacity: pressed ? 0.7 : 1 })}>
-                              {album.artworkUrl
-                                ? <ExpoImage source={{ uri: album.artworkUrl }} style={{ width: 108, height: 108, borderRadius: 10 }} contentFit="cover" cachePolicy="disk" />
-                                : <View style={{ width: 108, height: 108, borderRadius: 10, backgroundColor: CARD_BG, alignItems: 'center', justifyContent: 'center' }}>
-                                    <FontAwesome name="music" size={28} color={SUBTEXT} />
-                                  </View>}
-                              <VolumeBadge rating={effectiveRating(album)} tint={tint} isDark={colors.isDark} />
-                              <Text style={{ color: txt, fontSize: 13, fontWeight: '700', marginTop: 4 }} numberOfLines={1}>{album.title}</Text>
-                              <Text style={{ color: sub, fontSize: 12, marginTop: 1 }} numberOfLines={1}>{album.artist}</Text>
-                              <Text style={{ color: sub, fontSize: 12, marginTop: 1 }}>{album.year}</Text>
-                            </Pressable>
-                          ))}
-                        </ScrollView>
-                      );
-                    })()}
-                  </View>
-                )}
-
-                {/* ── Top Artists ── */}
-                {(stats.topArtists.length > 0 || stats.topArtistsByRating.length > 0) && (
-                  <View style={[st.card, { backgroundColor: cardBg }]}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-                      <Text style={[st.label, { color: txt, flexShrink: 1, marginRight: 10 }]}>Top artists</Text>
-                      <PillToggle
-                        options={[{ key: 'listend', label: 'Most Listend' }, { key: 'rated', label: 'Highest rated' }]}
-                        value={artistView}
-                        onChange={setArtistView}
-                        colors={{ tint, track: colors.background, subtext: sub }}
-                      />
-                    </View>
-                    {(() => {
-                      const activeList = artistView === 'listend' ? stats.topArtists : stats.topArtistsByRating;
-                      if (activeList.length === 0) {
-                        return (
-                          <Text style={{ color: sub, fontSize: 13, textAlign: 'center', paddingVertical: 12 }}>
-                            Not enough rated data yet.
-                          </Text>
-                        );
-                      }
-                      const GAP = 10;
-                      const cardW = Math.floor((screenWidth - 32 - 36 - GAP * 2) / 3);
-                      const imgSize = cardW - 20;
-                      const rows: typeof activeList[] = [];
-                      const shown = activeList.slice(0, artistsShown);
-                      for (let i = 0; i < shown.length; i += 3) rows.push(shown.slice(i, i + 3));
-                      return (
-                        <View style={{ gap: 16 }}>
-                          {rows.map((row, ri) => (
-                            <View key={ri} style={{ flexDirection: 'row', gap: GAP }}>
-                              {row.map(({ artist, count, avg }) => {
-                                const imgUrl = artistImages[artist];
-                                const initial = artist.trim().charAt(0).toUpperCase();
-                                const bgColor = INITIAL_COLORS[artist.charCodeAt(0) % INITIAL_COLORS.length];
-                                const sublabel = artistView === 'rated' && avg !== null
-                                  ? `avg ${(avg as number).toFixed(1)}`
-                                  : `${count} album${count !== 1 ? 's' : ''}`;
-                                return (
-                                  <Pressable
-                                    key={artist}
-                                    onPress={() => setModal({ title: artist, albums: monthAlbums.filter(a => a.artist === artist) })}
-                                    style={({ pressed }) => ({ width: cardW, alignItems: 'center', gap: 6, opacity: pressed ? 0.7 : 1 })}>
-                                    {imgUrl
-                                      ? <ExpoImage source={{ uri: imgUrl }} style={{ width: imgSize, height: imgSize, borderRadius: imgSize / 2 }} contentFit="cover" cachePolicy="disk" />
-                                      : <View style={{ width: imgSize, height: imgSize, borderRadius: imgSize / 2, backgroundColor: bgColor, alignItems: 'center', justifyContent: 'center' }}>
-                                          <Text style={{ color: '#f5e6c8', fontSize: imgSize * 0.38, fontWeight: '700' }}>{initial}</Text>
-                                        </View>}
-                                    <Text style={{ color: txt, fontSize: 12, fontWeight: '600', textAlign: 'center' }} numberOfLines={2}>{artist}</Text>
-                                    <Text style={{ color: sub, fontSize: 11, fontWeight: '500', textAlign: 'center' }}>{sublabel}</Text>
-                                  </Pressable>
-                                );
-                              })}
-                            </View>
-                          ))}
-                          {activeList.length > ARTISTS_SHOWN && (
-                            <Pressable
-                              onPress={() => setArtistsShown(n => (n >= activeList.length ? ARTISTS_SHOWN : n + ARTISTS_MORE))}
-                              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingTop: 4, opacity: pressed ? 0.6 : 1 })}>
-                              <Text style={{ color: tint, fontSize: 13, fontWeight: '700' }}>
-                                {artistsShown >= activeList.length ? 'Show fewer' : `See more · ${activeList.length - artistsShown} left`}
-                              </Text>
-                              <FontAwesome name={artistsShown >= activeList.length ? 'chevron-up' : 'chevron-down'} size={11} color={tint} />
-                            </Pressable>
-                          )}
-                        </View>
-                      );
-                    })()}
-                  </View>
-                )}
-
-                {/* ── Genres ── */}
-                {stats.topGenres.length > 0 && (
-                  <GenresCard
-                    albums={monthAlbums}
-                    onShowAlbums={(title, albums) => setModal({ title, albums })}
-                    colors={{ tint, text: txt, subtext: sub, muted, cardBg, cardBorder, toggleBg: colors.background }}
-                  />
-                )}
-
-                {/* ── Decades: when the month's albums came out ── */}
-                {monthAlbums.some(a => a.year) && (
-                  <View style={[st.card, { backgroundColor: cardBg }]}>
-                    <ReleaseYearChart
-                      albums={monthAlbums}
-                      onShowAlbums={(title, albums) => setModal({ title, albums })}
-                      livesIn={`${viewedUserId ? 'Their' : 'Your'} ${MONTH_NAMES[selectedMonth]} lived`}
-                      tint={tint}
-                      textColor={txt}
-                      subtextColor={sub}
-                      borderColor={colors.background}
-                    />
-                  </View>
-                )}
+                <HighestRated
+                  key={`${selectedYear}-${selectedMonth}`}
+                  year={selectedYear}
+                  released={stats.highestRatedThisYear}
+                  older={stats.highestRatedPrevious}
+                  theirs={theirs}
+                  onAlbumPress={goToAlbum}
+                  colors={colors}
+                />
+                <TopArtists
+                  listend={stats.topArtists.map(a => [a.artist, a.count])}
+                  listendTotal={stats.topArtists.length}
+                  rated={stats.topArtistsByRating.map(a => [a.artist, a.avg])}
+                  ratedTotal={stats.topArtistsByRating.length}
+                  view={artistView}
+                  onView={setArtistView}
+                  images={artistImages}
+                  onArtist={(artist, ratedOnly) => showAlbums(artist, (ratedOnly ? rated : monthAlbums).filter(a => a.artist === artist))}
+                  shown={artistsShown}
+                  onSeeAll={() => setArtistsShown(n => (n >= (artistView === 'listend' ? stats.topArtists : stats.topArtistsByRating).length ? ARTISTS_SHOWN : n + ARTISTS_MORE))}
+                  theirs={theirs}
+                  colors={colors}
+                />
+                {stats.topGenres.length > 0 && <GenreTiles first={false} albums={monthAlbums} onShowAlbums={showAlbums} colors={colors} />}
+                {monthAlbums.some(a => a.year) && <DecadesCard key={`decades-${selectedYear}-${selectedMonth}`} albums={monthAlbums} theirs={theirs} onShowAlbums={showAlbums} colors={colors} />}
 
                 </ReviewChapter>
 
                 <ReviewChapter title="Ratings, reviews and songs" color={txt}>
 
-                {/* ── Rating Breakdown ── */}
-                {(() => {
-                  const rated = monthAlbums.filter(a => effectiveRating(a) > 0);
-                  if (rated.length === 0) return null;
-                  const avg = rated.reduce((n, a) => n + effectiveRating(a), 0) / rated.length;
-                  return (
-                    <View style={[st.card, { backgroundColor: cardBg }]}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-                        <Text style={[st.label, { color: txt }]}>Rating breakdown</Text>
-                        <Text style={{ color: txt, fontSize: 15, fontWeight: '700' }}>{avg.toFixed(1)} avg</Text>
-                      </View>
-                      <RatingChart
-                        albums={rated.map(a => ({ id: a.id, title: a.title, artist: a.artist, artworkUrl: a.artworkUrl, year: a.year, rating: effectiveRating(a), listenedAt: a.dateLogged, album: a }))}
-                        whose={viewedUserId ? 'their' : 'your'}
-                        period={MONTH_NAMES[selectedMonth]}
-                        onAlbumPress={r => goToAlbum(r.album)}
-                        colors={{ text: txt, subtext: sub, tint, border: cardBorder }}
-                      />
-                    </View>
-                  );
-                })()}
-
-                {/* ── Writing: trimmed — a month is a handful of reviews ── */}
-                <WriterStatsCard
+                {rated.length > 0 && (
+                  <>
+                    <PeriodAverage rated={rated} allTime={allTimeAvg} period={monthName} theirs={theirs} colors={colors} />
+                    <RatingsCard rated={rated} theirs={theirs} onAlbumPress={goToAlbum} colors={colors} />
+                  </>
+                )}
+                <ReviewStats userId={viewedUserId} albums={loggedAlbums} within={inMonth} minReviews={2} onAlbumPress={goToAlbum} colors={colors} />
+                <SongStats
                   userId={viewedUserId}
                   albums={loggedAlbums}
-                  colors={colors}
-                  within={d => d.getFullYear() === selectedYear && d.getMonth() === selectedMonth}
-                  period={`in ${MONTH_NAMES[selectedMonth]}`}
-                  compact
-                  minReviews={2}
-                  onAlbumPress={goToAlbum}
-                />
-
-                {/* ── Songs logged in this period ── */}
-                <SongStatsCard
-                  userId={viewedUserId}
-                  albums={loggedAlbums}
-                  colors={colors}
-                  within={d => d.getFullYear() === selectedYear && d.getMonth() === selectedMonth}
+                  within={inMonth}
                   minSongs={3}
                   onSongPress={song => openSongPage(router, { id: song.songId, title: song.title, artist: song.artist, artworkUrl: song.artworkUrl, albumId: song.albumId, albumTitle: song.albumTitle, durationMs: song.durationMs })}
+                  colors={colors}
                 />
 
                 </ReviewChapter>
 
-                {/* ── All albums ── */}
-                <View style={[st.card, { backgroundColor: cardBg }]}>
-                  <Text style={[st.label, { color: txt }]}>All {monthAlbums.length} albums</Text>
-                  <View style={{ marginTop: 12, gap: 0 }}>
-                    {monthAlbums
-                      .slice()
-                      .sort((a, b) => new Date(b.dateLogged).getTime() - new Date(a.dateLogged).getTime())
-                      .map((album, index) => (
-                        <Pressable
-                          key={album.id + album.dateLogged}
-                          onPress={() => goToAlbum(album)}
-                          style={({ pressed }) => ({
-                            flexDirection: 'row', alignItems: 'center', gap: 12,
-                            paddingVertical: 7,
-                            opacity: pressed ? 0.7 : 1,
-                          })}>
-                          {album.artworkUrl
-                            ? <ExpoImage source={{ uri: album.artworkUrl }} style={{ width: 52, height: 52, borderRadius: 8 }} contentFit="cover" />
-                            : <View style={{ width: 52, height: 52, borderRadius: 8, backgroundColor: CARD_BG }} />}
-                          <View style={{ flex: 1 }}>
-                            <Text style={{ color: txt, fontSize: 15, fontWeight: '700' }} numberOfLines={1}>{album.title}</Text>
-                            <Text style={{ color: sub, fontSize: 13, marginTop: 1 }} numberOfLines={1}>{album.artist}</Text>
-                          </View>
-                          {effectiveRating(album) > 0 && (
-                            <Text style={{ color: tint, fontSize: 14, fontWeight: '800' }}>{effectiveRating(album)}</Text>
-                          )}
-                        </Pressable>
-                      ))}
-                  </View>
-                </View>
+                <PeriodAlbums albums={monthAlbums} onAlbumPress={goToAlbum} onSeeAll={() => showAlbums(`${monthName} Albums`, monthAlbums)} colors={colors} />
 
                 </ProLockedSection>
               </>
@@ -857,8 +557,3 @@ export default function MonthInReviewScreen() {
     </>
   );
 }
-
-const st = StyleSheet.create({
-  card: { borderRadius: 18, padding: 18 },
-  label: { fontSize: 17, fontWeight: '800', letterSpacing: -0.4 },
-});

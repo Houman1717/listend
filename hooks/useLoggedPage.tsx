@@ -4,6 +4,8 @@ import { AlbumReviewModal } from '@/components/AlbumReviewModal';
 import { useAlbums, type LoggedAlbum } from '@/context/AlbumsContext';
 import { useAuth } from '@/context/AuthContext';
 import type { AppColors } from '@/hooks/useAppColors';
+import { hasReview } from '@/lib/albumReview';
+import { effectiveRating } from '@/lib/effectiveRating';
 import { libraryFinder } from '@/lib/albumMatch';
 import { navigateToAlbum } from '@/lib/navigateToAlbum';
 import { reportContent } from '@/lib/reports';
@@ -89,6 +91,16 @@ export function useLoggedPage(userId: string | undefined, colors: Pick<AppColors
     return true;
   }, [userId, loggedAlbums, prepare]);
 
+  /** For pages that already hold the person's own copy of the album. False when there's no rating or review to show. */
+  const show = useCallback((own: LoggedAlbum): boolean => {
+    // Not every page loads what someone wrote on a re-listen, so read it again.
+    const again = !!userId && (own.reListenCount ?? 0) > 0;
+    if (!again && !hasReview(own) && effectiveRating(own) === 0) return false;
+    if (again) open({ id: own.id, titles: [own.title], artists: [own.artist] }).catch(() => false).then(ok => { if (!ok) setAlbum(own); });
+    else setAlbum(own);
+    return true;
+  }, [userId, open]);
+
   const close = () => setAlbum(null);
   const page = album && who ? (
     <AlbumReviewModal
@@ -107,5 +119,5 @@ export function useLoggedPage(userId: string | undefined, colors: Pick<AppColors
     />
   ) : null;
 
-  return { open, prepare, page };
+  return { open, show, prepare, page };
 }

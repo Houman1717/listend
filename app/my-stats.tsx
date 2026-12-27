@@ -1,15 +1,13 @@
-import { StyleSheet, View, Text, ScrollView, Pressable, Modal, FlatList, useWindowDimensions, TextInput, ActivityIndicator, Platform, KeyboardAvoidingView, Keyboard, Animated } from 'react-native';
+import { StyleSheet, View, Text, ScrollView, Pressable, Modal, FlatList, TextInput, ActivityIndicator, Platform, KeyboardAvoidingView, Keyboard, Animated } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image as ExpoImage } from 'expo-image';
 import { useState, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { effectiveRating } from '@/lib/effectiveRating';
 import { useRouter, Stack, useLocalSearchParams } from 'expo-router';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { SpeakerIcon } from '@/components/SpeakerIcon';
 import { textOn } from '@/lib/coverColor';
 import { useColorScheme } from '@/components/useColorScheme';
-import Colors, { VOLUME_EMPTY_DARK, VOLUME_EMPTY_LIGHT } from '@/constants/Colors';
-import VolumeBars from '@/components/VolumeBars';
+import Colors from '@/constants/Colors';
 import { usePro } from '@/context/ProContext';
 import { getProTheme, themeToColors } from '@/lib/proThemes';
 import { ProBadge } from '@/components/ProBadge';
@@ -19,27 +17,25 @@ import { fetchAllRows } from '@/lib/supabaseQuery';
 import { fetchAlbumDurations } from '@/lib/albumDurations';
 import { fetchMembers, rankMembers, memberQuery, type MemberRow } from '@/lib/memberSearch';
 import { handleText, nameOrHandle } from '@/lib/userHandle';
-import { cardWidth as calcCardWidth, GAP, COLS, PADDING } from '@/components/AlbumGridCard';
 import { FLIP_POOL } from '@/constants/FlipPool';
 import { useFlip, poolLoggedIds, fetchFlipHistory, type FlippedRecord } from '@/context/FlipContext';
-import { bestFlipStreak } from '@/lib/flipStreak';
 import { useLoggedPage } from '@/hooks/useLoggedPage';
 import { FlipStatsCard } from '@/components/FlipStatsCard';
 import { libraryMatcher } from '@/lib/albumMatch';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MAIN_GENRES } from '@/lib/genres';
 import { loadChartLists } from '@/lib/chartLists';
-import { StatsMilestones } from '@/components/StatsMilestones';
-import { SongStatsCard } from '@/components/SongStatsCard';
-import { ArtistDepthCard } from '@/components/ArtistDepthCard';
-import { WriterStatsCard } from '@/components/WriterStatsCard';
-import { ReleaseYearChart } from '@/components/ReleaseYearChart';
+import { AlbumListSheet } from '@/components/stats/AlbumListSheet';
+import { ArtistDepthCard } from '@/components/stats/ArtistDepthCard';
+import { StatsNote } from '@/components/stats/StatsKit';
+import { MilestonesCard, OverviewNumbers, ReviewLinks } from '@/components/stats/OverviewStats';
+import { DecadesCard, GenreTiles, TopArtists } from '@/components/stats/TasteStats';
+import { AverageCard, MIN_COMMUNITY, RatingsCard, VersusEveryone, type AlbumGap, type ArtistGap } from '@/components/stats/RatingsStats';
+import { SongStats } from '@/components/stats/SongStats';
+import { PlaylistStats, RelistenStats, ReviewStats, StreakCalendar, type Evolution } from '@/components/stats/HabitsStats';
 import { ReviewHero } from '@/components/ReviewHero';
-import { PillToggle } from '@/components/PillToggle';
 import { StatTile } from '@/components/StatTile';
-import { GenresCard } from '@/components/GenresCard';
-import { RatingChart } from '@/components/RatingChart';
-import { CompareHero, HeadToHead, InCommon, RatingCompare, GenreCompare, Top5Overlap } from '@/components/CompareCards';
+import { CompareHero, HeadToHead, InCommon, RatingCompare, GenreCompare, Top5Overlap } from '@/components/stats/CompareStats';
 import { UnlockCard } from '@/components/ProLockedSection';
 import { openSongPage } from '@/lib/openSong';
 import { useAndroidKeyboardHeight } from '@/hooks/useAndroidKeyboardHeight';
@@ -49,7 +45,6 @@ const COMMUNITY_TITLE_CHUNK = 80;
 
 // Previews on the stats cards; "See all" opens the full ranking.
 const STATS_GRID_ARTISTS = 9;
-const STATS_TOP_GENRES   = 6;
 
 // Artists vs Community: an album counts once it has this many community
 // ratings (same floor as the artist-detail Artist Rating), an artist needs this
@@ -62,81 +57,17 @@ const ARTIST_COMP_MIN_DIFF          = 0.5;
 const hasLookupableId = (id: string) => /^\d+$/.test(id) || id.startsWith('lst-');
 const HOURS_WAIT_MS = 5000;
 
+/** An album on one of Listend's own lists. */
+type ListAlbum = { title: string; artist: string; artworkUrl?: string };
 type ComparePerson = { id: string; displayName: string; username: string; avatarUrl: string | null; isPro: boolean };
-type ArtistCompEntry = { artist: string; mine: number; community: number; delta: number; albums: LoggedAlbum[] };
 
 
 
-const CARD_BG  = '#2E2018';
 const BORDER   = '#2a1e14';
 const TEXT     = '#f5e6c8';
 const SUBTEXT  = '#A08060';
 const ACCENT   = '#D4A017';
 
-const TAG_COLORS  = ['#7a5018', '#8B6914', '#5c3a10', '#6B4422', '#9a7020', '#4a3218'];
-const GROW_CLR    = '#a8c44a';
-const FADE_CLR    = '#B85040';
-
-type EvolutionEntry = {
-  album:        LoggedAlbum;
-  firstRating:  number;
-  latestRating: number;
-  delta:        number;
-};
-
-function EvolutionCard({ entry, onPress, textColor = TEXT, subtextColor = SUBTEXT, surfaceColor = CARD_BG }: {
-  entry: EvolutionEntry; onPress: () => void;
-  textColor?: string; subtextColor?: string; surfaceColor?: string;
-}) {
-  const { album, firstRating, latestRating, delta } = entry;
-  const isGrow     = delta > 0;
-  const deltaColor = isGrow ? GROW_CLR : FADE_CLR;
-  const sign       = isGrow ? '+' : '';
-  return (
-    <Pressable onPress={onPress} style={({ pressed }) => [ev.card, { opacity: pressed ? 0.75 : 1 }]}>
-      {album.artworkUrl ? (
-        <ExpoImage source={{ uri: album.artworkUrl }} style={ev.art} contentFit="cover" cachePolicy="disk" />
-      ) : (
-        <View style={[ev.art, { backgroundColor: surfaceColor, alignItems: 'center', justifyContent: 'center' }]}>
-          <FontAwesome name="music" size={22} color={subtextColor} />
-        </View>
-      )}
-      <View style={[ev.badge, { backgroundColor: deltaColor }]}>
-        <Text style={ev.badgeText}>{sign}{delta}</Text>
-      </View>
-      <Text style={[ev.title, { color: textColor }]} numberOfLines={2}>{album.title}</Text>
-      <View style={ev.ratingRow}>
-        <Text style={[ev.ratingOld, { color: subtextColor }]}>{firstRating}</Text>
-        <FontAwesome name={isGrow ? 'arrow-up' : 'arrow-down'} size={10} color={deltaColor} />
-        <Text style={[ev.ratingNew, { color: deltaColor }]}>{latestRating}</Text>
-      </View>
-    </Pressable>
-  );
-}
-
-const ev = StyleSheet.create({
-  card:      { width: 110, gap: 6 },
-  art:       { width: 110, height: 110, borderRadius: 10 },
-  badge:     { position: 'absolute', top: 8, right: 8, borderRadius: 8, paddingHorizontal: 7, paddingVertical: 3 },
-  badgeText: { color: '#fff', fontSize: 12, fontWeight: '800' },
-  title:     { color: TEXT,    fontSize: 12, fontWeight: '600', lineHeight: 16 },
-  ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  ratingOld: { color: SUBTEXT, fontSize: 12, fontWeight: '600' },
-  ratingNew: { fontSize: 12, fontWeight: '700' },
-});
-
-function VolumeBadge({ rating, tint = ACCENT, isDark = true }: { rating: number; tint?: string; isDark?: boolean }) {
-  const inactive = isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT;
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-      <SpeakerIcon rating={rating} offColor={inactive} size={9} color={tint} />
-      <VolumeBars rating={rating} activeColor={tint} inactiveColor={inactive} />
-      <Text style={{ color: tint, fontSize: 10, fontWeight: '700' }}>{rating}</Text>
-    </View>
-  );
-}
-
-// ─── Album List Modal (reused for rating drilldown + year drilldown) ──────────
 
 type ModalColors = {
   background: string; surface: string; text: string;
@@ -144,102 +75,13 @@ type ModalColors = {
   isDark?: boolean;
 };
 
-function AlbumListModal({
-  title,
-  albums,
-  onClose,
-  onAlbumPress,
-  onTitlePress,
-  themeColors,
-}: {
-  title: string | null;
-  albums: LoggedAlbum[];
-  onClose: () => void;
-  onAlbumPress: (album: LoggedAlbum) => void;
-  onTitlePress?: () => void;
-  themeColors?: ModalColors;
-}) {
-  const insets  = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
-  const cw      = calcCardWidth(width);
-
-  const bg      = themeColors?.background ?? '#161616';
-  const txt     = themeColors?.text       ?? TEXT;
-  const sub     = themeColors?.subtext    ?? SUBTEXT;
-  const tint    = themeColors?.tint       ?? ACCENT;
-  const border  = themeColors?.border     ?? BORDER;
-  const surface = themeColors?.surface    ?? CARD_BG;
-
-  return (
-    <Modal visible={title !== null} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={rm.overlay}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View style={[rm.sheet, { backgroundColor: bg, paddingBottom: Math.max(insets.bottom + 16, 32) }]}>
-          <View style={[rm.handle, { backgroundColor: border }]} />
-          <View style={rm.header}>
-            <Pressable onPress={onTitlePress} disabled={!onTitlePress} style={{ flex: 1, marginRight: 12 }}>
-              <Text style={[rm.title, { color: onTitlePress ? tint : txt }]}>{title}</Text>
-              {onTitlePress && (
-                <Text style={{ color: sub, fontSize: 12, marginTop: 2 }}>View artist profile →</Text>
-              )}
-            </Pressable>
-            <Pressable onPress={onClose} hitSlop={12}>
-              <FontAwesome name="times" size={16} color={sub} />
-            </Pressable>
-          </View>
-          <Text style={[rm.subtitle, { color: sub }]}>{albums.length} album{albums.length !== 1 ? 's' : ''}</Text>
-
-          <FlatList
-            data={albums}
-            keyExtractor={a => a.id}
-            numColumns={COLS}
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ paddingHorizontal: PADDING, paddingTop: 12, paddingBottom: 8 }}
-            columnWrapperStyle={{ gap: GAP, marginBottom: GAP }}
-            renderItem={({ item }) => (
-              <Pressable
-                style={({ pressed }) => [{ width: cw, opacity: pressed ? 0.7 : 1 }]}
-                onPress={() => { onClose(); setTimeout(() => onAlbumPress(item), 300); }}>
-                {item.artworkUrl ? (
-                  <ExpoImage
-                    source={{ uri: item.artworkUrl }}
-                    style={{ width: cw, height: cw, borderRadius: 8 }}
-                    contentFit="cover"
-                    cachePolicy="disk"
-                    transition={200}
-                  />
-                ) : (
-                  <View style={[rm.fallback, { width: cw, height: cw, backgroundColor: surface }]}>
-                    <FontAwesome name="music" size={cw * 0.28} color={sub} />
-                  </View>
-                )}
-                <Text style={[rm.cardTitle,  { color: txt }]} numberOfLines={1}>{item.title}</Text>
-                <Text style={[rm.cardArtist, { color: sub }]} numberOfLines={1}>{item.artist}</Text>
-                {effectiveRating(item) > 0 && (
-                  <View style={{ marginTop: 3 }}>
-                    <VolumeBadge rating={effectiveRating(item)} tint={tint} isDark={themeColors?.isDark ?? true} />
-                  </View>
-                )}
-              </Pressable>
-            )}
-          />
-        </View>
-      </View>
-    </Modal>
-  );
-}
-
 const rm = StyleSheet.create({
-  overlay:    { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.6)' },
-  sheet:      { borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '85%' },
-  handle:     { width: 36, height: 4, borderRadius: 2, alignSelf: 'center', marginTop: 10, marginBottom: 4 },
-  header:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 14 },
-  title:      { fontSize: 18, fontWeight: '700' },
-  subtitle:   { fontSize: 13, paddingHorizontal: 16, marginBottom: 8 },
-  fallback:   { borderRadius: 8, justifyContent: 'center', alignItems: 'center' },
-  cardTitle:  { fontSize: 12, fontWeight: '600', marginTop: 4 },
-  cardArtist: { fontSize: 11, marginTop: 1 },
-  cardRating: { fontSize: 11, fontWeight: '700', marginTop: 2 },
+  overlay:  { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.6)' },
+  sheet:    { borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '85%' },
+  handle:   { width: 36, height: 4, borderRadius: 2, alignSelf: 'center', marginTop: 10, marginBottom: 4 },
+  header:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 14 },
+  title:    { fontSize: 22, lineHeight: 27, fontWeight: '800', letterSpacing: -0.7 },
+  subtitle: { fontSize: 13.5, fontWeight: '500', paddingHorizontal: 16, marginBottom: 8 },
 });
 
 // ─── Ranked List Modal ("See all" for artists / genres) ──────────────────────
@@ -366,15 +208,6 @@ const rk = StyleSheet.create({
   value:  { fontSize: 13, fontWeight: '500' },
 });
 
-function SeeAllButton({ label, tint, onPress }: { label: string; tint: string; onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} hitSlop={8} style={({ pressed }) => ({ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, opacity: pressed ? 0.6 : 1 })}>
-      <Text style={{ color: tint, fontSize: 14, fontWeight: '700' }}>{label}</Text>
-      <FontAwesome name="chevron-right" size={11} color={tint} />
-    </Pressable>
-  );
-}
-
 // ─── Artist List Modal ────────────────────────────────────────────────────────
 
 function ArtistListModal({
@@ -395,7 +228,6 @@ function ArtistListModal({
   const txt    = themeColors?.text       ?? TEXT;
   const sub    = themeColors?.subtext    ?? SUBTEXT;
   const border = themeColors?.border     ?? BORDER;
-  const tint   = themeColors?.tint       ?? ACCENT;
 
   const artists = useMemo(() => {
     const map = new Map<string, LoggedAlbum[]>();
@@ -446,155 +278,7 @@ function ArtistListModal({
   );
 }
 
-// ─── Year in Review / Monthly Stats links ─────────────────────────────────────
-// Doorways, not stats: a tinted card, solid icon and arrow, so they don't read
-// as quieter versus the bold stat tiles above them.
-
-function ReviewLink({
-  icon, title, sub, onPress, tint, textColor, subtextColor, bg,
-}: {
-  icon: 'calendar' | 'bar-chart';
-  title: string;
-  sub: string;
-  onPress: () => void;
-  tint: string; textColor: string; subtextColor: string; bg: string;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [rl2.card, { backgroundColor: bg, opacity: pressed ? 0.7 : 1 }]}>
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: tint, opacity: 0.1 }]} />
-      <View style={rl2.top}>
-        <View style={[rl2.icon, { backgroundColor: tint }]}>
-          <FontAwesome name={icon} size={15} color={textOn(tint)} />
-        </View>
-        <FontAwesome name="arrow-right" size={14} color={tint} />
-      </View>
-      <Text style={[rl2.title, { color: textColor }]}>{title}</Text>
-      <Text style={[rl2.sub, { color: subtextColor }]}>{sub}</Text>
-    </Pressable>
-  );
-}
-
-const rl2 = StyleSheet.create({
-  card:  { flex: 1, borderRadius: 18, padding: 14, gap: 4, overflow: 'hidden' },
-  top:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
-  icon:  { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 17, fontWeight: '800', letterSpacing: -0.3 },
-  sub:   { fontSize: 13 },
-});
-
-// ─── "vs community" loading row ───────────────────────────────────────────────
-
-function CommunityLoading({ tint, color }: { tint: string; color: string }) {
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: 18 }}>
-      <ActivityIndicator size="small" color={tint} />
-      <Text style={{ color, fontSize: 13 }}>Comparing with the community…</Text>
-    </View>
-  );
-}
-
-// ─── Artist grid card ─────────────────────────────────────────────────────────
-
 const INITIAL_COLORS = ['#7a5018', '#5c3a10', '#6B4422', '#4a3218', '#8B6914', '#3d2a0e'];
-
-function ArtistGridCard({
-  artist,
-  label,
-  imageUrl,
-  onPress,
-  cardW,
-  textColor = TEXT,
-  subtextColor = SUBTEXT,
-}: {
-  artist: string;
-  label: string;
-  imageUrl?: string;
-  onPress: () => void;
-  cardW: number;
-  textColor?: string;
-  subtextColor?: string;
-}) {
-  const imgSize = cardW - 20;
-  const initial = artist.trim().charAt(0).toUpperCase();
-  const bgColor = INITIAL_COLORS[artist.charCodeAt(0) % INITIAL_COLORS.length];
-  return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [{ width: cardW, alignItems: 'center', gap: 6, opacity: pressed ? 0.7 : 1 }]}>
-      {imageUrl ? (
-        <ExpoImage
-          source={{ uri: imageUrl }}
-          style={{ width: imgSize, height: imgSize, borderRadius: imgSize / 2 }}
-          contentFit="cover"
-          cachePolicy="disk"
-        />
-      ) : (
-        <View style={{ width: imgSize, height: imgSize, borderRadius: imgSize / 2, backgroundColor: bgColor, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ color: '#f5e6c8', fontSize: imgSize * 0.38, fontWeight: '700' }}>{initial}</Text>
-        </View>
-      )}
-      <Text style={[ag.name, { color: textColor }]} numberOfLines={2}>{artist}</Text>
-      <Text style={[ag.sub,  { color: subtextColor }]}>{label}</Text>
-    </Pressable>
-  );
-}
-
-const ag = StyleSheet.create({
-  name: { color: TEXT,    fontSize: 12, fontWeight: '600', textAlign: 'center' },
-  sub:  { color: SUBTEXT, fontSize: 11, fontWeight: '500', textAlign: 'center' },
-});
-
-// ─── Release Year Chart ──────────────────────────────────────────────────────
-// The chart itself is components/ReleaseYearChart (shared with Month and Year
-// in Review); this keeps My Stats' own album list pop-up.
-
-function YearChart({
-  loggedAlbums,
-  onAlbumPress,
-  tint = ACCENT,
-  textColor = TEXT,
-  subtextColor = SUBTEXT,
-  borderColor = BORDER,
-  themeColors,
-  ownerName,
-}: {
-  loggedAlbums: LoggedAlbum[];
-  onAlbumPress: (album: LoggedAlbum) => void;
-  tint?: string;
-  textColor?: string;
-  subtextColor?: string;
-  borderColor?: string;
-  themeColors?: ModalColors;
-  /** Someone else's stats: their name for the headline. Omitted for your own. */
-  ownerName?: string;
-}) {
-  const [modal, setModal] = useState<{ title: string; albums: LoggedAlbum[] } | null>(null);
-
-  return (
-    <>
-      <AlbumListModal
-        title={modal?.title ?? null}
-        albums={modal?.albums ?? []}
-        onClose={() => setModal(null)}
-        onAlbumPress={(album) => { setModal(null); setTimeout(() => onAlbumPress(album), 300); }}
-        themeColors={themeColors}
-      />
-      <ReleaseYearChart
-        albums={loggedAlbums}
-        onShowAlbums={(title, albums) => setModal({ title, albums })}
-        livesIn={ownerName ? `${ownerName} lives` : 'You live'}
-        empty={<EmptyState text="Log some albums to see your year breakdown." />}
-        tint={tint}
-        textColor={textColor}
-        subtextColor={subtextColor}
-        borderColor={themeColors?.background ?? borderColor}
-      />
-    </>
-  );
-}
-
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
@@ -612,7 +296,6 @@ export default function MyStatsScreen() {
   const colors = (activeThemeKey && activeThemeKey !== 'default')
     ? themeToColors(getProTheme(activeThemeKey))
     : Colors[colorScheme ?? 'dark'];
-  const isDark = colors.isDark;
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { loggedAlbums: ownAlbums, isLoaded: ownLoaded, topAlbums: myTop5Albums, topArtists: myTop5Artists, updateDurations } = useAlbums();
@@ -721,7 +404,9 @@ export default function MyStatsScreen() {
   const [genreView,      setGenreView]        = useState<'listend' | 'rated'>('listend');
 
   // ── Compare tab ───────────────────────────────────────────────────────────
-  const [mainTab,          setMainTab]          = useState<StatsTab>(toFlips ? 'habits' : 'overview');
+  const [pickedTab,        setMainTab]          = useState<StatsTab>(toFlips ? 'habits' : 'overview');
+  // Compare is only on your own stats.
+  const mainTab: StatsTab = viewedUserId && pickedTab === 'compare' ? 'overview' : pickedTab;
   // Groups stay mounted once opened, so going back to one is instant and
   // nothing in it is fetched twice.
   const [openedTabs,       setOpenedTabs]       = useState<StatsTab[]>([toFlips ? 'habits' : 'overview']);
@@ -797,15 +482,11 @@ export default function MyStatsScreen() {
     setPinnedUnlockShown(show);
     Animated.timing(pinnedUnlockOpacity, { toValue: show ? 1 : 0, duration: 180, useNativeDriver: true }).start();
   };
-  const [playlistAlbums, setPlaylistAlbums]   = useState<Record<string, { title: string; artist: string }[]>>({});
-  const [genreAlbums,    setGenreAlbums]      = useState<Record<string, { title: string; artist: string }[]>>({});
-  const [decadeAlbums,   setDecadeAlbums]     = useState<Record<string, { title: string; artist: string }[]>>({});
-  const [showAllPlaylists, setShowAllPlaylists] = useState(false);
+  const [playlistAlbums, setPlaylistAlbums]   = useState<Record<string, ListAlbum[]>>({});
+  const [genreAlbums,    setGenreAlbums]      = useState<Record<string, ListAlbum[]>>({});
+  const [decadeAlbums,   setDecadeAlbums]     = useState<Record<string, ListAlbum[]>>({});
   const [artistModalOpen,  setArtistModalOpen]  = useState(false);
-  const { width: screenWidth } = useWindowDimensions();
 
-  const cardBg  = colors.surface;
-  const cardBorder = colors.border;
 
   // ── Hero stats ────────────────────────────────────────────────────────────
   const ratedAlbums    = loggedAlbums.filter(a => effectiveRating(a) > 0);
@@ -815,54 +496,6 @@ export default function MyStatsScreen() {
   const uniqueArtists  = new Set(loggedAlbums.map(a => a.artist)).size;
   const totalMs        = loggedAlbums.reduce((sum, a) => sum + (a.durationMs ?? 0), 0);
   const totalHours     = hoursPending ? '…' : totalMs > 0 ? Math.round(totalMs / 3_600_000) : '—';
-
-  // ── Streak helpers ────────────────────────────────────────────────────────
-  // Build a set of "YYYY-M-D" keys (0-indexed month) for every day with a log
-  const listenDayKeys = new Set(
-    loggedAlbums.map(a => {
-      const d = new Date(a.dateLogged);
-      return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-    })
-  );
-
-  // Convert a set of "YYYY-M-D" keys → sorted timestamps → find the longest run
-  function longestConsecutiveStreak(dayKeys: Set<string>): number {
-    if (dayKeys.size === 0) return 0;
-    const times = [...dayKeys]
-      .map(k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m, d).getTime(); })
-      .sort((a, b) => a - b);
-    let longest = 1, current = 1;
-    for (let i = 1; i < times.length; i++) {
-      if (times[i] - times[i - 1] === 86_400_000) { current++; longest = Math.max(longest, current); }
-      else { current = 1; }
-    }
-    return longest;
-  }
-
-  // Current streak — count back from today
-  let streakDays = 0;
-  const today = new Date();
-  for (let i = 0; i <= 365; i++) {
-    const d = new Date(today);
-    d.setDate(today.getDate() - i);
-    if (listenDayKeys.has(`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`)) { streakDays++; }
-    else { break; }
-  }
-
-  // Longest streak ever
-  const longestStreak = longestConsecutiveStreak(listenDayKeys);
-
-  // Flip a Record streak — longest consecutive logged run across all history
-  const flipStreak = bestFlipStreak(flipHistory);
-
-  const heroStats = [
-    { label: 'Albums Logged',   value: loggedAlbums.length, onPress: loggedAlbums.length > 0 ? () => setListModal({ title: 'Albums Logged', albums: loggedAlbums }) : undefined },
-    { label: 'Listening Hours', value: totalHours },
-    { label: 'Unique Artists',  value: uniqueArtists, onPress: uniqueArtists > 0 ? () => setArtistModalOpen(true) : undefined },
-    { label: 'Avg Rating',      value: avgRating },
-    { label: 'Top Flip Streak', value: flipStreak > 0 ? flipStreak : '—' },
-    { label: 'Best Streak',     value: longestStreak > 0 ? longestStreak : '—' },
-  ];
 
   // When the library starts, for the hero's "Since Jun 2022".
   const firstLogged = (() => {
@@ -879,7 +512,6 @@ export default function MyStatsScreen() {
   }
   const allArtistsByCount = [...artistCounts.entries()].sort((a, b) => b[1] - a[1]);
   const topArtists     = allArtistsByCount.slice(0, STATS_GRID_ARTISTS);
-  const maxArtistCount = topArtists[0]?.[1] ?? 1;
 
   // ── Highest rated artists ─────────────────────────────────────────────────
   const artistRatings = new Map<string, number[]>();
@@ -901,9 +533,6 @@ export default function MyStatsScreen() {
     if (genre) genreCounts.set(genre, (genreCounts.get(genre) ?? 0) + 1);
   }
   const allGenres     = [...genreCounts.entries()].sort((a, b) => b[1] - a[1]);
-  const topGenres     = allGenres.slice(0, STATS_TOP_GENRES);
-  const maxGenreCount = topGenres[0]?.[1] ?? 1;
-  const totalTagged   = loggedAlbums.filter(a => (a.genreTags ?? []).some(t => MAIN_GENRES.has(t))).length;
 
   // ── Highest rated genres ──────────────────────────────────────────────────
   const genreRatings = new Map<string, number[]>();
@@ -918,8 +547,6 @@ export default function MyStatsScreen() {
   const allRatedGenres = [...genreRatings.entries()]
     .map(([genre, ratings]) => [genre, ratings.reduce((s, r) => s + r, 0) / ratings.length] as [string, number])
     .sort((a, b) => b[1] - a[1]);
-  const topRatedGenres = allRatedGenres.slice(0, STATS_TOP_GENRES);
-
 
   // Fetch artist images using the same /search?type=artist call that artist-detail uses
   useEffect(() => {
@@ -1052,11 +679,11 @@ export default function MyStatsScreen() {
       featuredIds.map(id =>
         fetch(`${API_URL}/api/featured-playlists/${id}`)
           .then(r => r.ok ? r.json() : [])
-          .then((data: { title: string; artist: string }[]) => ({ id, albums: data }))
+          .then((data: ListAlbum[]) => ({ id, albums: data }))
           .catch(() => ({ id, albums: [] }))
       )
     ).then(results => {
-      const map: Record<string, { title: string; artist: string }[]> = {};
+      const map: Record<string, ListAlbum[]> = {};
       for (const r of results) {
         if (r.status === 'fulfilled') map[r.value.id] = r.value.albums;
       }
@@ -1073,9 +700,9 @@ export default function MyStatsScreen() {
   // ── Re-Listend evolution (growers / faders) ───────────────────────────────
   const reListenedAlbums = loggedAlbums.filter(a => a.isRelistened);
   const totalReListens   = reListenedAlbums.reduce((s, a) => s + (a.reListenCount ?? 0), 0);
-  const evGrowers: EvolutionEntry[] = [];
-  const evFaders:  EvolutionEntry[] = [];
-  let evSumFirst = 0, evSumLatest = 0, evCount = 0;
+  const evGrowers: Evolution[] = [];
+  const evFaders:  Evolution[] = [];
+  const evSame:    Evolution[] = [];
   for (const album of reListenedAlbums) {
     const lists = allReLists.get(album.id);
     if (!lists || lists.length === 0) continue;
@@ -1084,21 +711,16 @@ export default function MyStatsScreen() {
     const firstRating  = album.rating;
     if (firstRating <= 0 || latestRating <= 0) continue;
     const delta = latestRating - firstRating;
-    evSumFirst += firstRating; evSumLatest += latestRating; evCount++;
     if (delta >= 1)  evGrowers.push({ album, firstRating, latestRating, delta });
     if (delta <= -1) evFaders.push({ album, firstRating, latestRating, delta });
+    if (Math.abs(delta) < 1) evSame.push({ album, firstRating, latestRating, delta });
   }
   evGrowers.sort((a, b) => b.delta - a.delta);
   evFaders.sort((a, b) => a.delta - b.delta);
-  const evAvgDelta      = evCount > 0 ? (evSumLatest - evSumFirst) / evCount : 0;
-  const evFirstListenAvg = evCount > 0 ? evSumFirst  / evCount : 0;
-  const evLongTermAvg    = evCount > 0 ? evSumLatest / evCount : 0;
 
   // ── Community comparison (rated higher / lower than average) ─────────────
-  const MIN_COMMUNITY = 10;
-  type CompEntry = { album: LoggedAlbum; communityAvg: number; delta: number };
-  const compHigher: CompEntry[] = [];
-  const compLower:  CompEntry[] = [];
+  const compHigher: AlbumGap[] = [];
+  const compLower:  AlbumGap[] = [];
   for (const album of loggedAlbums.filter(a => effectiveRating(a) > 0)) {
     const c = communityAvgs[album.id];
     if (!c || c.count < MIN_COMMUNITY) continue;
@@ -1108,7 +730,6 @@ export default function MyStatsScreen() {
   }
   compHigher.sort((a, b) => b.delta - a.delta);
   compLower.sort((a, b) => b.delta - a.delta);
-  const hasComparison = compHigher.length > 0 || compLower.length > 0;
 
   // ── Artist comparison (your avg for an artist vs the community's) ─────────
   // Apples to apples: only albums you rated that also have community ratings,
@@ -1126,8 +747,8 @@ export default function MyStatsScreen() {
     g.albums.push(album);
     artistCompGroups.set(album.artist, g);
   }
-  const artistHigher: ArtistCompEntry[] = [];
-  const artistLower:  ArtistCompEntry[] = [];
+  const artistHigher: ArtistGap[] = [];
+  const artistLower:  ArtistGap[] = [];
   for (const [artist, g] of artistCompGroups) {
     if (g.albums.length < ARTIST_COMP_MIN_ALBUMS) continue;
     const mine      = g.mine.reduce((sum, r) => sum + r, 0) / g.mine.length;
@@ -1240,23 +861,24 @@ export default function MyStatsScreen() {
   // ("Green (Remastered 2013)"), so this ring undercounted the flip screen.
   const flipDone  = poolLoggedIds(loggedAlbums).size;
 
+  // What's been logged from a list, with four covers for its card, logged first.
+  const progressOf = (albums: ListAlbum[]) => {
+    const done = albums.filter(isLogged);
+    const covers = [...done, ...albums.filter(a => !done.includes(a))].map(a => a.artworkUrl).filter((u): u is string => !!u).slice(0, 4);
+    return { done: done.length, total: albums.length, covers };
+  };
+  const inFlipPool = libraryMatcher(FLIP_POOL);
   const playlistProgress = [
-    ...FEATURED_PLAYLISTS.map(pl => {
-      if (pl.id === 'flip-a-record') return { ...pl, kind: 'featured' as const, done: flipDone, total: flipTotal };
-      const albums = playlistAlbums[pl.id] ?? [];
-      const done = albums.filter(isLogged).length;
-      return { ...pl, kind: 'featured' as const, done, total: albums.length };
-    }),
-    ...GENRE_LABELS.map(label => {
-      const albums = genreAlbums[label] ?? [];
-      const done = albums.filter(isLogged).length;
-      return { id: label, name: label, kind: 'genre' as const, done, total: albums.length };
-    }),
-    ...DECADE_LABELS.map(label => {
-      const albums = decadeAlbums[label] ?? [];
-      const done = albums.filter(isLogged).length;
-      return { id: label, name: label, kind: 'decade' as const, done, total: albums.length };
-    }),
+    ...FEATURED_PLAYLISTS.map(pl => ({
+      ...pl,
+      kind: 'featured' as const,
+      ...(pl.id === 'flip-a-record'
+        // The pool has no artwork of its own, so its card wears the library's.
+        ? { done: flipDone, total: flipTotal, covers: loggedAlbums.filter(a => a.artworkUrl && inFlipPool(a)).map(a => a.artworkUrl!).slice(0, 4) }
+        : progressOf(playlistAlbums[pl.id] ?? [])),
+    })),
+    ...GENRE_LABELS.map(label => ({ id: label, name: label, kind: 'genre' as const, ...progressOf(genreAlbums[label] ?? []) })),
+    ...DECADE_LABELS.map(label => ({ id: label, name: label, kind: 'decade' as const, ...progressOf(decadeAlbums[label] ?? []) })),
   ];
 
   // ── Compare: load following list when tab opens ───────────────────────────
@@ -1392,8 +1014,8 @@ export default function MyStatsScreen() {
         })}>
         {person.avatarUrl
           ? <ExpoImage source={{ uri: person.avatarUrl }} style={{ width: 40, height: 40, borderRadius: 20 }} contentFit="cover" />
-          : <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: CARD_BG, alignItems: 'center', justifyContent: 'center' }}>
-              <FontAwesome name="user" size={18} color={SUBTEXT} />
+          : <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center' }}>
+              <FontAwesome name="user" size={18} color={colors.subtext} />
             </View>}
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
@@ -1516,20 +1138,9 @@ export default function MyStatsScreen() {
   const compatibility    = Math.round((artistScore * 0.6 + albumScore * 0.4) * 100);
 
   // Friend hero stats
-  const friendRated     = friendAlbums.filter(a => effectiveRating(a) > 0);
-  const friendAvgRating = friendRated.length > 0
-    ? (friendRated.reduce((s, a) => s + effectiveRating(a), 0) / friendRated.length).toFixed(1) : '—';
   const friendHours     = friendAlbums.reduce((s, a) => s + (a.durationMs ?? 0), 0);
   const friendHoursVal  = friendHoursPending ? '…' : friendHours > 0 ? Math.round(friendHours / 3_600_000) : '—';
   const friendArtistCount = new Set(friendAlbums.map(a => a.artist)).size;
-
-  // Friend top genres
-  const friendGenreCounts = new Map<string, number>();
-  for (const album of friendAlbums) {
-    const genre = (album.genreTags ?? []).find(t => MAIN_GENRES.has(t));
-    if (genre) friendGenreCounts.set(genre, (friendGenreCounts.get(genre) ?? 0) + 1);
-  }
-  const friendTopGenres   = [...friendGenreCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
 
   // ── Extra compare stats ───────────────────────────────────────────────────
   // Era preference
@@ -1631,11 +1242,43 @@ export default function MyStatsScreen() {
   }, [mainTab]);
 
 
+  // Their rating and review of it (or yours); the album itself when there's neither.
   function handleAlbumPress(album: LoggedAlbum) {
+    if (!logged.show(album)) goToAlbum(album);
+  }
+
+  function goToAlbum(album: LoggedAlbum) {
     router.push({
       pathname: '/album-detail',
       params: { id: album.id, title: album.title, artist: album.artist, year: String(album.year ?? ''), artworkUrl: album.artworkUrl ?? '' },
     } as any);
+  }
+
+  const showAlbums = (title: string, albums: LoggedAlbum[]) => setListModal({ title, albums });
+
+  function openReview(pathname: '/year-in-review' | '/month-in-review') {
+    router.push({
+      pathname,
+      params: viewedUserId ? { userId: viewedUserId, displayName: params.displayName ?? '', proTheme: params.proTheme ?? '' } : {},
+    } as any);
+  }
+
+  function openArtistGap({ artist, albums }: ArtistGap) {
+    setListModal({
+      title: artist,
+      albums,
+      onTitlePress: () => {
+        setListModal(null);
+        setTimeout(() => router.push({ pathname: '/artist-detail', params: { name: artist, artworkUrl: artistImages[artist] ?? '' } } as any), 300);
+      },
+    });
+  }
+
+  function openPlaylist(pl: (typeof playlistProgress)[number]) {
+    if (pl.id === 'flip-a-record') router.push('/flip-a-record' as any);
+    else if (pl.kind === 'genre') router.push({ pathname: '/discover-genre-grid', params: { genre: pl.id } } as any);
+    else if (pl.kind === 'decade') router.push({ pathname: '/discover-decade-grid', params: { decade: pl.id } } as any);
+    else router.push({ pathname: '/discover-featured-playlist', params: { id: pl.id, name: pl.name } } as any);
   }
 
   // ── Other-user gate — the viewed profile isn't Pro, so there's nothing to show ──
@@ -1835,14 +1478,16 @@ export default function MyStatsScreen() {
         onClose={() => setRankedModal(null)}
         themeColors={colors}
       />
-      <AlbumListModal
+      <AlbumListSheet
         title={listModal?.title ?? null}
         albums={listModal?.albums ?? []}
         onClose={() => setListModal(null)}
-        onAlbumPress={(album) => { setListModal(null); setTimeout(() => handleAlbumPress(album), 300); }}
+        // Compare is about two people, so there it's the album itself.
+        onAlbumPress={mainTab === 'compare' ? goToAlbum : handleAlbumPress}
         onTitlePress={listModal?.onTitlePress}
-        themeColors={colors}
+        colors={colors}
       />
+      {logged.page}
       <ArtistListModal
         visible={artistModalOpen}
         albums={loggedAlbums}
@@ -1883,17 +1528,17 @@ export default function MyStatsScreen() {
                     const myEntry = ownAlbums.find(a => a.id === item.id);
                     return (
                       <Pressable
-                        onPress={() => { setSharedModal(null); setTimeout(() => handleAlbumPress(item), 300); }}
+                        onPress={() => { setSharedModal(null); setTimeout(() => goToAlbum(item), 300); }}
                         style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.7 : 1 })}>
                         {item.artworkUrl
                           ? <ExpoImage source={{ uri: item.artworkUrl }} style={{ width: 48, height: 48, borderRadius: 6 }} contentFit="cover" />
-                          : <View style={{ width: 48, height: 48, borderRadius: 6, backgroundColor: CARD_BG }} />}
+                          : <View style={{ width: 48, height: 48, borderRadius: 6, backgroundColor: colors.background }} />}
                         <View style={{ flex: 1 }}>
                           <Text style={{ color: colors.text, fontSize: 13, fontWeight: '600' }} numberOfLines={1}>{item.title}</Text>
                           <Text style={{ color: colors.subtext, fontSize: 12 }} numberOfLines={1}>{item.artist}</Text>
                         </View>
                         <View style={{ alignItems: 'flex-end', gap: 2 }}>
-                          {myEntry && effectiveRating(myEntry) > 0 ? <Text style={{ color: ACCENT, fontSize: 12, fontWeight: '700' }}>You: {effectiveRating(myEntry)}</Text> : null}
+                          {myEntry && effectiveRating(myEntry) > 0 ? <Text style={{ color: colors.tint, fontSize: 12, fontWeight: '700' }}>You: {effectiveRating(myEntry)}</Text> : null}
                           {effectiveRating(item) > 0 ? <Text style={{ color: colors.subtext, fontSize: 12, fontWeight: '600' }}>Them: {effectiveRating(item)}</Text> : null}
                         </View>
                       </Pressable>
@@ -1922,7 +1567,7 @@ export default function MyStatsScreen() {
                       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 }}>
                         <Text style={{ color: colors.text, fontSize: 14, fontWeight: '600', flex: 1 }} numberOfLines={1}>{displayName}</Text>
                         <View style={{ flexDirection: 'row', gap: 12 }}>
-                          <Text style={{ color: ACCENT, fontSize: 12, fontWeight: '700' }}>You: {myCount}</Text>
+                          <Text style={{ color: colors.tint, fontSize: 12, fontWeight: '700' }}>You: {myCount}</Text>
                           <Text style={{ color: colors.subtext, fontSize: 12, fontWeight: '600' }}>Them: {theirCount}</Text>
                         </View>
                       </View>
@@ -1978,13 +1623,13 @@ export default function MyStatsScreen() {
               <View style={[s.card, { backgroundColor: colors.surface, alignItems: 'center', gap: 8 }]}>
                 {compareFriend.avatarUrl
                   ? <ExpoImage source={{ uri: compareFriend.avatarUrl }} style={{ width: 56, height: 56, borderRadius: 28 }} contentFit="cover" />
-                  : <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: CARD_BG, alignItems: 'center', justifyContent: 'center' }}><FontAwesome name="user" size={24} color={SUBTEXT} /></View>}
+                  : <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center' }}><FontAwesome name="user" size={24} color={colors.subtext} /></View>}
                 <Text style={{ color: colors.text, fontSize: 16, fontWeight: '700' }}>{compareFriend.displayName}</Text>
                 {handleText(compareFriend.username, compareFriend.id)
                   ? <Text style={{ color: colors.subtext, fontSize: 13 }}>{handleText(compareFriend.username, compareFriend.id)}</Text>
                   : null}
                 <View style={{ marginTop: 8, backgroundColor: colors.background, borderRadius: 10, padding: 14, alignItems: 'center', gap: 4 }}>
-                  <Text style={{ color: ACCENT, fontSize: 15, fontWeight: '700' }}>Pro required</Text>
+                  <Text style={{ color: colors.tint, fontSize: 15, fontWeight: '700' }}>Pro required</Text>
                   <Text style={{ color: colors.subtext, fontSize: 13, textAlign: 'center', lineHeight: 18 }}>This user doesn't have Pro — their stats aren't available for comparison.</Text>
                 </View>
               </View>
@@ -1997,7 +1642,6 @@ export default function MyStatsScreen() {
                   ? <ActivityIndicator color={colors.tint} style={{ marginTop: 20 }} />
                   : (() => {
                     const them = { name: compareFriend.displayName, avatarUrl: compareFriend.avatarUrl };
-                    const cc = { text: colors.text, subtext: colors.subtext, muted: colors.textMuted, tint: colors.tint, cardBg: colors.surface, cardBorder: colors.border, background: colors.background };
                     const num = (v: unknown) => (typeof v === 'number' ? v : null);
                     return (
                       <>
@@ -2005,21 +1649,19 @@ export default function MyStatsScreen() {
                           me={me} them={them}
                           compatibility={compatibility}
                           label={taste.label}
-                          sharedAlbums={sharedAlbumList}
+                          sharedAlbums={sharedAlbumList.length}
                           sharedArtists={sharedArtistList.length}
-                          fallbackAlbums={[...ownAlbums, ...friendAlbums]}
-                          colors={cc}
+                          colors={colors}
                         />
 
-                        <HeadToHead me={me} them={them} colors={cc} rows={[
-                          { icon: 'music',      label: 'Albums',         mine: String(ownAlbums.length), theirs: String(friendAlbums.length), mineN: ownAlbums.length, theirsN: friendAlbums.length },
-                          { icon: 'headphones', label: 'Listening hrs',  mine: String(totalHours), theirs: String(friendHoursVal), mineN: num(totalHours), theirsN: num(friendHoursVal) },
-                          { icon: 'users',      label: 'Artists',        mine: String(uniqueArtists), theirs: String(friendArtistCount), mineN: uniqueArtists, theirsN: friendArtistCount },
-                          { icon: 'volume-up',  label: 'Avg rating',     mine: String(avgRating), theirs: String(friendAvgRating), mineN: num(Number(avgRating)), theirsN: num(Number(friendAvgRating)), rating: true },
-                          { icon: 'pencil',     label: 'Reviews',        mine: String(myReviewCount), theirs: String(friendReviewCount), mineN: myReviewCount, theirsN: friendReviewCount },
-                          { icon: 'repeat',     label: 'Re-listen rate', mine: `${myRelistenRate}%`, theirs: `${friendRelistenRate}%`, mineN: myRelistenRate, theirsN: friendRelistenRate },
-                          { icon: 'calendar',   label: 'Avg era',        mine: String(myAvgEra ?? '—'), theirs: String(friendAvgEra ?? '—') },
-                          { icon: 'fire',       label: 'Peak month',     mine: myActiveMonth, theirs: friendActiveMonth },
+                        <HeadToHead them={them} colors={colors} rows={[
+                          { label: 'Albums',         mine: String(ownAlbums.length), theirs: String(friendAlbums.length), mineN: ownAlbums.length, theirsN: friendAlbums.length },
+                          { label: 'Hours',          mine: String(totalHours), theirs: String(friendHoursVal), mineN: num(totalHours), theirsN: num(friendHoursVal) },
+                          { label: 'Artists',        mine: String(uniqueArtists), theirs: String(friendArtistCount), mineN: uniqueArtists, theirsN: friendArtistCount },
+                          { label: 'Reviews',        mine: String(myReviewCount), theirs: String(friendReviewCount), mineN: myReviewCount, theirsN: friendReviewCount },
+                          { label: 'Re-listend',     mine: `${myRelistenRate}%`, theirs: `${friendRelistenRate}%` },
+                          { label: 'Average year',   mine: String(myAvgEra ?? '—'), theirs: String(friendAvgEra ?? '—') },
+                          { label: 'Busiest month',  mine: myActiveMonth, theirs: friendActiveMonth },
                         ]} />
 
                         <InCommon
@@ -2028,24 +1670,24 @@ export default function MyStatsScreen() {
                           artists={sharedArtistNames}
                           artistImages={artistImages}
                           likedArtists={sharedLikedArtists.map(a => a.name)}
-                          onAlbumPress={handleAlbumPress}
+                          onAlbumPress={goToAlbum}
                           onSeeAlbums={() => setSharedModal('albums')}
                           onSeeArtists={() => setSharedModal('artists')}
-                          colors={cc}
+                          colors={colors}
                         />
 
-                        <RatingCompare mine={ownAlbums} theirs={friendAlbums} theirName={them.name} colors={cc} />
+                        <GenreCompare mine={ownAlbums} theirs={friendAlbums} theirName={them.name} colors={colors} />
 
-                        <GenreCompare mine={ownAlbums} theirs={friendAlbums} theirName={them.name} colors={cc} />
+                        <RatingCompare mine={ownAlbums} theirs={friendAlbums} theirName={them.name} colors={colors} />
 
                         {(friendTop5Albums.length > 0 || friendTop5Artists.length > 0) && (
                           <Top5Overlap
                             theirName={them.name}
-                            albums={friendTop5Albums}
+                            albums={friendTop5Albums.map(a => ({ ...a, name: a.title }))}
                             artists={friendTop5Artists}
                             sharedAlbumIds={new Set(sharedTop5Albums.map(a => a.id))}
                             sharedArtistIds={new Set(sharedTop5Artists.map(a => a.id))}
-                            colors={cc}
+                            colors={colors}
                           />
                         )}
                       </>
@@ -2067,136 +1709,49 @@ export default function MyStatsScreen() {
         showsVerticalScrollIndicator={false}>
 
         <StatsGroup tab="overview" current={mainTab} opened={openedTabs}>
-        {/* ── Hero: all-time count over your best covers, like the reviews ── */}
+        {/* The all-time count over your best covers, like the reviews */}
         <ReviewHero
           label="All time"
           albums={loggedAlbums}
           note={firstLogged ? `Since ${firstLogged}` : undefined}
-          onPress={heroStats[0].onPress}
+          onPress={loggedAlbums.length > 0 ? () => setListModal({ title: 'Albums Logged', albums: loggedAlbums }) : undefined}
           colors={colors}
         />
-
-        {/* ── The rest of the headline stats (the hero has the album count) ── */}
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <StatTile icon="headphones" value={totalHours} unit=" hrs" label="Listening"
-            tint={colors.tint} textColor={colors.text} subtextColor={colors.subtext} bg={cardBg} border={cardBorder} />
-          <StatTile icon="users" value={uniqueArtists} label="Artists" onPress={heroStats[2].onPress}
-            tint={colors.tint} textColor={colors.text} subtextColor={colors.subtext} bg={cardBg} border={cardBorder} />
-          <StatTile icon="volume-up" value={avgRating} unit=" /10" label="Avg rating"
-            extra={avgRating !== '—' ? (
-              <VolumeBars rating={Math.round(Number(avgRating))} activeColor={colors.tint} inactiveColor={cardBorder} />
-            ) : undefined}
-            tint={colors.tint} textColor={colors.text} subtextColor={colors.subtext} bg={cardBg} border={cardBorder} />
-        </View>
-
-        {/* ── Year in Review + Monthly Stats cards ──────────────────────── */}
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <ReviewLink
-            icon="calendar"
-            title="Year in Review"
-            sub={viewedUserId ? 'Deep dive into their year' : 'Deep dive into your year'}
-            onPress={() => router.push(viewedUserId
-              ? { pathname: '/year-in-review', params: { userId: viewedUserId, displayName: params.displayName ?? '', proTheme: params.proTheme ?? '' } } as any
-              : '/year-in-review' as any)}
-            tint={colors.tint} textColor={colors.text} subtextColor={colors.subtext} bg={cardBg}
-          />
-          <ReviewLink
-            icon="bar-chart"
-            title="Monthly Stats"
-            sub="Browse past months"
-            onPress={() => router.push(viewedUserId
-              ? { pathname: '/month-in-review', params: { userId: viewedUserId, displayName: params.displayName ?? '', proTheme: params.proTheme ?? '' } } as any
-              : '/month-in-review' as any)}
-            tint={colors.tint} textColor={colors.text} subtextColor={colors.subtext} bg={cardBg}
-          />
-        </View>
-
-        {/* ── Milestones ────────────────────────────────────────────────── */}
-        <View style={[s.card, { backgroundColor: cardBg }]}>
-          <View style={s.cardTitleRow}>
-            <Text style={[s.cardTitle, { color: colors.text, marginBottom: 0 }]}>Milestones</Text>
-            {loggedAlbums.length > 0 && (
-              <Text style={[s.cardTitleValue, { color: colors.text }]}>{loggedAlbums.length} logged</Text>
-            )}
-          </View>
-          <StatsMilestones
-            albums={loggedAlbums}
-            onAlbumPress={handleAlbumPress}
-            tint={colors.tint}
-            textColor={colors.text}
-            subtextColor={colors.subtext}
-            borderColor={cardBorder}
-            trackColor={cardBorder}
-          />
-        </View>
+        <OverviewNumbers
+          hours={totalHours}
+          average={avgRating}
+          artistCount={uniqueArtists}
+          topArtists={topArtists.map(([artist]) => artist)}
+          tied={topArtists.length > 1 && topArtists[0][1] === topArtists[1][1]}
+          artistImages={artistImages}
+          onArtists={() => setArtistModalOpen(true)}
+          colors={colors}
+        />
+        <ReviewLinks albums={loggedAlbums} onYear={() => openReview('/year-in-review')} onMonth={() => openReview('/month-in-review')} colors={colors} />
+        <MilestonesCard albums={loggedAlbums} theirs={!!viewedUserId} onAlbumPress={handleAlbumPress} colors={colors} />
         </StatsGroup>
 
         <StatsGroup tab="taste" current={mainTab} opened={openedTabs}>
-        {/* ── Genres: a donut for the mix, volume meters for ratings ───────── */}
-        <GenresCard
+        <GenreTiles
           albums={loggedAlbums}
-          onShowAlbums={(title, albums) => setListModal({ title, albums })}
+          onShowAlbums={showAlbums}
           onSeeAll={v => { setGenreView(v); setRankedModal('genres'); }}
-          colors={{ tint: colors.tint, text: colors.text, subtext: colors.subtext, muted: colors.textMuted, cardBg, cardBorder, toggleBg: colors.background }}
+          colors={colors}
         />
-
-        {/* ── Most Listend Artists ───────────────────────────────────────── */}
-        <View style={[s.card, { backgroundColor: cardBg }]}>
-          <View style={s.cardTitleRow}>
-            <Text style={[s.cardTitle, { color: colors.text, marginBottom: 0 }]}>Top artists</Text>
-            <PillToggle
-              options={[{ key: 'listend', label: 'Most Listend' }, { key: 'rated', label: 'Highest rated' }]}
-              value={artistView}
-              onChange={setArtistView}
-              colors={{ tint: colors.tint, track: colors.background, subtext: colors.subtext }}
-            />
-          </View>
-          {(() => {
-            // Floor ensures 3 cards + 2 gaps never exceed container width on any screen size
-            const GAP = 10;
-            const cardW = Math.floor((screenWidth - 32 - 36 - GAP * 2) / 3);
-            const items: [string, string][] = artistView === 'listend'
-              ? topArtists.map(([a, c]) => [a, `${c} album${c !== 1 ? 's' : ''}`])
-              : topRatedArtists.map(([a, avg]) => [a, `${avg.toFixed(1)} avg`]);
-            if (items.length === 0) {
-              return <EmptyState text={artistView === 'listend' ? 'Log some albums to see your top artists.' : 'Rate at least 2 albums per artist to see ratings.'} />;
-            }
-            // Chunk into explicit rows of 3 so layout never wraps unexpectedly
-            const rows: [string, string][][] = [];
-            for (let i = 0; i < items.length; i += 3) rows.push(items.slice(i, i + 3));
-            const total = artistView === 'listend' ? allArtistsByCount.length : allRatedArtists.length;
-            return (
-              <View style={{ gap: 16 }}>
-                {rows.map((row, ri) => (
-                  <View key={ri} style={{ flexDirection: 'row', gap: GAP }}>
-                    {row.map(([artist, sub]) => (
-                      <ArtistGridCard
-                        key={artist}
-                        artist={artist}
-                        label={sub}
-                        imageUrl={artistImages[artist]}
-                        cardW={cardW}
-                        textColor={colors.text}
-                        subtextColor={colors.subtext}
-                        onPress={() => openArtistAlbums(artist, artistView === 'rated')}
-                      />
-                    ))}
-                  </View>
-                ))}
-                {total > items.length && (
-                  <SeeAllButton label={`See all ${total} artists`} tint={colors.tint} onPress={() => setRankedModal('artists')} />
-                )}
-              </View>
-            );
-          })()}
-        </View>
-
-        {/* ── Year Chart ────────────────────────────────────────────────── */}
-        <View style={[s.card, { backgroundColor: cardBg }]}>
-          <YearChart loggedAlbums={loggedAlbums} onAlbumPress={handleAlbumPress} tint={colors.tint} textColor={colors.text} subtextColor={colors.subtext} borderColor={colors.border} themeColors={colors} ownerName={viewedUserId ? (params.displayName || undefined) : undefined} />
-        </View>
-
-        {/* ── Artist Depth: how much of a favourite's catalogue is logged ── */}
+        <TopArtists
+          listend={topArtists}
+          listendTotal={allArtistsByCount.length}
+          rated={topRatedArtists}
+          ratedTotal={allRatedArtists.length}
+          view={artistView}
+          onView={setArtistView}
+          images={artistImages}
+          onArtist={openArtistAlbums}
+          onSeeAll={() => setRankedModal('artists')}
+          theirs={!!viewedUserId}
+          colors={colors}
+        />
+        <DecadesCard albums={loggedAlbums} theirs={!!viewedUserId} onShowAlbums={showAlbums} colors={colors} />
         <ArtistDepthCard
           userId={viewedUserId}
           albums={loggedAlbums}
@@ -2210,239 +1765,52 @@ export default function MyStatsScreen() {
         </StatsGroup>
 
         <StatsGroup tab="ratings" current={mainTab} opened={openedTabs}>
-        {/* ── Rating Breakdown ───────────────────────────────────────────── */}
-        <View style={[s.card, { backgroundColor: cardBg }]}>
-          <View style={s.cardTitleRow}>
-            <Text style={[s.cardTitle, { color: colors.text, marginBottom: 0 }]}>Rating breakdown</Text>
-            {ratedAlbums.length > 0 && <Text style={[s.cardTitleValue, { color: colors.text }]}>{avgRating} avg</Text>}
-          </View>
-          {ratedAlbums.length > 0 ? (
-            <RatingChart
-              albums={ratedAlbums.map(a => ({ id: a.id, title: a.title, artist: a.artist, artworkUrl: a.artworkUrl, year: a.year, rating: effectiveRating(a), listenedAt: a.dateLogged, album: a }))}
-              whose={viewedUserId ? 'their' : 'your'}
-              onAlbumPress={r => handleAlbumPress(r.album)}
-              colors={{ text: colors.text, subtext: colors.subtext, tint: colors.tint, border: cardBorder }}
+        {ratedAlbums.length > 0 ? (
+          <>
+            <AverageCard rated={ratedAlbums} communityAvgs={communityAvgs} theirs={!!viewedUserId} colors={colors} />
+            <RatingsCard rated={ratedAlbums} theirs={!!viewedUserId} onAlbumPress={handleAlbumPress} colors={colors} />
+            <VersusEveryone
+              loaded={communityLoaded}
+              higher={compHigher}
+              lower={compLower}
+              artistsHigher={artistHigher}
+              artistsLower={artistLower}
+              artistImages={artistImages}
+              name={viewedUserId ? (params.displayName || 'Them') : 'You'}
+              theirs={!!viewedUserId}
+              onAlbumPress={handleAlbumPress}
+              onArtistPress={openArtistGap}
+              colors={colors}
             />
-          ) : (
-            <EmptyState text="Rate some albums to see your breakdown." />
-          )}
-        </View>
-
-        {/* ── Rated Higher / Lower Than Average ─────────────────────────── */}
-        {ratedAlbums.length > 0 && (
-          <View style={[s.card, { backgroundColor: cardBg }]}>
-            <Text style={[s.cardTitle, { color: colors.text }]}>Albums vs community</Text>
-            {!communityLoaded ? <CommunityLoading tint={colors.tint} color={colors.subtext} /> : <>
-            {!hasComparison && (
-              <EmptyState text={`${viewedUserId ? 'Their' : 'Your'} ratings will be compared to the community once enough listeners have rated the same albums.`} />
-            )}
-
-            {/* Rated Higher */}
-            <View style={rl.section}>
-              <View style={rl.sectionHeader}>
-                <View style={[rl.sectionBadge, { backgroundColor: GROW_CLR }]}>
-                  <FontAwesome name="arrow-up" size={9} color="#fff" />
-                </View>
-                <Text style={[rl.sectionTitle, { color: colors.text }]}>Rated higher</Text>
-                <Text style={[rl.sectionSub, { color: SUBTEXT }]}>{compHigher.length} above avg</Text>
-              </View>
-              {compHigher.length > 0 ? (
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[rl.carousel, { paddingTop: 4 }]}>
-                  {compHigher.map(({ album, communityAvg }) => (
-                    <ComparisonCard key={album.id} album={album} communityAvg={communityAvg} onPress={() => handleAlbumPress(album)} tint={colors.tint} textColor={colors.text} subtextColor={colors.subtext} isDark={isDark} />
-                  ))}
-                </ScrollView>
-              ) : (
-                <EmptyState text="Ratings are revealed once more listeners have rated this album." />
-              )}
-            </View>
-
-            {/* Rated Lower */}
-            <View style={[rl.section, { marginTop: 8 }]}>
-              <View style={rl.sectionHeader}>
-                <View style={[rl.sectionBadge, { backgroundColor: FADE_CLR }]}>
-                  <FontAwesome name="arrow-down" size={9} color="#fff" />
-                </View>
-                <Text style={[rl.sectionTitle, { color: colors.text }]}>Rated lower</Text>
-                <Text style={[rl.sectionSub, { color: SUBTEXT }]}>{compLower.length} below avg</Text>
-              </View>
-              {compLower.length > 0 ? (
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[rl.carousel, { paddingTop: 4 }]}>
-                  {compLower.map(({ album, communityAvg }) => (
-                    <ComparisonCard key={album.id} album={album} communityAvg={communityAvg} onPress={() => handleAlbumPress(album)} tint={colors.tint} textColor={colors.text} subtextColor={colors.subtext} isDark={isDark} />
-                  ))}
-                </ScrollView>
-              ) : (
-                <EmptyState text="Ratings are revealed once more listeners have rated this album." />
-              )}
-            </View>
-            </>}
-          </View>
-        )}
-
-        {/* ── Artists vs Community ───────────────────────────────────────── */}
-        {ratedAlbums.length > 0 && (
-          <View style={[s.card, { backgroundColor: cardBg }]}>
-            <Text style={[s.cardTitle, { color: colors.text }]}>Artists vs community</Text>
-            {!communityLoaded ? <CommunityLoading tint={colors.tint} color={colors.subtext} /> : artistHigher.length === 0 && artistLower.length === 0 ? (
-              <EmptyState text={`${viewedUserId ? 'Their' : 'Your'} artist ratings will be compared to the community once enough listeners have rated 2+ of the same artist's albums.`} />
-            ) : (
-              ([
-                { key: 'higher', entries: artistHigher, label: 'Rated higher', sub: `${artistHigher.length} above avg`, color: GROW_CLR, icon: 'arrow-up' },
-                { key: 'lower',  entries: artistLower,  label: 'Rated lower',  sub: `${artistLower.length} below avg`,  color: FADE_CLR, icon: 'arrow-down' },
-              ] as const).filter(g => g.entries.length > 0).map((g, i) => (
-                <View key={g.key} style={[rl.section, i > 0 && { marginTop: 8 }]}>
-                  <View style={rl.sectionHeader}>
-                    <View style={[rl.sectionBadge, { backgroundColor: g.color }]}>
-                      <FontAwesome name={g.icon} size={9} color="#fff" />
-                    </View>
-                    <Text style={[rl.sectionTitle, { color: colors.text }]}>{g.label}</Text>
-                    <Text style={[rl.sectionSub, { color: SUBTEXT }]}>{g.sub}</Text>
-                  </View>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[rl.carousel, { paddingTop: 4 }]}>
-                    {g.entries.map(entry => (
-                      <ArtistComparisonCard
-                        key={entry.artist}
-                        entry={entry}
-                        imageUrl={artistImages[entry.artist]}
-                        youLabel={viewedUserId ? (params.displayName || 'Them') : 'You'}
-                        textColor={colors.text}
-                        subtextColor={colors.subtext}
-                        onPress={() => setListModal({
-                          title: entry.artist,
-                          albums: entry.albums,
-                          onTitlePress: () => {
-                            setListModal(null);
-                            setTimeout(() => router.push({ pathname: '/artist-detail', params: { name: entry.artist, artworkUrl: artistImages[entry.artist] ?? '' } } as any), 300);
-                          },
-                        })}
-                      />
-                    ))}
-                  </ScrollView>
-                </View>
-              ))
-            )}
-          </View>
+          </>
+        ) : (
+          <StatsNote text={viewedUserId ? 'No albums rated yet.' : 'Rate some albums to see your ratings here.'} colors={colors} />
         )}
         </StatsGroup>
 
         <StatsGroup tab="songs" current={mainTab} opened={openedTabs}>
-        {/* ── Songs ─────────────────────────────────────────── */}
-        <SongStatsCard
+        <SongStats
           userId={viewedUserId}
           albums={loggedAlbums}
           colors={colors}
-          split
-          minSongs={1}
-          empty={<EmptyState text={viewedUserId ? 'No songs logged yet.' : 'Log or rate a song to see your song stats.'} />}
           onSongPress={song => openSongPage(router, { id: song.songId, title: song.title, artist: song.artist, artworkUrl: song.artworkUrl, albumId: song.albumId, albumTitle: song.albumTitle, durationMs: song.durationMs })}
           onArtistPress={artist => router.push({ pathname: '/artist-songs', params: { artist, ...(viewedUserId && { userId: viewedUserId }), ...(params.proTheme && { proTheme: params.proTheme }) } })}
         />
         </StatsGroup>
 
         <StatsGroup tab="habits" current={mainTab} opened={openedTabs}>
-        {/* ── Longest run of days with something logged ─────────────────── */}
-        <View style={[s.card, s.streakCard, { backgroundColor: cardBg }]}>
-          <FontAwesome name="fire" size={20} color={colors.tint} />
-          <Text style={[s.streakLabel, { color: colors.text }]}>Best listening streak</Text>
-          <Text style={[s.streakValue, { color: colors.text }]}>
-            {longestStreak > 0 ? `${longestStreak} day${longestStreak === 1 ? '' : 's'}` : '—'}
-          </Text>
-        </View>
-
-        {/* ── Re-Listend ─────────────────────────────────────────────────── */}
-        {reListenedAlbums.length > 0 && (
-          <View style={[s.card, { backgroundColor: cardBg }]}>
-            <Text style={[s.cardTitle, { color: colors.text }]}>Re-listend</Text>
-
-            {/* Stats strip */}
-            <View style={[rl.strip, { backgroundColor: colors.elevated }]}>
-              <View style={rl.cell}>
-                <Text style={[rl.val, { color: colors.text }]}>{totalReListens}</Text>
-                <Text style={[rl.lbl, { color: colors.subtext }]}>Re-listens</Text>
-              </View>
-              <View style={rl.cell}>
-                <Text style={[rl.val, { color: evAvgDelta >= 0.5 ? GROW_CLR : evAvgDelta <= -0.5 ? FADE_CLR : colors.subtext }]}>
-                  {evAvgDelta > 0 ? '+' : ''}{evAvgDelta.toFixed(1)}
-                </Text>
-                <Text style={[rl.lbl, { color: colors.subtext }]}>Avg change</Text>
-              </View>
-              <View style={rl.cell}>
-                <Text style={[rl.val, { color: colors.text }]}>{evFirstListenAvg > 0 ? evFirstListenAvg.toFixed(1) : '—'}</Text>
-                <Text style={[rl.lbl, { color: colors.subtext }]}>First listen</Text>
-              </View>
-              <View style={rl.cell}>
-                <Text style={[rl.val, { color: evLongTermAvg > evFirstListenAvg ? GROW_CLR : evLongTermAvg < evFirstListenAvg ? FADE_CLR : colors.text }]}>
-                  {evLongTermAvg > 0 ? evLongTermAvg.toFixed(1) : '—'}
-                </Text>
-                <Text style={[rl.lbl, { color: colors.subtext }]}>Long-term</Text>
-              </View>
-            </View>
-
-            {/* Growers */}
-            {evGrowers.length > 0 && (
-              <View style={rl.section}>
-                <View style={rl.sectionHeader}>
-                  <View style={[rl.sectionBadge, { backgroundColor: GROW_CLR }]}>
-                    <FontAwesome name="arrow-up" size={9} color="#fff" />
-                  </View>
-                  <Text style={[rl.sectionTitle, { color: colors.text }]}>Growers</Text>
-                  <Text style={[rl.sectionSub, { color: SUBTEXT }]}>{evGrowers.length} grew on you</Text>
-                </View>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={rl.carousel}>
-                  {evGrowers.map(entry => (
-                    <EvolutionCard
-                      key={entry.album.id}
-                      entry={entry}
-                      onPress={() => setListModal({ title: entry.album.title, albums: [entry.album] })}
-                      textColor={colors.text}
-                      subtextColor={colors.subtext}
-                      surfaceColor={colors.surface}
-                    />
-                  ))}
-                </ScrollView>
-              </View>
-            )}
-
-            {/* Faders */}
-            {evFaders.length > 0 && (
-              <View style={rl.section}>
-                <View style={rl.sectionHeader}>
-                  <View style={[rl.sectionBadge, { backgroundColor: FADE_CLR }]}>
-                    <FontAwesome name="arrow-down" size={9} color="#fff" />
-                  </View>
-                  <Text style={[rl.sectionTitle, { color: colors.text }]}>Faders</Text>
-                  <Text style={[rl.sectionSub, { color: SUBTEXT }]}>{evFaders.length} faded over time</Text>
-                </View>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={rl.carousel}>
-                  {evFaders.map(entry => (
-                    <EvolutionCard
-                      key={entry.album.id}
-                      entry={entry}
-                      onPress={() => setListModal({ title: entry.album.title, albums: [entry.album] })}
-                      textColor={colors.text}
-                      subtextColor={colors.subtext}
-                      surfaceColor={colors.surface}
-                    />
-                  ))}
-                </ScrollView>
-              </View>
-            )}
-
-            {evGrowers.length === 0 && evFaders.length === 0 && (
-              <EmptyState text="Re-listen to albums and rate them to see how your opinion changes." />
-            )}
-          </View>
-        )}
-
-        {/* ── Writing: the reviews, not the listening ─────────────────────── */}
-        <WriterStatsCard
-          userId={viewedUserId}
-          albums={loggedAlbums}
-          colors={colors}
-          split
+        <StreakCalendar albums={loggedAlbums} theirs={!!viewedUserId} onAlbumPress={handleAlbumPress} onShowAlbums={showAlbums} colors={colors} />
+        <RelistenStats
+          total={totalReListens}
+          albums={reListenedAlbums}
+          growers={evGrowers}
+          faders={evFaders}
+          same={evSame}
+          theirs={!!viewedUserId}
           onAlbumPress={handleAlbumPress}
+          colors={colors}
         />
+        <ReviewStats userId={viewedUserId} albums={loggedAlbums} onAlbumPress={handleAlbumPress} colors={colors} />
 
         {/* ── Flip a Record: follow-through, streaks, where it took you ──── */}
         <View onLayout={e => { if (followFlips.current) statsScrollRef.current?.scrollTo({ y: e.nativeEvent.layout.y, animated: false }); }}>
@@ -2453,7 +1821,7 @@ export default function MyStatsScreen() {
           onAlbumPress={album => {
             logged.open({ titles: [album.title], artists: [album.artist] })
               .catch(() => false)
-              .then(opened => { if (!opened) handleAlbumPress(album); });
+              .then(opened => { if (!opened) goToAlbum(album); });
           }}
           onShowAlbums={(title, albums) => setListModal({ title, albums })}
           onShowArtists={artists => { setFlipArtists(artists); setRankedModal('flipArtists'); }}
@@ -2462,66 +1830,12 @@ export default function MyStatsScreen() {
             pathname: '/my-flips',
             params: viewedUserId ? { userId: viewedUserId, name: params.displayName ?? '', proTheme: params.proTheme ?? 'default' } : {},
           } as any)}
-          colors={{ tint: colors.tint, text: colors.text, subtext: colors.subtext, muted: colors.textMuted, cardBg, cardBorder }}
+          colors={{ tint: colors.tint, text: colors.text, subtext: colors.subtext, muted: colors.textMuted, cardBg: colors.surface, cardBorder: colors.border }}
           page={colors}
         />
-        {logged.page}
         </View>
 
-        {/* ── Playlist Progress ──────────────────────────────────────────── */}
-        <View style={[s.card, { backgroundColor: cardBg }]}>
-          <Text style={[s.cardTitle, { color: colors.text }]}>Playlist progress</Text>
-          {(() => {
-            const COL = 3;
-            const RING_GAP = 12;
-            const cellW = Math.floor((screenWidth - 32 - 36 - RING_GAP * (COL - 1)) / COL);
-            const INITIAL_ROWS = 3;
-            const visible = showAllPlaylists ? playlistProgress : playlistProgress.slice(0, INITIAL_ROWS * COL);
-            const rows: typeof playlistProgress[] = [];
-            for (let i = 0; i < visible.length; i += COL) {
-              rows.push(visible.slice(i, i + COL));
-            }
-            return (
-              <View style={{ gap: 20 }}>
-                {rows.map((row, ri) => (
-                  <View key={ri} style={{ flexDirection: 'row', gap: RING_GAP }}>
-                    {row.map(pl => (
-                      <Pressable
-                        key={pl.id}
-                        style={({ pressed }) => ({ width: cellW, alignItems: 'center', gap: 6, opacity: pressed ? 0.65 : 1 })}
-                        onPress={() => {
-                          if (pl.id === 'flip-a-record') {
-                            router.push('/flip-a-record' as any);
-                          } else if (pl.kind === 'genre') {
-                            router.push({ pathname: '/discover-genre-grid', params: { genre: pl.id } } as any);
-                          } else if (pl.kind === 'decade') {
-                            router.push({ pathname: '/discover-decade-grid', params: { decade: pl.id } } as any);
-                          } else {
-                            router.push({ pathname: '/discover-featured-playlist', params: { id: pl.id, name: pl.name } } as any);
-                          }
-                        }}>
-                        <ProgressRing done={pl.done} total={pl.total} size={68} tint={colors.tint} trackColor={cardBorder} textColor={colors.text} bgColor={cardBg} />
-                        <Text style={[pp.name, { color: colors.text }]} numberOfLines={2}>{pl.name}</Text>
-                        <Text style={[pp.count, { color: colors.subtext }]}>
-                          {pl.total > 0 ? `${pl.done} / ${pl.total}` : '—'}
-                        </Text>
-                      </Pressable>
-                    ))}
-                  </View>
-                ))}
-                {playlistProgress.length > INITIAL_ROWS * COL && (
-                  <Pressable
-                    onPress={() => setShowAllPlaylists(v => !v)}
-                    style={({ pressed }) => ({ alignItems: 'center', paddingVertical: 4, opacity: pressed ? 0.6 : 1 })}>
-                    <Text style={{ color: colors.tint, fontSize: 14, fontWeight: '600' }}>
-                      {showAllPlaylists ? 'See less' : `See all ${playlistProgress.length} playlists`}
-                    </Text>
-                  </Pressable>
-                )}
-              </View>
-            );
-          })()}
-        </View>
+        <PlaylistStats playlists={playlistProgress} theirs={!!viewedUserId} onPress={openPlaylist} colors={colors} />
         </StatsGroup>
       </ScrollView>
       )}
@@ -2554,85 +1868,6 @@ const FEATURED_PLAYLISTS = [
   { id: 'new-classics',     name: 'New Classics'      },
   { id: 'most-divisive',    name: 'Most Divisive'     },
 ];
-
-function ProgressRing({
-  done,
-  total,
-  size = 72,
-  tint = ACCENT,
-  trackColor = BORDER,
-  textColor = TEXT,
-  bgColor = CARD_BG,
-}: {
-  done: number;
-  total: number;
-  size?: number;
-  tint?: string;
-  trackColor?: string;
-  textColor?: string;
-  bgColor?: string;
-}) {
-  const strokeWidth = 6;
-  const pct = total > 0 ? done / total : 0;
-  const fillDeg = pct * 360;
-  const r = size / 2;
-  const innerR = r - strokeWidth;
-  const label = total > 0 ? `${Math.round(pct * 100)}%` : '0%';
-  return (
-    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-      {/* Track disc */}
-      <View style={{ position: 'absolute', width: size, height: size, borderRadius: r, backgroundColor: trackColor }} />
-      {/* Accent fill — solid half-discs pivoted at circle center */}
-      <View style={{ position: 'absolute', width: size, height: size, borderRadius: r, overflow: 'hidden' }}>
-        {/* Right half-disc: covers 0–180° of fill, pivot at circle center (left edge) */}
-        <View style={{ position: 'absolute', left: r, top: 0, width: r, height: size, overflow: 'hidden' }}>
-          <View style={{
-            position: 'absolute', left: 0, top: 0,
-            width: r, height: size,
-            borderTopRightRadius: r, borderBottomRightRadius: r,
-            backgroundColor: tint,
-            transform: [
-              { translateX: -(r / 2) },
-              { rotate: `${Math.min(fillDeg, 180) - 180}deg` },
-              { translateX: r / 2 },
-            ],
-          }} />
-        </View>
-        {/* Left half-disc: covers 180–360° of fill, pivot at circle center (right edge) */}
-        {fillDeg > 180 && (
-          <View style={{ position: 'absolute', left: 0, top: 0, width: r, height: size, overflow: 'hidden' }}>
-            <View style={{
-              position: 'absolute', left: 0, top: 0,
-              width: r, height: size,
-              borderTopLeftRadius: r, borderBottomLeftRadius: r,
-              backgroundColor: tint,
-              transform: [
-                { translateX: r / 2 },
-                { rotate: `${360 - fillDeg}deg` },
-                { translateX: -(r / 2) },
-              ],
-            }} />
-          </View>
-        )}
-      </View>
-      {/* Centre punch-out to create ring appearance */}
-      <View style={{
-        position: 'absolute',
-        width: innerR * 2, height: innerR * 2, borderRadius: innerR,
-        backgroundColor: bgColor,
-      }} />
-      <Text style={{ color: textColor, fontSize: 13, fontWeight: '700' }}>{label}</Text>
-    </View>
-  );
-}
-
-function EmptyState({ text }: { text: string }) {
-  return (
-    <View style={s.emptyWrap}>
-      <Text style={s.emptyText}>{text}</Text>
-    </View>
-  );
-}
 
 // ─── Groups ───────────────────────────────────────────────────────────────────
 
@@ -2698,9 +1933,6 @@ const s = StyleSheet.create({
   tab:     { height: 38, borderRadius: 19, paddingHorizontal: 15, justifyContent: 'center' },
   tabText: { fontSize: 14, fontWeight: '700' },
   group:   { gap: 14 },
-  streakCard:  { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  streakLabel: { flex: 1, fontSize: 17, fontWeight: '800', letterSpacing: -0.4 },
-  streakValue: { fontSize: 20, fontWeight: '800', letterSpacing: -0.5 },
   container: { flex: 1 },
   content:   { padding: 16, paddingTop: 6, gap: 14 },
 
@@ -2716,103 +1948,5 @@ const s = StyleSheet.create({
     flexShrink: 1,
   },
 
-  cardTitleRow:  { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 },
-  cardTitleValue: { color: TEXT, fontSize: 15, fontWeight: '700' },
-
-  footnote:  { color: SUBTEXT, fontSize: 12, marginTop: 6 },
-  emptyWrap: { alignItems: 'center', paddingVertical: 16 },
-  emptyText: { color: SUBTEXT, fontSize: 14, textAlign: 'center', lineHeight: 20 },
 });
 
-// ─── Community comparison card ────────────────────────────────────────────────
-
-function ComparisonCard({ album, communityAvg, onPress, tint = ACCENT, textColor = TEXT, subtextColor = SUBTEXT, isDark = true }: {
-  album: LoggedAlbum;
-  communityAvg: number;
-  onPress: () => void;
-  tint?: string;
-  textColor?: string;
-  subtextColor?: string;
-  isDark?: boolean;
-}) {
-  const delta    = effectiveRating(album) - communityAvg;
-  const isHigher = delta > 0;
-  const deltaColor = isHigher ? GROW_CLR : FADE_CLR;
-  const sign       = isHigher ? '+' : '';
-  return (
-    <Pressable onPress={onPress} style={({ pressed }) => [cc.card, { opacity: pressed ? 0.75 : 1 }]}>
-      {album.artworkUrl ? (
-        <ExpoImage source={{ uri: album.artworkUrl }} style={cc.art} contentFit="cover" cachePolicy="disk" />
-      ) : (
-        <View style={[cc.art, { backgroundColor: CARD_BG, alignItems: 'center', justifyContent: 'center' }]}>
-          <FontAwesome name="music" size={20} color="rgba(255,255,255,0.3)" />
-        </View>
-      )}
-      <View style={[cc.deltaBadge, { backgroundColor: deltaColor }]}>
-        <Text style={cc.deltaBadgeText}>{sign}{delta.toFixed(1)}</Text>
-      </View>
-      <Text style={[cc.title, { color: textColor }]} numberOfLines={2}>{album.title}</Text>
-      <VolumeBadge rating={effectiveRating(album)} tint={tint} isDark={isDark} />
-      <Text style={[cc.communityAvg, { color: subtextColor }]}>Community: {communityAvg.toFixed(1)}</Text>
-    </Pressable>
-  );
-}
-
-// ─── Artist comparison card ───────────────────────────────────────────────────
-
-function ArtistComparisonCard({ entry, imageUrl, youLabel, onPress, textColor = TEXT, subtextColor = SUBTEXT }: {
-  entry: ArtistCompEntry;
-  imageUrl?: string;
-  youLabel: string;
-  onPress: () => void;
-  textColor?: string;
-  subtextColor?: string;
-}) {
-  const isHigher = entry.delta > 0;
-  const initial  = entry.artist.trim().charAt(0).toUpperCase();
-  const bgColor  = INITIAL_COLORS[entry.artist.charCodeAt(0) % INITIAL_COLORS.length];
-  return (
-    <Pressable onPress={onPress} style={({ pressed }) => [cc.card, { opacity: pressed ? 0.75 : 1 }]}>
-      {imageUrl ? (
-        <ExpoImage source={{ uri: imageUrl }} style={[cc.art, { borderRadius: 55 }]} contentFit="cover" cachePolicy="disk" />
-      ) : (
-        <View style={[cc.art, { borderRadius: 55, backgroundColor: bgColor, alignItems: 'center', justifyContent: 'center' }]}>
-          <Text style={{ color: '#fff', fontSize: 34, fontWeight: '800' }}>{initial}</Text>
-        </View>
-      )}
-      <View style={[cc.deltaBadge, { top: 2, right: 2, backgroundColor: isHigher ? GROW_CLR : FADE_CLR }]}>
-        <Text style={cc.deltaBadgeText}>{isHigher ? '+' : ''}{entry.delta.toFixed(1)}</Text>
-      </View>
-      <Text style={[cc.title, { color: textColor, textAlign: 'center' }]} numberOfLines={2}>{entry.artist}</Text>
-      <Text style={[cc.communityAvg, { color: textColor, textAlign: 'center' }]} numberOfLines={1}>{youLabel}: {entry.mine.toFixed(1)}</Text>
-      <Text style={[cc.communityAvg, { color: subtextColor, textAlign: 'center' }]}>Community: {entry.community.toFixed(1)}</Text>
-    </Pressable>
-  );
-}
-
-const cc = StyleSheet.create({
-  card:           { width: 110, gap: 5 },
-  art:            { width: 110, height: 110, borderRadius: 10 },
-  deltaBadge:     { position: 'absolute', top: 8, right: 8, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 3 },
-  deltaBadgeText: { color: '#fff', fontSize: 11, fontWeight: '800' },
-  title:          { color: TEXT,    fontSize: 12, fontWeight: '600', lineHeight: 16 },
-  communityAvg:   { color: SUBTEXT, fontSize: 11, fontWeight: '500' },
-});
-
-const pp = StyleSheet.create({
-  name:  { color: TEXT,    fontSize: 11, fontWeight: '600', textAlign: 'center', lineHeight: 15 },
-  count: { color: SUBTEXT, fontSize: 11, fontWeight: '500', textAlign: 'center' },
-});
-
-const rl = StyleSheet.create({
-  strip:        { flexDirection: 'row', alignItems: 'center', borderRadius: 14, overflow: 'hidden', marginBottom: 4 },
-  cell:         { flex: 1, alignItems: 'center', paddingVertical: 12, gap: 3 },
-  val:          { color: TEXT,    fontSize: 18, fontWeight: '800' },
-  lbl:          { color: SUBTEXT, fontSize: 10, fontWeight: '600', textAlign: 'center' },
-  section:      { paddingTop: 16, gap: 10 },
-  sectionHeader:{ flexDirection: 'row', alignItems: 'center', gap: 8 },
-  sectionBadge: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  sectionTitle: { fontSize: 14, fontWeight: '700', color: TEXT },
-  sectionSub:   { fontSize: 12, fontWeight: '500' },
-  carousel:     { gap: 12, paddingBottom: 4 },
-});
