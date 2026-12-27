@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Image as ExpoImage } from 'expo-image';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { textOn } from '@/lib/coverColor';
@@ -9,9 +8,9 @@ import type { FlippedRecord } from '@/context/FlipContext';
 import { libraryFinder, artistKey } from '@/lib/albumMatch';
 import { effectiveRating } from '@/lib/effectiveRating';
 import { primaryGenre } from '@/lib/genres';
-import { bestFlipStreak, currentFlipStreak, getStreakTier, STREAK_META, isLightColor, readableTierColor } from '@/lib/flipStreak';
+import { bestFlipStreak, currentFlipStreak, getStreakTier, STREAK_META } from '@/lib/flipStreak';
 import { StatTile } from '@/components/StatTile';
-import { StreakMedal } from '@/components/StreakMedal';
+import { StreakRecord } from '@/components/StreakRecord';
 
 // My Stats' Flip a Record card: how often you follow through on a flip, how
 // far the flips have pushed your taste, your streaks, and whether the dice
@@ -259,22 +258,14 @@ export function FlipStatsCard({
   );
 }
 
-// A streak tile: the shared animated medal, the run, its tier and what it is.
+// A streak tile: the level's record, its name and what it is.
 function StreakTile({ streak, caption, colors }: { streak: number; caption: string; colors: Colors }) {
   const tier = getStreakTier(streak);
   const meta = STREAK_META[tier];
-  const color = tier === 0 ? colors.subtext : readableTierColor(meta.color, isLightColor(colors.cardBg));
   return (
-    <View style={[s.streak, { backgroundColor: `${meta.color}22` }]}>
-      {tier > 0 && (
-        <LinearGradient colors={[meta.color + '26', meta.color + '00']} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} style={StyleSheet.absoluteFill} />
-      )}
-      <StreakMedal streak={streak} size={52} dimColor={colors.subtext} />
-      <Text style={[s.streakValue, { color: colors.text, marginTop: 6 }]} numberOfLines={1}>
-        {streak > 0 ? streak : '—'}
-        {streak > 0 ? <Text style={[s.streakUnit, { color: colors.subtext }]}> in a row</Text> : null}
-      </Text>
-      <Text style={[s.streakTier, { color }]} numberOfLines={1}>{tier > 0 ? meta.label : 'No streak yet'}</Text>
+    <View style={s.streak}>
+      <View style={tier === 0 && { opacity: 0.45 }}><StreakRecord streak={streak} size={84} behind={colors.cardBg} /></View>
+      <Text style={[s.streakTier, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{tier > 0 ? meta.label : 'No streak yet'}</Text>
       <Text style={[s.streakCaption, { color: colors.subtext }]} numberOfLines={1}>{caption}</Text>
     </View>
   );
@@ -320,9 +311,7 @@ const s = StyleSheet.create({
 
   tileRow:    { flexDirection: 'row', gap: 10 },
   streak:     { flex: 1, borderRadius: 18, paddingVertical: 14, paddingHorizontal: 10, alignItems: 'center', gap: 2, overflow: 'hidden' },
-  streakValue:   { fontSize: 22, fontWeight: '800', letterSpacing: -0.5 },
-  streakUnit:    { fontSize: 13, fontWeight: '600', letterSpacing: 0 },
-  streakTier:    { fontSize: 12, fontWeight: '700' },
+  streakTier:    { fontSize: 14, fontWeight: '800', letterSpacing: -0.3, marginTop: 10 },
   streakCaption: { fontSize: 12, fontWeight: '500', marginTop: 2 },
   section:    { gap: 10, marginTop: 4 },
   sectionTitle: { fontSize: 15, fontWeight: '700' },

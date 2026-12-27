@@ -3,7 +3,7 @@ import { View, Text, Image, type ViewStyle } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import type { LoggedAlbum, TopAlbum, TopArtist, TopSong } from '@/context/AlbumsContext';
-import { readableTierColor } from '@/lib/flipStreak';
+import { StreakRecord } from '@/components/StreakRecord';
 import { effectiveRating } from '@/lib/effectiveRating';
 import { RATING_LABELS } from '@/components/VolumeRatingPicker';
 import VolumeBars from '@/components/VolumeBars';
@@ -534,34 +534,23 @@ export function top5CardImages(mode: Top5Mode, d: Top5Data): string[] {
 
 const DISC = 216;
 
-export function StreakCard({ streak, tierLabel, caption, tierColor, icon, listened, poolSize, colors, handle }: {
+export function StreakCard({ streak, art, tierLabel, caption, listened, poolSize, colors, handle }: {
   streak: number;
+  /** The latest flip's cover, for the top level's picture disc. */
+  art?: string;
   tierLabel: string;
   caption: string;
-  tierColor: string;
-  icon: string;
   /** Albums from the Flip pool the user has logged. */
   listened: number;
   poolSize: number;
   colors: CardColors;
   handle: string;
 }) {
-  // The bright golds vanish on a light card.
-  const onDark = textOn(colors.background) === '#FFFFFF';
-  const ink = readableTierColor(tierColor, !onDark);
   return (
     <Frame colors={colors} handle={handle} title="Flip a Record">
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <View style={{ width: DISC, height: DISC, borderRadius: DISC / 2, backgroundColor: onDark ? '#38281D' : '#1A0F0A', alignItems: 'center', justifyContent: 'center' }}>
-          {[0.9, 0.78, 0.66].map(r => (
-            <View key={r} style={{ position: 'absolute', width: DISC * r, height: DISC * r, borderRadius: DISC, borderWidth: 1, borderColor: onDark ? '#54402F' : '#3A2820' }} />
-          ))}
-          <View style={{ width: DISC * 0.5, height: DISC * 0.5, borderRadius: DISC, backgroundColor: tierColor, alignItems: 'center', justifyContent: 'center' }}>
-            <FontAwesome name={icon as any} size={20} color={textOn(tierColor)} />
-            <Text style={{ color: textOn(tierColor), fontSize: 44, fontWeight: '800', letterSpacing: -1.5, lineHeight: 48 }}>{streak}</Text>
-          </View>
-        </View>
-        <Text style={{ color: ink, fontSize: 26, fontWeight: '800', letterSpacing: -0.7, marginTop: 18 }}>{tierLabel}</Text>
+        <StreakRecord streak={streak} size={DISC} behind={colors.background} art={art} still />
+        <Text style={{ color: colors.text, fontSize: 26, fontWeight: '800', letterSpacing: -0.7, marginTop: 18 }}>{tierLabel}</Text>
         <Text style={{ color: colors.text, fontSize: 15, fontWeight: '600', marginTop: 3 }}>
           {streak} {streak === 1 ? 'flip' : 'flips'} in a row
         </Text>

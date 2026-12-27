@@ -37,8 +37,8 @@ import { FLIP_POOL } from '@/constants/FlipPool';
 import { ShareCardSheet } from '@/components/share/ShareCardSheet';
 import { StreakCard as StreakShareCard, useOwnCardColors } from '@/components/share/ShareCards';
 import { ShareIcon } from '@/components/share/ShareIcon';
-import { getStreakTier, STREAK_META, currentFlipStreak, nextTierProgress, readableTierColor } from '@/lib/flipStreak';
-import { StreakMedal } from '@/components/StreakMedal';
+import { getStreakTier, STREAK_META, currentFlipStreak, nextTierProgress } from '@/lib/flipStreak';
+import { StreakMark, StreakRecord } from '@/components/StreakRecord';
 import { useAppColors, vinylOn, type AppColors } from '@/hooks/useAppColors';
 
 // Votes before a score shows, as on the album page.
@@ -65,38 +65,30 @@ function formatCountdown(ms: number): string {
 // ─── Streak tier system ───────────────────────────────────────────────────────
 // Tiers and streak maths live in lib/flipStreak so My Stats counts the same way.
 
-// `onCover`: sitting on an album's colour, where the tier's own can't be relied on.
-function StreakCard({ streak, isDark, colors, onCover }: { streak: number; isDark: boolean; colors: AppColors; onCover: boolean }) {
+function StreakCard({ streak, colors, art }: { streak: number; colors: AppColors; art?: string }) {
   const tier = getStreakTier(streak);
   if (tier === 0) return null;
   const meta = STREAK_META[tier];
   const next = nextTierProgress(streak);
 
-  const dimText = colors.subtext;
-  // The bright golds vanish on the light card — darken them for text.
-  const ink     = onCover ? colors.text : readableTierColor(meta.color, !isDark);
-  const nextInk = next && !onCover ? readableTierColor(STREAK_META[next.next].color, !isDark) : ink;
-
   return (
     <View style={[ssc.card, { backgroundColor: colors.surface }]}>
-      <StreakMedal streak={streak} size={56} />
+      <StreakRecord streak={streak} size={92} behind={colors.surface} art={art} />
       <View style={{ flex: 1, gap: 4 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 7 }}>
-          <Text style={[ssc.count, { color: ink }]}>{streak}</Text>
-          <Text style={[ssc.label, { color: ink }]} numberOfLines={1}>{meta.label}</Text>
-        </View>
-        <Text style={[ssc.caption, { color: dimText }]}>{meta.caption}</Text>
+        <Text style={[ssc.label, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{meta.label}</Text>
+        <Text style={[ssc.caption, { color: colors.subtext }]}>{streak} {streak === 1 ? 'flip' : 'flips in a row'}</Text>
         {next ? (
           <View style={{ gap: 5, marginTop: 4 }}>
-            <View style={[ssc.track, { backgroundColor: onCover ? colors.background : meta.color + '22' }]}>
-              <View style={[ssc.fill, { backgroundColor: onCover ? colors.text : meta.color, width: `${Math.max(4, Math.round(next.progress * 100))}%` as `${number}%` }]} />
+            <View style={[ssc.track, { backgroundColor: colors.background }]}>
+              <View style={[ssc.fill, { backgroundColor: colors.text, width: `${Math.max(4, Math.round(next.progress * 100))}%` as `${number}%` }]} />
             </View>
-            <Text style={[ssc.next, { color: dimText }]}>
-              {next.remaining} more to <Text style={{ color: nextInk, fontWeight: '700' }}>{STREAK_META[next.next].label}</Text>
-            </Text>
+            <View style={ssc.nextRow}>
+              <Text style={[ssc.next, { color: colors.subtext }]}>{next.remaining} more to {STREAK_META[next.next].label}</Text>
+              <StreakRecord streak={0} tier={next.next} size={16} behind={colors.surface} />
+            </View>
           </View>
         ) : (
-          <Text style={[ssc.next, { color: ink, marginTop: 4 }]}>Top tier reached</Text>
+          <Text style={[ssc.next, { color: colors.subtext, marginTop: 4 }]}>Top level reached</Text>
         )}
       </View>
     </View>
@@ -106,18 +98,17 @@ function StreakCard({ streak, isDark, colors, onCover }: { streak: number; isDar
 const ssc = StyleSheet.create({
   card: {
     borderRadius: 18,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
+    padding: 16,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 16,
   },
-  count:   { fontSize: 26, fontWeight: '800', letterSpacing: -0.8 },
-  label:   { fontSize: 16, fontWeight: '700', letterSpacing: -0.2, flexShrink: 1 },
-  caption: { fontSize: 12, letterSpacing: -0.1 },
+  label:   { fontSize: 20, fontWeight: '800', letterSpacing: -0.5 },
+  caption: { fontSize: 13.5 },
+  nextRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   track:   { height: 8, borderRadius: 4, overflow: 'hidden' },
   fill:    { height: 8, borderRadius: 4 },
-  next:    { fontSize: 11, fontWeight: '500' },
+  next:    { fontSize: 12.5, fontWeight: '500', flexShrink: 1 },
 });
 
 // ─── Album art: real image with vinyl fallback ────────────────────────────────
@@ -545,6 +536,7 @@ export default function FlipARecordScreen() {
 
   // Derive streak: consecutive logged flips — skip the pending one at the top
   const streak = currentFlipStreak(history);
+  const streakArt = poolCache[history.find(f => f.status === 'logged')?.id ?? ''];
 
   // Everything below the album sits on its colour; before a flip it's the app's.
   const look = hasAlbum ? pg : colors;
@@ -607,7 +599,7 @@ export default function FlipARecordScreen() {
             const meta = STREAK_META[getStreakTier(streak)];
             return (
               <StreakShareCard
-                streak={streak} tierLabel={meta.label} caption={meta.caption} tierColor={meta.color} icon={meta.icon}
+                streak={streak} art={streakArt} tierLabel={meta.label} caption={meta.caption}
                 listened={libraryLoggedIds.size} poolSize={FLIP_POOL.length}
                 colors={streakCardColors} handle={handle} />
             );
@@ -877,7 +869,7 @@ export default function FlipARecordScreen() {
         <View style={[sf.lower, { backgroundColor: look.background }, showRecord && sf.lowerSheet]}>
           {streak > 0 && (
             <View style={{ marginBottom: 24 }}>
-              <StreakCard streak={streak} isDark={look.isDark} colors={look} onCover={hasAlbum && !!page} />
+              <StreakCard streak={streak} colors={look} art={streakArt} />
               <Pressable
                 onPress={() => setStreakShareOpen(true)}
                 hitSlop={6}
@@ -962,8 +954,8 @@ export default function FlipARecordScreen() {
                   </View>
                   {f.streak > 0 && (
                     <View style={sf.friendStreak}>
-                      <FontAwesome name="fire" size={12} color={look.tint} />
-                      <Text style={[sf.friendStreakNum, { color: look.tint }]}>{f.streak}</Text>
+                      <StreakMark streak={f.streak} size={18} color={look.text} />
+                      <Text style={[sf.friendStreakNum, { color: look.text }]}>{f.streak}</Text>
                     </View>
                   )}
                 </View>
