@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { usePro } from '@/context/ProContext';
+import { useAlbums } from '@/context/AlbumsContext';
+import { CoverFan, fanCovers } from '@/components/CoverFan';
+import { HomeCard } from '@/components/HomeCard';
+import { getProTheme } from '@/lib/proThemes';
 import { useAppColors } from '@/hooks/useAppColors';
 
 const DISMISS_KEY  = 'proHomeCardDismissedAt';
@@ -16,21 +19,24 @@ const DISMISS_DAYS = 14;
  */
 const VARIANTS = [
   {
-    icon:  'star',
-    title: 'Unlock Listend Pro',
-    sub:   'Full stats, unlimited playlists, hourly flips and 9 profile themes.',
+    art:   'covers',
+    title: 'Get more from Listend',
+    sub:   'Full stats, unlimited playlists, hourly flips and your own colours.',
   },
   {
-    icon:  'bar-chart',
+    art:   'bars',
     title: 'See your listening in numbers',
     sub:   'Top genres, decades, streaks and how your ratings compare.',
   },
   {
-    icon:  'paint-brush',
-    title: 'Make your profile yours',
-    sub:   'Nine profile themes, a gold verified tick and unlimited playlists.',
+    art:   'colours',
+    title: 'Make Listend yours',
+    sub:   'Pick your colours, wear the gold tick and make unlimited playlists.',
   },
-];
+] as const;
+
+const BARS = [0.34, 0.52, 0.44, 0.78, 1];
+const SWATCHES = ['ocean', 'rose', 'violet', 'midnight', 'forest', 'ember'].map(k => getProTheme(k).accent);
 
 /**
  * Dismissible Pro promo at the top of the home feed. Pro was previously only
@@ -40,16 +46,15 @@ const VARIANTS = [
  * to nag, short enough that a user who has since built a library sees it again.
  */
 export function ProHomeCard({
-  colors,
   onPress,
   onVisibleChange,
 }: {
-  colors: { card: string; border: string; text: string; subtext: string };
   onPress: () => void;
   onVisibleChange?: (visible: boolean) => void;
 }) {
   const app = useAppColors();
   const { isPro, proLoaded } = usePro();
+  const { loggedAlbums } = useAlbums();
   // null = still reading storage; don't flash the card in before we know
   const [dismissed, setDismissed] = useState<boolean | null>(null);
   const [variant,   setVariant]   = useState(0);
@@ -90,45 +95,33 @@ export function ProHomeCard({
     ]).catch(() => {});
   }
 
+  const art = copy.art === 'covers' ? <CoverFan covers={fanCovers(loggedAlbums)} size={64} ring={app.solid} style={{ marginTop: 12 }} />
+    : copy.art === 'bars' ? (
+      <View style={s.bars}>
+        {BARS.map((h, i) => <View key={i} style={[s.bar, { height: 92 * h, backgroundColor: app.onSolid, opacity: i === BARS.length - 1 ? 1 : 0.45 }]} />)}
+      </View>
+    ) : (
+      <View style={s.swatches}>
+        {SWATCHES.map(colour => <View key={colour} style={[s.swatch, { backgroundColor: colour, borderColor: app.onSolid }]} />)}
+      </View>
+    );
+
   return (
-    <Pressable
+    <HomeCard
+      c={{ bg: app.solid, text: app.onSolid }}
+      title={copy.title}
+      sub={copy.sub}
+      action="See Pro"
+      art={art}
       onPress={onPress}
-      style={({ pressed }) => [
-        s.card,
-        { backgroundColor: colors.card, opacity: pressed ? 0.85 : 1 },
-      ]}>
-      <View style={[s.iconWrap, { backgroundColor: app.tint + '24' }]}>
-        <FontAwesome name={copy.icon as any} size={16} color={app.tint} />
-      </View>
-
-      <View style={{ flex: 1 }}>
-        <Text style={[s.title, { color: colors.text }]}>{copy.title}</Text>
-        <Text style={[s.sub, { color: colors.subtext }]} numberOfLines={2}>
-          {copy.sub}
-        </Text>
-      </View>
-
-      <Pressable
-        onPress={dismiss}
-        hitSlop={12}
-        style={({ pressed }) => [s.close, { opacity: pressed ? 0.5 : 1 }]}>
-        <FontAwesome name="times" size={13} color={colors.subtext} />
-      </Pressable>
-    </Pressable>
+      onDismiss={dismiss}
+    />
   );
 }
 
 const s = StyleSheet.create({
-  card: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    marginHorizontal: 16, marginTop: 14, marginBottom: 2,
-    padding: 14, borderRadius: 16,
-  },
-  iconWrap: {
-    width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(212,160,23,0.14)',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  title: { fontSize: 14.5, fontWeight: '700', letterSpacing: -0.2 },
-  sub:   { fontSize: 12, lineHeight: 17, marginTop: 3 },
-  close: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
+  bars:     { flexDirection: 'row', alignItems: 'flex-end', gap: 6, height: 92, marginRight: 8, marginTop: 18 },
+  bar:      { width: 15, borderRadius: 6 },
+  swatches: { width: 78, flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginRight: 8, marginTop: 18 },
+  swatch:   { width: 35, height: 35, borderRadius: 18, borderWidth: 2 },
 });

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { View, Text, Pressable, StyleSheet, Platform, Linking } from 'react-native';
+import { Platform, Linking } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { Image as ExpoImage } from 'expo-image';
 import * as Application from 'expo-application';
+import { HomeCard } from '@/components/HomeCard';
 import { useAppColors } from '@/hooks/useAppColors';
 
 const API_URL      = process.env.EXPO_PUBLIC_API_URL ?? '';
@@ -25,7 +26,7 @@ function compareVersions(a: string, b: string): number {
 }
 
 /**
- * "Update available" card at the top of Home, styled like ProHomeCard.
+ * "Update available" card at the top of Home.
  *
  * OTA updates only reach binaries with a matching runtimeVersion, so users who
  * never update from the store get stranded on old JS. The installed version
@@ -35,11 +36,7 @@ function compareVersions(a: string, b: string): number {
  *
  * Dismissal lasts a few days, and a newer release brings the card straight back.
  */
-export function UpdateHomeCard({
-  colors,
-  onVisibleChange,
-}: {
-  colors: { card: string; border: string; text: string; subtext: string };
+export function UpdateHomeCard({ onVisibleChange }: {
   onVisibleChange?: (visible: boolean) => void;
 }) {
   const app = useAppColors();
@@ -80,44 +77,15 @@ export function UpdateHomeCard({
   const store = Platform.OS === 'ios' ? 'the App Store' : 'Google Play';
 
   return (
-    <Pressable
+    <HomeCard
+      c={{ bg: app.solid, text: app.onSolid }}
+      title="There's a new Listend"
+      sub={`Version ${latest} is on ${store}, with new features and fixes.`}
+      action="Update"
+      icon="arrow-down"
+      art={<ExpoImage source={require('@/assets/images/icon.png')} style={{ width: 88, height: 88, borderRadius: 21, marginRight: 14 }} />}
       onPress={() => Linking.openURL(STORE_URL).catch(() => {})}
-      style={({ pressed }) => [
-        s.card,
-        { backgroundColor: colors.card, borderColor: app.tint + '8C', opacity: pressed ? 0.85 : 1 },
-      ]}>
-      <View style={[s.iconWrap, { backgroundColor: app.tint + '24' }]}>
-        <FontAwesome name="download" size={16} color={app.tint} />
-      </View>
-
-      <View style={{ flex: 1 }}>
-        <Text style={[s.title, { color: colors.text }]}>Update available</Text>
-        <Text style={[s.sub, { color: colors.subtext }]} numberOfLines={2}>
-          Listend {latest} is out with new features and fixes. Tap to update on {store}.
-        </Text>
-      </View>
-
-      <Pressable
-        onPress={dismiss}
-        hitSlop={12}
-        style={({ pressed }) => [s.close, { opacity: pressed ? 0.5 : 1 }]}>
-        <FontAwesome name="times" size={13} color={colors.subtext} />
-      </Pressable>
-    </Pressable>
+      onDismiss={dismiss}
+    />
   );
 }
-
-const s = StyleSheet.create({
-  card: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    marginHorizontal: 16, marginTop: 14, marginBottom: 2,
-    padding: 14, borderRadius: 16,
-  },
-  iconWrap: {
-    width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(212,160,23,0.14)',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  title: { fontSize: 14.5, fontWeight: '700', letterSpacing: -0.2 },
-  sub:   { fontSize: 12, lineHeight: 17, marginTop: 3 },
-  close: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
-});

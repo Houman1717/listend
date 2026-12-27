@@ -1078,17 +1078,16 @@ export default function HomeScreen() {
           that slot when no card is showing, so Home starts exactly as before. */}
       <View style={{ marginBottom: (updateCardShown || showFirstAlbums || yearCardShown || reviewCardShown || top5CardShown || proCardShown) ? -14 : -32 }}>
       {/* App-store update prompt — only when this binary is older than the latest release */}
-      <UpdateHomeCard colors={colors} onVisibleChange={setUpdateCardShown} />
+      <UpdateHomeCard onVisibleChange={setUpdateCardShown} />
 
       {/* Year in Review (15 Dec – 15 Jan), then the first-review nudge, then the Top 5
           starter for people without one, then the Pro promo, which hides itself for
           Pro users and for 14 days after dismissal. One card at a time, so Home
           never opens on two promos. */}
-      {showFirstAlbums && <FirstAlbumsHomeCard colors={colors} />}
+      {showFirstAlbums && <FirstAlbumsHomeCard />}
 
       {!updateCardShown && !showFirstAlbums && (
         <YearInReviewHomeCard
-          colors={colors}
           onVisibleChange={setYearCardShown}
           onPress={setStoryYear}
         />
@@ -1100,9 +1099,9 @@ export default function HomeScreen() {
         onSeePro={() => showPaywall('home_year_story')}
         onOpenFull={year => router.push({ pathname: '/year-in-review', params: { year: String(year) } } as any)}
       />
-      {!updateCardShown && !yearCardShown && !showFirstAlbums && <Top5HomeCard colors={colors} onVisibleChange={setTop5CardShown} />}
-      {!updateCardShown && !yearCardShown && !top5CardShown && !showFirstAlbums && <ReviewHomeCard colors={colors} onVisibleChange={setReviewCardShown} />}
-      {!updateCardShown && !yearCardShown && !top5CardShown && !reviewCardShown && !showFirstAlbums && <ProHomeCard colors={colors} onPress={() => showPaywall('home_card')} onVisibleChange={setProCardShown} />}
+      {!updateCardShown && !yearCardShown && !showFirstAlbums && <Top5HomeCard onVisibleChange={setTop5CardShown} />}
+      {!updateCardShown && !yearCardShown && !top5CardShown && !showFirstAlbums && <ReviewHomeCard onVisibleChange={setReviewCardShown} />}
+      {!updateCardShown && !yearCardShown && !top5CardShown && !reviewCardShown && !showFirstAlbums && <ProHomeCard onPress={() => showPaywall('home_card')} onVisibleChange={setProCardShown} />}
       </View>
 
       {/* 1 — Most Listend Albums This Week */}
