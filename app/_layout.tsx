@@ -4,6 +4,7 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { DarkTheme, DefaultTheme, ThemeProvider as NavThemeProvider } from '@react-navigation/native';
 import { useFonts } from 'expo-font';
+import { speakerFont } from '@/components/SpeakerIcon';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import * as SplashScreen from 'expo-splash-screen';
@@ -58,6 +59,7 @@ export default function RootLayout() {
   const [loaded, error] = useFonts({
     SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
     ...FontAwesome.font,
+    ...speakerFont,
     ...MaterialCommunityIcons.font,
   });
 
@@ -402,7 +404,7 @@ function AppNavigator() {
         <Stack.Screen name="forgot-password" options={{ headerShown: false }} />
         <Stack.Screen name="reset-password" options={{ headerShown: false }} />
         <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="log-album" options={{ presentation: 'modal', title: 'Log Album', ...header }} />
+        <Stack.Screen name="log-album" options={{ presentation: 'modal', headerShown: false }} />
         <Stack.Screen name="album-detail" options={{ headerShown: false }} />
         <Stack.Screen name="pick-item" options={{ presentation: 'modal', title: 'Search', ...header }} />
         <Stack.Screen name="discover-results" options={{ ...header }} />

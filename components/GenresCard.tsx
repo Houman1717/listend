@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { PillToggle } from '@/components/PillToggle';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { SpeakerIcon } from '@/components/SpeakerIcon';
 import type { LoggedAlbum } from '@/context/AlbumsContext';
 import { effectiveRating } from '@/lib/effectiveRating';
 import { MAIN_GENRES } from '@/lib/genres';
@@ -95,7 +96,7 @@ export function GenresCard({
                   style={({ pressed }) => [s.ratedRow, { opacity: pressed ? 0.6 : 1 }]}>
                   <Text style={[s.ratedName, { color: colors.text }]} numberOfLines={1}>{genre}</Text>
                   <View style={s.meter}>
-                    <FontAwesome name="volume-up" size={11} color={colors.tint} />
+                    <SpeakerIcon rating={avg} offColor={colors.cardBorder} size={11} color={colors.tint} />
                     <VolumeBars rating={Math.round(avg)} activeColor={colors.tint} inactiveColor={colors.cardBorder} />
                   </View>
                   <Text style={[s.ratedAvg, { color: colors.text }]} numberOfLines={1}>{avg >= 9.95 ? '10' : avg.toFixed(1)}</Text>

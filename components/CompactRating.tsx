@@ -1,5 +1,5 @@
 import { View, Text } from 'react-native';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { SpeakerIcon } from '@/components/SpeakerIcon';
 import { useAppColors } from '@/hooks/useAppColors';
 
 // Rating for lists of songs: just the speaker and the number. The full Volume
@@ -15,7 +15,7 @@ export function CompactRating({ value, average = false, color: colorProp, size =
   const color = colorProp ?? app.tint;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-      <FontAwesome name="volume-up" size={size - 1} color={color} />
+      <SpeakerIcon rating={value} size={size - 1} color={color} />
       <Text style={{ color, fontSize: size, fontWeight: '700' }}>{average ? value.toFixed(1) : value}</Text>
     </View>
   );

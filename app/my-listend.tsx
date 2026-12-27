@@ -14,6 +14,7 @@ import { useRouter, useLocalSearchParams, Stack } from 'expo-router';
 import { usePro } from '@/context/ProContext';
 import { getProTheme, themeToColors } from '@/lib/proThemes';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { SpeakerIcon } from '@/components/SpeakerIcon';
 import { useState, useMemo, useEffect, useRef, useCallback, memo } from 'react';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors, { VOLUME_EMPTY_DARK, VOLUME_EMPTY_LIGHT } from '@/constants/Colors';
@@ -32,7 +33,7 @@ import { reportContent } from '@/lib/reports';
 import { navigateToAlbum } from '@/lib/navigateToAlbum';
 import { primaryGenre } from '@/lib/genres';
 import { LibraryHero, LIBRARY_HERO_H as HERO_H } from '@/components/LibraryHero';
-import { RATING_LABELS } from '@/components/VolumeRatingPicker';
+import { ratingLabel, wholeRating } from '@/lib/volume';
 import { useLibraryFilters } from '@/hooks/useLibraryFilters';
 
 const PADDING = 16;
@@ -62,7 +63,7 @@ function VolumeBadge({ rating, showNumber, isDark, tint = '#D4A017', off }: { ra
   const inactive = off ? off : isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-      <FontAwesome name="volume-up" size={9} color={tint} />
+      <SpeakerIcon rating={rating} offColor={inactive} size={9} color={tint} />
       <VolumeBars rating={rating} activeColor={tint} inactiveColor={inactive} />
       {showNumber && (
         <Text style={{ color: tint, fontSize: 10, fontWeight: '700' }}>{rating}</Text>
@@ -154,9 +155,9 @@ function buildRows(albums: LoggedAlbum[], sortKey: SortKey): Row[] {
   if (sortKey !== 'my_rating_high' && sortKey !== 'my_rating_low') return gridRows(albums);
 
   const groups = new Map<number, LoggedAlbum[]>();
-  for (const a of albums) groups.set(ratingOf(a), [...(groups.get(ratingOf(a)) ?? []), a]);
+  for (const a of albums) groups.set(wholeRating(ratingOf(a)), [...(groups.get(wholeRating(ratingOf(a))) ?? []), a]);
   return [...groups].flatMap(([rating, group]) => [
-    { kind: 'head' as const, key: `head-${rating}`, title: rating > 0 ? `${rating} · ${RATING_LABELS[rating]}` : 'Not rated', count: group.length },
+    { kind: 'head' as const, key: `head-${rating}`, title: rating > 0 ? `${rating} · ${ratingLabel(rating)}` : 'Not rated', count: group.length },
     ...gridRows(group),
   ]);
 }

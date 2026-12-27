@@ -6,6 +6,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Image as ExpoImage } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { SpeakerIcon } from '@/components/SpeakerIcon';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors, { VOLUME_EMPTY_DARK, VOLUME_EMPTY_LIGHT } from '@/constants/Colors';
 import VolumeBars from '@/components/VolumeBars';
@@ -200,7 +201,7 @@ function VolumeBadge({ rating, tint = ACCENT, isDark = true }: { rating: number;
   const inactive = isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 }}>
-      <FontAwesome name="volume-up" size={9} color={tint} />
+      <SpeakerIcon rating={rating} offColor={inactive} size={9} color={tint} />
       <VolumeBars rating={rating} activeColor={tint} inactiveColor={inactive} />
       <Text style={{ color: tint, fontSize: 10, fontWeight: '700' }}>{rating}</Text>
     </View>

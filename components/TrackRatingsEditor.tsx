@@ -2,24 +2,19 @@ import {
   View,
   Text,
   Pressable,
-  ScrollView,
-  Modal,
+  Keyboard,
   StyleSheet,
-  ActivityIndicator,
-  LayoutAnimation,
 } from 'react-native';
 import { useEffect, useState } from 'react';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSongReviews } from '@/context/SongReviewsContext';
-import { CompactVolumePicker } from '@/components/VolumeRatingPicker';
-import { MentionInput } from '@/components/MentionInput';
+import { RateSongsPage, type SongsPageColors } from '@/components/RateSongsPage';
 import type { SongMeta } from '@/lib/songReviews';
-import { useAppColors } from '@/hooks/useAppColors';
+import { nearestHalf } from '@/lib/volume';
+import { textOn } from '@/lib/coverColor';
 
-// The optional "Rate the tracks" section — per-track rating, review and a
-// favourite track — shared by Log Album and album-detail's edit mode. The
+// The optional "Rate the songs" row, which opens RateSongsPage (per-track rating,
+// review and a favourite track), shared by Log Album and album-detail's edit mode. The
 // draft lives in useTrackRatingsDraft; nothing is written until save().
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080';
@@ -53,8 +48,6 @@ export function useTrackRatingsDraft(
   const [ratings,       setRatings]       = useState<Record<string, number>>({});
   const [reviews,       setReviews]       = useState<Record<string, string>>({});
   const [favoriteId,    setFavoriteId]    = useState<string | null>(null);
-  const [openReviewId,  setOpenReviewId]  = useState<string | null>(null);
-  const [favPickerOpen, setFavPickerOpen] = useState(false);
   const [seededFor,     setSeededFor]     = useState<AlbumTrack[] | null>(null);
 
   const tracks = preloadedTracks && preloadedTracks.length > 0 ? preloadedTracks : fetched;
@@ -93,7 +86,6 @@ export function useTrackRatingsDraft(
     setRatings(r);
     setReviews(rv);
     setFavoriteId(fav);
-    setOpenReviewId(null);
     setSeededFor(list);
   }
 
@@ -157,180 +149,96 @@ export function useTrackRatingsDraft(
     reListen, previous,
     open, setOpen, tracks, failed, ready,
     ratings, setRatings, reviews, setReviews,
-    favoriteId, setFavoriteId, openReviewId, setOpenReviewId,
-    favPickerOpen, setFavPickerOpen,
+    favoriteId, setFavoriteId, album,
     reset, save,
   };
 }
 
 export type TrackRatingsDraft = ReturnType<typeof useTrackRatingsDraft>;
 
-export function TrackRatingsEditor({ draft, isDark, colors, page }: {
+// Songs rated before their average says anything about the album.
+const SUGGEST_MIN = 3;
+
+export function TrackRatingsEditor({ draft, isDark, colors, pageColors, accent, offColor, albumRating, onUseRating }: {
   draft:  TrackRatingsDraft;
   isDark: boolean;
+  /** The row and card here. */
   colors: { text: string; subtext: string; surface: string };
-  /** On a page painted in a cover's colour: what to use instead of gold and the theme. */
-  page?: { accent: string; off: string; background: string } | null;
+  /** The songs' own page. */
+  pageColors: SongsPageColors;
+  accent: string;
+  offColor?: string;
+  /** The album's rating so far, and how to set it: the songs' average is offered, never filled in. */
+  albumRating: number;
+  onUseRating: (rating: number) => void;
 }) {
-  const app = useAppColors();
-  const accent = page?.accent ?? app.tint;
-  const insets  = useSafeAreaInsets();
-  const divider = page?.off ?? app.border;
-  const { open, tracks, failed, ready } = draft;
+  const { tracks, ready } = draft;
+
+  const rated     = ready ? tracks!.map(t => draft.ratings[t.id] ?? 0).filter(r => r > 0) : [];
+  const average   = rated.length > 0 ? rated.reduce((a, b) => a + b, 0) / rated.length : null;
+  const suggested = average !== null && rated.length >= Math.min(SUGGEST_MIN, tracks!.length) ? nearestHalf(average) : null;
 
   return (
     <View style={s.wrap}>
       <Pressable
-        style={[s.toggle, { backgroundColor: colors.surface }]}
-        onPress={() => {
-          LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-          draft.setOpen(v => !v);
-        }}>
-        <FontAwesome name="list-ol" size={13} color={accent} />
+        accessibilityRole="button"
+        style={({ pressed }) => [s.toggle, { backgroundColor: colors.surface, opacity: pressed ? 0.75 : 1 }]}
+        onPress={() => { Keyboard.dismiss(); draft.setOpen(true); }}>
+        <FontAwesome name="list-ol" size={15} color={accent} />
         <Text style={[s.toggleText, { color: colors.text }]}>
-          {draft.reListen ? 'Re-rate the tracks' : 'Rate the tracks'} <Text style={{ color: colors.subtext, fontWeight: '400' }}>(optional)</Text>
+          {draft.reListen ? 'Re-rate the songs' : 'Rate the songs'}
         </Text>
-        <FontAwesome name={open ? 'chevron-up' : 'chevron-down'} size={12} color={colors.subtext} />
+        {!!tracks?.length && (
+          <Text style={[s.toggleCount, { color: colors.subtext }]}>
+            {rated.length > 0 ? `${rated.length} of ${tracks.length} rated` : `${tracks.length} ${tracks.length === 1 ? 'song' : 'songs'}`}
+          </Text>
+        )}
+        <FontAwesome name="chevron-right" size={12} color={colors.subtext} />
       </Pressable>
 
-      {open && (
-        <View style={s.list}>
-          {failed && !tracks ? (
-            <Text style={[s.empty, { color: colors.subtext }]}>Couldn't load the tracklist.</Text>
-          ) : !ready ? (
-            <ActivityIndicator color={accent} style={{ marginVertical: 16 }} />
-          ) : tracks!.length === 0 ? (
-            <Text style={[s.empty, { color: colors.subtext }]}>No tracks available.</Text>
+      {suggested !== null && (
+        <View style={[s.suggest, { backgroundColor: colors.surface }]}>
+          <Text style={[s.suggestTitle, { color: colors.text }]}>Your songs average {average!.toFixed(1)}</Text>
+          {albumRating === suggested ? (
+            <View style={s.suggestDone}>
+              <FontAwesome name="check" size={12} color={accent} />
+              <Text style={[s.suggestDoneText, { color: accent }]}>Album rated {suggested}</Text>
+            </View>
           ) : (
-            <>
-              <Pressable
-                style={[s.favRow, { backgroundColor: colors.surface }]}
-                onPress={() => draft.setFavPickerOpen(true)}>
-                <Ionicons name="trophy" size={14} color={accent} />
-                <Text style={[s.favLabel, { color: colors.subtext }]}>Favourite track</Text>
-                <Text style={[s.favValue, { color: draft.favoriteId ? colors.text : colors.subtext }]} numberOfLines={1}>
-                  {tracks!.find(t => t.id === draft.favoriteId)?.title ?? 'Choose'}
-                </Text>
-                <FontAwesome name="chevron-right" size={11} color={colors.subtext} />
-              </Pressable>
-              <Text style={[s.hint, { color: colors.subtext }]}>
-                {draft.reListen
-                  ? 'Fresh ratings for this listen. Your first-listen ratings are kept. Tap a track name to review it.'
-                  : 'Tap or drag the bars to rate. Tap a track name to review it.'}
-              </Text>
-              {tracks!.map(t => {
-                const fav        = draft.favoriteId === t.id;
-                const reviewOpen = draft.openReviewId === t.id;
-                const hasReview  = (draft.reviews[t.id] ?? '').trim().length > 0;
-                return (
-                  <View key={t.id} style={s.block}>
-                    <View style={s.row}>
-                      <Text style={[s.num, { color: colors.subtext }]}>{t.number}</Text>
-                      <Pressable
-                        style={s.titleBtn}
-                        hitSlop={{ top: 8, bottom: 8 }}
-                        onPress={() => {
-                          LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-                          draft.setOpenReviewId(reviewOpen ? null : t.id);
-                        }}>
-                        <Text style={[s.title, { color: colors.text }]} numberOfLines={1}>{t.title}</Text>
-                        {fav && <Ionicons name="trophy" size={12} color={accent} />}
-                        {(hasReview || reviewOpen) && <FontAwesome name="pencil" size={11} color={accent} />}
-                      </Pressable>
-                      {draft.reListen && draft.previous[t.id] > 0 && (
-                        <Text style={[s.prev, { color: colors.subtext }]} accessibilityLabel={`Last time ${draft.previous[t.id]}`}>
-                          last {draft.previous[t.id]}
-                        </Text>
-                      )}
-                      <CompactVolumePicker
-                        rating={draft.ratings[t.id] ?? 0}
-                        onChange={r => draft.setRatings(prev => ({ ...prev, [t.id]: r }))}
-                        isDark={isDark}
-                        width={80}
-                        color={accent}
-                        offColor={page?.off}
-                      />
-                    </View>
-                    {reviewOpen && (
-                      <MentionInput
-                        colors={colors}
-                        style={[s.reviewInput, {
-                          color: colors.text,
-                          backgroundColor: colors.surface,
-                        }]}
-                        placeholder={`Your thoughts on "${t.title}"…`}
-                        placeholderTextColor={colors.subtext}
-                        value={draft.reviews[t.id] ?? ''}
-                        onChangeText={text => draft.setReviews(prev => ({ ...prev, [t.id]: text }))}
-                        multiline
-                        autoFocus
-                        textAlignVertical="top"
-                        maxLength={5000}
-                      />
-                    )}
-                  </View>
-                );
-              })}
-            </>
+            <Pressable
+              onPress={() => onUseRating(suggested)}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel={`Rate the album ${suggested}`}
+              style={({ pressed }) => [s.suggestBtn, { backgroundColor: accent, opacity: pressed ? 0.7 : 1 }]}>
+              <Text style={[s.suggestBtnText, { color: textOn(accent) }]}>Use {suggested}</Text>
+            </Pressable>
           )}
         </View>
       )}
 
-      <Modal
-        visible={draft.favPickerOpen && !!tracks}
-        transparent
-        animationType="slide"
-        onRequestClose={() => draft.setFavPickerOpen(false)}>
-        <Pressable style={s.backdrop} onPress={() => draft.setFavPickerOpen(false)} />
-        <View style={[s.sheet, { backgroundColor: page?.background ?? app.sheet, paddingBottom: 20 + insets.bottom }]}>
-          <View style={s.handle} />
-          <Text style={[s.sheetTitle, { color: colors.text }]}>Favourite track</Text>
-          <ScrollView style={{ flexGrow: 0 }} showsVerticalScrollIndicator={false}>
-            {[{ id: '', number: 0, title: 'No favourite' }, ...(tracks ?? [])].map(t => {
-              const selected = (draft.favoriteId ?? '') === t.id;
-              return (
-                <Pressable
-                  key={t.id || 'none'}
-                  onPress={() => { draft.setFavoriteId(t.id || null); draft.setFavPickerOpen(false); }}
-                  style={({ pressed }) => [s.option, { borderBottomColor: divider, opacity: pressed ? 0.6 : 1 }]}>
-                  <Text style={[s.num, { color: colors.subtext }]}>{t.number || ''}</Text>
-                  <Text
-                    style={[s.optionText, { color: t.id ? colors.text : colors.subtext, fontWeight: selected ? '700' : '400' }]}
-                    numberOfLines={1}>
-                    {t.title}
-                  </Text>
-                  {selected && <FontAwesome name="check" size={13} color={accent} />}
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        </View>
-      </Modal>
+      <RateSongsPage
+        draft={draft}
+        colors={pageColors}
+        accent={accent}
+        offColor={offColor}
+        isDark={isDark}
+        average={average}
+        ratedCount={rated.length}
+      />
     </View>
   );
 }
 
 const s = StyleSheet.create({
   wrap: { width: '100%' },
-  toggle: { marginTop: 24, width: '100%', flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 18 },
-  toggleText: { flex: 1, fontSize: 14, fontWeight: '600' },
-  list: { width: '100%', marginTop: 6 },
-  favRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 18 },
-  favLabel: { fontSize: 13 },
-  favValue: { flex: 1, fontSize: 14, fontWeight: '600', textAlign: 'right' },
-  hint: { fontSize: 12, marginVertical: 6 },
-  empty: { fontSize: 13, marginVertical: 12, textAlign: 'center' },
-  block: { paddingVertical: 10 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  num: { width: 20, fontSize: 12, textAlign: 'right' },
-  titleBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  title: { flexShrink: 1, fontSize: 14 },
-  prev: { fontSize: 11, fontVariant: ['tabular-nums'] },
-  reviewInput: { marginTop: 8, marginLeft: 30, minHeight: 64, borderRadius: 14, padding: 12, fontSize: 14, lineHeight: 20 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' },
-  sheet: { maxHeight: '70%', borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 10, paddingHorizontal: 20 },
-  handle: { width: 36, height: 4, borderRadius: 2, backgroundColor: '#4a3020', alignSelf: 'center', marginBottom: 14 },
-  sheetTitle: { fontSize: 17, fontWeight: '700', marginBottom: 6 },
-  option: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 13 },
-  optionText: { flex: 1, fontSize: 15 },
+  toggle: { marginTop: 10, width: '100%', flexDirection: 'row', alignItems: 'center', gap: 10, height: 52, paddingHorizontal: 16, borderRadius: 20 },
+  toggleText: { flex: 1, fontSize: 16, fontWeight: '700' },
+  toggleCount: { fontSize: 14, fontWeight: '600' },
+  suggest: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 10, minHeight: 56, paddingVertical: 10, paddingHorizontal: 16, borderRadius: 20 },
+  suggestTitle: { flex: 1, fontSize: 15, fontWeight: '800', letterSpacing: -0.2 },
+  suggestBtn: { height: 34, borderRadius: 17, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
+  suggestBtnText: { fontSize: 14, fontWeight: '800' },
+  suggestDone: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  suggestDoneText: { fontSize: 14, fontWeight: '700' },
 });

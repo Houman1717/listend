@@ -755,7 +755,7 @@ export default function FlipARecordScreen() {
                 accessibilityLabel={`Your rating: ${ownRating} out of 10. Open the album`}
                 style={({ pressed }) => [sf.infoCard, sf.mineCard, { backgroundColor: card.bg, opacity: pressed ? 0.75 : 1 }]}>
                 <Text style={[sf.aboutHeading, { color: pg.text }]}>Your rating</Text>
-                <MyRating rating={Math.round(ownRating)} color={pg.text} offColor={card.off} textColor={pg.text} />
+                <MyRating rating={ownRating} color={pg.text} offColor={card.off} textColor={pg.text} />
               </Pressable>
             )}
             {isDone && wait}

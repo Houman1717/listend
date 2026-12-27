@@ -2,6 +2,7 @@ import { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { SpeakerIcon } from '@/components/SpeakerIcon';
 import { useCoverCard } from '@/hooks/useCoverColors';
 import { PlaylistThumb } from '@/components/PlaylistLook';
 import VolumeBars from '@/components/VolumeBars';
@@ -95,7 +96,7 @@ export function ActivityCard({ label, artworkUrl, title, artist, rating, review,
         <Text style={[s.sub, { color: c.subtext }]} numberOfLines={1}>{artist}</Text>
         {rating > 0 && (
           <View style={s.rating}>
-            <FontAwesome name="volume-up" size={11} color={c.text} />
+            <SpeakerIcon rating={rating} offColor={c.off} size={11} color={c.text} />
             <VolumeBars rating={rating} activeColor={c.text} inactiveColor={c.off} />
             <Text style={[s.score, { color: c.text }]}>{rating}</Text>
           </View>

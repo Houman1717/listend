@@ -17,6 +17,7 @@ import { useRouter, useLocalSearchParams, useFocusEffect, Stack } from 'expo-rou
 import { usePro } from '@/context/ProContext';
 import { getProTheme, themeToColors } from '@/lib/proThemes';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { SpeakerIcon } from '@/components/SpeakerIcon';
 import { useCoverCard } from '@/hooks/useCoverColors';
 import { useReviewSheet } from '@/hooks/useReviewSheet';
 import { CoverStatusBar } from '@/components/CoverStatusBar';
@@ -69,7 +70,7 @@ function VolumeBadge({ rating, isDark, tint = '#D4A017', off }: { rating: number
   const inactive = off ? off : isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT;
   return (
     <View style={s.badge}>
-      <FontAwesome name="volume-up" size={10} color={rating > 0 ? tint : inactive} />
+      <SpeakerIcon rating={rating} offColor={inactive} size={10} color={rating > 0 ? tint : inactive} />
       <VolumeBars rating={rating} activeColor={tint} inactiveColor={inactive} heights={BAR_HEIGHTS} barWidth={2.5} gap={1.5} />
       {rating > 0 && <Text style={[s.badgeNum, { color: tint }]}>{rating}</Text>}
     </View>

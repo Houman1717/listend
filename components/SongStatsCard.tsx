@@ -7,6 +7,7 @@ import { useSongReviews } from '@/context/SongReviewsContext';
 import { effectiveRating } from '@/lib/effectiveRating';
 import { fetchUserSongReviews, type SongReview } from '@/lib/songReviews';
 import { StatTile } from '@/components/StatTile';
+import { countRatings } from '@/lib/volume';
 import VolumeBars from '@/components/VolumeBars';
 
 // Songs are the secondary log: the card stays hidden until there's enough to
@@ -79,7 +80,7 @@ export function SongStatsCard({
     const latestFavourites = [...favourites].sort((a, b) => b.listenedAt.localeCompare(a.listenedAt)).slice(0, FAVOURITES);
     const written = songs.filter(s => !!s.review).length;
 
-    const distribution = Array.from({ length: 10 }, (_, i) => rated.filter(s => s.rating === i + 1).length);
+    const distribution = countRatings(rated.map(s => s.rating));
 
     // Rated albums by id and by title+artist — same matching as songsMatchingAlbum,
     // since logging can canonicalise the album id the songs were saved under.

@@ -1,5 +1,5 @@
 import { PixelRatio, View, Text } from 'react-native';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { SpeakerIcon } from '@/components/SpeakerIcon';
 import { VOLUME_EMPTY_DARK, VOLUME_EMPTY_LIGHT } from '@/constants/Colors';
 import { useAppColors } from '@/hooks/useAppColors';
 
@@ -35,7 +35,7 @@ export function AverageVolume({ avg, isDark, size = 'sm', color: colorProp, offC
   const frac = avg - full;
   return (
     <View style={{ flexDirection: 'row', alignItems: stretch ? 'flex-end' : 'center', gap: stretch ? 10 : 4, flex: stretch ? 1 : undefined }}>
-      <FontAwesome name="volume-up" size={cfg.icon} color={color} />
+      <SpeakerIcon rating={avg} offColor={inactive} size={cfg.icon} color={color} />
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: snap(cfg.gap), flex: stretch ? 1 : undefined }}>
         {cfg.heights.map((h, i) => {
           const isFull = i + 1 <= full;

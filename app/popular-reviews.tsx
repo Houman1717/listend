@@ -11,6 +11,7 @@ import {
 import { Image as ExpoImage } from 'expo-image';
 import { PullRecord, pullControl, usePullRefresh } from '@/components/PullRefresh';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { SpeakerIcon } from '@/components/SpeakerIcon';
 import { Stack, useRouter } from 'expo-router';
 import { useColorScheme } from '@/components/useColorScheme';
 import { useCoverCard } from '@/hooks/useCoverColors';
@@ -41,7 +42,7 @@ const BAR_HEIGHTS = [4, 5, 6, 7, 8, 10, 11, 13, 14, 16];
 function VolumeBadge({ rating, cover: c }: { rating: number; cover: CoverColors }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-      <FontAwesome name="volume-up" size={10} color={rating > 0 ? c.text : c.off} />
+      <SpeakerIcon rating={rating} offColor={c.off} size={10} color={rating > 0 ? c.text : c.off} />
       <VolumeBars rating={rating} activeColor={c.text} inactiveColor={c.off} heights={BAR_HEIGHTS} barWidth={3} />
       {rating > 0 && <Text style={{ color: c.text, fontSize: 13, fontWeight: '800' }}>{rating}</Text>}
     </View>

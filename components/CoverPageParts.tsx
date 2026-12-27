@@ -4,9 +4,10 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTimi
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { SpeakerIcon } from '@/components/SpeakerIcon';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import VolumeBars from '@/components/VolumeBars';
-import { RATING_LABELS } from '@/components/VolumeRatingPicker';
+import { countRatings, ratingLabel } from '@/lib/volume';
 
 // What the album and song pages have in common: both are painted in the
 // cover's colour (hooks/useCoverPage), with everything under the score on one
@@ -63,10 +64,10 @@ const MINE_BAR_HEIGHTS = [7, 11, 15, 18, 22, 26, 30, 34, 38, 42];
 export function MyRating({ rating, color, offColor, textColor }: { rating: number; color: string; offColor: string; textColor: string }) {
   return (
     <View style={s.myRating}>
-      <FontAwesome name="volume-up" size={22} color={color} />
+      <SpeakerIcon rating={rating} offColor={offColor} size={22} color={color} />
       <VolumeBars rating={rating} activeColor={color} inactiveColor={offColor} heights={MINE_BAR_HEIGHTS} barWidth={11} gap={4} />
       <Text style={[s.myRatingNum, { color: textColor }]}>{rating}</Text>
-      <Text style={[s.myRatingWord, { color: textColor }]} numberOfLines={1}>{RATING_LABELS[rating]}</Text>
+      <Text style={[s.myRatingWord, { color: textColor }]} numberOfLines={1}>{ratingLabel(rating)}</Text>
     </View>
   );
 }
@@ -113,8 +114,7 @@ export function CoverScore({ ratings, avg, count = ratings.length, minimum, noun
     );
   }
   const shown = (avg ?? ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(1);
-  const votes = Array.from({ length: 10 }, () => 0);
-  for (const r of ratings) votes[Math.max(1, Math.min(10, Math.round(r))) - 1]++;
+  const votes = countRatings(ratings);
   const most = Math.max(FULL_BAR_VOTES, ...votes);
   return (
     <View style={s.score} accessible accessibilityLabel={`${shown} out of 10 from ${count} ratings`}>

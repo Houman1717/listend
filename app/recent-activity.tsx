@@ -17,6 +17,7 @@ import { usePro } from '@/context/ProContext';
 import { getProTheme, themeToColors } from '@/lib/proThemes';
 import { useMemo, useState, useEffect, useRef } from 'react';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { SpeakerIcon } from '@/components/SpeakerIcon';
 import { useReviewSheet } from '@/hooks/useReviewSheet';
 import { CoverStatusBar } from '@/components/CoverStatusBar';
 import { useAlbums } from '@/context/AlbumsContext';
@@ -631,7 +632,7 @@ function ReviewCardModal({
                 </Text>
                 {item.rating > 0 && (
                   <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 3, marginTop: 2 }}>
-                    <FontAwesome name="volume-up" size={11} color={c.text} />
+                    <SpeakerIcon rating={item.rating} offColor={c.off} size={11} color={c.text} />
                     <VolumeBars rating={item.rating} activeColor={c.text} inactiveColor={c.off} heights={BAR_HEIGHTS} barWidth={2.5} gap={2} />
                     <Text style={{ color: c.text, fontSize: 11, fontWeight: '700', lineHeight: 16 }}>{item.rating}</Text>
                   </View>

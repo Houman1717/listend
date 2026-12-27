@@ -18,6 +18,7 @@ import { useHeaderHeight } from '@react-navigation/elements';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { SpeakerIcon } from '@/components/SpeakerIcon';
 import { textOn } from '@/lib/coverColor';
 import { useCoverColors } from '@/hooks/useCoverColors';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -916,7 +917,7 @@ function AlbumCard({
                   <Text style={[b.reviewSectionLabel, { color: c.subtext }]}>{senderLabel}</Text>
                   {senderRating ? (
                     <View style={[b.ratingBadge, { backgroundColor: c.chip }]}>
-                      <FontAwesome name="volume-up" size={8} color={c.text} />
+                      <SpeakerIcon rating={Number(senderRating)} size={8} color={c.text} />
                       <Text style={[b.ratingBadgeText, { color: c.text }]}>{senderRating}</Text>
                     </View>
                   ) : null}
@@ -933,7 +934,7 @@ function AlbumCard({
                   <Text style={[b.reviewSectionLabel, { color: c.subtext }]}>{recipientLabel}</Text>
                   {recipientRating ? (
                     <View style={[b.ratingBadge, { backgroundColor: c.chip }]}>
-                      <FontAwesome name="volume-up" size={8} color={c.text} />
+                      <SpeakerIcon rating={Number(recipientRating)} size={8} color={c.text} />
                       <Text style={[b.ratingBadgeText, { color: c.text }]}>{recipientRating}</Text>
                     </View>
                   ) : null}

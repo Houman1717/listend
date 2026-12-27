@@ -12,7 +12,7 @@ import { primaryGenre } from '@/lib/genres';
 import { bestFlipStreak, currentFlipStreak } from '@/lib/flipStreak';
 import { CoverFan, fanCovers } from '@/components/CoverFan';
 import { ReviewHero } from '@/components/ReviewHero';
-import { RATING_LABELS } from '@/components/VolumeRatingPicker';
+import { ratingLabel } from '@/lib/volume';
 import { StreakRecord } from '@/components/StreakRecord';
 
 // My Stats' Flip a Record card: how often you follow through on a flip, how
@@ -326,7 +326,7 @@ function BestFind({ album, label, fallback, onPress }: { album: LoggedAlbum; lab
         <Text style={[s.bestArtist, { color: c.subtext }]} numberOfLines={1}>{album.artist}</Text>
         <View style={s.bestScore}>
           <Text style={[s.bestNumber, { color: c.text }]}>{rating}</Text>
-          <Text style={[s.bestWord, { color: c.text }]}>{RATING_LABELS[rating]}</Text>
+          <Text style={[s.bestWord, { color: c.text }]}>{ratingLabel(rating)}</Text>
         </View>
       </View>
     </Pressable>

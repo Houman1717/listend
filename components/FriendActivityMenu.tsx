@@ -1,5 +1,6 @@
 import { Modal, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { SpeakerIcon } from '@/components/SpeakerIcon';
 import type { ColorsShape } from '@/constants/Colors';
 import type { BellPrefs } from '@/lib/friendActivity';
 
@@ -47,7 +48,9 @@ export function FriendActivityMenu({
 
         {OPTIONS.map(o => (
           <View key={o.key} style={m.row}>
-            <FontAwesome name={o.icon} size={16} color={colors.tint} style={m.icon} />
+            {o.icon === 'volume-up'
+              ? <SpeakerIcon size={16} color={colors.tint} style={m.icon} />
+              : <FontAwesome name={o.icon} size={16} color={colors.tint} style={m.icon} />}
             <View style={m.rowText}>
               <Text style={[m.label, { color: colors.text }]}>{o.label}</Text>
               <Text style={[m.sub, { color: colors.subtext }]}>{o.sub}</Text>

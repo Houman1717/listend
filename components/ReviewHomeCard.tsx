@@ -91,7 +91,7 @@ export function ReviewHomeCard({ colors, onVisibleChange }: {
       <View style={s.body}>
         <Text style={[s.title, { color: colors.text }]} numberOfLines={3}>
           {rating > 0
-            ? `You gave ${album.title} ${rating === 8 ? 'an' : 'a'}\u00A0${rating}`   // "a 10" stays on one line
+            ? `You gave ${album.title} ${Math.floor(rating) === 8 ? 'an' : 'a'}\u00A0${rating}`   // "a 10" stays on one line
             : `You logged ${album.title}`}
         </Text>
         <Text style={[s.sub, { color: colors.subtext }]}>

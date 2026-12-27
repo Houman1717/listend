@@ -33,8 +33,9 @@ export default function VolumeBars({
       {heights.map((h, i) => (
         <View
           key={i}
-          style={{ width: w, height: snap(h), borderRadius: 1, backgroundColor: i + 1 <= rating ? activeColor : inactiveColor }}
-        />
+          style={{ width: w, height: snap(h), borderRadius: 1, justifyContent: 'flex-end', overflow: 'hidden', backgroundColor: i + 1 <= rating ? activeColor : inactiveColor }}>
+          {i + 0.5 === rating && <View style={{ height: snap(h / 2), backgroundColor: activeColor }} />}
+        </View>
       ))}
     </View>
   );

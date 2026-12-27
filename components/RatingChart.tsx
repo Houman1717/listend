@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
+import { countRatings, wholeRating } from '@/lib/volume';
 
 // "Rating Breakdown": a 1–10 column chart with the most-used rating lit up,
 // and the covers rated whichever column is tapped underneath. Shared by the
@@ -39,7 +40,7 @@ export function RatingChart<A extends RatedAlbum>({
   colors: ChartColors;
 }) {
   const counts = useMemo(
-    () => Array.from({ length: 10 }, (_, i) => albums.filter(a => a.rating === i + 1).length),
+    () => countRatings(albums.map(a => a.rating)),
     [albums],
   );
   const max = Math.max(...counts, 1);
@@ -51,7 +52,7 @@ export function RatingChart<A extends RatedAlbum>({
 
   const selectedAlbums = useMemo(
     () => albums
-      .filter(a => a.rating === selected)
+      .filter(a => wholeRating(a.rating) === selected)
       .sort((a, b) => (b.listenedAt ?? '').localeCompare(a.listenedAt ?? '')),
     [albums, selected],
   );
@@ -99,7 +100,7 @@ export function RatingChart<A extends RatedAlbum>({
       {/* Albums rated the selected number */}
       <View style={s.strip}>
         <Text style={[s.stripTitle, { color: colors.text }]}>
-          Rated {selected}
+          Rated {selected}{selectedAlbums.some(a => a.rating !== selected) ? ` or ${selected}.5` : ''}
           <Text style={{ color: colors.subtext, fontWeight: '500' }}>
             {'  ·  '}{selectedAlbums.length} album{selectedAlbums.length !== 1 ? 's' : ''}
           </Text>

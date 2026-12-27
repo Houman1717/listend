@@ -15,6 +15,7 @@ import {
 import { Image as ExpoImage } from 'expo-image';
 import { useRouter, useFocusEffect } from 'expo-router';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { SpeakerIcon } from '@/components/SpeakerIcon';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors, { VOLUME_EMPTY_DARK, VOLUME_EMPTY_LIGHT } from '@/constants/Colors';
 import VolumeBars from '@/components/VolumeBars';
@@ -222,7 +223,7 @@ export function VolumeBadge({ rating, showNumber, isDark, cover }: { rating: num
   const active = cover?.text ?? colors.tint;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-      <FontAwesome name="volume-up" size={10} color={rating > 0 ? active : inactive} />
+      <SpeakerIcon rating={rating} offColor={inactive} size={10} color={rating > 0 ? active : inactive} />
       <VolumeBars rating={rating} activeColor={active} inactiveColor={inactive} {...(cover && { heights: COVER_BARS, barWidth: 3 })} />
       {showNumber && rating > 0 && (
         <Text style={{ color: active, fontSize: cover ? 13 : 11, fontWeight: '800' }}>{rating}</Text>

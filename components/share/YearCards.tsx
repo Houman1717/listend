@@ -1,11 +1,12 @@
 import { View, Text } from 'react-native';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { SpeakerIcon } from '@/components/SpeakerIcon';
 import type { LoggedAlbum } from '@/context/AlbumsContext';
 import { effectiveRating } from '@/lib/effectiveRating';
 import { primaryGenre } from '@/lib/genres';
-import { RATING_LABELS } from '@/components/VolumeRatingPicker';
 import { textOn } from '@/lib/coverColor';
 import VolumeBars from '@/components/VolumeBars';
+import { countRatings, ratingLabel } from '@/lib/volume';
 import {
   CardColors, Frame, Cover, NumberOne, Panel, Rank, Stat, PeriodCard, periodCardImages, coverAt, cardTitle, CARD_W, HERO_COVER,
 } from '@/components/share/ShareCards';
@@ -103,7 +104,7 @@ export function yearSlideData(albums: LoggedAlbum[], year: number, artistPhotos:
   const relistens = albums.filter(a => a.isRelistened).length;
 
   // Ratings
-  const dist = Array.from({ length: 10 }, (_, i) => rated.filter(a => effectiveRating(a) === i + 1).length);
+  const dist = countRatings(rated.map(effectiveRating));
   const goTo = dist.reduce((best, n, i) => (n > dist[best] ? i : best), 0) + 1;
   const avg = rated.length ? rated.reduce((s, a) => s + effectiveRating(a), 0) / rated.length : 0;
   const tens = dist[9];
@@ -138,7 +139,7 @@ const shortDate = (iso: string) => { const d = new Date(iso); return `${d.getDat
 function Volume({ rating, colors }: { rating: number; colors: CardColors }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 5 }}>
-      <FontAwesome name="volume-up" size={11} color={colors.tint} />
+      <SpeakerIcon rating={rating} offColor={colors.subtext + '40'} size={11} color={colors.tint} />
       <VolumeBars rating={rating} activeColor={colors.tint} inactiveColor={colors.subtext + '40'}
         heights={[3, 4, 5, 6, 7, 8, 9, 10, 11, 12]} barWidth={2.5} gap={1.5} />
       <Text style={{ color: colors.tint, fontSize: 13.5, fontWeight: '800', lineHeight: 14, marginBottom: -1 }}>{rating}</Text>
@@ -300,7 +301,7 @@ function RatingsCard({ d, colors, handle }: { d: Data; colors: CardColors; handl
         <Text style={{ color: colors.subtext, fontSize: 13, fontWeight: '600' }}>My go-to rating</Text>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10, marginTop: 2 }}>
           <Text style={{ color: colors.tint, fontSize: 52, fontWeight: '800', letterSpacing: -1.5, lineHeight: 56 }}>{d.goTo}</Text>
-          <Text style={{ color: colors.text, fontSize: 22, fontWeight: '800', letterSpacing: -0.4 }}>{RATING_LABELS[d.goTo] ?? ''}</Text>
+          <Text style={{ color: colors.text, fontSize: 22, fontWeight: '800', letterSpacing: -0.4 }}>{ratingLabel(d.goTo)}</Text>
         </View>
         <Text style={{ color: colors.subtext, fontSize: 12.5 }}>{goToPct}% of my ratings · out of 10</Text>
 

@@ -12,6 +12,7 @@ import {
 import { Image as ExpoImage } from 'expo-image';
 import { useRouter } from 'expo-router';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { SpeakerIcon } from '@/components/SpeakerIcon';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAlbums, TopAlbum, TopSong, TopArtist } from '@/context/AlbumsContext';
 import { useAuth } from '@/context/AuthContext';
@@ -19,6 +20,7 @@ import { supabase } from '@/lib/supabase';
 import { effectiveRating } from '@/lib/effectiveRating';
 import { handleText, nameOrHandle } from '@/lib/userHandle';
 import { useState, useEffect } from 'react';
+import { countRatings } from '@/lib/volume';
 
 const GRADIENT: [string, string, string] = ['#D4A017', '#B8880F', '#D4A017'];
 const DARK_BG = '#1c1410';
@@ -32,7 +34,7 @@ const BADGE_HEIGHTS = [3, 4, 5, 6, 7, 8, 10, 11, 13, 14];
 function VolumeBadge({ rating }: { rating: number }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 5 }}>
-      <FontAwesome name="volume-up" size={10} color={rating > 0 ? '#D4A017' : '#4a3020'} />
+      <SpeakerIcon rating={rating} offColor={'#3a2818'} size={10} color={rating > 0 ? '#D4A017' : '#4a3020'} />
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 2 }}>
         {BADGE_HEIGHTS.map((h, i) => (
           <View
@@ -225,7 +227,7 @@ export default function ProfileScreen() {
 
   const ratingDistribution = Array.from({ length: 10 }, (_, i) => ({
     rating: i + 1,
-    count: loggedAlbums.filter(a => a.rating === i + 1).length,
+    count: countRatings(loggedAlbums.map(a => a.rating))[i],
   }));
 
   function confirmRemoveAlbum(id: string, title: string) {

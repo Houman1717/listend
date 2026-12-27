@@ -16,10 +16,10 @@ import {
 } from 'react-native';
 import { SafeAreaView, SafeAreaProvider } from 'react-native-safe-area-context';
 import { Image as ExpoImage } from 'expo-image';
-import { GestureDetector, Gesture } from 'react-native-gesture-handler';
 import { useRouter, useLocalSearchParams, Stack, useFocusEffect } from 'expo-router';
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { SpeakerIcon } from '@/components/SpeakerIcon';
 import { FilterTabs, SheetHeader } from '@/components/ListChrome';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColorScheme } from '@/components/useColorScheme';
@@ -57,7 +57,8 @@ import { ReviewCard as ReviewShareCard, reviewCardImages, useOwnCardColors } fro
 import { ShareIcon } from '@/components/share/ShareIcon';
 import { AlbumListenHistoryModal, fetchAlbumListenHistory, withoutEntry, type AlbumHistoryData } from '@/components/AlbumListenHistoryModal';
 import { ReviewShareButton } from '@/components/share/ReviewShareButton';
-import { RATING_LABELS } from '@/components/VolumeRatingPicker';
+import { VolumeRatingPicker } from '@/components/VolumeRatingPicker';
+import { wholeRating } from '@/lib/volume';
 import { useSongReviews } from '@/context/SongReviewsContext';
 import { fetchSongCommunityRatings, fetchSongReviewCounts, withOwnRating, type SongMeta, type SongRatingStats } from '@/lib/songReviews';
 import { useAppColors, useAppStyles } from '@/hooks/useAppColors';
@@ -178,62 +179,6 @@ function sortReviews(reviews: CommunityReview[], sort: ReviewSort): CommunityRev
   });
 }
 
-// ─── Rating picker ────────────────────────────────────────────────────────────
-
-const BAR_HEIGHTS = [6, 9, 12, 15, 18, 22, 26, 30, 34, 38];
-
-function RatingPicker({ rating, onChange, isDark, color: colorProp, offColor }: { rating: number; onChange: (r: number) => void; isDark: boolean; color?: string; offColor?: string }) {
-  const app = useAppColors();
-  const color = colorProp ?? app.tint;
-  const s = useAppStyles(sBase);
-  const [trackWidth, setTrackWidth] = useState(0);
-  const activeColor   = color;
-  const inactiveColor = offColor ?? (isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT);
-
-  const tap = Gesture.Tap()
-    .runOnJS(true)
-    .onEnd(e => {
-      const val = Math.max(1, Math.min(10, Math.ceil((e.x / trackWidth) * 10)));
-      onChange(val === rating ? 0 : val);
-    });
-
-  const pan = Gesture.Pan()
-    .runOnJS(true)
-    .onUpdate(e => {
-      const val = Math.ceil((e.x / trackWidth) * 10);
-      onChange(Math.max(1, Math.min(10, val)));
-    });
-
-  const gesture = Gesture.Simultaneous(tap, pan);
-
-  return (
-    <View style={s.ratingContainer}>
-      <View style={s.ratingRow}>
-        <FontAwesome name="volume-up" size={22} color={rating > 0 ? activeColor : inactiveColor} />
-        <View style={{ flex: 1 }} onLayout={e => setTrackWidth(e.nativeEvent.layout.width)}>
-          {trackWidth > 0 && (
-            <GestureDetector gesture={gesture}>
-              <View style={s.barsTrack}>
-                {BAR_HEIGHTS.map((h, i) => (
-                  <View key={i} style={[s.bar, { height: h, backgroundColor: i + 1 <= rating ? activeColor : inactiveColor }]} />
-                ))}
-              </View>
-            </GestureDetector>
-          )}
-        </View>
-        <View style={s.ratingNumBox}>
-          <Text style={[s.ratingNumLarge, { color: rating > 0 ? activeColor : inactiveColor }]}>
-            {rating > 0 ? rating : '–'}
-          </Text>
-        </View>
-      </View>
-      <Text style={[s.ratingHint, { color: offColor ? color : app.themed ? app.subtext : '#a07850' }]}>
-        {rating > 0 ? RATING_LABELS[rating] : ' '}
-      </Text>
-    </View>
-  );
-}
-
 // ─── Volume badge (speaker + bars + number) ──────────────────────────────────
 
 function VolumeBadge({ rating, isDark, color: colorProp, offColor }: { rating: number; isDark?: boolean; color?: string; offColor?: string }) {
@@ -242,7 +187,7 @@ function VolumeBadge({ rating, isDark, color: colorProp, offColor }: { rating: n
   const inactive = offColor ?? (isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-      <FontAwesome name="volume-up" size={10} color={color} />
+      <SpeakerIcon rating={rating} offColor={inactive} size={10} color={color} />
       <VolumeBars rating={rating} activeColor={color} inactiveColor={inactive} />
       <Text style={{ color, fontSize: 10, fontWeight: '700' }}>{rating}</Text>
     </View>
@@ -1117,11 +1062,11 @@ function AlbumDetail() {
     // All tab — own review competes alongside everyone else's
     return sortReviews(allReviews, reviewSort);
   }, [reviewTab, reviewSort, ownReview, communityReviews, allReviews, friendIds]);
-  const ratingsInTab = useMemo(() => new Set(tabReviews.map(r => Math.round(r.rating))), [tabReviews]);
+  const ratingsInTab = useMemo(() => new Set(tabReviews.map(r => wholeRating(r.rating))), [tabReviews]);
   const modalReviews = useMemo(() => {
     if (reviewRating === null || reviewTab === 'own') return tabReviews;
     // Written ones first: someone picking a rating wants to read why.
-    const picked  = tabReviews.filter(r => Math.round(r.rating) === reviewRating);
+    const picked  = tabReviews.filter(r => wholeRating(r.rating) === reviewRating);
     return [...picked.filter(r => r.text), ...picked.filter(r => !r.text)];
   }, [tabReviews, reviewRating, reviewTab]);
 
@@ -1907,8 +1852,7 @@ function AlbumDetail() {
                   <Text style={[s.editDateBtnText, { color: accent }]}>Edit Date</Text>
                 </View>
               </Pressable>
-              <Text style={[s.sectionLabel, { color: pg.text, marginTop: 0 }]}>Rating</Text>
-              <RatingPicker color={accent} offColor={page?.off} rating={rating} onChange={setRating} isDark={pg.isDark} />
+              <VolumeRatingPicker tint={accent} offColor={page?.off} rating={rating} onChange={setRating} isDark={pg.isDark} />
               <Text style={[s.sectionLabel, { color: pg.text, marginTop: 20 }]}>
                 Review <Text style={{ fontWeight: '400' }}>(optional)</Text>
               </Text>
@@ -1927,7 +1871,7 @@ function AlbumDetail() {
               {review.length > 0 && (
                 <Text style={[s.charCount, { color: pg.subtext }]}>{review.length}/1000</Text>
               )}
-              <TrackRatingsEditor draft={trackDraft} isDark={pg.isDark} colors={pn} page={page && { accent, off: page.off, background: page.bg }} />
+              <TrackRatingsEditor draft={trackDraft} isDark={pg.isDark} colors={pn} pageColors={pg} accent={accent} offColor={page?.off} albumRating={rating} onUseRating={setRating} />
               <View style={s.editBtnRow}>
                 <Pressable
                   style={[s.primaryBtn, s.editBtnFlex, s.editBtnPill, { backgroundColor: accent, opacity: saving ? 0.6 : 1 }]}
@@ -2733,14 +2677,6 @@ const sBase = StyleSheet.create({
   removeListendBtnText: { fontWeight: '700', fontSize: 15 },
 
   // Rating picker
-  ratingContainer: { width: '100%', marginTop: 10 },
-  ratingRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
-  barsTrack: { flexDirection: 'row', alignItems: 'flex-end', gap: 4, paddingBottom: 2, height: 44 },
-  bar: { flex: 1, borderRadius: 2 },
-  ratingHint: { marginTop: 10, fontSize: 13, textAlign: 'center', height: 18 },
-  ratingNumBox: { width: 30, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 2 },
-  ratingNumLarge: { fontSize: 20, fontWeight: '700' },
-
   // Review input
   reviewInput: { width: '100%', minHeight: 90, marginTop: 10, borderRadius: 18, padding: 14, fontSize: 15, lineHeight: 22 },
   charCount: { alignSelf: 'flex-end', fontSize: 12, marginTop: 4 },

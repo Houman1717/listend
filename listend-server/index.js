@@ -8699,7 +8699,7 @@ app.get('/api/admin/backfill-durations', requireAdmin, (req, res) => {
 app.patch('/api/re-listens', [
   requireAuth,
   body('spotify_id').trim().notEmpty().isLength({ max: 100 }),
-  body('rating').isInt({ min: 0, max: 10 }),
+  body('rating').isFloat({ min: 0, max: 10 }).custom(v => Number.isInteger(Number(v) * 2)), // halves allowed
   body('review').optional({ nullable: true }).trim().customSanitizer(stripHtml).isLength({ max: 5000 }),
   validate,
 ], async (req, res) => {

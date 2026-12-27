@@ -1,6 +1,7 @@
 import { Modal, View, Text, Pressable, StyleSheet } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { SpeakerIcon } from '@/components/SpeakerIcon';
 import VolumeBars from '@/components/VolumeBars';
 import { accentHero } from '@/lib/coverColor';
 import { RatingChart, type RatedAlbum } from '@/components/RatingChart';
@@ -57,7 +58,7 @@ function Sheet({ onClose, avgRating, albums, whose, onAlbumPress, colors }: Para
               <Text style={[s.avgValue, { color: top.text }]}>{avgRating}</Text>
               {Number.isFinite(avgNum) && (
                 <View style={s.meter}>
-                  <FontAwesome name="volume-up" size={20} color={top.text} />
+                  <SpeakerIcon rating={avgNum} offColor={`${top.text}40`} size={20} color={top.text} />
                   <VolumeBars rating={Math.round(avgNum)} activeColor={top.text} inactiveColor={`${top.text}40`}
                     heights={[6, 8, 11, 13, 16, 18, 21, 23, 26, 28]} barWidth={5} gap={3} />
                 </View>

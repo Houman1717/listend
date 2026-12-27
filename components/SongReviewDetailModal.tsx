@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image as ExpoImage } from 'expo-image';
 import { ProRing } from '@/components/ProRing';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { SpeakerIcon } from '@/components/SpeakerIcon';
 import { useReviewSheet } from '@/hooks/useReviewSheet';
 import { CoverStatusBar } from '@/components/CoverStatusBar';
 import type { CoverColors } from '@/lib/coverColor';
@@ -12,7 +13,7 @@ import Colors, { VOLUME_EMPTY_DARK, VOLUME_EMPTY_LIGHT } from '@/constants/Color
 import VolumeBars from '@/components/VolumeBars';
 import { MentionText } from '@/components/MentionText';
 import { avatarColor, CommentsSection } from '@/components/ReviewComments';
-import { RATING_LABELS } from '@/components/VolumeRatingPicker';
+import { ratingLabel } from '@/lib/volume';
 import { useAuth } from '@/context/AuthContext';
 import { handleOrName } from '@/lib/userHandle';
 import { reportContent } from '@/lib/reports';
@@ -176,10 +177,10 @@ export function SongReviewDetailModal({
           {/* Rating */}
           {entry.rating > 0 && (
             <View style={s.ratingRow}>
-              <FontAwesome name="volume-up" size={14} color={c.text} />
+              <SpeakerIcon rating={entry.rating} offColor={c.off} size={14} color={c.text} />
               <VolumeBars rating={entry.rating} activeColor={c.text} inactiveColor={c.off} heights={[4, 5, 7, 8, 10, 11, 13, 14, 16, 18]} barWidth={3} gap={1.5} />
               <Text style={[s.ratingNum, { color: c.text }]}>{entry.rating}</Text>
-              <Text style={[s.ratingLabel, { color: c.subtext }]}>{RATING_LABELS[entry.rating]}</Text>
+              <Text style={[s.ratingLabel, { color: c.subtext }]}>{ratingLabel(entry.rating)}</Text>
             </View>
           )}
           {entry.isFavorite && (

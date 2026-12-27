@@ -2,11 +2,13 @@ import type { ComponentProps, ReactNode } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { SpeakerIcon } from '@/components/SpeakerIcon';
 import type { LoggedAlbum } from '@/context/AlbumsContext';
 import { effectiveRating } from '@/lib/effectiveRating';
 import { MAIN_GENRES } from '@/lib/genres';
 import { CoverMosaic, mosaicCovers, MIN_MOSAIC_COVERS } from '@/components/CoverMosaic';
 import VolumeBars from '@/components/VolumeBars';
+import { countRatings } from '@/lib/volume';
 
 // The Compare tab in My Stats, in the same language as the rest of the stats:
 // a cover-mosaic hero, icon rows, covers and artist photos instead of bullet
@@ -137,7 +139,9 @@ export function HeadToHead({ me, them, rows, colors }: { me: Person; them: Perso
             <View style={s.hhLine}>
               <Text style={[s.hhValue, { color: mineWins ? colors.tint : colors.text }, !mineWins && both && s.hhValueLose]} numberOfLines={1}>{r.mine}</Text>
               <View style={s.hhLabelWrap}>
-                <FontAwesome name={r.icon} size={11} color={colors.subtext} />
+                {r.icon === 'volume-up'
+                  ? <SpeakerIcon size={11} color={colors.subtext} />
+                  : <FontAwesome name={r.icon} size={11} color={colors.subtext} />}
                 <Text style={[s.hhLabel, { color: colors.subtext }]} numberOfLines={1}>{r.label}</Text>
               </View>
               <Text style={[s.hhValue, { color: colors.text, textAlign: 'right' }, !theirsWins && both && s.hhValueLose]} numberOfLines={1}>{r.theirs}</Text>
@@ -145,11 +149,11 @@ export function HeadToHead({ me, them, rows, colors }: { me: Person; them: Perso
             {r.rating ? (
               <View style={s.hhMeters}>
                 <View style={s.meter}>
-                  <FontAwesome name="volume-up" size={10} color={colors.tint} />
+                  <SpeakerIcon rating={r.mineN ?? 0} offColor={colors.cardBorder} size={10} color={colors.tint} />
                   <VolumeBars rating={Math.round(r.mineN ?? 0)} activeColor={colors.tint} inactiveColor={colors.cardBorder} />
                 </View>
                 <View style={s.meter}>
-                  <FontAwesome name="volume-up" size={10} color={colors.tint} style={{ opacity: THEM_OPACITY }} />
+                  <SpeakerIcon rating={r.theirsN ?? 0} size={10} color={colors.tint} style={{ opacity: THEM_OPACITY }} />
                   <View style={{ opacity: THEM_OPACITY + 0.15 }}>
                     <VolumeBars rating={Math.round(r.theirsN ?? 0)} activeColor={colors.tint} inactiveColor={colors.cardBorder} />
                   </View>
@@ -335,7 +339,7 @@ export function RatingCompare({ mine, theirs, theirName, colors }: {
 }) {
   const dist = (albums: LoggedAlbum[]) => {
     const rated = albums.map(effectiveRating).filter(r => r > 0);
-    const counts = Array.from({ length: 10 }, (_, i) => rated.filter(r => r === i + 1).length);
+    const counts = countRatings(rated);
     const avg = rated.length > 0 ? rated.reduce((n, r) => n + r, 0) / rated.length : null;
     // Shares, not counts: libraries differ in size, the shape is what compares.
     return { share: counts.map(c => (rated.length > 0 ? c / rated.length : 0)), avg };

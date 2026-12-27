@@ -26,7 +26,7 @@ import { LibraryHero, LIBRARY_HERO_H, LIBRARY_HERO_GAP } from '@/components/Libr
 import { EmptyList, FilterTabs } from '@/components/ListChrome';
 import { SongGroupCard, songGroupHeight } from '@/components/SongGroupCard';
 import { groupSongs, type SongGroup } from '@/lib/songGroups';
-import { RATING_LABELS } from '@/components/VolumeRatingPicker';
+import { ratingLabel, wholeRating } from '@/lib/volume';
 import { SONG_MIN_RATINGS, fetchSongCommunityRatings, fetchUserSongReviews, type SongReview, type SongRatingStats } from '@/lib/songReviews';
 
 // My Songs — every song the user has logged (rated, reviewed or just marked
@@ -78,11 +78,11 @@ function buildRows(songs: SongReview[], sortKey: SortKey): Row[] {
 
   const groups = new Map<number, SongReview[]>();
   for (const x of songs) {
-    const group = groups.get(x.rating);
-    if (group) group.push(x); else groups.set(x.rating, [x]);
+    const group = groups.get(wholeRating(x.rating));
+    if (group) group.push(x); else groups.set(wholeRating(x.rating), [x]);
   }
   return [...groups].flatMap(([rating, group]) => [
-    { kind: 'head' as const, key: `head-${rating}`, title: rating > 0 ? `${rating} · ${RATING_LABELS[rating]}` : 'Not rated', count: group.length },
+    { kind: 'head' as const, key: `head-${rating}`, title: rating > 0 ? `${rating} · ${ratingLabel(rating)}` : 'Not rated', count: group.length },
     ...group.map(songRow),
   ]);
 }

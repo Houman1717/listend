@@ -1,3 +1,4 @@
+import { wholeRating } from '@/lib/volume';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -370,8 +371,8 @@ export default function SongDetailScreen() {
     }
     return base;
   }, [reviews, reviewTab, reviewSort, friendIds, showAllReviews]);
-  const ratingsInList = useMemo(() => new Set(listReviews.map(r => Math.round(r.rating))), [listReviews]);
-  const shownReviews = reviewRating === null ? listReviews : listReviews.filter(r => Math.round(r.rating) === reviewRating);
+  const ratingsInList = useMemo(() => new Set(listReviews.map(r => wholeRating(r.rating))), [listReviews]);
+  const shownReviews = reviewRating === null ? listReviews : listReviews.filter(r => wholeRating(r.rating) === reviewRating);
   const closeAllReviews = () => { setShowAllReviews(false); setReviewTab('all'); setReviewSort('popular'); setReviewRating(null); setExpandedCommentsId(null); };
   const toggleListComments = (target: string) => {
     setExpandedCommentsId(prev => {
@@ -649,6 +650,7 @@ export default function SongDetailScreen() {
         reListen={reListening}
         isDark={isDark}
         colors={colors}
+        offColor={page?.off}
         onClose={() => { setEditing(false); setReListening(false); setRefreshTick(t => t + 1); }}
       />
       {historyOpen && mine && (

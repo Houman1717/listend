@@ -1,6 +1,7 @@
 import { StyleSheet, View, Text, Pressable } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { SpeakerIcon } from '@/components/SpeakerIcon';
 import type { LoggedAlbum } from '@/context/AlbumsContext';
 import { useCoverCard } from '@/hooks/useCoverColors';
 import { effectiveRating } from '@/lib/effectiveRating';
@@ -30,7 +31,7 @@ export function PeriodAlbumCard({ album, label, date, isDark, onPress }: {
       </View>
       {rating > 0 && (
         <View style={s.rating}>
-          <FontAwesome name="volume-up" size={14} color={c.text} />
+          <SpeakerIcon rating={rating} size={14} color={c.text} />
           <Text style={[s.ratingText, { color: c.text }]}>{rating}</Text>
         </View>
       )}

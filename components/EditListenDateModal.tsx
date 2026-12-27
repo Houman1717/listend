@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LoggedAlbum, useAlbums } from '@/context/AlbumsContext';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
+import { earliestListen } from '@/lib/releaseDate';
 import { textOn } from '@/lib/coverColor';
 
 // Which specific listen is being retargeted — null means the original
@@ -36,6 +37,13 @@ export function EditListenDateModal({
   const subtext = colors.subtext;
   const tint    = colors.tint;
 
+  // A date saved before this limit existed opens on the first allowed day.
+  const earliest = earliestListen(album.title, album.year);
+  const allowed = (iso: string) => {
+    const d = new Date(iso);
+    return earliest && d < earliest ? earliest : d;
+  };
+
   const [loadingOptions, setLoadingOptions] = useState(album.isRelistened ?? false);
   const [options, setOptions] = useState<ListenOption[]>([]);
   const [chosen, setChosen] = useState<ListenOption | null>(null);
@@ -47,7 +55,7 @@ export function EditListenDateModal({
       // Single listen — nothing to pick, go straight to the date step.
       const only: ListenOption = { targetListenedAt: null, label: 'Listened on', currentDate: album.dateLogged };
       setChosen(only);
-      setDate(new Date(album.dateLogged));
+      setDate(allowed(album.dateLogged));
       return;
     }
 
@@ -73,7 +81,7 @@ export function EditListenDateModal({
 
   function selectOption(opt: ListenOption) {
     setChosen(opt);
-    setDate(new Date(opt.currentDate));
+    setDate(allowed(opt.currentDate));
   }
 
   async function handleSave() {
@@ -153,6 +161,7 @@ export function EditListenDateModal({
                     onPress={() => DateTimePickerAndroid.open({
                       value: date,
                       mode: 'date',
+                      minimumDate: earliest,
                       maximumDate: new Date(),
                       onChange: (event, d) => { if (event.type === 'set' && d) setDate(d); },
                     })}
@@ -170,6 +179,7 @@ export function EditListenDateModal({
                     value={date}
                     mode="date"
                     display="inline"
+                    minimumDate={earliest}
                     maximumDate={new Date()}
                     onChange={(_, d) => d && setDate(d)}
                     themeVariant={isDark ? 'dark' : 'light'}

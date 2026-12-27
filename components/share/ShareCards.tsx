@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { View, Text, Image, type ViewStyle } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { SpeakerIcon } from '@/components/SpeakerIcon';
 import type { LoggedAlbum, TopAlbum, TopArtist, TopSong } from '@/context/AlbumsContext';
 import { StreakRecord } from '@/components/StreakRecord';
 import { effectiveRating } from '@/lib/effectiveRating';
-import { RATING_LABELS } from '@/components/VolumeRatingPicker';
+import { ratingLabel } from '@/lib/volume';
 import VolumeBars from '@/components/VolumeBars';
 import { ListendProgress } from '@/components/ListChrome';
 import { useCoverColors } from '@/hooks/useCoverColors';
@@ -152,7 +153,7 @@ export function NumberOne({ url, title, sub, rating, round, colors }: {
         {!!sub && <Text style={{ color: c.subtext, fontSize: 13.5, fontWeight: '500', marginTop: 3 }} numberOfLines={1}>{sub}</Text>}
         {!!rating && (
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6, marginTop: 9 }}>
-            <FontAwesome name="volume-up" size={12} color={c.text} />
+            <SpeakerIcon rating={rating} offColor={c.off} size={12} color={c.text} />
             <VolumeBars rating={rating} activeColor={c.text} inactiveColor={c.off} heights={[3, 4, 5, 6, 7, 9, 11, 13, 15, 17]} barWidth={2.5} gap={1.5} />
             <Text style={{ color: c.text, fontSize: 16, fontWeight: '800', lineHeight: 17, marginBottom: -1 }}>{rating}</Text>
           </View>
@@ -333,7 +334,7 @@ export function ReviewCard({ album, rating, review, colors: theme, handle }: {
         // The app's signature volume rating, at the size it has in the app:
         // speaker, ten-bar staircase, score, then the rating's name.
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 7, marginTop: L.row ? 10 : 12 }}>
-          <FontAwesome name="volume-up" size={14} color={colors.tint} />
+          <SpeakerIcon rating={rating} offColor={c.off} size={14} color={colors.tint} />
           <VolumeBars
             rating={rating}
             activeColor={colors.tint}
@@ -343,7 +344,7 @@ export function ReviewCard({ album, rating, review, colors: theme, handle }: {
             gap={2}
           />
           <Text style={{ color: colors.tint, fontSize: 17, fontWeight: '800', lineHeight: 18, marginBottom: -1 }}>{rating}</Text>
-          <Text style={{ color: colors.subtext, fontSize: 13.5, lineHeight: 18, marginBottom: -1 }} numberOfLines={1}>· {RATING_LABELS[rating] ?? ''}</Text>
+          <Text style={{ color: colors.subtext, fontSize: 13.5, lineHeight: 18, marginBottom: -1 }} numberOfLines={1}>· {ratingLabel(rating)}</Text>
         </View>
       )}
     </>

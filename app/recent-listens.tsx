@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { useRouter } from 'expo-router';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { SpeakerIcon } from '@/components/SpeakerIcon';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors, { VOLUME_EMPTY_DARK, VOLUME_EMPTY_LIGHT } from '@/constants/Colors';
 import VolumeBars from '@/components/VolumeBars';
@@ -27,7 +27,7 @@ function VolumeBadge({ rating, isDark }: { rating: number; isDark?: boolean }) {
   const inactive = isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT;
   return (
     <View style={s.badge}>
-      <FontAwesome name="volume-up" size={9} color={rating > 0 ? colors.tint : inactive} />
+      <SpeakerIcon rating={rating} offColor={inactive} size={9} color={rating > 0 ? colors.tint : inactive} />
       <VolumeBars rating={rating} activeColor={colors.tint} inactiveColor={inactive} heights={BAR_HEIGHTS} barWidth={2.5} gap={1.5} />
       {rating > 0 && <Text style={s.badgeNum}>{rating}</Text>}
     </View>

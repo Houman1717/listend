@@ -1,5 +1,6 @@
 import { StyleSheet, View, Text, Pressable } from 'react-native';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { SpeakerIcon } from '@/components/SpeakerIcon';
 import type { ComponentProps, ReactNode } from 'react';
 
 // A headline stat: icon, number with its unit, plain label. Used under the
@@ -25,7 +26,7 @@ export function StatTile({
       style={({ pressed }) => [st.tile, { backgroundColor: bg, opacity: pressed ? 0.7 : 1 }]}>
       <View style={st.iconWrap}>
         <View style={[StyleSheet.absoluteFill, { backgroundColor: tint, opacity: 0.14, borderRadius: 14 }]} />
-        <FontAwesome name={icon} size={13} color={tint} />
+        {icon === 'volume-up' ? <SpeakerIcon size={13} color={tint} /> : <FontAwesome name={icon} size={13} color={tint} />}
       </View>
       <Text style={[st.value, { color: textColor }]} numberOfLines={1}>
         {value}

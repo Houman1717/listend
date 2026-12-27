@@ -1,85 +1,96 @@
 import { useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { GestureDetector, Gesture } from 'react-native-gesture-handler';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { SpeakerIcon } from '@/components/SpeakerIcon';
 import { VOLUME_EMPTY_DARK, VOLUME_EMPTY_LIGHT } from '@/constants/Colors';
 import { useAppColors } from '@/hooks/useAppColors';
+import { ratingLabel } from '@/lib/volume';
 
-// The Volume dial (1–10) — same look and gestures as album-detail's picker.
+// The Volume dial (1–10). Tap the lower half of a bar for its half, higher up for
+// the full number; sliding passes through both.
 // Inside a <Modal> this needs a GestureHandlerRootView above it.
 
-// The one list of Volume labels — every screen imports this, never a copy.
-export const RATING_LABELS: Record<number, string> = {
-  1: 'Skip', 2: 'Rough', 3: 'Forgettable', 4: 'Lackluster',
-  5: 'Average', 6: 'Likable', 7: 'Strong', 8: 'Standout',
-  9: 'Excellent', 10: 'Timeless',
-};
+const BAR_HEIGHTS = [15, 22, 28, 35, 42, 50, 58, 68, 77, 86];
+const TRACK_HEIGHT = 86;
+const BARE_HEIGHT = 64;
 
-const BAR_HEIGHTS = [6, 9, 12, 15, 18, 22, 26, 30, 34, 38];
-const ACCENT = '#D4A017';
-
-export function VolumeRatingPicker({ rating, onChange, isDark, tint: tintProp }: { rating: number; onChange: (r: number) => void; isDark: boolean; tint?: string }) {
+export function VolumeRatingPicker({ rating, onChange, isDark, tint: tintProp, offColor, bare = false }: {
+  rating: number;
+  onChange: (r: number) => void;
+  isDark: boolean;
+  tint?: string;
+  /** Unlit bars, on a page painted in a cover's colour. */
+  offColor?: string;
+  /** Just the bars, a little shorter: the page shows the number itself, in a list that scrolls. */
+  bare?: boolean;
+}) {
   const app = useAppColors();
   const tint = tintProp ?? app.tint;
   const [trackWidth, setTrackWidth] = useState(0);
-  const inactiveColor = isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT;
+  const inactiveColor = offColor ?? (isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT);
+  const valueAt = (x: number) => Math.max(1, Math.min(10, Math.ceil((x / trackWidth) * 20) / 2));
+  const trackHeight = bare ? BARE_HEIGHT : TRACK_HEIGHT;
+  const barHeight = (i: number) => Math.round(BAR_HEIGHTS[i] * trackHeight / TRACK_HEIGHT);
 
   const tap = Gesture.Tap()
     .runOnJS(true)
     .onEnd(e => {
-      const val = Math.max(1, Math.min(10, Math.ceil((e.x / trackWidth) * 10)));
+      // By height, not side: a half is drawn as the lower half of its bar.
+      const bar = Math.max(1, Math.min(10, Math.ceil((e.x / trackWidth) * 10)));
+      const lower = trackHeight - e.y <= barHeight(bar - 1) / 2;
+      const val = lower ? Math.max(1, bar - 0.5) : bar;
       onChange(val === rating ? 0 : val);
     });
 
-  const pan = Gesture.Pan()
+  const slide = Gesture.Pan()
     .runOnJS(true)
-    .onUpdate(e => {
-      const val = Math.ceil((e.x / trackWidth) * 10);
-      onChange(Math.max(1, Math.min(10, val)));
-    });
+    .onUpdate(e => onChange(valueAt(e.x)));
+  // In a list, up and down belongs to the list.
+  const pan = bare ? slide.activeOffsetX([-6, 6]).failOffsetY([-12, 12]) : slide;
 
   const gesture = Gesture.Simultaneous(tap, pan);
 
   return (
     <View style={s.container}>
+      {!bare && <View style={s.line}>
+        <Text style={[s.word, { color: rating > 0 ? app.text : app.subtext }, offColor ? { color: tint } : null]} numberOfLines={1}>
+          {ratingLabel(rating) || 'Tap or slide to rate'}
+        </Text>
+        <Text style={[s.num, { color: rating > 0 ? tint : inactiveColor }]}>{rating > 0 ? rating : '–'}</Text>
+      </View>}
       <View style={s.row}>
-        <FontAwesome name="volume-up" size={22} color={rating > 0 ? tint : inactiveColor} />
+        <SpeakerIcon rating={rating} offColor={inactiveColor} size={26} color={rating > 0 ? tint : inactiveColor} />
         <View style={{ flex: 1 }} onLayout={e => setTrackWidth(e.nativeEvent.layout.width)}>
           {trackWidth > 0 && (
             <GestureDetector gesture={gesture}>
-              <View style={s.track}>
-                {BAR_HEIGHTS.map((h, i) => (
-                  <View key={i} style={[s.bar, { height: h, backgroundColor: i + 1 <= rating ? tint : inactiveColor }]} />
+              <View style={[s.track, { height: trackHeight }]} hitSlop={{ top: 8, bottom: 12 }}>
+                {BAR_HEIGHTS.map((_, i) => (
+                  <View key={i} style={[s.bar, { height: barHeight(i), backgroundColor: i + 1 <= rating ? tint : inactiveColor }]}>
+                    {i + 0.5 === rating && <View style={[s.half, { backgroundColor: tint }]} />}
+                  </View>
                 ))}
               </View>
             </GestureDetector>
           )}
         </View>
-        <View style={s.numBox}>
-          <Text style={[s.num, { color: rating > 0 ? tint : inactiveColor }]}>
-            {rating > 0 ? rating : '–'}
-          </Text>
-        </View>
       </View>
-      <Text style={[s.hint, { color: tint === ACCENT ? '#a07850' : tintProp ? tint : app.subtext }]}>
-        {rating > 0 ? RATING_LABELS[rating] : ' '}
-      </Text>
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  container: { width: '100%', marginTop: 10 },
-  row: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
-  track: { flexDirection: 'row', alignItems: 'flex-end', gap: 4, paddingBottom: 2, height: 44 },
-  bar: { flex: 1, borderRadius: 2 },
-  hint: { marginTop: 10, fontSize: 13, textAlign: 'center', height: 18 },
-  numBox: { width: 30, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 2 },
-  num: { fontSize: 20, fontWeight: '700' },
+  container: { width: '100%' },
+  line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14 },
+  word: { flexShrink: 1, fontSize: 20, lineHeight: 26, fontWeight: '800', letterSpacing: -0.4 },
+  num: { fontSize: 38, lineHeight: 42, fontWeight: '800', letterSpacing: -1.5 },
+  row: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
+  track: { flexDirection: 'row', alignItems: 'flex-end', gap: 6 },
+  bar: { flex: 1, borderRadius: 6, overflow: 'hidden', justifyContent: 'flex-end' },
+  half: { height: '50%' },
 });
 
 // ─── Compact variant ─────────────────────────────────────────────────────────
-// One-line dial for lists (e.g. rating every track while logging an album).
+// One-line dial for lists (rating albums on the way in; whole numbers).
 // The drag only claims horizontal movement so the list can still scroll.
 
 const COMPACT_HEIGHTS = [4, 5, 7, 8, 10, 11, 13, 14, 16, 18];
@@ -113,7 +124,7 @@ export function CompactVolumePicker({ rating, onChange, isDark, width = 120, col
 
   return (
     <View style={c.row}>
-      <FontAwesome name="volume-up" size={12} color={rating > 0 ? color : inactiveColor} />
+      <SpeakerIcon rating={rating} offColor={inactiveColor} size={12} color={rating > 0 ? color : inactiveColor} />
       <GestureDetector gesture={Gesture.Exclusive(pan, tap)}>
         <View style={[c.track, { width }]} hitSlop={{ top: 10, bottom: 10 }}>
           {COMPACT_HEIGHTS.map((h, i) => (
