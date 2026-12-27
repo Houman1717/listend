@@ -1,6 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { handleOrName } from '@/lib/userHandle';
-import { ReviewTarget, parseReviewTargetId } from '@/lib/reviewTargets';
+import { ReviewTarget, canonicalReviewId, parseReviewTargetId } from '@/lib/reviewTargets';
 import { CatalogAlbum, CatalogTrack, CatalogArtist } from '@/context/CatalogService';
 import { songKey, stripSameRecording } from '@/lib/songReviews';
 
@@ -225,14 +225,17 @@ export async function fetchPopularReviewsThisWeek(currentUserId?: string): Promi
   ]);
 
   const weeklyLikers = new Map<string, Set<string>>();
+  // Every listen of an album by one person is one review (canonicalReviewId).
   for (const l of (likeRows ?? []) as any[]) {
-    if (!weeklyLikers.has(l.target_id)) weeklyLikers.set(l.target_id, new Set());
-    weeklyLikers.get(l.target_id)!.add(l.user_id);
+    const id = canonicalReviewId(l.target_id);
+    if (!weeklyLikers.has(id)) weeklyLikers.set(id, new Set());
+    weeklyLikers.get(id)!.add(l.user_id);
   }
   const weeklyCommenters = new Map<string, Set<string>>();
   for (const c of (commentRows ?? []) as any[]) {
-    if (!weeklyCommenters.has(c.review_id)) weeklyCommenters.set(c.review_id, new Set());
-    weeklyCommenters.get(c.review_id)!.add(c.user_id);
+    const id = canonicalReviewId(c.review_id);
+    if (!weeklyCommenters.has(id)) weeklyCommenters.set(id, new Set());
+    weeklyCommenters.get(id)!.add(c.user_id);
   }
   const othersIn = (set: Set<string> | undefined, authorId: string) =>
     set ? [...set].filter(u => u !== authorId).length : 0;

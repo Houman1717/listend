@@ -58,14 +58,16 @@ export function ActivityStack({ title, names, urls, round, open, colors, onPress
   colors: Colors;
   onPress: () => void;
 }) {
-  const rest = names.length - 2;
+  // Long names get one, so "and 3 more" is never what's cut off.
+  const shown = names.slice(0, names.slice(0, 2).join('').length > 24 ? 1 : 2);
+  const rest = names.length - shown.length;
   return (
     <ActivityLine
       thumb={round
         ? <ActivityThumb url={urls[0]} round label={names[0]} colors={colors} />
         : <PlaylistThumb urls={urls} size={THUMB} icon="music" colors={{ fill: colors.surface, ink: colors.subtext }} />}
       title={title}
-      sub={`${names.slice(0, 2).join(', ')}${rest > 0 ? ` and ${rest} more` : ''}`}
+      sub={`${shown.join(', ')}${rest > 0 ? ` and ${rest} more` : ''}`}
       right={<FontAwesome name={open ? 'chevron-up' : 'chevron-down'} size={12} color={colors.subtext} />}
       colors={colors}
       onPress={onPress}
@@ -73,8 +75,9 @@ export function ActivityStack({ title, names, urls, round, open, colors, onPress
   );
 }
 
-/** A review or rating, in the colour of its cover. */
-export function ActivityCard({ label, artworkUrl, title, artist, rating, review, isDark, onPress }: {
+/** A review or rating, in the colour of its cover. `top` goes above it, on the same colour. */
+export function ActivityCard({ top, label, artworkUrl, title, artist, rating, review, isDark, onPress }: {
+  top?: (c: ReturnType<typeof useCoverCard>) => ReactNode;
   label: string;
   artworkUrl?: string;
   title: string;
@@ -87,21 +90,24 @@ export function ActivityCard({ label, artworkUrl, title, artist, rating, review,
   const c = useCoverCard(artworkUrl, isDark);
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [s.card, { backgroundColor: c.bg, opacity: pressed ? 0.85 : 1 }]}>
-      {artworkUrl
-        ? <ExpoImage source={{ uri: artworkUrl }} style={s.art} contentFit="cover" cachePolicy="disk" />
-        : <View style={[s.art, s.center, { backgroundColor: c.chip }]}><FontAwesome name="music" size={20} color={c.subtext} /></View>}
-      <View style={s.info}>
-        <Text style={[s.label, { color: c.subtext }]}>{label}</Text>
-        <Text style={[s.cardTitle, { color: c.text }]} numberOfLines={1}>{title}</Text>
-        <Text style={[s.sub, { color: c.subtext }]} numberOfLines={1}>{artist}</Text>
-        {rating > 0 && (
-          <View style={s.rating}>
-            <SpeakerIcon rating={rating} offColor={c.off} size={11} color={c.text} />
-            <VolumeBars rating={rating} activeColor={c.text} inactiveColor={c.off} />
-            <Text style={[s.score, { color: c.text }]}>{rating}</Text>
-          </View>
-        )}
-        {!!review && <Text style={[s.review, { color: c.text }]} numberOfLines={2}>{review}</Text>}
+      {top?.(c)}
+      <View style={s.cardRow}>
+        {artworkUrl
+          ? <ExpoImage source={{ uri: artworkUrl }} style={s.art} contentFit="cover" cachePolicy="disk" />
+          : <View style={[s.art, s.center, { backgroundColor: c.chip }]}><FontAwesome name="music" size={20} color={c.subtext} /></View>}
+        <View style={s.info}>
+          <Text style={[s.label, { color: c.subtext }]}>{label}</Text>
+          <Text style={[s.cardTitle, { color: c.text }]} numberOfLines={1}>{title}</Text>
+          <Text style={[s.sub, { color: c.subtext }]} numberOfLines={1}>{artist}</Text>
+          {rating > 0 && (
+            <View style={s.rating}>
+              <SpeakerIcon rating={rating} offColor={c.off} size={11} color={c.text} />
+              <VolumeBars rating={rating} activeColor={c.text} inactiveColor={c.off} />
+              <Text style={[s.score, { color: c.text }]}>{rating}</Text>
+            </View>
+          )}
+          {!!review && <Text style={[s.review, { color: c.text }]} numberOfLines={2}>{review}</Text>}
+        </View>
       </View>
     </Pressable>
   );
@@ -120,7 +126,8 @@ const s = StyleSheet.create({
   title:    { flexShrink: 1, fontSize: 16, fontWeight: '700', letterSpacing: -0.2 },
   sub:      { fontSize: 13 },
 
-  card:      { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18, marginHorizontal: 16, marginVertical: 6 },
+  card:      { gap: 10, padding: 12, borderRadius: 18, marginHorizontal: 16, marginVertical: 6 },
+  cardRow:   { flexDirection: 'row', alignItems: 'center', gap: 12 },
   art:       { width: 84, height: 84, borderRadius: 10 },
   label:     { fontSize: 12, fontWeight: '600' },
   cardTitle: { fontSize: 16, fontWeight: '800', letterSpacing: -0.3 },

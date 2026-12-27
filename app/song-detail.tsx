@@ -36,7 +36,7 @@ import { handleOrName } from '@/lib/userHandle';
 import { navigateToProfile } from '@/lib/navigateToProfile';
 import { MentionText } from '@/components/MentionText';
 import { songReviewTargetId } from '@/lib/reviewTargets';
-import { useReviewEngagement, type ReviewEngagement } from '@/hooks/useReviewEngagement';
+import { useReviewSocial, type ReviewSocial } from '@/hooks/useReviewSocial';
 import { useAndroidKeyboardHeight } from '@/hooks/useAndroidKeyboardHeight';
 import { supabase } from '@/lib/supabase';
 import {
@@ -79,7 +79,7 @@ function SongReviewTile({
   isDark: boolean;
   textColor: string;
   dateColor: string;
-  engagement: ReviewEngagement;
+  engagement: ReviewSocial;
   /** False for signed-out viewers (and your own review). */
   canLike: boolean;
   onCommentPress: () => void;
@@ -315,7 +315,7 @@ export default function SongDetailScreen() {
     if (ownTarget && mine?.review) ids.push(ownTarget);
     return ids;
   }, [reviews, ownTarget, mine?.review]);
-  const engagement = useReviewEngagement(engagementIds);
+  const engagement = useReviewSocial(engagementIds);
   const keyboardHeight = useAndroidKeyboardHeight();
 
   // A notification for one review: open it once the reviews have loaded.

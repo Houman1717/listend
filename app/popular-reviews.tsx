@@ -19,13 +19,12 @@ import type { CoverColors } from '@/lib/coverColor';
 import VolumeBars from '@/components/VolumeBars';
 import { PopularReview, fetchPopularReviews } from '@/lib/homeData';
 import { getHomePopularReviews, keepPopularReviews } from './(tabs)/index';
-import { ReviewComment, CommentsSection, avatarColor } from '@/components/ReviewComments';
+import { CommentsSection, avatarColor } from '@/components/ReviewComments';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAndroidKeyboardHeight } from '@/hooks/useAndroidKeyboardHeight';
-import { fetchReviewComments, insertReviewComment } from '@/lib/reviewComments';
+import { useReviewSocial, type ReviewSocial } from '@/hooks/useReviewSocial';
+import { loadReviews } from '@/lib/reviewSocial';
 import { useAuth } from '@/context/AuthContext';
-import { supabase } from '@/lib/supabase';
-import { reviewOwnerId } from '@/lib/reviewTargets';
 import { CatalogAlbum } from '@/context/CatalogService';
 import { navigateToProfile } from '@/lib/navigateToProfile';
 import { ProBadge } from '@/components/ProBadge';
@@ -53,30 +52,23 @@ function VolumeBadge({ rating, cover: c }: { rating: number; cover: CoverColors 
 
 function ReviewRow({
   item,
-  liked,
-  onLike,
+  social,
   onAlbumPress,
   onUsernamePress,
   onMentionPress,
-  comments,
-  onAddComment,
-  onCommentsToggle,
   isDark,
 }: {
   item: PopularReview;
-  liked: boolean;
-  onLike: () => void;
+  social: ReviewSocial;
   onAlbumPress: () => void;
   onUsernamePress?: () => void;
   onMentionPress: (username: string) => void;
-  comments: ReviewComment[];
-  onAddComment: (body: string, parentId?: string | null, username?: string, replyToUsername?: string, avatarUrl?: string | null) => void;
-  onCommentsToggle?: () => void;
   isDark: boolean;
 }) {
   const [commentsExpanded, setCommentsExpanded] = useState(false);
-  const displayCount = item.likeCount + (liked ? 1 : 0);
-  const displayCommentCount = comments.length > 0 ? comments.length : item.commentCount;
+  // The list's own like count leaves yours out.
+  const { liked, count: displayCount } = social.likeState(item.id, item.likeCount);
+  const displayCommentCount = social.commentCount(item.id, item.commentCount);
   const c = useCoverCard(item.artworkUrl, isDark);
 
   return (
@@ -125,7 +117,7 @@ function ReviewRow({
         </Pressable>
         <View style={s.footerActions}>
           <Pressable
-            onPress={() => { onCommentsToggle?.(); setCommentsExpanded(prev => !prev); }}
+            onPress={() => { social.loadComments(item.id); setCommentsExpanded(prev => !prev); }}
             hitSlop={8}
             style={s.actionBtn}>
             <FontAwesome
@@ -137,7 +129,7 @@ function ReviewRow({
               {displayCommentCount}
             </Text>
           </Pressable>
-          <Pressable onPress={onLike} hitSlop={10} style={s.actionBtn}>
+          <Pressable onPress={() => social.toggleLike(item.id, item.likeCount)} hitSlop={10} style={s.actionBtn}>
             <FontAwesome
               name={liked ? 'heart' : 'heart-o'}
               size={16}
@@ -153,11 +145,11 @@ function ReviewRow({
       {/* Comments section */}
       {commentsExpanded && (
         <CommentsSection
-          comments={comments}
+          comments={social.comments(item.id)}
           isDark={isDark}
           colors={{ text: c.text, subtext: c.subtext, background: c.bg, surface: c.chip }}
           accent={c.text}
-          onAddComment={onAddComment}
+          onAddComment={(...args) => social.addComment(item.id, ...args)}
           onUsernamePress={onUsernamePress}
           large
         />
@@ -185,9 +177,7 @@ export default function PopularReviewsScreen() {
   const keyboardHeight = useAndroidKeyboardHeight();
 
   const [reviews,      setReviews]      = useState<PopularReview[]>(() => getHomePopularReviews(user?.id) ?? []);
-  const [likedReviews, setLikedReviews] = useState<Set<string>>(new Set());
-  const pendingLikeToggles = useRef<Set<string>>(new Set());
-  const [commentsMap,  setCommentsMap]  = useState<Map<string, ReviewComment[]>>(new Map());
+  const social = useReviewSocial(reviews.map(r => r.id));
 
   // Open on the list Home's preview row is showing, so its ten line up with
   // the top of this one; only fetch when Home hasn't loaded it.
@@ -201,112 +191,8 @@ export default function PopularReviewsScreen() {
     if (!list?.length) return;
     keepPopularReviews(user?.id, list);
     setReviews(list);
-    setCommentsMap(new Map());
+    loadReviews(list.map(r => r.id), true);
   });
-
-  const reviewIdsKey = reviews.map(r => r.id).join(',');
-  useEffect(() => {
-    if (!user?.id || reviews.length === 0) return;
-    const ids = reviews.map(r => r.id);
-    supabase.from('likes').select('target_id')
-      .eq('target_type', 'review').eq('user_id', user.id).in('target_id', ids)
-      .then(({ data }) => {
-        setLikedReviews(new Set((data ?? []).map((r: any) => r.target_id as string)));
-      });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reviewIdsKey, user?.id]);
-
-  function handleLike(id: string) {
-    if (!user) return;
-    if (pendingLikeToggles.current.has(id)) return; // ignore taps while the previous toggle is still in flight
-    pendingLikeToggles.current.add(id);
-
-    const wasLiked = likedReviews.has(id);
-    setLikedReviews(prev => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
-      return next;
-    });
-    const done = () => pendingLikeToggles.current.delete(id);
-    if (wasLiked) {
-      supabase.from('likes').delete()
-        .eq('user_id', user.id).eq('target_type', 'review').eq('target_id', id)
-        .then(({ error }) => {
-          if (error) setLikedReviews(prev => { const n = new Set(prev); n.add(id); return n; });
-        })
-        .then(done);
-    } else {
-      // See handleLikeReview in (tabs)/index.tsx — re-listen ids don't split.
-      const ownerId = reviewOwnerId(id);
-      if (!ownerId) {
-        setLikedReviews(prev => { const n = new Set(prev); n.delete(id); return n; });
-        done();
-        return;
-      }
-      supabase.from('likes').insert({
-        user_id: user.id, target_type: 'review', target_id: id, target_owner_id: ownerId,
-      }).then(({ error }) => {
-        // A unique-violation means the like already exists server-side (e.g. the
-        // local "am I liking this?" state was stale) — the heart should stay filled,
-        // not revert, since the user's intent (liked) already matches the DB.
-        if (error && error.code !== '23505') {
-          setLikedReviews(prev => { const n = new Set(prev); n.delete(id); return n; });
-        } else if (!error && ownerId !== user.id) {
-          supabase.from('notifications').insert({
-            user_id: ownerId, type: 'like_review', actor_id: user.id, target_id: id,
-          }).then(({ error: notifErr }) => {
-            if (notifErr) console.error('[handleLike] notification error:', notifErr.message);
-          });
-        }
-      })
-      .then(done);
-    }
-  }
-
-  function ensureCommentsLoaded(reviewId: string) {
-    if (!commentsMap.has(reviewId)) {
-      fetchReviewComments(reviewId).then(comments => {
-        setCommentsMap(prev => {
-          const m = new Map(prev);
-          if (!m.has(reviewId)) m.set(reviewId, comments);
-          return m;
-        });
-      });
-    }
-  }
-
-  function handleAddComment(reviewId: string, body: string, parentId?: string | null, commenterUsername?: string, replyToUsername?: string, avatarUrl?: string | null, commenterHandle?: string) {
-    const tempId = `pr_local_${Date.now()}`;
-    const newComment: ReviewComment = {
-      id:              tempId,
-      reviewId,
-      parentCommentId: parentId ?? null,
-      replyToUsername: replyToUsername ?? null,
-      userId:          user?.id ?? 'me',
-      username:        commenterUsername ?? 'me',
-      handle:          commenterHandle ?? '@me',
-      avatarUrl:       avatarUrl ?? null,
-      body,
-      createdAt:       'just now',
-    };
-    setCommentsMap(prev => {
-      const m = new Map(prev);
-      m.set(reviewId, [...(m.get(reviewId) ?? []), newComment]);
-      return m;
-    });
-    if (user?.id) {
-      insertReviewComment(reviewId, user.id, body, parentId ?? null).then(realId => {
-        if (realId) {
-          setCommentsMap(prev => {
-            const m = new Map(prev);
-            const list = (m.get(reviewId) ?? []).map(c => c.id === tempId ? { ...c, id: realId } : c);
-            m.set(reviewId, list);
-            return m;
-          });
-        }
-      });
-    }
-  }
 
   async function navigateToAlbum(title: string, artist: string, artworkUrl: string, year: string) {
     try {
@@ -331,6 +217,7 @@ export default function PopularReviewsScreen() {
       <Stack.Screen options={{ headerStyle: { backgroundColor: colors.background }, headerTintColor: colors.text, headerShadowVisible: false }} />
       <FlatList
         data={reviews}
+        extraData={social}
         keyExtractor={item => item.id}
         style={{ backgroundColor: colors.background }}
         contentContainerStyle={[s.list, { paddingBottom: 40 }]}
@@ -342,14 +229,10 @@ export default function PopularReviewsScreen() {
         renderItem={({ item }) => (
           <ReviewRow
             item={item}
-            liked={likedReviews.has(item.id)}
-            onLike={() => handleLike(item.id)}
+            social={social}
             onAlbumPress={() => navigateToAlbum(item.albumTitle, item.albumArtist, item.artworkUrl, item.albumYear)}
             onUsernamePress={() => navigateToProfile(item.username, router)}
             onMentionPress={(username) => navigateToProfile(username, router)}
-            comments={commentsMap.get(item.id) ?? []}
-            onAddComment={(body, parentId, u, rtu, av) => handleAddComment(item.id, body, parentId, u, rtu, av)}
-            onCommentsToggle={() => ensureCommentsLoaded(item.id)}
             isDark={isDark}
           />
         )}

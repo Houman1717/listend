@@ -449,6 +449,7 @@ function AppNavigator() {
         <Stack.Screen name="recent-activity" options={{ title: 'Recent Activity', ...header }} />
         <Stack.Screen name="notifications" options={{ title: 'Notifications', ...header }} />
         <Stack.Screen name="home-list" options={{ title: '', ...header }} />
+        <Stack.Screen name="friend-song-reviews" options={{ title: 'Song Reviews', ...header }} />
         <Stack.Screen name="popular-reviews" options={{ title: 'Popular Reviews This Week', ...header }} />
         <Stack.Screen name="liked-artists" options={{ title: 'Liked Artists', ...header }} />
         <Stack.Screen name="discover-featured-playlist" options={{ headerShown: false }} />

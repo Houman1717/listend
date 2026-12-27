@@ -19,7 +19,7 @@ import { handleOrName } from '@/lib/userHandle';
 import { reportContent } from '@/lib/reports';
 import { songKey, type SongMeta } from '@/lib/songReviews';
 import { songReviewTargetId } from '@/lib/reviewTargets';
-import { useReviewEngagement, type ReviewEngagement } from '@/hooks/useReviewEngagement';
+import { useReviewSocial, type ReviewSocial } from '@/hooks/useReviewSocial';
 import { useAndroidKeyboardHeight } from '@/hooks/useAndroidKeyboardHeight';
 import { useAppColors } from '@/hooks/useAppColors';
 
@@ -60,7 +60,7 @@ export function SongReviewDetailModal({
   /** Colours of the review's card, on a page painted in the cover's colour. */
   card?:        CoverColors;
   /** The Song page's likes/comments, so counts stay in step with its cards. Loaded here when absent. */
-  engagement?:  ReviewEngagement;
+  engagement?:  ReviewSocial;
   /** Open with the comments expanded (a comment notification). */
   openComments?: boolean;
   highlightCommentId?: string;
@@ -70,7 +70,7 @@ export function SongReviewDetailModal({
   const keyboardHeight = useAndroidKeyboardHeight();
   const { user } = useAuth();
   const targetId = entry ? songReviewTargetId(entry.userId, songKey(song.title, song.artist)) : '';
-  const ownEngagement = useReviewEngagement(sharedEngagement || !targetId ? [] : [targetId]);
+  const ownEngagement = useReviewSocial(sharedEngagement || !targetId ? [] : [targetId]);
   const engagement = sharedEngagement ?? ownEngagement;
   const [commentsOpen, setCommentsOpen] = useState(openComments);
   useEffect(() => { setCommentsOpen(openComments); }, [targetId, openComments]);

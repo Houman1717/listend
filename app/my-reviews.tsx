@@ -30,17 +30,18 @@ import { useAlbums, LoggedAlbum } from '@/context/AlbumsContext';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { handleOrName } from '@/lib/userHandle';
-import { parseReviewTargetId, parseSongReviewTargetId } from '@/lib/reviewTargets';
+import { canonicalReviewId, parseReviewTargetId, parseSongReviewTargetId } from '@/lib/reviewTargets';
 import { SortBar, SortSheet, applySort, SortKey, COMMUNITY_SORTS, DURATION_SORTS } from '@/components/SortSheet';
 import { primaryGenre } from '@/lib/genres';
 import { useLibraryFilters } from '@/hooks/useLibraryFilters';
 import { fetchCommunityStats, communityStatsKey, CommunityStats } from '@/lib/communityStats';
 import { fetchAlbumDurations } from '@/lib/albumDurations';
 import { fetchAllRows, fetchAllRowsIn } from '@/lib/supabaseQuery';
-import { ReviewComment, CommentsSection, avatarColor } from '@/components/ReviewComments';
+import { CommentsSection, avatarColor } from '@/components/ReviewComments';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAndroidKeyboardHeight } from '@/hooks/useAndroidKeyboardHeight';
-import { fetchReviewComments, insertReviewComment } from '@/lib/reviewComments';
+import { useReviewSocial } from '@/hooks/useReviewSocial';
+import { getLikes, loadThread, setReviewLike } from '@/lib/reviewSocial';
 import { navigateToProfile } from '@/lib/navigateToProfile';
 import { MentionText } from '@/components/MentionText';
 import { reportContent } from '@/lib/reports';
@@ -79,7 +80,6 @@ function VolumeBadge({ rating, isDark, tint = '#D4A017', off }: { rating: number
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type LikeState    = { liked: boolean; count: number };
 type LikedReview  = LoggedAlbum & {
   ownerId: string; username: string; handle: string; isPro?: boolean; avatarUrl?: string | null; likedAt: string; targetId: string;
   /** Set for a liked song review — the row then shows the song, and opens its song review card. */
@@ -245,7 +245,6 @@ function ReviewDetailModal({
   reviewerHandle,
   reviewerIsPro = false,
   reviewerAvatarUrl,
-  likeState,
   onLike,
   onClose,
   onAlbumPress,
@@ -262,7 +261,6 @@ function ReviewDetailModal({
   reviewerHandle?: string;
   reviewerIsPro?: boolean;
   reviewerAvatarUrl?: string | null;
-  likeState: LikeState;
   onLike?: () => void;
   onClose: () => void;
   onAlbumPress: () => void;
@@ -281,37 +279,15 @@ function ReviewDetailModal({
   const [shareOpen, setShareOpen] = useState(false);
   const shareColors = useOwnCardColors();
   const [commentsExpanded, setCommentsExpanded] = useState(false);
-  const [localComments,    setLocalComments]    = useState<ReviewComment[]>([]);
   const { page, colors, card: c, accent } = useReviewSheet(album.artworkUrl, theme, isDark);
   const dateStr = album.dateLogged
     ? new Date(album.dateLogged).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
     : '';
 
-  useEffect(() => {
-    fetchReviewComments(reviewId).then(setLocalComments);
-  }, [reviewId]);
-
-  function handleAddComment(body: string, parentId?: string | null, commenterUsername?: string, replyToUsername?: string, avatarUrl?: string | null, commenterHandle?: string) {
-    if (!user?.id) return;
-    const tempId = `rev_${Date.now()}`;
-    setLocalComments(prev => [...prev, {
-      id: tempId,
-      reviewId,
-      userId: user.id,
-      username: commenterUsername ?? reviewerUsername,
-      handle:   commenterHandle ?? reviewerHandle ?? `@${reviewerUsername}`,
-      avatarUrl: avatarUrl ?? null,
-      body,
-      parentCommentId: parentId ?? undefined,
-      replyToUsername: replyToUsername ?? null,
-      createdAt: 'just now',
-    }]);
-    insertReviewComment(reviewId, user.id, body, parentId ?? null).then(realId => {
-      if (realId) {
-        setLocalComments(prev => prev.map(item => item.id === tempId ? { ...item, id: realId } : item));
-      }
-    });
-  }
+  const social = useReviewSocial([reviewId]);
+  const likeState = social.likeState(reviewId);
+  const commentCount = social.commentCount(reviewId);
+  useEffect(() => { loadThread(reviewId); }, [reviewId]);
 
   // RN's SafeAreaView is a no-op on Android, so add the nav bar on top.
   const insets = useSafeAreaInsets();
@@ -481,9 +457,9 @@ function ReviewDetailModal({
                   color={colors.text}
                 />
                 <Text style={[mrd.commentsToggleText, { color: colors.text }]}>
-                  {localComments.length === 0
+                  {commentCount === 0
                     ? 'No comments yet'
-                    : `${localComments.length} comment${localComments.length !== 1 ? 's' : ''}`}
+                    : `${commentCount} comment${commentCount !== 1 ? 's' : ''}`}
                 </Text>
                 <FontAwesome
                   name={commentsExpanded ? 'chevron-up' : 'chevron-down'}
@@ -496,11 +472,11 @@ function ReviewDetailModal({
 
             {commentsExpanded && (
               <CommentsSection
-                comments={localComments}
+                comments={social.comments(reviewId)}
                 isDark={isDark}
                 colors={colors}
                 accent={accent}
-                onAddComment={handleAddComment}
+                onAddComment={(...args) => social.addComment(reviewId, ...args)}
                 onUsernamePress={(username) => { onClose(); navigateToProfile(username, router); }}
               />
             )}
@@ -543,7 +519,6 @@ export default function MyReviewsScreen() {
   const [searchOpen, setSearchOpen]       = useState(false);
   const searchInputRef = useRef<import('react-native').TextInput>(null);
   const [otherReviews, setOtherReviews]   = useState<LoggedAlbum[]>([]);
-  const [likesMap, setLikesMap]           = useState<Map<string, LikeState>>(new Map());
   const [sortKey, setSortKey]             = useState<SortKey>('date_new');
   const [shuffled, setShuffled]           = useState<LoggedAlbum[] | null>(null);
   const [sheetOpen, setSheetOpen]         = useState(false);
@@ -553,7 +528,6 @@ export default function MyReviewsScreen() {
   const [profileAvatarUrl, setProfileAvatarUrl] = useState<string | null>(null);
 
   const [likedReviews,  setLikedReviews]  = useState<LikedReview[]>([]);
-  const [likedLikesMap, setLikedLikesMap] = useState<Map<string, LikeState>>(new Map());
   const [likedLoading,  setLikedLoading]  = useState(false);
   const [selectedLiked, setSelectedLiked] = useState<LikedReview | null>(null);
   const [likedFetchTick, setLikedFetchTick] = useState(0);
@@ -586,7 +560,7 @@ export default function MyReviewsScreen() {
   useEffect(() => {
     if (!viewingOther) return;
 
-    async function loadReviewsAndLikes() {
+    async function loadReviews() {
       // 1. Fetch the reviews (+ latest re-listen rating/review per album, so a
       // re-listen-only review still surfaces even when the original log has none)
       // Paged: a single select stops at PostgREST's 1000-row cap, which a heavy
@@ -640,45 +614,9 @@ export default function MyReviewsScreen() {
           }))
       );
 
-      // 2. Fetch all likes for this user's reviews (one query for counts + own state)
-      const allLikes = await fetchAllRows<any>((from, to) => supabase
-        .from('likes')
-        .select('user_id, target_id')
-        .eq('target_type', 'review')
-        .eq('target_owner_id', viewingOther!)
-        .range(from, to), MAX_LIBRARY_PAGES);
-
-      const newMap = new Map<string, LikeState>();
-      for (const like of (allLikes ?? []) as any[]) {
-        const existing = newMap.get(like.target_id) ?? { liked: false, count: 0 };
-        newMap.set(like.target_id, {
-          count: existing.count + 1,
-          liked: existing.liked || like.user_id === user?.id,
-        });
-      }
-      setLikesMap(newMap);
     }
 
-    loadReviewsAndLikes();
-  }, [viewingOther, user?.id]);
-
-  // ── Load like counts for own reviews (informational, no button) ───────────
-  useEffect(() => {
-    if (viewingOther || !user) return;
-
-    supabase
-      .from('likes')
-      .select('target_id')
-      .eq('target_type', 'review')
-      .eq('target_owner_id', user.id)
-      .then(({ data }) => {
-        const newMap = new Map<string, LikeState>();
-        for (const like of (data ?? []) as any[]) {
-          const existing = newMap.get(like.target_id) ?? { liked: false, count: 0 };
-          newMap.set(like.target_id, { count: existing.count + 1, liked: false });
-        }
-        setLikesMap(newMap);
-      });
+    loadReviews();
   }, [viewingOther, user?.id]);
 
   // ── Fetch liked reviews (own or other user) when liked tab is active ─────
@@ -698,7 +636,6 @@ export default function MyReviewsScreen() {
 
       if (!likedRows || likedRows.length === 0) {
         setLikedReviews([]);
-        setLikedLikesMap(new Map());
         setLikedLoading(false);
         return;
       }
@@ -710,7 +647,7 @@ export default function MyReviewsScreen() {
       const parsed = (likedRows as any[])
         .map(r => {
           const t = parseReviewTargetId(r.target_id as string);
-          return t ? { ownerId: t.userId, albumId: t.spotifyId, likedAt: r.created_at as string, targetId: t.targetId } : null;
+          return t ? { ownerId: t.userId, albumId: t.spotifyId, likedAt: r.created_at as string, targetId: canonicalReviewId(t.targetId) } : null;
         })
         .filter((p): p is { ownerId: string; albumId: string; likedAt: string; targetId: string } => p !== null);
       // Song reviews: `song_{owner_uuid}_{encoded song key}` (lib/reviewTargets).
@@ -722,7 +659,6 @@ export default function MyReviewsScreen() {
         .filter((p): p is { ownerId: string; songKey: string; likedAt: string; targetId: string } => p !== null);
       if (parsed.length === 0 && songParsed.length === 0) {
         setLikedReviews([]);
-        setLikedLikesMap(new Map());
         setLikedLoading(false);
         return;
       }
@@ -752,7 +688,8 @@ export default function MyReviewsScreen() {
       );
 
       const allReviews: LikedReview[] = [];
-      for (const [ownerId, albumIds] of byOwner.entries()) {
+      // Everyone at once: one at a time took seconds for someone who likes a lot.
+      await Promise.all([...byOwner.entries()].map(async ([ownerId, albumIds]) => {
         const [{ data }, { data: reListenData }] = await Promise.all([
           supabase
             .from('user_albums')
@@ -766,7 +703,7 @@ export default function MyReviewsScreen() {
             .in('spotify_id', albumIds)
             .order('listened_at', { ascending: false }),
         ]);
-        if (!data) continue;
+        if (!data) return;
 
         const latestReListenRating = new Map<string, number>();
         const latestReListenReview = new Map<string, string>();
@@ -799,11 +736,10 @@ export default function MyReviewsScreen() {
             isPro:      isProById.get(ownerId) ?? false,
             avatarUrl:  avatarById.get(ownerId) ?? null,
             likedAt:    likedEntry?.likedAt ?? '',
-            // The real liked id — never re-compose it, a re-listen's differs.
             targetId:   likedEntry?.targetId ?? `${ownerId}_${a.spotify_id}`,
           });
         }
-      }
+      }));
       // Liked song reviews. Separate from the albums above so a failure here
       // only drops the songs, never the whole tab.
       try {
@@ -835,130 +771,17 @@ export default function MyReviewsScreen() {
       }
       allReviews.sort((a, b) => b.likedAt.localeCompare(a.likedAt));
 
-      // Fetch like counts for all these reviews
-      const likedMap = new Map<string, LikeState>();
-      for (const ownerId of ownerIds) {
-        const { data: lks } = await supabase
-          .from('likes')
-          .select('user_id, target_id')
-          .eq('target_type', 'review')
-          .eq('target_owner_id', ownerId);
-        for (const lk of (lks ?? []) as any[]) {
-          const ex = likedMap.get(lk.target_id) ?? { liked: false, count: 0 };
-          likedMap.set(lk.target_id, {
-            count: ex.count + 1,
-            liked: ex.liked || lk.user_id === user?.id,
-          });
-        }
-      }
-
       setLikedReviews(allReviews);
-      setLikedLikesMap(likedMap);
       setLikedLoading(false);
     })();
   }, [activeTab, viewingOther, user?.id, likedFetchTick]);
 
   // ── Unlike a review from the liked tab (own user) ─────────────────────────
-  const handleUnlikeLikedReview = useCallback(async function (review: LikedReview) {
-    if (!user) return;
-    const targetId = review.targetId;
-    setLikedReviews(prev => prev.filter(r => !(r.ownerId === review.ownerId && r.id === review.id)));
+  // It leaves the list by itself (displayLikedReviews), and comes back if that didn't save.
+  const handleUnlikeLikedReview = useCallback((review: LikedReview) => {
     setSelectedLiked(null);
-    setLikedLikesMap(prev => {
-      const m = new Map(prev);
-      const ex = m.get(targetId) ?? { liked: true, count: 1 };
-      m.set(targetId, { liked: false, count: Math.max(0, ex.count - 1) });
-      return m;
-    });
-    await supabase.from('likes').delete()
-      .eq('user_id', user.id)
-      .eq('target_type', 'review')
-      .eq('target_id', targetId);
-  // Only reads `user`; everything else goes through a setState updater.
-  }, [user]);
-
-  // ── Toggle like on a review in another user's liked-reviews tab ───────────
-  const handleToggleLikedReviewLike = useCallback(async function (review: LikedReview) {
-    if (!user) return;
-    const targetId = review.targetId;
-    const current  = likedLikesMap.get(targetId) ?? { liked: false, count: 0 };
-    setLikedLikesMap(prev => {
-      const m = new Map(prev);
-      m.set(targetId, { liked: !current.liked, count: Math.max(0, current.liked ? current.count - 1 : current.count + 1) });
-      return m;
-    });
-    if (current.liked) {
-      await supabase.from('likes').delete()
-        .eq('user_id', user.id)
-        .eq('target_type', 'review')
-        .eq('target_id', targetId);
-    } else {
-      await supabase.from('likes').insert({
-        user_id: user.id, target_type: 'review',
-        target_id: targetId, target_owner_id: review.ownerId,
-      });
-    }
-  // likedLikesMap is read directly for the optimistic update, so it has to be a
-  // dep — it only changes when the rows need re-rendering anyway, not on typing.
-  }, [user, likedLikesMap]);
-
-  // ── Toggle like on another user's review ─────────────────────────────────
-  const handleToggleLike = useCallback(async function (album: LoggedAlbum) {
-    if (!user || !viewingOther) return;
-    const targetId = `${viewingOther}_${album.id}`;
-    const current  = likesMap.get(targetId) ?? { liked: false, count: 0 };
-
-    // Optimistic update
-    const updated = new Map(likesMap);
-    updated.set(targetId, {
-      liked: !current.liked,
-      count: Math.max(0, current.liked ? current.count - 1 : current.count + 1),
-    });
-    setLikesMap(updated);
-
-    if (current.liked) {
-      // Unlike
-      const { error } = await supabase
-        .from('likes')
-        .delete()
-        .eq('user_id',     user.id)
-        .eq('target_type', 'review')
-        .eq('target_id',   targetId);
-      if (error) {
-        console.error('[Reviews] unlike error:', error.message);
-        setLikesMap(new Map(likesMap)); // revert
-      }
-    } else {
-      // Like
-      const { error } = await supabase
-        .from('likes')
-        .insert({
-          user_id:         user.id,
-          target_type:     'review',
-          target_id:       targetId,
-          target_owner_id: viewingOther,
-        });
-      if (error) {
-        console.error('[Reviews] like error:', error.message);
-        setLikesMap(new Map(likesMap)); // revert
-      } else {
-        // Notify the review owner
-        supabase.from('notifications').insert({
-          user_id:   viewingOther,  // recipient = review owner (user B)
-          type:      'like_review',
-          actor_id:  user.id,       // sender   = liker        (user A)
-          target_id: targetId,      // {reviewOwner_id}_{albumId} — for deep-link
-        }).then(({ error: notifErr }) => {
-          if (notifErr) {
-            console.error('[Reviews] notification insert error:', notifErr.message, notifErr.code, notifErr.details);
-          } else {
-            console.log('[Reviews] notification inserted — user_id (owner):', viewingOther, 'actor_id (liker):', user.id);
-          }
-        });
-      }
-    }
-  // Same here: likesMap is read directly for the optimistic update and revert.
-  }, [user, viewingOther, likesMap]);
+    setReviewLike(review.targetId, false);
+  }, []);
 
   // ── Data ──────────────────────────────────────────────────────────────────
   // Memoised: the own-user branch builds a new array every call, so without this
@@ -967,6 +790,11 @@ export default function MyReviewsScreen() {
     () => (viewingOther ? otherReviews : loggedAlbums.filter((a) => !!(a.lastReview ?? a.review))),
     [viewingOther, otherReviews, loggedAlbums],
   );
+
+  // Likes, shared with every other screen. Your own reviews show the count only.
+  const ownerId = viewingOther ?? user?.id ?? '';
+  const social = useReviewSocial(sourceReviews.map(a => `${ownerId}_${a.id}`));
+  const likedSocial = useReviewSocial(likedReviews.map(r => r.targetId));
 
   // ── Community stats (avg rating + popularity) — same source as My Listend ──
   const [communityStatsMap, setCommunityStatsMap] = useState<Map<string, CommunityStats>>(new Map());
@@ -1041,25 +869,23 @@ export default function MyReviewsScreen() {
     setSortKey(key);
   }
 
-  // Build the target_id prefix used for likes map lookups
-  const ownerId = viewingOther ?? user?.id ?? '';
-
   // Both lists render through stable callbacks so the memo on ReviewRow can
   // actually skip: an inline renderItem rebuilds every row's onPress/onLike on
   // every render, which makes the memo compare unequal and do nothing.
   const renderReviewRow = useCallback(({ item }: { item: LoggedAlbum }) => {
-    const likeState = likesMap.get(`${ownerId}_${item.id}`) ?? { liked: false, count: 0 };
+    const targetId = `${ownerId}_${item.id}`;
+    const likeState = social.likeState(targetId);
     return (
       <ReviewRow
         album={item}
         isDark={isDark}
         onPress={setSelectedReview}
         likeCount={likeState.count}
-        isLiked={likeState.liked}
-        onLike={viewingOther ? handleToggleLike : undefined}
+        isLiked={!!viewingOther && likeState.liked}
+        onLike={viewingOther ? () => social.toggleLike(targetId) : undefined}
       />
     );
-  }, [likesMap, ownerId, isDark, viewingOther, handleToggleLike]);
+  }, [social, ownerId, isDark, viewingOther]);
 
   // Song reviews open their own card (likes + comments live there); albums
   // keep the album review modal.
@@ -1067,32 +893,21 @@ export default function MyReviewsScreen() {
   const openLikedReview = useCallback((item: LikedReview) => {
     if (item.song) setLikedSongCard(item); else setSelectedLiked(item);
   }, []);
-  // The card likes/unlikes on its own — re-read that one review's likes after,
-  // without reloading the list (and losing the scroll position).
-  const closeLikedSongCard = useCallback(() => {
-    const item = likedSongCard;
-    setLikedSongCard(null);
-    if (!item || !user) return;
-    supabase.from('likes').select('user_id').eq('target_type', 'review').eq('target_id', item.targetId)
-      .then(({ data, error }) => {
-        if (error || !data) return;
-        const liked = data.some((l: any) => l.user_id === user.id);
-        setLikedLikesMap(prev => new Map(prev).set(item.targetId, { liked, count: data.length }));
-        if (!liked && !viewingOther) setLikedReviews(prev => prev.filter(r => r.targetId !== item.targetId));
-      });
-  }, [likedSongCard, user, viewingOther]);
-
   const displayLikedReviews = useMemo(() => {
     const q = queryLiked.trim().toLowerCase();
-    if (!q) return likedReviews;
-    return likedReviews.filter(r =>
+    // Your own list drops any you've unliked, here or on another screen.
+    const list = viewingOther ? likedReviews : likedReviews.filter(r => getLikes(r.targetId)?.liked !== false);
+    if (!q) return list;
+    return list.filter(r =>
       r.title.toLowerCase().includes(q) || r.artist.toLowerCase().includes(q)
     );
-  }, [likedReviews, queryLiked]);
+  // likedSocial changes whenever one of their likes does.
+  }, [likedReviews, queryLiked, viewingOther, likedSocial]);
 
   const renderLikedRow = useCallback(({ item }: { item: LikedReview }) => {
-    // By the real liked id — a re-listen's or a song's isn't `{owner}_{album}`.
-    const likeState = likedLikesMap.get(item.targetId) ?? { liked: false, count: 0 };
+    // Everything on your own Liked tab has at least your like, before the counts are in.
+    const { count } = likedSocial.likeState(item.targetId, viewingOther ? 0 : 1);
+    const liked = !viewingOther || likedSocial.likeState(item.targetId).liked;
     return (
       <ReviewRow
         album={item}
@@ -1102,12 +917,12 @@ export default function MyReviewsScreen() {
         byUserIsPro={item.isPro}
         isSong={!!item.song}
         onPress={openLikedReview}
-        likeCount={likeState.count}
-        isLiked={likeState.liked}
-        onLike={!viewingOther ? handleUnlikeLikedReview : handleToggleLikedReviewLike}
+        likeCount={count}
+        isLiked={liked}
+        onLike={!viewingOther ? handleUnlikeLikedReview : () => likedSocial.toggleLike(item.targetId)}
       />
     );
-  }, [likedLikesMap, isDark, viewingOther, handleUnlikeLikedReview, handleToggleLikedReviewLike, openLikedReview]);
+  }, [likedSocial, isDark, viewingOther, handleUnlikeLikedReview, openLikedReview]);
 
   return (
     <View style={[s.container, { backgroundColor: colors.background }]}>
@@ -1239,7 +1054,7 @@ export default function MyReviewsScreen() {
       <SongReviewCard
         userId={likedSongCard?.ownerId}
         review={likedSongCard?.song ?? null}
-        onClose={closeLikedSongCard}
+        onClose={() => setLikedSongCard(null)}
         isDark={isDark}
         colors={colors}
       />
@@ -1294,7 +1109,6 @@ export default function MyReviewsScreen() {
       {/* ── Modals ───────────────────────────────────────────────────────── */}
       {selectedReview && (() => {
         const targetId  = `${ownerId}_${selectedReview.id}`;
-        const likeState = likesMap.get(targetId) ?? { liked: false, count: 0 };
         return (
           <ReviewDetailModal
             album={selectedReview}
@@ -1304,8 +1118,7 @@ export default function MyReviewsScreen() {
             reviewerUsername={profileUsername}
             reviewerHandle={profileHandle}
             reviewerAvatarUrl={profileAvatarUrl}
-            likeState={likeState}
-            onLike={viewingOther ? () => handleToggleLike(selectedReview) : undefined}
+            onLike={viewingOther ? () => social.toggleLike(targetId) : undefined}
             canShare={!viewingOther}
             reviewerId={viewingOther ? ownerId : undefined}
             onClose={() => setSelectedReview(null)}
@@ -1326,22 +1139,19 @@ export default function MyReviewsScreen() {
       })()}
 
       {selectedLiked && (() => {
-        const targetId  = `${selectedLiked.ownerId}_${selectedLiked.id}`;
-        const likeState = likedLikesMap.get(selectedLiked.targetId) ?? { liked: false, count: 0 };
         return (
           <ReviewDetailModal
             album={selectedLiked}
-            reviewId={targetId}
+            reviewId={selectedLiked.targetId}
             isDark={isDark}
             colors={colors}
             reviewerUsername={selectedLiked.username}
             reviewerHandle={selectedLiked.handle}
             reviewerIsPro={selectedLiked.isPro}
             reviewerAvatarUrl={selectedLiked.avatarUrl}
-            likeState={likeState}
             onLike={!viewingOther
               ? () => handleUnlikeLikedReview(selectedLiked)
-              : () => handleToggleLikedReviewLike(selectedLiked)
+              : () => likedSocial.toggleLike(selectedLiked.targetId)
             }
             reviewerId={selectedLiked.ownerId}
             onClose={() => setSelectedLiked(null)}

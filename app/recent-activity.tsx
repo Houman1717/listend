@@ -31,8 +31,9 @@ import VolumeBars from '@/components/VolumeBars';
 import { dayHeadings } from '@/lib/dayHeading';
 import { ActivityCard, ActivityLine, ActivityStack, ActivityThumb, DayHeading } from '@/components/ActivityRows';
 import { CompactRating } from '@/components/CompactRating';
-import { ReviewComment, CommentsSection, avatarColor } from '@/components/ReviewComments';
-import { fetchReviewComments, insertReviewComment } from '@/lib/reviewComments';
+import { CommentsSection, avatarColor } from '@/components/ReviewComments';
+import { useReviewSocial } from '@/hooks/useReviewSocial';
+import { loadThread } from '@/lib/reviewSocial';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAndroidKeyboardHeight } from '@/hooks/useAndroidKeyboardHeight';
 import { navigateToProfile } from '@/lib/navigateToProfile';
@@ -524,8 +525,7 @@ function ReviewCardModal({
   reviewerHandle,
   avatarUrl,
   reviewerIsPro,
-  likeState,
-  onLike,
+  canLike,
   onClose,
   onAlbumPress,
   onUsernamePress,
@@ -538,8 +538,8 @@ function ReviewCardModal({
   reviewerHandle?: string;
   avatarUrl?: string | null;
   reviewerIsPro?: boolean;
-  likeState: { liked: boolean; count: number };
-  onLike?: () => void;
+  /** Someone else's review. Your own just shows the count. */
+  canLike: boolean;
   onClose: () => void;
   onAlbumPress: () => void;
   onUsernamePress?: (username: string) => void;
@@ -550,41 +550,16 @@ function ReviewCardModal({
   const { page, colors, card: c, accent } = useReviewSheet(item.artworkUrl, theme, isDark);
   const inactive = isDark ? VOLUME_EMPTY_DARK : VOLUME_EMPTY_LIGHT;
   const [commentsExpanded, setCommentsExpanded] = useState(false);
-  const [localComments, setLocalComments] = useState<ReviewComment[]>([]);
 
   const { user } = useAuth();
   // Only first-listen reviews open here, so it's never the re-listen shape (lib/reviewTargets).
   const reviewId = reviewerId ? `${reviewerId}_${item.id}` : null;
 
-  useEffect(() => {
-    if (!reviewId) return;
-    let cancelled = false;
-    // Kept after the saved ones: a comment sent while these were loading.
-    fetchReviewComments(reviewId).then(saved => {
-      if (!cancelled) setLocalComments(prev => [...saved, ...prev.filter(c => !saved.some(x => x.id === c.id))]);
-    });
-    return () => { cancelled = true; };
-  }, [reviewId]);
-
-  function handleAddComment(body: string, parentId?: string | null, commenterUsername?: string, replyToUsername?: string, avatarUrl?: string | null, commenterHandle?: string) {
-    if (!user?.id || !reviewId) return;
-    const tempId = `rev_${Date.now()}`;
-    setLocalComments(prev => [...prev, {
-      id: tempId,
-      reviewId,
-      userId: user.id,
-      username: commenterUsername ?? '',
-      handle:   commenterHandle ?? (commenterUsername ? `@${commenterUsername}` : 'You'),
-      avatarUrl: avatarUrl ?? null,
-      body,
-      parentCommentId: parentId ?? undefined,
-      replyToUsername: replyToUsername ?? null,
-      createdAt: 'just now',
-    }]);
-    insertReviewComment(reviewId, user.id, body, parentId ?? null).then(realId => {
-      if (realId) setLocalComments(prev => prev.map(c => c.id === tempId ? { ...c, id: realId } : c));
-    });
-  }
+  const social = useReviewSocial(reviewId ? [reviewId] : []);
+  const likeState = social.likeState(reviewId ?? '');
+  const commentCount = social.commentCount(reviewId ?? '');
+  const onLike = canLike && reviewId ? () => social.toggleLike(reviewId) : undefined;
+  useEffect(() => { if (reviewId) loadThread(reviewId); }, [reviewId]);
 
   // RN's SafeAreaView is a no-op on Android, so add the nav bar on top.
   const insets = useSafeAreaInsets();
@@ -718,9 +693,9 @@ function ReviewCardModal({
                   color={colors.text}
                 />
                 <Text style={[rm.commentsToggleText, { color: colors.text }]}>
-                  {localComments.length === 0
+                  {commentCount === 0
                     ? 'No comments yet'
-                    : `${localComments.length} comment${localComments.length !== 1 ? 's' : ''}`}
+                    : `${commentCount} comment${commentCount !== 1 ? 's' : ''}`}
                 </Text>
                 <FontAwesome
                   name={commentsExpanded ? 'chevron-up' : 'chevron-down'}
@@ -733,11 +708,11 @@ function ReviewCardModal({
 
             {commentsExpanded && (
               <CommentsSection
-                comments={localComments}
+                comments={social.comments(reviewId ?? '')}
                 isDark={isDark}
                 colors={colors}
                 accent={accent}
-                onAddComment={handleAddComment}
+                onAddComment={(...args) => { if (reviewId) social.addComment(reviewId, ...args); }}
                 onUsernamePress={(username) => { onClose(); navigateToProfile(username, router); }}
               />
             )}
@@ -855,8 +830,6 @@ export default function RecentActivityScreen() {
   const [otherFlips,           setOtherFlips]           = useState<FlipItem[]>([]);
   const [loadingOther,         setLoadingOther]         = useState(false);
   const [selectedReview,       setSelectedReview]       = useState<ActivityItem | null>(null);
-  const [reviewLikeState,      setReviewLikeState]      = useState<{ liked: boolean; count: number }>({ liked: false, count: 0 });
-  const pendingLikeToggle = useRef(false);
   const [reviewUsername,       setReviewUsername]       = useState('');
   const [reviewHandle,         setReviewHandle]         = useState('');
   const [reviewAvatarUrl,      setReviewAvatarUrl]      = useState<string | null>(null);
@@ -922,26 +895,10 @@ export default function RecentActivityScreen() {
     });
   }, [viewingOther]);
 
-  // Fetch like state + username whenever a review is opened
+  // Fetch username whenever a review is opened
   useEffect(() => {
     if (!selectedReview) return;
     const ownerId = viewingOther ?? user?.id ?? '';
-    const targetId = `${ownerId}_${selectedReview.id}`;
-
-    // Fetch like counts and own like state
-    supabase
-      .from('likes')
-      .select('user_id')
-      .eq('target_type', 'review')
-      .eq('target_id', targetId)
-      .then(({ data }) => {
-        const rows = data ?? [];
-        setReviewLikeState({
-          count: rows.length,
-          liked: rows.some((r: any) => r.user_id === user?.id),
-        });
-      });
-
     // Fetch reviewer username + avatar + pro status
     supabase
       .from('profiles')
@@ -1356,31 +1313,7 @@ export default function RecentActivityScreen() {
           reviewerHandle={reviewHandle}
           avatarUrl={reviewAvatarUrl}
           reviewerIsPro={reviewIsPro}
-          likeState={reviewLikeState}
-          onLike={viewingOther ? async () => {
-            if (pendingLikeToggle.current) return;
-            pendingLikeToggle.current = true;
-            const ownerId = viewingOther;
-            const targetId = `${ownerId}_${selectedReview.id}`;
-            const current = reviewLikeState;
-            setReviewLikeState({ liked: !current.liked, count: Math.max(0, current.liked ? current.count - 1 : current.count + 1) });
-            try {
-              if (current.liked) {
-                await supabase.from('likes').delete().eq('user_id', user!.id).eq('target_type', 'review').eq('target_id', targetId);
-              } else {
-                const { error } = await supabase.from('likes').insert({ user_id: user!.id, target_type: 'review', target_id: targetId, target_owner_id: ownerId });
-                if (!error && ownerId !== user!.id) {
-                  supabase.from('notifications').insert({
-                    user_id: ownerId, type: 'like_review', actor_id: user!.id, target_id: targetId,
-                  }).then(({ error: notifErr }) => {
-                    if (notifErr) console.error('[recent-activity] notification error:', notifErr.message);
-                  });
-                }
-              }
-            } finally {
-              pendingLikeToggle.current = false;
-            }
-          } : undefined}
+          canLike={!!viewingOther}
           onClose={() => setSelectedReview(null)}
           onAlbumPress={() => {
             const a = selectedReview;

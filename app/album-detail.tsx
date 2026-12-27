@@ -43,7 +43,8 @@ import { CoverStatusBar } from '@/components/CoverStatusBar';
 import { navigateToProfile } from '@/lib/navigateToProfile';
 import { MentionText } from '@/components/MentionText';
 import { MentionInput } from '@/components/MentionInput';
-import { fetchReviewComments, insertReviewComment, countReviewComments } from '@/lib/reviewComments';
+import { useReviewSocial } from '@/hooks/useReviewSocial';
+import { getCommentCount, getLikes, loadReviews, loadThread, seedReviews } from '@/lib/reviewSocial';
 import { ProBadge } from '@/components/ProBadge';
 import { ProRing } from '@/components/ProRing';
 import { EditListenDateModal } from '@/components/EditListenDateModal';
@@ -51,7 +52,7 @@ import { SendAlbumSheet } from '@/components/SendAlbumSheet';
 import { openSongPage } from '@/lib/openSong';
 import { TrackRatingsEditor, useTrackRatingsDraft } from '@/components/TrackRatingsEditor';
 import { ReviewTrackRatings } from '@/components/ReviewTrackRatings';
-import { parseReviewTargetId } from '@/lib/reviewTargets';
+import { canonicalReviewId, parseReviewTargetId } from '@/lib/reviewTargets';
 import { ShareCardSheet } from '@/components/share/ShareCardSheet';
 import { ReviewCard as ReviewShareCard, reviewCardImages, useOwnCardColors } from '@/components/share/ShareCards';
 import { ShareIcon } from '@/components/share/ShareIcon';
@@ -121,7 +122,6 @@ type SimilarAlbum = {
   year:       number;
 };
 
-type LikeState = { liked: boolean; count: number };
 
 type CommunityReview = {
   id:           string;   // `${userId}_${albumId}`
@@ -464,7 +464,8 @@ function AlbumSingleReviewModal({
   albumYear,
   albumArtwork,
   liked,
-  currentLikeCount,
+  likeCount,
+  commentCount,
   onLike,
   comments,
   commentsExpanded,
@@ -486,7 +487,8 @@ function AlbumSingleReviewModal({
   albumYear: number;
   albumArtwork: string;
   liked: boolean;
-  currentLikeCount?: number;
+  likeCount: number;
+  commentCount: number;
   onLike: () => void;
   comments: ReviewComment[];
   commentsExpanded: boolean;
@@ -504,26 +506,6 @@ function AlbumSingleReviewModal({
   accent?: string;
   colors: { text: string; subtext: string; background: string; surface: string; tint: string };
 }) {
-  const hasInteractedRef = useRef(false);
-  const [localLiked, setLocalLiked] = useState(liked);
-  const [localLikeCount, setLocalLikeCount] = useState(currentLikeCount ?? review.likeCount ?? 0);
-
-  // Sync when the parent's likes query resolves after the modal opens
-  useEffect(() => {
-    if (hasInteractedRef.current) return;
-    if (currentLikeCount !== undefined) setLocalLikeCount(currentLikeCount);
-    setLocalLiked(liked);
-  }, [currentLikeCount, liked]);
-
-  function handleLike() {
-    hasInteractedRef.current = true;
-    setLocalLiked(prev => {
-      setLocalLikeCount(c => prev ? c - 1 : c + 1);
-      return !prev;
-    });
-    onLike();
-  }
-
   const keyboardHeight = useAndroidKeyboardHeight();
 
   return (
@@ -625,14 +607,14 @@ function AlbumSingleReviewModal({
 
             {/* Like + comments row */}
             <View style={arm.likeCommentRow}>
-              <Pressable onPress={handleLike} hitSlop={8} style={arm.likeBtn}>
+              <Pressable onPress={onLike} hitSlop={8} style={arm.likeBtn}>
                 <FontAwesome
-                  name={localLiked ? 'heart' : 'heart-o'}
+                  name={liked ? 'heart' : 'heart-o'}
                   size={15}
-                  color={localLiked ? (accent ?? colors.tint) : colors.subtext}
+                  color={liked ? (accent ?? colors.tint) : colors.subtext}
                 />
-                <Text style={[arm.likeCount, { color: localLiked ? (accent ?? colors.tint) : colors.subtext }]}>
-                  {localLikeCount}
+                <Text style={[arm.likeCount, { color: liked ? (accent ?? colors.tint) : colors.subtext }]}>
+                  {likeCount}
                 </Text>
               </Pressable>
 
@@ -646,9 +628,9 @@ function AlbumSingleReviewModal({
                   color={colors.text}
                 />
                 <Text style={[arm.commentsToggleText, { color: colors.text }]}>
-                  {comments.length === 0
+                  {commentCount === 0
                     ? 'No comments yet'
-                    : `${comments.length} comment${comments.length !== 1 ? 's' : ''}`}
+                    : `${commentCount} comment${commentCount !== 1 ? 's' : ''}`}
                 </Text>
                 <FontAwesome
                   name={commentsExpanded ? 'chevron-up' : 'chevron-down'}
@@ -819,7 +801,6 @@ function AlbumDetail() {
   const [expandedCommentsId, setExpandedCommentsId] = useState<string | null>(null);
   const [expandedAlbumReview, setExpandedAlbumReview] = useState<CommunityReview | null>(null);
   const [singleReviewCommentsOpen, setSingleReviewCommentsOpen] = useState(false);
-  const [commentsMap, setCommentsMap] = useState<Map<string, ReviewComment[]>>(new Map());
   const [reviewSort, setReviewSort] = useState<ReviewSort>('popular');
   const [reviewTab,  setReviewTab]  = useState<ReviewTab>('all');
   // Only reviews with this rating. Null shows all.
@@ -831,40 +812,8 @@ function AlbumDetail() {
   const [friendActivity,  setFriendActivity]  = useState<FriendActivity[]>([]);
 
   function handleToggleComments(reviewId: string) {
-    setExpandedCommentsId(prev => prev === reviewId ? null : reviewId);
-  }
-
-  function handleAddComment(reviewId: string, body: string, parentId?: string | null, commenterUsername?: string, replyToUsername?: string, avatarUrl?: string | null, commenterHandle?: string) {
-    const tempId = `local_${Date.now()}`;
-    const newComment: ReviewComment = {
-      id:              tempId,
-      reviewId,
-      parentCommentId: parentId ?? null,
-      replyToUsername: replyToUsername ?? null,
-      userId:          user?.id ?? 'local',
-      username:        commenterUsername ?? 'me',
-      handle:          commenterHandle ?? '@me',
-      avatarUrl:       avatarUrl ?? null,
-      body,
-      createdAt:       'just now',
-    };
-    setCommentsMap(prev => {
-      const m = new Map(prev);
-      m.set(reviewId, [...(m.get(reviewId) ?? []), newComment]);
-      return m;
-    });
-    if (user?.id) {
-      insertReviewComment(reviewId, user.id, body, parentId ?? null).then(realId => {
-        if (realId) {
-          setCommentsMap(prev => {
-            const m = new Map(prev);
-            const list = (m.get(reviewId) ?? []).map(c => c.id === tempId ? { ...c, id: realId } : c);
-            m.set(reviewId, list);
-            return m;
-          });
-        }
-      });
-    }
+    if (expandedCommentsId !== reviewId) loadThread(reviewId);
+    setExpandedCommentsId(expandedCommentsId === reviewId ? null : reviewId);
   }
 
   function handleReviewCardPress(review: CommunityReview) { openReview(review, false); }
@@ -946,8 +895,6 @@ function AlbumDetail() {
   // False while the review list loads, so the empty state doesn't claim
   // "No reviews yet" on an album that has hundreds.
   const [reviewsLoaded, setReviewsLoaded] = useState(false);
-  const [reviewLikesMap, setReviewLikesMap]     = useState<Map<string, LikeState>>(new Map());
-  const pendingLikeToggles = useRef<Set<string>>(new Set());
   // True once /api/album-reviews answered — it already carries every like
   // count and your liked flags, so the like-sync effect skips its own lookups.
   const reviewsFromServer = useRef(false);
@@ -956,6 +903,16 @@ function AlbumDetail() {
   const isWanted = wantToListen.some(a => a.id === myAlbumId);
   const baseReview = loggedAlbum?.isRelistened ? (loggedAlbum.lastReview ?? '') : (loggedAlbum?.review ?? '');
   const dirty      = isLogged && (rating !== (loggedAlbum!.lastRating ?? loggedAlbum!.rating) || review !== baseReview);
+
+  // Likes and comments, shared with every other screen. The server's list brings
+  // everyone's numbers (up to half an hour old); the ones on show are read fresh.
+  const shownReviewIds = useMemo(() => [
+    ...(isLogged && user?.id ? [`${user.id}_${myAlbumId}`] : []),
+    ...sortReviews(communityReviews, 'popular').slice(0, 4).map(r => r.id),
+    ...communityReviews.filter(r => friendIds.has(r.userId)).map(r => r.id),
+    ...(expandedAlbumReview ? [expandedAlbumReview.id] : []),
+  ], [isLogged, user?.id, myAlbumId, communityReviews, friendIds, expandedAlbumReview?.id]);
+  const social = useReviewSocial(shownReviewIds);
 
   // Own review (for Your Review tab)
   const ownReview: CommunityReview | null = (isLogged && user?.id)
@@ -970,8 +927,8 @@ function AlbumDetail() {
         text:         (loggedAlbum!.isRelistened ? (loggedAlbum!.lastReview ?? loggedAlbum!.review) : loggedAlbum!.review) ?? undefined,
         dateStr:      formatLoggedDate(loggedAlbum!.dateLogged),
         listenedAt:   loggedAlbum!.dateLogged,
-        likeCount:    reviewLikesMap.get(`${user.id}_${myAlbumId}`)?.count ?? 0,
-        commentCount: 0,
+        likeCount:    social.likeState(`${user.id}_${myAlbumId}`).count,
+        commentCount: social.commentCount(`${user.id}_${myAlbumId}`),
       }
     : null;
 
@@ -985,12 +942,14 @@ function AlbumDetail() {
   const autoOpenedRef = useRef(false);
   useEffect(() => {
     if (!params.reviewId || autoOpenedRef.current || !myProfileLoaded) return;
-    if (ownReview && ownReview.id === params.reviewId) {
+    // One left on a re-listen opens their one review of the album.
+    const reviewId = canonicalReviewId(params.reviewId);
+    if (ownReview && ownReview.id === reviewId) {
       autoOpenedRef.current = true;
       openReview(ownReview, params.openComments === '1');
       return;
     }
-    const communityMatch = communityReviews.find(r => r.id === params.reviewId);
+    const communityMatch = communityReviews.find(r => r.id === reviewId);
     if (communityMatch) {
       autoOpenedRef.current = true;
       openReview(communityMatch, params.openComments === '1');
@@ -1001,7 +960,7 @@ function AlbumDetail() {
     // in it yet. Once the list has loaded without it, fetch that one review
     // directly — RLS still hides it if the viewer isn't allowed to see it.
     if (!reviewsLoaded) return;
-    const target = parseReviewTargetId(params.reviewId);
+    const target = parseReviewTargetId(reviewId);
     if (!target) return;
     autoOpenedRef.current = true;
     (async () => {
@@ -1024,7 +983,7 @@ function AlbumDetail() {
       const latest = relisten ?? row;
       if (!latest || (!latest.review && !(latest.rating > 0))) return;
       openReview({
-        id:           params.reviewId!,
+        id:           reviewId,
         userId:       target.userId,
         username:     prof?.username ?? target.userId,
         displayName:  prof?.display_name ?? null,
@@ -1034,7 +993,7 @@ function AlbumDetail() {
         text:         latest.review ?? undefined,
         dateStr:      latest.listened_at ? formatLoggedDate(latest.listened_at) : undefined,
         listenedAt:   latest.listened_at ?? undefined,
-        likeCount:    reviewLikesMap.get(params.reviewId!)?.count ?? 0,
+        likeCount:    0,
         commentCount: 0,
       }, params.openComments === '1');
     })();
@@ -1221,13 +1180,10 @@ function AlbumDetail() {
         if (!Array.isArray(data?.reviews)) throw new Error('bad payload');
         if (cancelled) return true;
 
-        const likes = new Map<string, LikeState>();
-        for (const r of data.reviews) likes.set(r.id, { liked: !!r.liked, count: r.likeCount ?? 0 });
-        if (data.own?.id) likes.set(data.own.id, { liked: !!data.own.liked, count: data.own.likeCount ?? 0 });
+        seedReviews(data.own?.id ? [...data.reviews, data.own] : data.reviews);
 
         reviewsFromServer.current = true;
         applyServerYear(data.albumYear);
-        setReviewLikesMap(likes);
         // Pooled across editions of the same recording (remasters, dated
         // mixes), and counting private accounts anonymously — so it replaces
         // the exact-title album_community_ratings result.
@@ -1301,13 +1257,13 @@ function AlbumDetail() {
 
       // Chunked — Graduation's 645 reviewer ids in one `.in()` overflowed the
       // URL, the lookup failed, and every review fell back to a raw user id.
-      const [profiles, commentCounts] = await Promise.all([
+      const [profiles] = await Promise.all([
         fetchAllRowsIn<any>(userIds, (chunk, from, to) => supabase
           .from('profiles')
           .select('id, username, display_name, avatar_url, is_pro')
           .in('id', chunk)
           .range(from, to), 1),
-        countReviewComments(targetIds),
+        loadReviews(targetIds),
       ]);
       if (cancelled) return;
 
@@ -1330,8 +1286,8 @@ function AlbumDetail() {
           text:         r.review ?? undefined,
           dateStr:      r.listened_at ? formatLoggedDate(r.listened_at) : undefined,
           listenedAt:   r.listened_at ?? undefined,
-          likeCount:    0,
-          commentCount: commentCounts.get(targetId) ?? 0,
+          likeCount:    getLikes(targetId)?.count ?? 0,
+          commentCount: getCommentCount(targetId) ?? 0,
         };
       }));
     }
@@ -1342,52 +1298,6 @@ function AlbumDetail() {
     // already pooled under it, and re-running on it hid the ratings again
     // while a second cold build ran under the corrected year.
   }, [albumTitle, openedYear, user?.id]);
-
-  // ── Fetch like state + sync counts into communityReviews ──────────────────
-  useEffect(() => {
-    if (!albumId) return;
-
-    const ownTargetId = user?.id && myAlbumId ? `${user.id}_${myAlbumId}` : null;
-    // The server list already holds everyone's counts — only your own review
-    // can be missing, when your log's album id resolved after the request.
-    const targetIds = reviewsFromServer.current ? [] : communityReviews.map(r => r.id);
-    if (reviewsFromServer.current && (!ownTargetId || reviewLikesMap.has(ownTargetId))) return;
-    const allTargetIds = ownTargetId ? [...targetIds, ownTargetId] : targetIds;
-    if (allTargetIds.length === 0) return;
-
-    // Chunked — one `.in()` over every review on a popular album is a ~30 KB
-    // URL that the gateway rejects, which left every like count at 0.
-    fetchAllRowsIn<any>(allTargetIds, (chunk, from, to) => supabase
-      .from('likes')
-      .select('user_id, target_id')
-      .eq('target_type', 'review')
-      .in('target_id', chunk)
-      .range(from, to), 5)
-      .then(data => {
-        if (!data) return; // failed — keep what's shown rather than zeroing it
-        const newMap = new Map<string, LikeState>();
-        for (const like of data) {
-          const existing = newMap.get(like.target_id) ?? { liked: false, count: 0 };
-          newMap.set(like.target_id, {
-            count: existing.count + 1,
-            liked: existing.liked || like.user_id === user?.id,
-          });
-        }
-        // Merge rather than replace, so a server-filled map keeps its entries.
-        setReviewLikesMap(prev => {
-          const merged = new Map(prev);
-          for (const id of allTargetIds) {
-            const st = newMap.get(id);
-            if (st) merged.set(id, st); else merged.delete(id);
-          }
-          return merged;
-        });
-        setCommunityReviews(prev => prev.map(r => ({
-          ...r,
-          likeCount: newMap.get(r.id)?.count ?? r.likeCount,
-        })));
-      });
-  }, [communityReviews.length, user?.id, myAlbumId]);
 
   // ── Fetch mutual friend IDs for Friends tab ────────────────────────────────
   useEffect(() => {
@@ -1568,72 +1478,7 @@ function AlbumDetail() {
   function openReview(review: CommunityReview, openComments = false) {
     setExpandedAlbumReview(review);
     setSingleReviewCommentsOpen(openComments);
-    if (!commentsMap.has(review.id)) {
-      fetchReviewComments(review.id).then(comments => {
-        setCommentsMap(prev => {
-          const m = new Map(prev);
-          if (!m.has(review.id)) m.set(review.id, comments);
-          return m;
-        });
-      });
-    }
-  }
-
-  // ── Toggle like on a community review ─────────────────────────────────────
-  async function handleToggleLike(review: CommunityReview) {
-    if (!user) return;
-    const targetId = review.id; // already `${userId}_${albumId}`
-    if (pendingLikeToggles.current.has(targetId)) return; // ignore taps while the previous toggle is still in flight
-    pendingLikeToggles.current.add(targetId);
-
-    const current  = reviewLikesMap.get(targetId) ?? { liked: false, count: 0 };
-
-    // Optimistic update
-    const updated = new Map(reviewLikesMap);
-    updated.set(targetId, {
-      liked: !current.liked,
-      count: Math.max(0, current.liked ? current.count - 1 : current.count + 1),
-    });
-    setReviewLikesMap(updated);
-
-    try {
-      if (current.liked) {
-        const { error } = await supabase
-          .from('likes')
-          .delete()
-          .eq('user_id',     user.id)
-          .eq('target_type', 'review')
-          .eq('target_id',   targetId);
-        if (error) {
-          console.error('[album-detail] unlike error:', error.message);
-          setReviewLikesMap(new Map(reviewLikesMap)); // revert
-        }
-      } else {
-        const { error } = await supabase
-          .from('likes')
-          .insert({
-            user_id:         user.id,
-            target_type:     'review',
-            target_id:       targetId,
-            target_owner_id: review.userId,
-          });
-        if (error) {
-          console.error('[album-detail] like error:', error.message);
-          setReviewLikesMap(new Map(reviewLikesMap)); // revert
-        } else {
-          supabase.from('notifications').insert({
-            user_id:   review.userId,
-            type:      'like_review',
-            actor_id:  user.id,
-            target_id: review.id,
-          }).then(({ error: notifErr }) => {
-            if (notifErr) console.error('[album-detail] notification error:', notifErr.message);
-          });
-        }
-      }
-    } finally {
-      pendingLikeToggles.current.delete(targetId);
-    }
+    loadThread(review.id);
   }
 
   // ── Actions ────────────────────────────────────────────────────────────────
@@ -2176,14 +2021,14 @@ function AlbumDetail() {
             renderItem={({ item }) => (
               <AlbumReviewCard
                 review={item}
-                liked={reviewLikesMap.get(item.id)?.liked ?? false}
-                onLike={() => handleToggleLike(item)}
+                liked={social.likeState(item.id).liked}
+                onLike={() => social.toggleLike(item.id, item.likeCount)}
                 onPress={() => handleReviewCardPress(item)}
                 onUsernamePress={(username) => navigateToProfile(username, router)}
                 onAuthorPress={(userId) => router.push({ pathname: '/user-profile', params: { userId } } as any)}
                 onCommentCountPress={() => handleReviewCommentCountPress(item)}
-                commentCount={commentsMap.has(item.id) ? (commentsMap.get(item.id)?.length ?? 0) : item.commentCount}
-                currentLikeCount={reviewLikesMap.get(item.id)?.count ?? item.likeCount}
+                commentCount={social.commentCount(item.id, item.commentCount)}
+                currentLikeCount={social.likeState(item.id, item.likeCount).count}
                 isDark={pg.isDark}
                 colors={pn}
                 borderColor={pg.border}
@@ -2403,13 +2248,14 @@ function AlbumDetail() {
           albumArtist={albumArtist}
           albumYear={albumYear}
           albumArtwork={albumArtwork}
-          liked={reviewLikesMap.get(expandedAlbumReview.id)?.liked ?? false}
-          currentLikeCount={reviewLikesMap.get(expandedAlbumReview.id)?.count}
-          onLike={() => handleToggleLike(expandedAlbumReview)}
-          comments={commentsMap.get(expandedAlbumReview.id) ?? []}
+          liked={social.likeState(expandedAlbumReview.id).liked}
+          likeCount={social.likeState(expandedAlbumReview.id, expandedAlbumReview.likeCount).count}
+          commentCount={social.commentCount(expandedAlbumReview.id, expandedAlbumReview.commentCount)}
+          onLike={() => social.toggleLike(expandedAlbumReview.id, expandedAlbumReview.likeCount)}
+          comments={social.comments(expandedAlbumReview.id)}
           commentsExpanded={singleReviewCommentsOpen}
           onToggleComments={() => setSingleReviewCommentsOpen(prev => !prev)}
-          onAddComment={(body, parentId, u, rtu, av) => handleAddComment(expandedAlbumReview.id, body, parentId, u, rtu, av)}
+          onAddComment={(...args) => social.addComment(expandedAlbumReview.id, ...args)}
           onClose={() => { setExpandedAlbumReview(null); setSingleReviewCommentsOpen(false); }}
           onReport={expandedAlbumReview.userId !== user?.id ? () => reportContent({
             contentType: 'review',
@@ -2466,7 +2312,7 @@ function AlbumDetail() {
             key={reviewRating ?? 'all'}
             data={modalReviews}
             keyExtractor={r => r.id}
-            extraData={[reviewLikesMap, commentsMap, expandedCommentsId, highlightedReviewId]}
+            extraData={[social, expandedCommentsId, highlightedReviewId]}
             initialNumToRender={6}
             maxToRenderPerBatch={8}
             windowSize={9}
@@ -2482,16 +2328,16 @@ function AlbumDetail() {
             renderItem={({ item: r }) => (
               <AlbumReviewCard
                 review={r}
-                liked={reviewLikesMap.get(r.id)?.liked ?? false}
-                onLike={() => handleToggleLike(r)}
+                liked={social.likeState(r.id).liked}
+                onLike={() => social.toggleLike(r.id, r.likeCount)}
                 onUsernamePress={(username) => { setShowAllReviews(false); navigateToProfile(username, router); }}
                 onAuthorPress={(userId) => { setShowAllReviews(false); router.push({ pathname: '/user-profile', params: { userId } } as any); }}
                 onCommentCountPress={() => handleToggleComments(r.id)}
-                commentCount={commentsMap.has(r.id) ? (commentsMap.get(r.id)?.length ?? 0) : r.commentCount}
-                currentLikeCount={reviewLikesMap.get(r.id)?.count ?? r.likeCount}
-                comments={commentsMap.get(r.id) ?? []}
+                commentCount={social.commentCount(r.id, r.commentCount)}
+                currentLikeCount={social.likeState(r.id, r.likeCount).count}
+                comments={social.comments(r.id)}
                 commentsExpanded={expandedCommentsId === r.id}
-                onAddComment={(body, parentId, u, rtu, av) => handleAddComment(r.id, body, parentId, u, rtu, av)}
+                onAddComment={(...args) => social.addComment(r.id, ...args)}
                 isDark={pg.isDark}
                 colors={pg}
                 borderColor={pg.border}

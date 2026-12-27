@@ -46,6 +46,19 @@ export function parseReviewTargetId(targetId: string): ReviewTarget | null {
   return { targetId, userId, spotifyId, listenedAt: null };
 }
 
+/**
+ * The id a review's likes and comments are kept under. Every listen of an album
+ * by one person is the same review to a reader, so a re-listen's goes with the
+ * original's. Song reviews are already keyed that way.
+ */
+export function canonicalReviewId(targetId: string): string {
+  if (!targetId.startsWith('relisten_')) return targetId;
+  const t = parseReviewTargetId(targetId);
+  return t ? `${t.userId}_${t.spotifyId}` : targetId;
+}
+
+export const isSongReviewId = (targetId: string) => targetId.startsWith(SONG_PREFIX);
+
 // ─── Song reviews ─────────────────────────────────────────────────────────────
 
 export type SongReviewTarget = {

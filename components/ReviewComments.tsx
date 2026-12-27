@@ -69,17 +69,18 @@ export function CommentBubble({
   const [liked, setLiked] = useState(false);
   const [likeCount, setLikeCount] = useState(0);
   const interactedRef = useRef(false);
+  const savingRef = useRef(false);
 
   useEffect(() => {
-    if (!comment.id) return;
+    if (!comment.id || comment.id.startsWith('local_')) return;
     let cancelled = false;
     supabase
       .from('likes')
       .select('user_id')
       .eq('target_type', 'comment')
       .eq('target_id', comment.id)
-      .then(({ data }) => {
-        if (cancelled || interactedRef.current) return;
+      .then(({ data, error }) => {
+        if (error || cancelled || interactedRef.current) return;
         const rows = (data ?? []) as any[];
         setLikeCount(rows.length);
         if (user?.id) setLiked(rows.some(r => r.user_id === user.id));
@@ -88,7 +89,9 @@ export function CommentBubble({
   }, [comment.id, user?.id]);
 
   function handleLike() {
-    if (!user) return;
+    // Not while it's still being posted, and one tap at a time.
+    if (!user || comment.id.startsWith('local_') || savingRef.current) return;
+    savingRef.current = true;
     interactedRef.current = true;
     const wasLiked = liked;
     setLiked(!wasLiked);
@@ -97,12 +100,15 @@ export function CommentBubble({
       supabase.from('likes').delete()
         .eq('user_id', user.id).eq('target_type', 'comment').eq('target_id', comment.id)
         .then(({ error }) => {
+          savingRef.current = false;
           if (error) { setLiked(true); setLikeCount(c => c + 1); }
         });
     } else {
       supabase.from('likes').insert({
         user_id: user.id, target_type: 'comment', target_id: comment.id, target_owner_id: comment.userId,
       }).then(({ error }) => {
+        savingRef.current = false;
+        if (error?.code === '23505') return; // already liked
         if (error) { setLiked(false); setLikeCount(c => Math.max(0, c - 1)); }
         else if (comment.userId !== user.id) {
           supabase.from('notifications').insert({

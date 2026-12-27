@@ -8,18 +8,18 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { SpeakerIcon } from '@/components/SpeakerIcon';
 import { useReviewSheet } from '@/hooks/useReviewSheet';
 import { CoverStatusBar } from '@/components/CoverStatusBar';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { MentionText } from '@/components/MentionText';
 import { navigateToProfile } from '@/lib/navigateToProfile';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ReviewComment, CommentsSection, avatarColor } from '@/components/ReviewComments';
+import { CommentsSection, avatarColor } from '@/components/ReviewComments';
 import { useAndroidKeyboardHeight } from '@/hooks/useAndroidKeyboardHeight';
 import { LoggedAlbum } from '@/context/AlbumsContext';
 import { useAuth } from '@/context/AuthContext';
 import { handleOrName } from '@/lib/userHandle';
-import { supabase } from '@/lib/supabase';
-import { fetchReviewComments, insertReviewComment } from '@/lib/reviewComments';
+import { useReviewSocial } from '@/hooks/useReviewSocial';
+import { loadThread } from '@/lib/reviewSocial';
 import { VOLUME_EMPTY_DARK, VOLUME_EMPTY_LIGHT } from '@/constants/Colors';
 import VolumeBars from '@/components/VolumeBars';
 import { ReviewTrackRatings } from '@/components/ReviewTrackRatings';
@@ -90,11 +90,12 @@ export function AlbumReviewModal({
     ? handleOrName(username, displayName, authorId ?? reviewUserId, displayName || '…')
     : '…';
 
-  const [liked,            setLiked]            = useState(false);
-  const [likeCount,        setLikeCount]        = useState(0);
   const [commentsExpanded, setCommentsExpanded] = useState(false);
-  const [localComments,    setLocalComments]    = useState<ReviewComment[]>([]);
-  const pendingLikeToggle = useRef(false);
+  const social = useReviewSocial([targetId]);
+  const { liked, count: likeCount } = social.likeState(targetId);
+  const comments = social.comments(targetId);
+  const commentCount = social.commentCount(targetId);
+  useEffect(() => { loadThread(targetId); }, [targetId]);
 
   const insets = useSafeAreaInsets();
   const keyboardHeight = useAndroidKeyboardHeight();
@@ -104,80 +105,6 @@ export function AlbumReviewModal({
   const dateStr = album.dateLogged
     ? new Date(album.dateLogged).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
     : '';
-
-  // Fetch the real like count/state and real comments — this modal previously
-  // faked both with local-only state that never touched the database, so likes
-  // shown here never matched the real count shown elsewhere (e.g. Home), and
-  // comments added here silently vanished on close since they were never saved.
-  useEffect(() => {
-    supabase
-      .from('likes')
-      .select('user_id')
-      .eq('target_type', 'review')
-      .eq('target_id', targetId)
-      .then(({ data }) => {
-        const rows = (data ?? []) as any[];
-        setLikeCount(rows.length);
-        setLiked(!!user?.id && rows.some(r => r.user_id === user.id));
-      });
-
-    fetchReviewComments(targetId).then(setLocalComments);
-  }, [targetId, user?.id]);
-
-  async function handleLike() {
-    if (!user?.id || pendingLikeToggle.current) return;
-    pendingLikeToggle.current = true;
-
-    const wasLiked = liked;
-    setLiked(!wasLiked);
-    setLikeCount(prev => wasLiked ? Math.max(0, prev - 1) : prev + 1);
-
-    try {
-      if (wasLiked) {
-        const { error } = await supabase.from('likes').delete()
-          .eq('user_id', user.id).eq('target_type', 'review').eq('target_id', targetId);
-        if (error) { setLiked(true); setLikeCount(prev => prev + 1); }
-      } else {
-        const { error } = await supabase.from('likes').insert({
-          user_id: user.id, target_type: 'review', target_id: targetId, target_owner_id: reviewUserId,
-        });
-        if (error) {
-          setLiked(false); setLikeCount(prev => Math.max(0, prev - 1));
-        } else if (reviewUserId !== user.id) {
-          supabase.from('notifications').insert({
-            user_id: reviewUserId, type: 'like_review', actor_id: user.id, target_id: targetId,
-          }).then(({ error: notifErr }) => {
-            if (notifErr) console.error('[AlbumReviewModal] notification error:', notifErr.message);
-          });
-        }
-      }
-    } finally {
-      pendingLikeToggle.current = false;
-    }
-  }
-
-  function handleAddComment(body: string, parentId?: string | null, commenterUsername?: string, replyToUsername?: string, avatarUrl?: string | null, commenterHandle?: string) {
-    if (!user?.id) return;
-    const tempId = `mlc_${Date.now()}`;
-    const c: ReviewComment = {
-      id:              tempId,
-      reviewId:        targetId,
-      userId:          user.id,
-      username:        commenterUsername ?? username,
-      handle:          commenterHandle ?? handle,
-      avatarUrl:       avatarUrl ?? null,
-      body,
-      parentCommentId: parentId ?? undefined,
-      replyToUsername: replyToUsername ?? null,
-      createdAt:       'just now',
-    };
-    setLocalComments(prev => [...prev, c]);
-    insertReviewComment(targetId, user.id, body, parentId ?? null).then(realId => {
-      if (realId) {
-        setLocalComments(prev => prev.map(item => item.id === tempId ? { ...item, id: realId } : item));
-      }
-    });
-  }
 
   return (
     <Modal visible animationType="slide" onRequestClose={onClose}>
@@ -290,7 +217,7 @@ export function AlbumReviewModal({
 
             {/* Like + comment row */}
             <View style={s.likeCommentRow}>
-              <Pressable onPress={handleLike} hitSlop={8} style={s.likeBtn}>
+              <Pressable onPress={() => social.toggleLike(targetId)} hitSlop={8} style={s.likeBtn}>
                 <FontAwesome
                   name={liked ? 'heart' : 'heart-o'}
                   size={15}
@@ -311,9 +238,9 @@ export function AlbumReviewModal({
                   color={colors.text}
                 />
                 <Text style={[s.commentsToggleText, { color: colors.text }]}>
-                  {localComments.length === 0
+                  {commentCount === 0
                     ? 'No comments yet'
-                    : `${localComments.length} comment${localComments.length !== 1 ? 's' : ''}`}
+                    : `${commentCount} comment${commentCount !== 1 ? 's' : ''}`}
                 </Text>
                 <FontAwesome
                   name={commentsExpanded ? 'chevron-up' : 'chevron-down'}
@@ -326,11 +253,11 @@ export function AlbumReviewModal({
 
             {commentsExpanded && (
               <CommentsSection
-                comments={localComments}
+                comments={comments}
                 isDark={isDark}
                 colors={colors}
                 accent={accent}
-                onAddComment={handleAddComment}
+                onAddComment={(...args) => social.addComment(targetId, ...args)}
                 onUsernamePress={onUsernamePress}
               />
             )}

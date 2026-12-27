@@ -4856,6 +4856,26 @@ function parseReviewTargetId(targetId) {
   return { targetId, userId, spotifyId, listenedAt: null };
 }
 
+// The id a review's likes and comments count under: every listen of an album by
+// one person is one review, so a re-listen's go with the original's. Same as
+// canonicalReviewId in the app's lib/reviewTargets.
+function canonicalReviewId(targetId) {
+  if (!targetId.startsWith('relisten_')) return targetId;
+  const t = parseReviewTargetId(targetId);
+  return t ? `${t.userId}_${t.spotifyId}` : targetId;
+}
+
+// Every like and comment left on a re-listen, to add to the original's.
+async function fetchReListenEngagement() {
+  const [likes, comments] = await Promise.all([
+    fetchAllRows((from, to) => supabase
+      .from('likes').select('target_id, user_id').eq('target_type', 'review').like('target_id', 'relisten_%').range(from, to)),
+    fetchAllRows((from, to) => supabase
+      .from('review_comments').select('review_id').like('review_id', 'relisten_%').range(from, to)),
+  ]);
+  return { likes: likes ?? [], comments: comments ?? [] };
+}
+
 // Popular Reviews only considers reviews written within this window.
 const POPULAR_REVIEW_MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000;
 // Reviews rated this or lower (out of 10) are left out of Popular Reviews.
@@ -4880,13 +4900,15 @@ async function computePopularReviewsThisWeek(since) {
   // Who engaged, per review — the author is filtered out once we know who they are.
   const weeklyLikers = new Map();
   for (const l of (likeRows ?? [])) {
-    if (!weeklyLikers.has(l.target_id)) weeklyLikers.set(l.target_id, new Set());
-    weeklyLikers.get(l.target_id).add(l.user_id);
+    const id = canonicalReviewId(l.target_id);
+    if (!weeklyLikers.has(id)) weeklyLikers.set(id, new Set());
+    weeklyLikers.get(id).add(l.user_id);
   }
   const weeklyCommenters = new Map();
   for (const c of (commentRows ?? [])) {
-    if (!weeklyCommenters.has(c.review_id)) weeklyCommenters.set(c.review_id, new Set());
-    weeklyCommenters.get(c.review_id).add(c.user_id);
+    const id = canonicalReviewId(c.review_id);
+    if (!weeklyCommenters.has(id)) weeklyCommenters.set(id, new Set());
+    weeklyCommenters.get(id).add(c.user_id);
   }
   const othersIn = (set, authorId) => set ? [...set].filter(u => u !== authorId).length : 0;
 
@@ -4895,13 +4917,19 @@ async function computePopularReviewsThisWeek(since) {
 
   const totalLikeRows = await fetchAllRowsIn([...candidateIds], (ids, from, to) => supabase
     .from('likes')
-    .select('target_id')
+    .select('target_id, user_id')
     .eq('target_type', 'review')
     .in('target_id', ids)
     .range(from, to));
 
-  const likeCounts = new Map();
-  for (const l of (totalLikeRows ?? [])) likeCounts.set(l.target_id, (likeCounts.get(l.target_id) ?? 0) + 1);
+  const reListens = await fetchReListenEngagement();
+  // By person, so someone who liked two of the listens counts once.
+  const allLikers = new Map();
+  for (const l of [...(totalLikeRows ?? []), ...reListens.likes]) {
+    const id = canonicalReviewId(l.target_id);
+    if (!allLikers.has(id)) allLikers.set(id, new Set());
+    allLikers.get(id).add(l.user_id);
+  }
 
   // Weekly comments decide ranking, but the card shows the all-time total —
   // same as likes. Showing only this week's comments made a review with older
@@ -4913,7 +4941,10 @@ async function computePopularReviewsThisWeek(since) {
     .range(from, to));
 
   const totalCommentCounts = new Map();
-  for (const c of (totalCommentRows ?? [])) totalCommentCounts.set(c.review_id, (totalCommentCounts.get(c.review_id) ?? 0) + 1);
+  for (const c of [...(totalCommentRows ?? []), ...reListens.comments]) {
+    const id = canonicalReviewId(c.review_id);
+    totalCommentCounts.set(id, (totalCommentCounts.get(id) ?? 0) + 1);
+  }
 
   const pairs = Array.from(candidateIds)
     .map(parseReviewTargetId)
@@ -5016,7 +5047,7 @@ async function computePopularReviewsThisWeek(since) {
       artworkUrl: r.artwork_url ?? '',
       rating,
       review,
-      likeCount: likeCounts.get(targetId) ?? 0,
+      likeCount: allLikers.get(targetId)?.size ?? 0,
       commentCount: totalCommentCounts.get(targetId) ?? 0,
       weeklyScore,
       writtenAt,
@@ -5233,7 +5264,7 @@ async function buildAlbumReviews({ rows, albumYear }) {
 
   const userIds   = rows.map(r => r.user_id);
   const targetIds = rows.map(r => `${r.user_id}_${r.spotify_id}`);
-  const [profiles, comments, likes] = await Promise.all([
+  const [profiles, comments, likes, reListens] = await Promise.all([
     fetchAllRowsIn(userIds, (chunk, from, to) => supabase
       .from('profiles').select('id, username, display_name, avatar_url, is_pro, is_private').in('id', chunk).range(from, to),
       ALBUM_REVIEWS_CHUNK, ALBUM_REVIEWS_CONCURRENCY),
@@ -5243,14 +5274,24 @@ async function buildAlbumReviews({ rows, albumYear }) {
     fetchAllRowsIn(targetIds, (chunk, from, to) => supabase
       .from('likes').select('target_id, user_id').eq('target_type', 'review').in('target_id', chunk).range(from, to),
       ALBUM_REVIEWS_CHUNK, ALBUM_REVIEWS_CONCURRENCY),
+    fetchReListenEngagement(),
   ]);
 
   const profileById = new Map(profiles.map(p => [p.id, p]));
   const commentCounts = new Map();
-  for (const c of comments) commentCounts.set(c.review_id, (commentCounts.get(c.review_id) ?? 0) + 1);
+  for (const c of [...comments, ...reListens.comments]) {
+    const id = canonicalReviewId(c.review_id);
+    commentCounts.set(id, (commentCounts.get(id) ?? 0) + 1);
+  }
   // Who liked each review, so a request can tell the caller's own like apart.
   const likers = {};
-  for (const l of likes) (likers[l.target_id] ??= []).push(l.user_id);
+  const here = new Set(targetIds);
+  for (const l of [...likes, ...reListens.likes]) {
+    const id = canonicalReviewId(l.target_id);
+    if (!here.has(id)) continue;
+    const who = (likers[id] ??= []);
+    if (!who.includes(l.user_id)) who.push(l.user_id);
+  }
 
   const reviews = rows.map(r => {
     const id = `${r.user_id}_${r.spotify_id}`;
@@ -5318,7 +5359,7 @@ app.get('/api/album-reviews', async (req, res) => {
       userId
         ? fetchAllRows((from, to) => supabase
             .from('likes').select('target_id').eq('user_id', userId).eq('target_type', 'review').range(from, to))
-            .then(rows => new Set(rows.map(l => l.target_id)))
+            .then(rows => new Set(rows.map(l => canonicalReviewId(l.target_id))))
         : new Set(),
       // Whom the caller follows (accepted only — `follows` never holds
       // pending), for private reviewers' reviews.

@@ -8,11 +8,10 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColorScheme } from '@/components/useColorScheme';
-import { ActivityLine, ActivityStack, ActivityThumb, DayHeading } from '@/components/ActivityRows';
+import { ActivityCard, ActivityLine, ActivityStack, DayHeading } from '@/components/ActivityRows';
 import { AlbumGridCard, cardWidth, COLS, GAP, PADDING } from '@/components/AlbumGridCard';
 import { ChartHero, RankCorner } from '@/components/ListChrome';
 import { MentionText } from '@/components/MentionText';
-import { PlaylistThumb } from '@/components/PlaylistLook';
 import { ProBadge } from '@/components/ProBadge';
 import { ProRing } from '@/components/ProRing';
 import { CommentsSection, avatarColor } from '@/components/ReviewComments';
@@ -21,16 +20,18 @@ import { useAuth } from '@/context/AuthContext';
 import type { CatalogAlbum, CatalogArtist, CatalogTrack } from '@/context/CatalogService';
 import { useAndroidKeyboardHeight } from '@/hooks/useAndroidKeyboardHeight';
 import { useCoverCard } from '@/hooks/useCoverColors';
-import { useReviewSocial } from '@/hooks/useReviewSocial';
+import { useReviewSocial, type ReviewSocial } from '@/hooks/useReviewSocial';
 import { dayHeadings } from '@/lib/dayHeading';
 import { fetchHomeThisWeek } from '@/lib/homeData';
 import { navigateToAlbum } from '@/lib/navigateToAlbum';
 import { navigateToProfile } from '@/lib/navigateToProfile';
 import { openSongPage } from '@/lib/openSong';
+import { loadReviews } from '@/lib/reviewSocial';
 import {
-  FriendActivityItem, FriendEntry, HomeListKey, VolumeBadge,
-  fetchFriendsActivity, fetchFriendsRecentListened, friendActivityLook, getHomeLists, keepFriends, openFriendActivity,
+  FriendEntry, HomeListKey, VolumeBadge, fetchFriendsRecentListened, getHomeLists, keepFriends,
 } from './(tabs)/index';
+import { FriendActivityThumb, useOpenFriendActivity } from '@/components/FriendsFeed';
+import { fetchFriendsActivity, friendActivityLook, leadSong, type FriendActivityItem, type FriendProfile } from '@/lib/friendsFeed';
 import { PullRecord, pullControl, usePullRefresh } from '@/components/PullRefresh';
 import { useAppColors } from '@/hooks/useAppColors';
 
@@ -77,6 +78,7 @@ function HomeList({ list }: { list: HomeListKey }) {
   const pull = usePullRefresh(async () => {
     if (!user?.id) return;
     const rows = await fetchList(list, user.id);
+    if (list === 'friends') loadReviews((rows as FriendEntry[]).map(f => f.id), true);
     keepFriends(user.id, list === 'friends' ? { friendsListened: rows as FriendEntry[] } : { friendsActivity: rows as FriendActivityItem[] });
     setItems(rows);
   });
@@ -86,7 +88,7 @@ function HomeList({ list }: { list: HomeListKey }) {
       <Stack.Screen options={{ title: TITLES[list], headerStyle: { backgroundColor: colors.background }, headerTintColor: colors.text, headerShadowVisible: false }} />
       {!items ? <ActivityIndicator color={colors.tint} style={{ marginTop: 48 }} />
         : items.length === 0 ? <Text style={[s.empty, { color: colors.subtext }]}>Nothing here yet.</Text>
-        : list === 'friends' ? <FriendsList friends={items as FriendEntry[]} userId={user?.id} pull={pull} />
+        : list === 'friends' ? <FriendsList friends={items as FriendEntry[]} pull={pull} />
         : list === 'activity' ? <ActivityList items={items as FriendActivityItem[]} pull={pull} />
         : <ChartGrid list={list} items={items as ChartItem[]} />}
     </View>
@@ -174,14 +176,14 @@ function ChartGrid({ list, items }: { list: 'albums' | 'songs' | 'artists'; item
 
 // ─── Friends Recent Listend ───────────────────────────────────────────────────
 
-function FriendsList({ friends, userId, pull }: { friends: FriendEntry[]; userId?: string; pull: Pull }) {
+function FriendsList({ friends, pull }: { friends: FriendEntry[]; pull: Pull }) {
   const colors = useAppColors();
   const scheme = useColorScheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   const keyboardHeight = useAndroidKeyboardHeight();
-  const social = useReviewSocial(friends.map(f => f.id), userId);
+  const social = useReviewSocial(friends.map(f => f.id));
 
   return (
     <KeyboardAvoidingView
@@ -194,6 +196,7 @@ function FriendsList({ friends, userId, pull }: { friends: FriendEntry[]; userId
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 48 }}
+        extraData={social}
         refreshControl={pullControl(pull, colors.tint)}
         ListHeaderComponent={<PullRecord refreshing={pull.refreshing} disc={colors.text} label={colors.tint} inList={{ top: 16 }} />}
         ListHeaderComponentStyle={{ marginBottom: -14 }}
@@ -207,13 +210,13 @@ function FriendsList({ friends, userId, pull }: { friends: FriendEntry[]; userId
 
 function FriendRow({ friend, social, isDark, router }: {
   friend: FriendEntry;
-  social: ReturnType<typeof useReviewSocial>;
+  social: ReviewSocial;
   isDark: boolean;
   router: ReturnType<typeof useRouter>;
 }) {
   const [open, setOpen] = useState(false);
   const c = useCoverCard(friend.artworkUrl, isDark);
-  const liked = social.liked.has(friend.id);
+  const { liked, count } = social.likeState(friend.id);
   const toProfile = (username: string) => navigateToProfile(username, router);
 
   return (
@@ -272,7 +275,7 @@ function FriendRow({ friend, social, isDark, router }: {
           </Pressable>
           <Pressable onPress={() => social.toggleLike(friend.id)} accessibilityRole="button" accessibilityLabel={liked ? 'Unlike review' : 'Like review'} hitSlop={8} style={s.actionBtn}>
             <FontAwesome name={liked ? 'heart' : 'heart-o'} size={16} color={c.text} />
-            <Text style={[s.actionCount, { color: c.text }]}>{social.likeCount(friend.id)}</Text>
+            <Text style={[s.actionCount, { color: c.text }]}>{count}</Text>
           </Pressable>
         </View>
       </View>
@@ -299,101 +302,168 @@ function FriendRow({ friend, social, isDark, router }: {
 // This many of the same thing from one friend in a day fold into a single line.
 const FOLD_AT = 3;
 
-type ActivityRow =
-  | { row: 'day';   key: string; label: string }
-  | { row: 'stack'; key: string; items: FriendActivityItem[] }
-  | { row: 'item';  key: string; item: FriendActivityItem };
+type FriendDay = {
+  key: string;
+  friend: FriendProfile;
+  /** What goes on their card; an array is one line that opens up. */
+  lines: (FriendActivityItem | FriendActivityItem[])[];
+  /** Each gets a card of its own, in its cover's colour. */
+  reviews: Extract<FriendActivityItem, { kind: 'songReview' }>[];
+};
+type ActivityRow = { row: 'day'; key: string; label: string } | ({ row: 'friend' } & FriendDay);
 
-/** A heading per day, like Recent Activity, with one friend's repeats folded unless opened. */
-function toActivityRows(items: FriendActivityItem[], opened: Set<string>): ActivityRow[] {
+/** A heading per day, then each friend's day together, whoever did something last first. */
+function toActivityRows(items: FriendActivityItem[]): ActivityRow[] {
   const heading = dayHeadings();
-  // Playlists and Top 5 changes are each worth a line of their own.
-  const stackKey = (x: FriendActivityItem) =>
-    x.kind === 'wantToListen' || x.kind === 'likedArtist' || x.kind === 'flippedRecord' ? `${x.dateLabel}|${x.friend.id}|${x.kind}` : null;
-  const stacks = new Map<string, FriendActivityItem[]>();
-  for (const x of items) {
-    const k = stackKey(x);
-    if (k) stacks.set(k, [...(stacks.get(k) ?? []), x]);
-  }
   const rows: ActivityRow[] = [];
-  const done = new Set<string>();
+  const days = new Map<string, FriendDay>();
   let day: string | null = null;
   for (const item of items) {
     if (item.dateLabel !== day) {
       day = item.dateLabel;
       rows.push({ row: 'day', key: `day-${day}`, label: heading(day) });
     }
-    const k = stackKey(item);
-    const same = k ? stacks.get(k)! : [];
-    if (!k || same.length < FOLD_AT) { rows.push({ row: 'item', key: item.key, item }); continue; }
-    if (done.has(k)) continue;
-    done.add(k);
-    rows.push({ row: 'stack', key: k, items: same });
-    if (opened.has(k)) for (const x of same) rows.push({ row: 'item', key: x.key, item: x });
+    const key = `${day}|${item.friend.id}`;
+    let group = days.get(key);
+    if (!group) {
+      group = { key, friend: item.friend, lines: [], reviews: [] };
+      days.set(key, group);
+      rows.push({ row: 'friend', ...group });
+    }
+    if (item.kind === 'songReview') group.reviews.push(item);
+    else group.lines.push(item.kind === 'top5Update' ? item.changes : item);
+  }
+  // The rows share these arrays, so they're folded in place.
+  for (const { lines } of days.values()) {
+    for (const kind of ['wantToListen', 'likedArtist', 'flippedRecord'] as const) {
+      const same = lines.filter((x): x is FriendActivityItem => !Array.isArray(x) && x.kind === kind);
+      if (same.length < FOLD_AT) continue;
+      lines[lines.indexOf(same[0])] = same;
+      for (const x of same.slice(1)) lines.splice(lines.indexOf(x), 1);
+    }
   }
   return rows;
 }
 
-function stackTitle(items: FriendActivityItem[]): string {
-  const { kind, friend } = items[0];
-  const n = items.length;
-  return kind === 'flippedRecord' ? `${friend.handle} flipped ${n} records`
-    : kind === 'likedArtist' ? `${friend.handle} liked ${n} artists`
-    : `${friend.handle} wants to hear ${n} albums`;
+function stackTitle([first, ...rest]: FriendActivityItem[]): string {
+  const n = rest.length + 1;
+  return first.kind === 'top5' ? `Updated their Top 5 ${first.category}`
+    : first.kind === 'flippedRecord' ? `Flipped ${n} records`
+    : first.kind === 'likedArtist' ? `Liked ${n} artists`
+    : `Wants to hear ${n} albums`;
+}
+
+function FriendHeader({ friend, on, text, badge, style }: { friend: FriendProfile; on: string; text: string; badge?: string; style?: object }) {
+  const router = useRouter();
+  return (
+    <Pressable
+      onPress={() => router.push({ pathname: '/user-profile', params: { userId: friend.id } })}
+      hitSlop={6}
+      style={({ pressed }) => [s.friend, style, { opacity: pressed ? 0.7 : 1 }]}>
+      <ProRing who={friend.id} size={32} on={on}>
+        <View style={[s.friendPic, { backgroundColor: avatarColor(friend.username ?? friend.id) }]}>
+          {friend.avatarUrl
+            ? <ExpoImage source={{ uri: friend.avatarUrl }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
+            : <Text style={s.avatarLetter}>{friend.handle.replace(/^@/, '')[0]?.toUpperCase() ?? '?'}</Text>}
+        </View>
+      </ProRing>
+      <Text style={[s.friendName, { color: text }]} numberOfLines={1}>{friend.handle}</Text>
+      {friend.isPro && <ProBadge size="xs" color={badge} />}
+    </Pressable>
+  );
+}
+
+function FriendDayCard({ day, open }: { day: FriendDay; open: (item: FriendActivityItem) => void }) {
+  const colors = useAppColors();
+  const [opened, setOpened] = useState<Set<string>>(new Set());
+  // Badge rings and empty covers are drawn against the card, not the page.
+  const onCard = { ...colors, background: colors.surface, surface: colors.placeholder };
+
+  const line = (item: FriendActivityItem) => {
+    const look = friendActivityLook(item);
+    return (
+      <ActivityLine
+        key={item.key}
+        thumb={<FriendActivityThumb look={look} colors={onCard} />}
+        title={look.name}
+        sub={[look.short ?? look.did, look.sub].filter(Boolean).join(' · ')}
+        colors={onCard}
+        onPress={() => open(item)}
+      />
+    );
+  };
+
+  return (
+    <>
+      {day.lines.length > 0 && (
+        <View style={[s.friendCard, { backgroundColor: colors.surface }]}>
+          <FriendHeader friend={day.friend} on={colors.surface} text={colors.text} style={{ marginHorizontal: 16, marginBottom: 4 }} />
+          {day.lines.map(x => {
+            if (!Array.isArray(x)) return line(x);
+            const key = x[0].kind === 'top5' ? `top5-${x[0].category}` : x[0].kind;
+            const looks = x.map(friendActivityLook);
+            return (
+              <View key={key}>
+                <ActivityStack
+                  title={stackTitle(x)}
+                  names={looks.map(l => l.name)}
+                  urls={looks.map(l => l.image).filter((u): u is string => !!u)}
+                  round={looks[0].round}
+                  open={opened.has(key)}
+                  colors={onCard}
+                  onPress={() => setOpened(prev => {
+                    const next = new Set(prev);
+                    if (!next.delete(key)) next.add(key);
+                    return next;
+                  })}
+                />
+                {opened.has(key) && x.map(line)}
+              </View>
+            );
+          })}
+        </View>
+      )}
+      {day.reviews.map(item => {
+        const look = friendActivityLook(item);
+        const lead = leadSong(item.songs);
+        const one = item.songs.length === 1;
+        return (
+          <ActivityCard
+            key={item.key}
+            top={c => <FriendHeader friend={day.friend} on={c.bg} text={c.text} badge={c.text} />}
+            label={look.did}
+            artworkUrl={look.image ?? undefined} title={look.name} artist={look.sub ?? ''}
+            rating={one ? lead.rating : 0}
+            review={one ? lead.review : `${lead.title}: ${lead.review}`}
+            isDark={colors.isDark}
+            onPress={() => open(item)}
+          />
+        );
+      })}
+    </>
+  );
 }
 
 function ActivityList({ items, pull }: { items: FriendActivityItem[]; pull: Pull }) {
   const colors = useAppColors();
-  const router = useRouter();
-  const [opened, setOpened] = useState<Set<string>>(new Set());
-  const rows = useMemo(() => toActivityRows(items, opened), [items, opened]);
+  const activity = useOpenFriendActivity();
+  const rows = useMemo(() => toActivityRows(items), [items]);
 
   return (
-    <FlatList
-      data={rows}
-      keyExtractor={r => r.key}
-      showsVerticalScrollIndicator={false}
-      contentContainerStyle={{ paddingVertical: 8, paddingBottom: 48 }}
-      refreshControl={pullControl(pull, colors.tint)}
-      ListHeaderComponent={<PullRecord refreshing={pull.refreshing} disc={colors.text} label={colors.tint} inList={{ top: 8 }} />}
-      renderItem={({ item: r, index }) => {
-        if (r.row === 'day') return <DayHeading label={r.label} colors={colors} first={index === 0} />;
-        if (r.row === 'stack') {
-          const looks = r.items.map(friendActivityLook);
-          return (
-            <ActivityStack
-              title={stackTitle(r.items)}
-              names={looks.map(l => l.name)}
-              urls={looks.map(l => l.image).filter((u): u is string => !!u)}
-              round={looks[0].round}
-              open={opened.has(r.key)}
-              colors={colors}
-              onPress={() => setOpened(prev => {
-                const next = new Set(prev);
-                if (!next.delete(r.key)) next.add(r.key);
-                return next;
-              })}
-            />
-          );
-        }
-        const look = friendActivityLook(r.item);
-        const { friend } = r.item;
-        return (
-          <ActivityLine
-            thumb={look.covers
-              ? <PlaylistThumb urls={look.covers} size={52} colors={{ fill: colors.surface, ink: colors.subtext }} />
-              : <ActivityThumb url={look.image} round={look.round} label={look.name} colors={colors} />}
-            title={look.name}
-            sub={<>
-              <Text style={{ color: colors.text, fontWeight: '700' }} onPress={() => navigateToProfile(friend.username ?? '', router)}>{friend.handle}</Text>
-              {` · ${look.did}`}
-            </>}
-            colors={colors}
-            onPress={() => openFriendActivity(router, r.item)}
-          />
-        );
-      }}
-    />
+    <>
+      <FlatList
+        data={rows}
+        keyExtractor={r => r.key}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingVertical: 8, paddingBottom: 48 }}
+        refreshControl={pullControl(pull, colors.tint)}
+        ListHeaderComponent={<PullRecord refreshing={pull.refreshing} disc={colors.text} label={colors.tint} inList={{ top: 8 }} />}
+        renderItem={({ item: r, index }) => r.row === 'day'
+          ? <DayHeading label={r.label} colors={colors} first={index === 0} />
+          : <FriendDayCard day={r} open={activity.open} />}
+      />
+      {activity.page}
+    </>
   );
 }
 
@@ -402,6 +472,11 @@ const s = StyleSheet.create({
   grid:     { padding: PADDING, paddingBottom: 48, rowGap: GAP },
   letter:   { alignItems: 'center', justifyContent: 'center' },
   artist:   { fontSize: 13, fontWeight: '700', marginTop: 6, textAlign: 'center' },
+
+  friendCard:   { borderRadius: 20, marginHorizontal: 16, marginVertical: 6, paddingTop: 14, paddingBottom: 8 },
+  friend:       { flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'flex-start' },
+  friendPic:    { width: 32, height: 32, borderRadius: 16, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  friendName:   { flexShrink: 1, fontSize: 16, fontWeight: '800', letterSpacing: -0.2 },
 
   card:         { borderRadius: 20, overflow: 'hidden' },
   topRow:       { flexDirection: 'row', gap: 12, padding: 14, paddingBottom: 10 },

@@ -1,19 +1,24 @@
 import { supabase } from '@/lib/supabase';
 import { handleOrName } from '@/lib/userHandle';
-import { reviewOwnerId } from '@/lib/reviewTargets';
-import { fetchAllRowsIn } from '@/lib/supabaseQuery';
+import { canonicalReviewId, isSongReviewId, reviewOwnerId } from '@/lib/reviewTargets';
 import { ReviewComment } from '@/components/ReviewComments';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** Every comment on a review, ones left on its re-listens included. Throws if they can't be read. */
 export async function fetchReviewComments(reviewId: string): Promise<ReviewComment[]> {
-  const { data: rows } = await supabase
+  const read = () => supabase
     .from('review_comments')
-    .select('id, review_id, user_id, parent_comment_id, body, created_at')
-    .eq('review_id', reviewId)
-    .order('created_at', { ascending: true });
+    .select('id, review_id, user_id, parent_comment_id, body, created_at');
+  const [own, again] = await Promise.all([
+    read().eq('review_id', reviewId),
+    isSongReviewId(reviewId) ? { data: [], error: null } : read().like('review_id', `relisten_${reviewId}_%`),
+  ]);
+  if (own.error || again.error) throw own.error ?? again.error;
+  const rows = [...(own.data ?? []), ...((again.data ?? []) as any[]).filter(r => canonicalReviewId(r.review_id) === reviewId)]
+    .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
 
-  if (!rows?.length) return [];
+  if (rows.length === 0) return [];
 
   const userIds = [...new Set((rows as any[]).map(r => r.user_id as string))];
   const { data: profiles } = await supabase
@@ -121,23 +126,4 @@ async function notifyForComment(reviewId: string, actorId: string, parentComment
     comment_id: commentId,
   });
   if (error) console.error('[notifyForComment]', error.message);
-}
-
-export async function countReviewComments(reviewIds: string[]): Promise<Map<string, number>> {
-  if (!reviewIds.length) return new Map();
-  try {
-    // Chunked — a popular album's ~600 review ids overflow one `.in()` URL.
-    const data = await fetchAllRowsIn<any>(reviewIds, (chunk, from, to) => supabase
-      .from('review_comments')
-      .select('review_id')
-      .in('review_id', chunk)
-      .range(from, to), 5);
-    const counts = new Map<string, number>();
-    for (const r of data ?? []) {
-      counts.set(r.review_id, (counts.get(r.review_id) ?? 0) + 1);
-    }
-    return counts;
-  } catch {
-    return new Map();
-  }
 }

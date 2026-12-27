@@ -10,7 +10,7 @@ import { reportContent } from '@/lib/reports';
 import { supabase } from '@/lib/supabase';
 import { fetchAllRows } from '@/lib/supabaseQuery';
 
-type Wanted = { titles: string[]; artists: string[] };
+type Wanted = { /** Its catalog id, when the page has it. */ id?: string; titles: string[]; artists: string[] };
 type Name = { spotify_id: string; title: string; artist: string };
 type Person = { username: string; displayName: string | null; avatarUrl: string | null };
 
@@ -65,11 +65,12 @@ export function useLoggedPage(userId: string | undefined, colors: Pick<AppColors
 
   const open = useCallback(async (wanted: Wanted): Promise<boolean> => {
     if (!userId) {
-      const own = findAny(loggedAlbums, wanted);
+      const own = loggedAlbums.find(a => a.id === wanted.id) ?? findAny(loggedAlbums, wanted);
       if (own) setAlbum(own);
       return !!own;
     }
-    const hit = findAny((await prepare()) ?? [], wanted);
+    const theirs = (await prepare()) ?? [];
+    const hit = theirs.find(a => a.spotify_id === wanted.id) ?? findAny(theirs, wanted);
     if (!hit) return false;
     const [{ data: row }, { data: again }] = await Promise.all([
       supabase.from('user_albums').select('spotify_id, title, artist, year, rating, review, listened_at, artwork_url')

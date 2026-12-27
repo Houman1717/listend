@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import {
   StyleSheet,
   View,
@@ -31,9 +31,8 @@ import { ReviewHomeCard } from '@/components/ReviewHomeCard';
 import { YearStorySheet } from '@/components/share/YearStorySheet';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
-import { fetchPlaylistCovers } from '@/lib/playlistArtwork';
-import { SONG_PLAYLIST_LIKE_PREFIX, fetchSongPlaylistsByIds, isSongPlaylistLikeId, songPlaylistCovers } from '@/lib/songPlaylists';
-import { CoverHand, PlaylistThumb, handCovers } from '@/components/PlaylistLook';
+import { fetchFriendsActivity, type FriendActivityItem } from '@/lib/friendsFeed';
+import { FriendActivityCard, useOpenFriendActivity } from '@/components/FriendsFeed';
 import { handleOrName } from '@/lib/userHandle';
 import { reviewOwnerId, parseReviewTargetId } from '@/lib/reviewTargets';
 import { ReviewShareButton } from '@/components/share/ReviewShareButton';
@@ -45,7 +44,8 @@ import {
   PopularReview,
   fetchHomeThisWeek,
 } from '@/lib/homeData';
-import { fetchReviewComments, insertReviewComment } from '@/lib/reviewComments';
+import { useReviewSocial } from '@/hooks/useReviewSocial';
+import { loadReviews, type LikeState } from '@/lib/reviewSocial';
 import { ProBadge } from '@/components/ProBadge';
 import { ProRing } from '@/components/ProRing';
 import { SongChartList } from '@/components/SongChartList';
@@ -71,37 +71,37 @@ const PLACEHOLDER_FRIENDS = [
   {
     id: '1', user: 'alex_m', album: 'After Hours', artist: 'The Weeknd', year: '2020',
     artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/6f/bc/e6/6fbce6c4-c38c-72d8-4fd0-66cfff32f679/20UMGIM12176.rgb.jpg/500x500bb.jpg',
-    rating: 9, likeCount: 14, loggedDate: 'May 7, 2026', avatarUrl: null as string | null, isReListened: false, albumId: '', isPro: false,
+    rating: 9, loggedDate: 'May 7, 2026', avatarUrl: null as string | null, isReListened: false, albumId: '', isPro: false,
     review: 'Blinding Lights alone makes this a classic, but the whole album is a cinematic fever dream. The production is immaculate — every synth line feels intentional. Abel at his darkest and most theatrical.',
   },
   {
     id: '2', user: 'sara_k', album: 'folklore', artist: 'Taylor Swift', year: '2020',
     artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/b5/80/dc/b580dca0-349d-036b-e09b-bd849f6affd8/20UMGIM64216.rgb.jpg/500x500bb.jpg',
-    rating: 10, likeCount: 31, loggedDate: 'May 6, 2026', avatarUrl: null as string | null, isReListened: false, albumId: '', isPro: false,
+    rating: 10, loggedDate: 'May 6, 2026', avatarUrl: null as string | null, isReListened: false, albumId: '', isPro: false,
     review: 'This album made me feel things I didn\'t know I needed to feel. The cottagecore aesthetic works perfectly with the stripped-back production. "august" is a masterpiece.',
   },
   {
     id: '3', user: 'jvines', album: 'DAMN.', artist: 'Kendrick Lamar', year: '2017',
     artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/86/c9/bb/86c9bb30-fe3d-442e-33c1-c106c4d23705/17UMGIM88776.rgb.jpg/500x500bb.jpg',
-    rating: 10, likeCount: 47, loggedDate: 'May 5, 2026', avatarUrl: null as string | null, isReListened: false, albumId: '', isPro: false,
+    rating: 10, loggedDate: 'May 5, 2026', avatarUrl: null as string | null, isReListened: false, albumId: '', isPro: false,
     review: null,
   },
   {
     id: '4', user: 'priya_r', album: 'SOS', artist: 'SZA', year: '2022',
     artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/bd/3b/a9/bd3ba9fb-9609-144f-bcfe-ead67b5f6ab3/196589564931.jpg/500x500bb.jpg',
-    rating: 8, likeCount: 9, loggedDate: 'May 5, 2026', avatarUrl: null as string | null, isReListened: false, albumId: '', isPro: false,
+    rating: 8, loggedDate: 'May 5, 2026', avatarUrl: null as string | null, isReListened: false, albumId: '', isPro: false,
     review: 'Long but never boring. SZA somehow makes 23 tracks feel cohesive. Her voice is doing everything.',
   },
   {
     id: '5', user: 'tomfitz', album: 'Random Access Memories', artist: 'Daft Punk', year: '2013',
     artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/e8/43/5f/e8435ffa-b6b9-b171-40ab-4ff3959ab661/886443919266.jpg/500x500bb.jpg',
-    rating: null, likeCount: 5, loggedDate: 'May 4, 2026', avatarUrl: null as string | null, isReListened: false, albumId: '', isPro: false,
+    rating: null, loggedDate: 'May 4, 2026', avatarUrl: null as string | null, isReListened: false, albumId: '', isPro: false,
     review: null,
   },
   {
     id: '6', user: 'nadia_w', album: 'Currents', artist: 'Tame Impala', year: '2015',
     artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/a8/2e/b4/a82eb490-f30a-a321-461a-0383c88fec95/15UMGIM23316.rgb.jpg/500x500bb.jpg',
-    rating: 9, likeCount: 22, loggedDate: 'May 3, 2026', avatarUrl: null as string | null, isReListened: false, albumId: '', isPro: false,
+    rating: 9, loggedDate: 'May 3, 2026', avatarUrl: null as string | null, isReListened: false, albumId: '', isPro: false,
     review: 'Kevin Parker locked himself in a studio and came out with the most immersive headphone album of the decade. "Eventually" breaks my heart every single time.',
   },
 ];
@@ -180,7 +180,6 @@ export { avatarColor };
 const ALBUM_CARD       = 120;
 const ARTIST_CARD      = 90;
 const FRIEND_CARD      = 140;
-const FRIEND_PLAYLIST_CARD = 238;
 const REVIEW_CARD_W    = 272;
 const FALLBACK_BG      = '#2e2018';
 
@@ -285,7 +284,7 @@ function prHandle(r: PopularReview): string {
 
 function PopularReviewCard({
   item,
-  liked,
+  likes,
   onLike,
   onPress,
   onAlbumPress,
@@ -297,7 +296,7 @@ function PopularReviewCard({
   colors,
 }: {
   item: PopularReview;
-  liked: boolean;
+  likes: LikeState;
   onLike: () => void;
   onPress: () => void;
   onAlbumPress: () => void;
@@ -308,7 +307,7 @@ function PopularReviewCard({
   isDark: boolean;
   colors: any;
 }) {
-  const displayCount = item.likeCount + (liked ? 1 : 0);
+  const { liked, count: displayCount } = likes;
   const c = useCoverCard(item.artworkUrl, isDark);
   return (
     <Pressable
@@ -392,6 +391,7 @@ function PopularReviewCard({
 function PopularReviewModal({
   review,
   comments,
+  commentCount,
   commentsExpanded,
   onToggleComments,
   onAddComment,
@@ -400,12 +400,13 @@ function PopularReviewModal({
   onUsernamePress,
   onAuthorPress,
   onReport,
-  liked,
+  likes,
   onLike,
   isDark,
 }: {
   review: PopularReview;
   comments: ReviewComment[];
+  commentCount: number;
   commentsExpanded: boolean;
   onToggleComments: () => void;
   onAddComment: (body: string, parentId?: string | null, username?: string, replyToUsername?: string, avatarUrl?: string | null) => void;
@@ -414,12 +415,12 @@ function PopularReviewModal({
   onUsernamePress?: (username: string) => void;
   onAuthorPress?: (userId: string) => void;
   onReport?: () => void;
-  liked: boolean;
+  likes: LikeState;
   onLike: () => void;
   isDark: boolean;
 }) {
   const rm = useAppStyles(rmBase);
-  const commentCount = comments.length;
+  const { liked } = likes;
   // The whole pop-up takes the album's colour, like the album page's own.
   const { page, colors, card: c, accent } = useCoverPage(review.artworkUrl);
 
@@ -523,7 +524,7 @@ function PopularReviewModal({
                   color={liked ? accent : colors.subtext}
                 />
                 <Text style={[frm.likeCount, { color: liked ? accent : colors.subtext }]}>
-                  {review.likeCount + (liked ? 1 : 0)}
+                  {likes.count}
                 </Text>
               </Pressable>
               <Pressable
@@ -627,7 +628,8 @@ function FriendCard({
 function FriendReviewModal({
   friend,
   comments,
-  liked,
+  commentCount,
+  likes,
   onLike,
   onAddComment,
   isDark,
@@ -638,7 +640,8 @@ function FriendReviewModal({
 }: {
   friend: FriendEntry;
   comments: ReviewComment[];
-  liked: boolean;
+  commentCount: number;
+  likes: LikeState;
   onLike: () => void;
   onAddComment: (body: string, parentId?: string | null, username?: string, replyToUsername?: string, avatarUrl?: string | null) => void;
   isDark: boolean;
@@ -648,6 +651,7 @@ function FriendReviewModal({
   onReport?: () => void;
 }) {
   const rm = useAppStyles(rmBase);
+  const { liked } = likes;
   const [commentsExpanded, setCommentsExpanded] = useState(false);
 
   // The whole pop-up takes the album's colour, like the album page's own.
@@ -769,7 +773,7 @@ function FriendReviewModal({
                   color={liked ? accent : colors.subtext}
                 />
                 <Text style={[frm.likeCount, { color: liked ? accent : colors.subtext }]}>
-                  {friend.likeCount + (liked ? 1 : 0)}
+                  {likes.count}
                 </Text>
               </Pressable>
 
@@ -783,9 +787,9 @@ function FriendReviewModal({
                   color={colors.text}
                 />
                 <Text style={[rm.commentsToggleText, { color: colors.text }]}>
-                  {comments.length === 0
+                  {commentCount === 0
                     ? 'No comments yet'
-                    : `${comments.length} comment${comments.length !== 1 ? 's' : ''}`}
+                    : `${commentCount} comment${commentCount !== 1 ? 's' : ''}`}
                 </Text>
                 <FontAwesome
                   name={commentsExpanded ? 'chevron-up' : 'chevron-down'}
@@ -811,137 +815,6 @@ function FriendReviewModal({
       </KeyboardAvoidingView>
     </Modal>
   );
-}
-
-// ─── Friends Recent Activity types + fetch ────────────────────────────────────
-
-type FriendProfile = { id: string; username: string | null; handle: string; avatarUrl: string | null; isPro: boolean };
-
-export type FriendActivityItem =
-  | { kind: 'top5';            key: string; friend: FriendProfile; category: string; itemId: string; itemName: string; itemImageUrl: string | null; position: number; dateMs: number; dateLabel: string }
-  | { kind: 'likedArtist';     key: string; friend: FriendProfile; artistId: string; name: string; artworkUrl: string | null; dateMs: number; dateLabel: string }
-  | { kind: 'likedPlaylist';   key: string; friend: FriendProfile; targetId: string; ownerId: string | null; ownerHandle: string | null; name: string; count: string | null; artworkUrls: string[]; dateMs: number; dateLabel: string }
-  | { kind: 'createdPlaylist'; key: string; friend: FriendProfile; playlistId: string; isSongPlaylist: boolean; name: string; count: string | null; artworkUrls: string[]; dateMs: number; dateLabel: string }
-  | { kind: 'wantToListen';    key: string; friend: FriendProfile; albumId: string; title: string; artist: string; artworkUrl: string | null; dateMs: number; dateLabel: string }
-  | { kind: 'flippedRecord';   key: string; friend: FriendProfile; albumTitle: string; albumArtist: string; artworkUrl: string | null; dateMs: number; dateLabel: string };
-
-/** "24 albums"; null when empty, so the card just leaves the line out. */
-function playlistCount(n: number | null | undefined, noun: 'album' | 'song'): string | null {
-  return n ? `${n} ${noun}${n === 1 ? '' : 's'}` : null;
-}
-
-function faDateLabel(iso: string) {
-  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-}
-
-export async function fetchFriendsActivity(uid: string): Promise<FriendActivityItem[]> {
-  const [{ data: outRows, error: outErr }, { data: inRows, error: inErr }] = await Promise.all([
-    supabase.from('follows').select('following_id').eq('follower_id', uid),
-    supabase.from('follows').select('follower_id').eq('following_id', uid),
-  ]);
-  // Thrown, not empty: a dropped connection isn't "no friends", and the caller
-  // keeps what it's showing.
-  if (outErr || inErr) throw outErr ?? inErr;
-  if (!outRows?.length || !inRows?.length) return [];
-  const inSet = new Set((inRows as any[]).map(r => r.follower_id as string));
-  const friendIds = [...new Set((outRows as any[]).filter(r => inSet.has(r.following_id)).map(r => r.following_id as string))];
-  if (friendIds.length === 0) return [];
-
-  const { data: profiles, error: profErr } = await supabase.from('profiles').select('id, username, display_name, avatar_url, is_pro').in('id', friendIds);
-  if (profErr) throw profErr;
-  const profileMap = new Map<string, FriendProfile>();
-  for (const p of (profiles ?? []) as any[]) profileMap.set(p.id, { id: p.id, username: p.username, handle: handleOrName(p.username, p.display_name, p.id), avatarUrl: p.avatar_url, isPro: !!(p.is_pro) });
-
-  const items: FriendActivityItem[] = [];
-
-  const feeds = await Promise.all([
-      supabase.from('top5_changes').select('id, user_id, category, item_id, item_name, item_image_url, position, changed_at').in('user_id', friendIds).order('changed_at', { ascending: false }).limit(60),
-      supabase.from('liked_artists').select('user_id, artist_id, name, artwork_url, created_at').in('user_id', friendIds).order('created_at', { ascending: false }).limit(60),
-      supabase.from('likes').select('user_id, target_id, created_at').in('user_id', friendIds).eq('target_type', 'playlist').not('target_id', 'ilike', 'featured:%').order('created_at', { ascending: false }).limit(60),
-      supabase.from('playlists').select('id, user_id, name, created_at, playlist_albums(count)').in('user_id', friendIds).order('created_at', { ascending: false }).limit(60),
-      supabase.from('want_to_listen').select('user_id, spotify_id, title, artist, artwork_url, created_at').in('user_id', friendIds).order('created_at', { ascending: false }).limit(60),
-      supabase.from('flip_records').select('id, user_id, album_title, album_artist, artwork_url, flipped_at').in('user_id', friendIds).order('flipped_at', { ascending: false }).limit(60),
-      // The feed keeps 30 items, so older ones than that can never show.
-      supabase.from('song_playlists').select('id').in('user_id', friendIds).order('created_at', { ascending: false }).limit(30),
-    ]);
-  // One missing kind is fine; all of them missing is a dropped connection.
-  if (feeds.every(f => f.error)) throw feeds[0].error;
-  const [{ data: top5Rows }, { data: likedArtistRows }, { data: allLikedPlRows }, { data: createdPlRows }, { data: wantRows }, { data: flipRows }, { data: createdSongPlRows }] = feeds;
-
-  // Song playlist likes carry a 'song:' prefix and live in song_playlists.
-  const likedPlRows     = ((allLikedPlRows ?? []) as any[]).filter(r => !isSongPlaylistLikeId(r.target_id));
-  const likedSongPlRows = ((allLikedPlRows ?? []) as any[]).filter(r => isSongPlaylistLikeId(r.target_id)).slice(0, 30);
-  const songPlId = (targetId: string) => targetId.slice(SONG_PLAYLIST_LIKE_PREFIX.length);
-  const createdSongPlIds = ((createdSongPlRows ?? []) as any[]).map(r => r.id as string);
-  const songPls = new Map(
-    ((await fetchSongPlaylistsByIds([...createdSongPlIds, ...likedSongPlRows.map(r => songPlId(r.target_id))])) ?? []).map(p => [p.id, p]),
-  );
-
-  for (const r of (top5Rows ?? []) as any[]) {
-    const friend = profileMap.get(r.user_id); if (!friend) continue;
-    items.push({ kind: 'top5', key: `top5-${r.id}`, friend, category: r.category, itemId: r.item_id, itemName: r.item_name, itemImageUrl: r.item_image_url ?? null, position: r.position, dateMs: new Date(r.changed_at).getTime(), dateLabel: faDateLabel(r.changed_at) });
-  }
-
-  for (const r of (likedArtistRows ?? []) as any[]) {
-    const friend = profileMap.get(r.user_id); if (!friend) continue;
-    items.push({ kind: 'likedArtist', key: `la-${r.user_id}-${r.artist_id}`, friend, artistId: r.artist_id, name: r.name ?? '', artworkUrl: r.artwork_url ?? null, dateMs: new Date(r.created_at).getTime(), dateLabel: faDateLabel(r.created_at) });
-  }
-
-  if (likedPlRows.length > 0 || likedSongPlRows.length > 0) {
-    const plIds = likedPlRows.map(r => r.target_id as string);
-    const [{ data: plData }, artworkMap] = await Promise.all([supabase.from('playlists').select('id, name, user_id, playlist_albums(count)').in('id', plIds), fetchPlaylistCovers(plIds)]);
-    const plNameMap  = new Map((plData ?? []).map((p: any) => [p.id as string, p.name as string]));
-    const plCountMap = new Map((plData ?? []).map((p: any) => [p.id as string, p.playlist_albums?.[0]?.count as number | undefined]));
-    const plOwnerMap = new Map((plData ?? []).map((p: any) => [p.id as string, p.user_id as string]));
-    // The playlist's creator is usually not one of the friends, so look them up.
-    const ownerIds = [...new Set([...plOwnerMap.values(), ...likedSongPlRows.map(r => songPls.get(songPlId(r.target_id))?.userId).filter((id): id is string => !!id)])].filter(id => !profileMap.has(id));
-    const { data: ownerRows } = ownerIds.length > 0
-      ? await supabase.from('profiles').select('id, username, display_name').in('id', ownerIds)
-      : { data: [] };
-    const ownerHandleMap = new Map<string, string>();
-    for (const [id, p] of profileMap) ownerHandleMap.set(id, p.handle);
-    for (const p of (ownerRows ?? []) as any[]) ownerHandleMap.set(p.id, handleOrName(p.username, p.display_name, p.id));
-    for (const r of likedPlRows) {
-      const friend = profileMap.get(r.user_id); if (!friend) continue;
-      const ownerId = plOwnerMap.get(r.target_id) ?? null;
-      items.push({ kind: 'likedPlaylist', key: `lp-${r.user_id}-${r.target_id}`, friend, targetId: r.target_id, ownerId, ownerHandle: ownerId ? (ownerHandleMap.get(ownerId) ?? null) : null, name: plNameMap.get(r.target_id) ?? 'Playlist', count: playlistCount(plCountMap.get(r.target_id), 'album'), artworkUrls: artworkMap.get(r.target_id) ?? [], dateMs: new Date(r.created_at).getTime(), dateLabel: faDateLabel(r.created_at) });
-    }
-    for (const r of likedSongPlRows) {
-      const friend = profileMap.get(r.user_id);
-      const pl = songPls.get(songPlId(r.target_id));
-      if (!friend || !pl) continue;
-      items.push({ kind: 'likedPlaylist', key: `lp-${r.user_id}-${r.target_id}`, friend, targetId: r.target_id, ownerId: pl.userId, ownerHandle: ownerHandleMap.get(pl.userId) ?? null, name: pl.name, count: playlistCount(pl.songs.length, 'song'), artworkUrls: songPlaylistCovers(pl), dateMs: new Date(r.created_at).getTime(), dateLabel: faDateLabel(r.created_at) });
-    }
-  }
-
-  for (const id of createdSongPlIds) {
-    const pl = songPls.get(id);
-    const friend = pl && profileMap.get(pl.userId);
-    if (!pl || !friend) continue;
-    items.push({ kind: 'createdPlaylist', key: `csp-${pl.id}`, friend, playlistId: pl.id, isSongPlaylist: true, name: pl.name, count: playlistCount(pl.songs.length, 'song'), artworkUrls: songPlaylistCovers(pl), dateMs: new Date(pl.createdAt).getTime(), dateLabel: faDateLabel(pl.createdAt) });
-  }
-
-  if (createdPlRows && createdPlRows.length > 0) {
-    const plIds = (createdPlRows as any[]).map(r => r.id as string);
-    const artworkMap = await fetchPlaylistCovers(plIds);
-    for (const r of createdPlRows as any[]) {
-      const friend = profileMap.get(r.user_id); if (!friend) continue;
-      items.push({ kind: 'createdPlaylist', key: `cp-${r.user_id}-${r.id}`, friend, playlistId: r.id, isSongPlaylist: false, name: r.name ?? 'Playlist', count: playlistCount(r.playlist_albums?.[0]?.count, 'album'), artworkUrls: artworkMap.get(r.id) ?? [], dateMs: new Date(r.created_at).getTime(), dateLabel: faDateLabel(r.created_at) });
-    }
-  }
-
-  for (const r of (wantRows ?? []) as any[]) {
-    const friend = profileMap.get(r.user_id); if (!friend) continue;
-    items.push({ kind: 'wantToListen', key: `wtl-${r.user_id}-${r.spotify_id}`, friend, albumId: r.spotify_id, title: r.title ?? '', artist: r.artist ?? '', artworkUrl: r.artwork_url ?? null, dateMs: new Date(r.created_at).getTime(), dateLabel: faDateLabel(r.created_at) });
-  }
-
-  for (const r of (flipRows ?? []) as any[]) {
-    const friend = profileMap.get(r.user_id); if (!friend) continue;
-    items.push({ kind: 'flippedRecord', key: `flip-${r.id}`, friend, albumTitle: r.album_title ?? '', albumArtist: r.album_artist ?? '', artworkUrl: r.artwork_url ?? null, dateMs: new Date(r.flipped_at).getTime(), dateLabel: faDateLabel(r.flipped_at) });
-  }
-
-  items.sort((a, b) => b.dateMs - a.dateMs);
-  return items.slice(0, 30);
 }
 
 export async function fetchFriendsRecentListened(uid: string): Promise<FriendEntry[]> {
@@ -997,7 +870,6 @@ export async function fetchFriendsRecentListened(uid: string): Promise<FriendEnt
         year: r.year ?? '',
         artworkUrl: r.artwork_url ?? null,
         rating: r.rating ?? null,
-        likeCount: 0,
         loggedDate: r.listened_at ? new Date(r.listened_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '',
         avatarUrl: profile?.avatarUrl ?? null,
         isReListened: false,
@@ -1021,7 +893,6 @@ export async function fetchFriendsRecentListened(uid: string): Promise<FriendEnt
         year: '',
         artworkUrl: r.artwork_url ?? null,
         rating: r.rating ?? null,
-        likeCount: 0,
         loggedDate: r.listened_at ? new Date(r.listened_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '',
         avatarUrl: profile?.avatarUrl ?? null,
         isReListened: true,
@@ -1034,112 +905,6 @@ export async function fetchFriendsRecentListened(uid: string): Promise<FriendEnt
 
   tagged.sort((a, b) => b.ts - a.ts);
   return tagged.slice(0, 30).map(t => t.entry);
-}
-
-type ActivityLook = { image: string | null; covers?: string[]; round?: boolean; name: string; sub: string | null; did: string };
-
-/** What to show for a friend's activity, in the same words as Recent Activity. */
-export function friendActivityLook(item: FriendActivityItem): ActivityLook {
-  switch (item.kind) {
-    case 'top5':
-      return { image: item.itemImageUrl, round: item.category === 'artists', name: item.itemName, sub: null, did: `Number ${item.position} in Top 5 ${item.category.charAt(0).toUpperCase()}${item.category.slice(1)}` };
-    case 'likedArtist':
-      return { image: item.artworkUrl, round: true, name: item.name, sub: null, did: 'Liked artist' };
-    case 'likedPlaylist':
-      return {
-        image: null, covers: item.artworkUrls, name: item.name, did: 'Liked playlist',
-        sub: item.targetId.startsWith('featured:') ? 'by Listend' : [item.ownerHandle && `by ${item.ownerHandle}`, item.count].filter(Boolean).join(' · ') || null,
-      };
-    case 'createdPlaylist':
-      return { image: null, covers: item.artworkUrls, name: item.name, sub: item.count, did: item.isSongPlaylist ? 'New song playlist' : 'New playlist' };
-    case 'wantToListen':
-      return { image: item.artworkUrl, name: item.title, sub: item.artist, did: 'Want to listen' };
-    case 'flippedRecord':
-      return { image: item.artworkUrl, name: item.albumTitle, sub: item.albumArtist, did: 'Flipped a record' };
-  }
-}
-
-function FriendActivityCard({
-  item, isDark, colors, onPress, onUsernamePress,
-}: {
-  item: FriendActivityItem;
-  isDark: boolean;
-  colors: AppColors;
-  onPress: () => void;
-  onUsernamePress: () => void;
-}) {
-  const look = friendActivityLook(item);
-  const artSize = FRIEND_CARD - 24;
-  const fallback = colors.placeholder;
-  const radius = look.round ? artSize / 2 : 10;
-
-  // Two or more covers are fanned out, which takes a wider card.
-  const hand = look.covers ? handCovers(look.covers) : [];
-  const fanned = hand.length > 1;
-
-  return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [{
-        width: fanned ? FRIEND_PLAYLIST_CARD : FRIEND_CARD, borderRadius: 18, padding: 12,
-        gap: 3,
-        backgroundColor: colors.surface,
-        opacity: pressed ? 0.7 : 1,
-      }]}>
-      {fanned ? (
-        <CoverHand urls={hand} size={artSize} />
-      ) : look.covers ? (
-        <PlaylistThumb urls={hand} size={artSize} colors={{ fill: fallback, ink: colors.subtext }} />
-      ) : look.image ? (
-        <ExpoImage source={{ uri: look.image }} style={{ width: artSize, height: artSize, borderRadius: radius }} contentFit="cover" cachePolicy="disk" />
-      ) : (
-        <View style={{ width: artSize, height: artSize, borderRadius: radius, backgroundColor: fallback, justifyContent: 'center', alignItems: 'center' }}>
-          <Text style={{ color: colors.subtext, fontSize: 28, fontWeight: '700' }}>{look.name.charAt(0)}</Text>
-        </View>
-      )}
-      <Pressable onPress={(e) => { e.stopPropagation?.(); onUsernamePress(); }} hitSlop={6} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 5 }}>
-        <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700', flexShrink: 1 }} numberOfLines={1}>{item.friend.handle}</Text>
-        {item.friend.isPro && <ProBadge size="xs" />}
-      </Pressable>
-      <Text style={{ color: colors.subtext, fontSize: 12, lineHeight: 16 }} numberOfLines={2}>{look.did}</Text>
-      <Text style={{ color: colors.text, fontSize: 15, fontWeight: '800', letterSpacing: -0.3, lineHeight: 19, marginTop: 3 }} numberOfLines={2}>{look.name}</Text>
-      {look.sub ? <Text style={{ color: colors.subtext, fontSize: 13 }} numberOfLines={1}>{look.sub}</Text> : null}
-    </Pressable>
-  );
-}
-
-// What a friend's activity opens, here and on its See all page.
-export function openFriendActivity(router: ReturnType<typeof useRouter>, item: FriendActivityItem) {
-  if (item.kind === 'top5') {
-    if (item.category === 'albums') {
-      router.push({ pathname: '/album-detail', params: { id: item.itemId, title: item.itemName, artworkUrl: item.itemImageUrl ?? '' } } as any);
-    } else if (item.category === 'artists') {
-      router.push({ pathname: '/artist-detail', params: { id: item.itemId, name: item.itemName } });
-    } else {
-      // Songs have no dedicated detail screen — go to the friend's profile
-      // so their actual Top 5 songs are visible, instead of misusing the
-      // artist-detail screen with a song's id/title.
-      router.push({ pathname: '/user-profile', params: { userId: item.friend.id } });
-    }
-  } else if (item.kind === 'likedArtist') {
-    router.push({ pathname: '/artist-detail', params: { id: item.artistId, name: item.name } });
-  } else if (item.kind === 'likedPlaylist') {
-    if (item.targetId.startsWith('featured:')) {
-      router.push({ pathname: '/discover-featured-playlist', params: { id: item.targetId.replace('featured:', ''), name: item.name } } as any);
-    } else if (isSongPlaylistLikeId(item.targetId)) {
-      router.push({ pathname: '/song-playlist-detail', params: { id: item.targetId.slice(SONG_PLAYLIST_LIKE_PREFIX.length) } });
-    } else {
-      router.push({ pathname: '/playlist-detail', params: { id: item.targetId, ...(item.ownerId ? { userId: item.ownerId } : {}) } });
-    }
-  } else if (item.kind === 'createdPlaylist') {
-    router.push(item.isSongPlaylist
-      ? { pathname: '/song-playlist-detail', params: { id: item.playlistId } }
-      : { pathname: '/playlist-detail', params: { id: item.playlistId, userId: item.friend.id } });
-  } else if (item.kind === 'wantToListen') {
-    navigateToAlbum(router, { id: item.albumId, title: item.title, artist: item.artist, artworkUrl: item.artworkUrl ?? '' });
-  } else if (item.kind === 'flippedRecord') {
-    router.push('/flip-a-record' as any);
-  }
 }
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
@@ -1171,12 +936,12 @@ export default function HomeScreen() {
   const [loading,        setLoading]        = useState(!cache.albums);
   const [friendsListened,        setFriendsListened]        = useState<FriendEntry[]>([]);
   const [friendsListenedLoading, setFriendsListenedLoading] = useState(false);
-  const [likedReviews, setLikedReviews] = useState<Set<string>>(new Set());
-  const pendingLikeToggles = useRef<Set<string>>(new Set());
-
+  // Shared with every other screen, so a like anywhere shows here too.
+  const social = useReviewSocial([...popularReviews, ...friendsListened].map(r => r.id));
 
   const [friendsActivity,        setFriendsActivity]        = useState<FriendActivityItem[]>([]);
   const [friendsActivityLoading, setFriendsActivityLoading] = useState(false);
+  const activity = useOpenFriendActivity();
 
   // Friend review modal state
   const [expandedFriend, setExpandedFriend] = useState<FriendEntry | null>(null);
@@ -1184,80 +949,6 @@ export default function HomeScreen() {
   // Comments state for popular reviews
   const [expandedReview,     setExpandedReview]     = useState<PopularReview | null>(null);
   const [expandedCommentsId, setExpandedCommentsId] = useState<string | null>(null);
-  const [commentsMap, setCommentsMap] = useState<Map<string, ReviewComment[]>>(new Map());
-
-  // Read again whenever Home comes back into view: the See all pages like and
-  // unlike the same reviews.
-  const reviewIdsKey = [...popularReviews, ...friendsListened].map(r => r.id).join(',');
-  useFocusEffect(useCallback(() => {
-    if (!user?.id || !reviewIdsKey) return;
-    let cancelled = false;
-    const ids = [...new Set(reviewIdsKey.split(','))];
-    supabase.from('likes').select('target_id')
-      .eq('target_type', 'review').eq('user_id', user.id).in('target_id', ids)
-      .then(({ data }) => {
-        if (cancelled || !data) return;
-        const mine = new Set((data as { target_id: string }[]).map(r => r.target_id));
-        setLikedReviews(prev => {
-          const next = new Set(prev);
-          for (const id of ids) {
-            if (pendingLikeToggles.current.has(id)) continue;
-            if (mine.has(id)) next.add(id); else next.delete(id);
-          }
-          return next;
-        });
-      });
-    return () => { cancelled = true; };
-  }, [reviewIdsKey, user?.id]));
-
-  function handleLikeReview(id: string) {
-    if (!user) return;
-    if (pendingLikeToggles.current.has(id)) return; // ignore taps while the previous toggle is still in flight
-    pendingLikeToggles.current.add(id);
-
-    const wasLiked = likedReviews.has(id);
-    setLikedReviews(prev => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
-      return next;
-    });
-    const done = () => pendingLikeToggles.current.delete(id);
-    if (wasLiked) {
-      supabase.from('likes').delete()
-        .eq('user_id', user.id).eq('target_type', 'review').eq('target_id', id)
-        .then(({ error }) => {
-          if (error) setLikedReviews(prev => { const n = new Set(prev); n.add(id); return n; });
-        })
-        .then(done);
-    } else {
-      // Owner must be parsed, not split on the first "_" — a re-listen review's
-      // id starts `relisten_`, and writing that into the uuid column made the
-      // insert fail, which reverted the heart the instant it was tapped.
-      const ownerId = reviewOwnerId(id);
-      if (!ownerId) {
-        setLikedReviews(prev => { const n = new Set(prev); n.delete(id); return n; });
-        done();
-        return;
-      }
-      supabase.from('likes').insert({
-        user_id: user.id, target_type: 'review', target_id: id, target_owner_id: ownerId,
-      }).then(({ error }) => {
-        // A unique-violation means the like already exists server-side (e.g. the
-        // local "am I liking this?" state was stale) — the heart should stay filled,
-        // not revert, since the user's intent (liked) already matches the DB.
-        if (error && error.code !== '23505') {
-          setLikedReviews(prev => { const n = new Set(prev); n.delete(id); return n; });
-        } else if (!error && ownerId !== user.id) {
-          supabase.from('notifications').insert({
-            user_id: ownerId, type: 'like_review', actor_id: user.id, target_id: id,
-          }).then(({ error: notifErr }) => {
-            if (notifErr) console.error('[handleLikeReview] notification error:', notifErr.message);
-          });
-        }
-      })
-      .then(done);
-    }
-  }
 
   async function searchAndNavigateToAlbum(title: string, artist: string, artworkUrl: string, year: string) {
     navigateToAlbum(router, { id: '', title, artist, artworkUrl, year });
@@ -1266,28 +957,12 @@ export default function HomeScreen() {
   function openReview(item: PopularReview, openComments = false) {
     setExpandedReview(item);
     setExpandedCommentsId(openComments ? item.id : null);
-    if (!commentsMap.has(item.id)) {
-      fetchReviewComments(item.id).then(comments => {
-        setCommentsMap(prev => {
-          const m = new Map(prev);
-          if (!m.has(item.id)) m.set(item.id, comments);
-          return m;
-        });
-      });
-    }
+    social.loadComments(item.id);
   }
 
   function openFriendReview(item: FriendEntry) {
     setExpandedFriend(item);
-    if (!commentsMap.has(item.id)) {
-      fetchReviewComments(item.id).then(loaded => {
-        setCommentsMap(prev => {
-          const m = new Map(prev);
-          if (!m.has(item.id)) m.set(item.id, loaded);
-          return m;
-        });
-      });
-    }
+    social.loadComments(item.id);
   }
 
   function handleReviewCardPress(item: PopularReview) {
@@ -1296,39 +971,6 @@ export default function HomeScreen() {
 
   function handleReviewCommentCountPress(item: PopularReview) {
     openReview(item, true);
-  }
-
-  function handleAddComment(reviewId: string, body: string, parentId?: string | null, commenterUsername?: string, replyToUsername?: string, avatarUrl?: string | null, commenterHandle?: string) {
-    const tempId = `local_${Date.now()}`;
-    const newComment: ReviewComment = {
-      id:              tempId,
-      reviewId,
-      parentCommentId: parentId ?? null,
-      replyToUsername: replyToUsername ?? null,
-      userId:          user?.id ?? 'local',
-      username:        commenterUsername ?? 'me',
-      handle:          commenterHandle ?? '@me',
-      avatarUrl:       avatarUrl ?? null,
-      body,
-      createdAt:       'just now',
-    };
-    setCommentsMap(prev => {
-      const m = new Map(prev);
-      m.set(reviewId, [...(m.get(reviewId) ?? []), newComment]);
-      return m;
-    });
-    if (user?.id) {
-      insertReviewComment(reviewId, user.id, body, parentId ?? null).then(realId => {
-        if (realId) {
-          setCommentsMap(prev => {
-            const m = new Map(prev);
-            const list = (m.get(reviewId) ?? []).map(c => c.id === tempId ? { ...c, id: realId } : c);
-            m.set(reviewId, list);
-            return m;
-          });
-        }
-      });
-    }
   }
 
   useEffect(() => {
@@ -1385,7 +1027,7 @@ export default function HomeScreen() {
       fetchFriendsActivity(user.id),
       fetchFriendsRecentListened(user.id),
     ])
-      .then(([home, activity, listened]) => {
+      .then(([home, acts, listened]) => {
         if (home.status === 'fulfilled') {
           const { albums: a, songs: s, artists: ar, popularReviews: pr } = home.value;
           if (a)  { cache.albums         = a;  setAlbums(a); }
@@ -1394,8 +1036,9 @@ export default function HomeScreen() {
           if (pr) { cache.popularReviews = pr; setPopularReviews(pr); }
           if (a || s || ar || pr) { cache.userId = user.id; cache.fetchedAt = Date.now(); }
         }
-        if (activity.status === 'fulfilled') { keepFriends(user.id, { friendsActivity: activity.value }); setFriendsActivity(activity.value); }
+        if (acts.status === 'fulfilled') { keepFriends(user.id, { friendsActivity: acts.value }); setFriendsActivity(acts.value); }
         if (listened.status === 'fulfilled') { keepFriends(user.id, { friendsListened: listened.value }); setFriendsListened(listened.value); }
+        loadReviews([...(cache.popularReviews ?? []), ...(cache.friendsListened ?? [])].map(r => r.id), true);
       });
   });
 
@@ -1487,12 +1130,12 @@ export default function HomeScreen() {
           renderItem={({ item }) => (
             <PopularReviewCard
               item={item}
-              liked={likedReviews.has(item.id)}
-              onLike={() => handleLikeReview(item.id)}
+              likes={social.likeState(item.id, item.likeCount)}
+              onLike={() => social.toggleLike(item.id, item.likeCount)}
               onPress={() => handleReviewCardPress(item)}
               onAlbumPress={() => searchAndNavigateToAlbum(item.albumTitle, item.albumArtist, item.artworkUrl, item.albumYear)}
               onCommentCountPress={() => handleReviewCommentCountPress(item)}
-              commentCount={commentsMap.has(item.id) ? (commentsMap.get(item.id)?.length ?? 0) : item.commentCount}
+              commentCount={social.commentCount(item.id, item.commentCount)}
               isDark={isDark}
               colors={colors}
               onUsernamePress={() => router.push({ pathname: '/user-profile', params: { userId: item.userId } } as any)}
@@ -1536,24 +1179,27 @@ export default function HomeScreen() {
             renderItem={({ item }) => (
               <FriendActivityCard
                 item={item}
-                isDark={isDark}
-                colors={colors}
+                size={FRIEND_CARD}
                 onUsernamePress={() => navigateToProfile(item.friend.username ?? '', router)}
-                onPress={() => openFriendActivity(router, item)}
+                onPress={() => activity.open(item)}
               />
             )}
           />
         </Section>
       )}
 
+      {/* A friend's logged album or song review, opened from their activity */}
+      {activity.page}
+
       {/* Friend review modal */}
       {expandedFriend && (
         <FriendReviewModal
           friend={expandedFriend}
-          comments={commentsMap.get(expandedFriend.id) ?? []}
-          liked={likedReviews.has(expandedFriend.id)}
-          onLike={() => handleLikeReview(expandedFriend.id)}
-          onAddComment={(body, parentId, u, rtu, av) => handleAddComment(expandedFriend.id, body, parentId, u, rtu, av)}
+          comments={social.comments(expandedFriend.id)}
+          commentCount={social.commentCount(expandedFriend.id)}
+          likes={social.likeState(expandedFriend.id)}
+          onLike={() => social.toggleLike(expandedFriend.id)}
+          onAddComment={(...args) => social.addComment(expandedFriend.id, ...args)}
           isDark={isDark}
           onClose={() => setExpandedFriend(null)}
           onAlbumPress={() => {
@@ -1576,19 +1222,20 @@ export default function HomeScreen() {
       {expandedReview && (
         <PopularReviewModal
           review={expandedReview}
-          comments={commentsMap.get(expandedReview.id) ?? []}
+          comments={social.comments(expandedReview.id)}
+          commentCount={social.commentCount(expandedReview.id, expandedReview.commentCount)}
           commentsExpanded={expandedCommentsId === expandedReview.id}
           onToggleComments={() =>
             setExpandedCommentsId(prev => prev === expandedReview.id ? null : expandedReview.id)
           }
-          onAddComment={(body, parentId, u, rtu, av) => handleAddComment(expandedReview.id, body, parentId, u, rtu, av)}
+          onAddComment={(...args) => social.addComment(expandedReview.id, ...args)}
           onClose={() => { setExpandedReview(null); setExpandedCommentsId(null); }}
           onAlbumPress={() => {
             setExpandedReview(null);
             searchAndNavigateToAlbum(expandedReview.albumTitle, expandedReview.albumArtist, expandedReview.artworkUrl, expandedReview.albumYear);
           }}
-          liked={likedReviews.has(expandedReview.id)}
-          onLike={() => handleLikeReview(expandedReview.id)}
+          likes={social.likeState(expandedReview.id, expandedReview.likeCount)}
+          onLike={() => social.toggleLike(expandedReview.id, expandedReview.likeCount)}
           onUsernamePress={(username) => { setExpandedReview(null); setExpandedCommentsId(null); navigateToProfile(username, router); }}
           onAuthorPress={(userId) => { setExpandedReview(null); setExpandedCommentsId(null); router.push({ pathname: '/user-profile', params: { userId } } as any); }}
           onReport={expandedReview.userId !== user?.id ? () => reportContent({
