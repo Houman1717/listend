@@ -408,7 +408,7 @@ function AppNavigator() {
         <Stack.Screen name="discover-results" options={{ ...header }} />
         <Stack.Screen name="discover-new-releases" options={{ headerShown: false }} />
         <Stack.Screen name="discover-coming-soon" options={{ title: 'Coming Soon', ...header }} />
-        <Stack.Screen name="my-flips" options={{ title: 'Your Flips', ...header }} />
+        <Stack.Screen name="my-flips" options={{ title: 'My Flips', ...header }} />
         <Stack.Screen name="discover-top-rated" options={{ title: 'Highest Rated Albums', ...header }} />
         <Stack.Screen name="discover-most-popular" options={{ title: 'Most Listend Albums', ...header }} />
         <Stack.Screen name="discover-all-time-classics" options={{ title: 'All-Time Classics', ...header }} />

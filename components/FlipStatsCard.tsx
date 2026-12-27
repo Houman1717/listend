@@ -2,14 +2,17 @@ import { useMemo } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { textOn } from '@/lib/coverColor';
+import { accentHero, textOn } from '@/lib/coverColor';
+import { useCoverColors } from '@/hooks/useCoverColors';
 import type { LoggedAlbum } from '@/context/AlbumsContext';
 import type { FlippedRecord } from '@/context/FlipContext';
 import { libraryFinder, artistKey } from '@/lib/albumMatch';
 import { effectiveRating } from '@/lib/effectiveRating';
 import { primaryGenre } from '@/lib/genres';
-import { bestFlipStreak, currentFlipStreak, getStreakTier, STREAK_META } from '@/lib/flipStreak';
-import { StatTile } from '@/components/StatTile';
+import { bestFlipStreak, currentFlipStreak } from '@/lib/flipStreak';
+import { CoverFan, fanCovers } from '@/components/CoverFan';
+import { ReviewHero } from '@/components/ReviewHero';
+import { RATING_LABELS } from '@/components/VolumeRatingPicker';
 import { StreakRecord } from '@/components/StreakRecord';
 
 // My Stats' Flip a Record card: how often you follow through on a flip, how
@@ -22,7 +25,10 @@ import { StreakRecord } from '@/components/StreakRecord';
 
 const MIN_RATED_TO_COMPARE = 3;   // rated flips before "vs your picks" means anything
 const BEST_FINDS = 8;
-const COVER = 76;
+const MIN_FOR_PACE = 3;           // logged flips before a usual time to log means anything
+const MONTHS_SHOWN = 6;
+const DAY = 24 * 60 * 60 * 1000;
+const COVER = 104;
 
 const decadeOf = (year: number) => (year > 0 ? `${Math.floor(year / 10) * 10}s` : undefined);
 
@@ -34,9 +40,10 @@ const addSeen = (m: Map<string, Seen[]>, key: string | undefined, seen: Seen) =>
 };
 
 type Colors = { tint: string; text: string; subtext: string; muted: string; cardBg: string; cardBorder: string };
+type Page = { tint: string; background: string; text: string; hero?: string };
 
 export function FlipStatsCard({
-  history, albums, isOwn, onAlbumPress, onShowAlbums, onShowArtists, onStartFlipping, colors,
+  history, albums, isOwn, onAlbumPress, onShowAlbums, onShowArtists, onStartFlipping, onOpenTrophies, colors, page,
 }: {
   history: FlippedRecord[];        // newest first
   albums: LoggedAlbum[];           // the whole library
@@ -47,8 +54,13 @@ export function FlipStatsCard({
   onShowArtists: (artists: LoggedAlbum[]) => void;
   /** Own stats with no flips yet: the button to go and flip one. */
   onStartFlipping?: () => void;
+  /** The flips page, with every streak level. */
+  onOpenTrophies: () => void;
   colors: Colors;
+  /** The page's own colours, for the solid blocks. */
+  page: Page;
 }) {
+  const hero = accentHero(page);
   const stats = useMemo(() => {
     const logged  = history.filter(r => r.status === 'logged');
     const skipped = history.filter(r => r.status === 'didnt_listen').length;
@@ -107,7 +119,43 @@ export function FlipStatsCard({
       .sort((a, b) => effectiveRating(b) - effectiveRating(a))
       .slice(0, BEST_FINDS);
 
+    // How long a flip usually waits before it's logged, in whole days. A listen
+    // dated before the flip says nothing about that, so it's left out.
+    const midnight = (t: number) => new Date(t).setHours(0, 0, 0, 0);
+    const waits = flipped
+      .map(f => Math.round((midnight(Date.parse(f.album.dateLogged)) - midnight(f.flip.flippedAt)) / DAY))
+      .filter(d => d >= 0)
+      .sort((a, b) => a - b);
+    const usualWait = waits.length >= MIN_FOR_PACE ? waits[Math.floor((waits.length - 1) / 2)] : null;
+
+    // Flips a month, and how many of them were logged.
+    const now = new Date();
+    const months = Array.from({ length: MONTHS_SHOWN }, (_, i) => {
+      const d = new Date(now.getFullYear(), now.getMonth() - (MONTHS_SHOWN - 1 - i), 1);
+      return { key: `${d.getFullYear()}-${d.getMonth()}`, label: d.toLocaleString('en', { month: 'short' }), month: d.getMonth(), flips: 0 };
+    });
+    const byMonth = new Map(months.map(m => [m.key, m]));
+    for (const r of history) {
+      const d = new Date(r.flippedAt);
+      const m = byMonth.get(`${d.getFullYear()}-${d.getMonth()}`);
+      if (m) m.flips++;
+    }
+
+    // The decade their flips rate highest in.
+    const decades = new Map<string, number[]>();
+    for (const { flip, album } of flipped) {
+      const decade = decadeOf(album.year || flip.year), rating = effectiveRating(album);
+      if (decade && rating > 0) decades.set(decade, [...(decades.get(decade) ?? []), rating]);
+    }
+    const topDecade = [...decades.entries()]
+      .filter(([, rs]) => rs.length >= MIN_RATED_TO_COMPARE)
+      .map(([label, rs]) => ({ label, avg: avg(rs), count: rs.length }))
+      .sort((a, b) => b.avg - a.avg)[0];
+
     return {
+      usualWait, topDecade,
+      months, monthsUsed: months.filter(m => m.flips > 0).length,
+      share: albums.length > 0 ? Math.round((flipped.length / albums.length) * 100) : 0,
       logged: logged.length, skipped, waiting, decided,
       followPct: decided > 0 ? Math.round((logged.length / decided) * 100) : 0,
       flippedAlbums: flipped.map(f => f.album).reverse(),   // newest first for lists
@@ -143,103 +191,36 @@ export function FlipStatsCard({
     );
   }
 
-  const tile = { tint: colors.tint, textColor: colors.text, subtextColor: colors.subtext, bg: colors.cardBg, border: colors.cardBorder };
   const diff = stats.flipAvg - stats.otherAvg;
   const showCompare = stats.ratedFlips >= MIN_RATED_TO_COMPARE && stats.hasOthers;
-  const widened = stats.newArtists.length + stats.newGenres.length + stats.newDecades.length > 0;
+  const [bestFind, ...moreFinds] = stats.bestFinds;
+  const busiest = stats.months.reduce((a, b) => (b.flips > a.flips ? b : a));
+  const firsts = [...stats.newGenres, ...stats.newDecades];
+  const oneIn = stats.share >= 40 ? `${stats.share}%` : `1 in ${Math.max(2, Math.round(100 / Math.max(stats.share, 1)))}`;
+  const card = [s.card, { backgroundColor: colors.cardBg }];
 
   return (
-    <View style={[s.card, { backgroundColor: colors.cardBg }]}>
-      <View style={s.titleRow}>
-        <Text style={[s.title, { color: colors.text, marginBottom: 0 }]}>Flip a Record</Text>
-        <Text style={[s.titleValue, { color: colors.text }]}>{history.length} flipped</Text>
-      </View>
+    <View style={s.stack}>
+      <Text style={[s.heading, { color: colors.text }]} accessibilityRole="header">Flip a Record</Text>
 
-      {/* ── Follow-through: logged vs skipped ─────────────────────────────── */}
-      {stats.decided > 0 ? (
-        <Pressable
-          disabled={stats.flippedAlbums.length === 0}
-          onPress={() => onShowAlbums('Flipped & logged', stats.flippedAlbums)}
-          style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
-          <View style={s.pctRow}>
-            <Text style={[s.pct, { color: colors.text }]}>{stats.followPct}%</Text>
-            <Text style={[s.pctLabel, { color: colors.subtext }]}>
-              of {your} flips {isOwn ? 'you' : 'they'} actually logged
-            </Text>
-          </View>
-          <View style={[s.bar, { backgroundColor: colors.cardBorder }]}>
-            {stats.logged > 0 && <View style={{ flex: stats.logged, backgroundColor: colors.tint }} />}
-            {stats.skipped > 0 && <View style={{ flex: stats.skipped, backgroundColor: colors.subtext, opacity: 0.45 }} />}
-          </View>
-          <View style={s.legend}>
-            <Legend color={colors.tint} label={`${stats.logged} logged`} textColor={colors.subtext} />
-            <Legend color={colors.subtext} faded label={`${stats.skipped} skipped`} textColor={colors.subtext} />
-            {stats.waiting > 0 && <Legend hollow color={colors.subtext} label={`${stats.waiting} waiting`} textColor={colors.subtext} />}
-          </View>
-        </Pressable>
-      ) : (
-        <Text style={[s.sub, { color: colors.subtext }]}>
-          {you} haven't decided on a flip yet — log it or skip it to start the count.
-        </Text>
-      )}
+      {/* Everything flipping has given them, in covers */}
+      <ReviewHero
+        label="Flip a Record"
+        albums={stats.flippedAlbums}
+        value={stats.logged}
+        caption={stats.logged === 1 ? 'album found by flipping' : 'albums found by flipping'}
+        note={stats.decided > 0 ? `${stats.followPct}% logged, ${stats.skipped} skipped` : `${stats.waiting} waiting to be logged`}
+        onPress={stats.flippedAlbums.length > 0 ? () => onShowAlbums('Flipped & logged', stats.flippedAlbums) : undefined}
+        colors={page}
+      />
 
-      {/* ── Streaks ───────────────────────────────────────────────────────── */}
-      <View style={s.tileRow}>
-        <StreakTile streak={stats.best} caption="Best streak" colors={colors} />
-        <StreakTile streak={stats.current} caption="Current streak" colors={colors} />
-      </View>
+      {bestFind && <BestFind album={bestFind} label={isOwn ? 'Your best find' : 'Their best find'} fallback={page} onPress={() => onAlbumPress(bestFind)} />}
 
-      {/* ── How far it's widened your taste ───────────────────────────────── */}
-      {widened && (
-        <View style={s.section}>
-          <Text style={[s.sectionTitle, { color: colors.text }]}>
-            {isOwn ? 'Where flipping took you' : 'Where flipping took them'}
-          </Text>
-          <Text style={[s.sub, { color: colors.subtext }]}>
-            New to {your} library — the first album {isOwn ? 'you' : 'they'} logged from each came from a flip.
-          </Text>
-          <View style={s.tileRow}>
-            <StatTile icon="user-plus" value={stats.newArtists.length} label={stats.newArtists.length === 1 ? 'Artist' : 'Artists'} {...tile}
-              onPress={stats.newArtists.length > 0 ? () => onShowArtists(stats.newArtists) : undefined} />
-            <StatTile icon="tags" value={stats.newGenres.length} label={stats.newGenres.length === 1 ? 'Genre' : 'Genres'} {...tile}
-              onPress={stats.newGenres.length > 0 ? () => onShowAlbums('New genres from flips', stats.newGenres.map(([, a]) => a)) : undefined} />
-            <StatTile icon="hourglass-half" value={stats.newDecades.length} label={stats.newDecades.length === 1 ? 'Decade' : 'Decades'} {...tile}
-              onPress={stats.newDecades.length > 0 ? () => onShowAlbums('New decades from flips', stats.newDecades.map(([, a]) => a)) : undefined} />
-          </View>
-          {(stats.newGenres.length > 0 || stats.newDecades.length > 0) && (
-            <View style={s.chips}>
-              {[...stats.newGenres, ...stats.newDecades].map(([label]) => (
-                <View key={label} style={[s.chip, { backgroundColor: colors.cardBorder }]}>
-                  <Text style={[s.chipText, { color: colors.text }]} numberOfLines={1}>{label}</Text>
-                </View>
-              ))}
-            </View>
-          )}
-        </View>
-      )}
-
-      {/* ── Flips vs your own picks ───────────────────────────────────────── */}
-      {showCompare && (
-        <View style={s.section}>
-          <Text style={[s.sectionTitle, { color: colors.text }]}>
-            {diff >= 0.3 ? 'The dice pick well'
-              : diff <= -0.3 ? (isOwn ? 'You pick better than the dice' : 'They pick better than the dice')
-              : 'Flips land right on average'}
-          </Text>
-          <Text style={[s.sub, { color: colors.subtext }]}>
-            Average rating of {your} flips vs everything else {isOwn ? 'you' : 'they'}'ve logged.
-          </Text>
-          <Meter label="Flips" value={stats.flipAvg} highlight colors={colors} />
-          <Meter label={isOwn ? 'Your picks' : 'Their picks'} value={stats.otherAvg} colors={colors} />
-        </View>
-      )}
-
-      {/* ── Best finds ────────────────────────────────────────────────────── */}
-      {stats.bestFinds.length > 0 && (
-        <View style={s.section}>
-          <Text style={[s.sectionTitle, { color: colors.text }]}>Best finds</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.finds}>
-            {stats.bestFinds.map(album => (
+      {moreFinds.length > 0 && (
+        <View style={card}>
+          <Text style={[s.title, { color: colors.text }]}>More good flips</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.findsBleed} contentContainerStyle={s.finds}>
+            {moreFinds.map(album => (
               <Pressable key={album.id} onPress={() => onAlbumPress(album)} style={({ pressed }) => ({ width: COVER, opacity: pressed ? 0.7 : 1 })}>
                 {album.artworkUrl
                   ? <ExpoImage source={{ uri: album.artworkUrl }} style={s.cover} contentFit="cover" cachePolicy="disk" />
@@ -254,84 +235,191 @@ export function FlipStatsCard({
           </ScrollView>
         </View>
       )}
+
+      {/* What they'd never logged anything from until a flip */}
+      {stats.newArtists.length > 0 && (
+        <Pressable onPress={() => onShowArtists(stats.newArtists)} accessibilityRole="button" style={({ pressed }) => [...card, s.artists, { opacity: pressed ? 0.75 : 1 }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={[s.huge, { color: colors.text }]}>{stats.newArtists.length}</Text>
+            <Text style={[s.title, { color: colors.text }]}>{stats.newArtists.length === 1 ? 'new artist' : 'new artists'}</Text>
+            <Text style={[s.sub, { color: colors.subtext }]}>{you} first heard {stats.newArtists.length === 1 ? 'them' : 'them all'} on a flip</Text>
+          </View>
+          <CoverFan covers={fanCovers(stats.newArtists)} size={74} ring={colors.cardBg} />
+        </Pressable>
+      )}
+      {firsts.length > 0 && (
+        <View style={card}>
+          <Text style={[s.title, { color: colors.text }]}>{isOwn ? 'Your first taste of' : 'Their first taste of'}</Text>
+          <View style={s.chips}>
+            {firsts.map(([label, album]) => (
+              <Pressable key={label} onPress={() => onAlbumPress(album)} accessibilityRole="button" style={({ pressed }) => [s.chip, { backgroundColor: colors.cardBorder, opacity: pressed ? 0.7 : 1 }]}>
+                {album.artworkUrl ? <ExpoImage source={{ uri: album.artworkUrl }} style={s.chipCover} contentFit="cover" cachePolicy="disk" /> : null}
+                <Text style={[s.chipText, { color: colors.text }]} numberOfLines={1}>{label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      )}
+
+      {/* Flips against what they picked themselves: the winner gets the colour */}
+      {showCompare && (
+        <View style={card}>
+          <Text style={[s.title, { color: colors.text }]}>
+            {diff >= 0.3 ? 'The flips pick better than ' + (isOwn ? 'you' : 'they do')
+              : diff <= -0.3 ? (isOwn ? 'You pick better than the flips' : 'They pick better than the flips')
+              : 'Flips are as good as ' + your + ' own picks'}
+          </Text>
+          <View style={s.pair}>
+            <Side value={stats.flipAvg} label="Flips" wins={diff >= 0.3} colors={colors} hero={hero} />
+            <Side value={stats.otherAvg} label={isOwn ? 'Your picks' : 'Their picks'} wins={diff <= -0.3} colors={colors} hero={hero} />
+          </View>
+          <Text style={[s.sub, { color: colors.subtext, textAlign: 'center' }]}>Average rating out of 10</Text>
+        </View>
+      )}
+
+      <Pressable onPress={onOpenTrophies} accessibilityRole="button" style={({ pressed }) => [...card, s.streak, { opacity: pressed ? 0.75 : 1 }]}>
+        <StreakRecord streak={stats.best} size={78} behind={colors.cardBg} />
+        <View style={{ flex: 1 }}>
+          <Text style={[s.title, { color: colors.text }]}>{stats.best > 0 ? `Best streak: ${stats.best} in a row` : 'No streak yet'}</Text>
+          <Text style={[s.sub, { color: colors.subtext }]}>
+            {stats.best === 0 ? 'Log a flip to start one' : stats.current === stats.best ? 'Still going' : stats.current > 0 ? `On ${stats.current} right now` : 'Not on one right now'}
+          </Text>
+          <Text style={[s.linkText, { color: colors.text }]}>See the trophy room</Text>
+        </View>
+        <FontAwesome name="chevron-right" size={12} color={colors.subtext} />
+      </Pressable>
+
+      {stats.flippedAlbums.length > 0 && (
+        <View style={s.tiles}>
+          {stats.usualWait != null && (
+            <Tile value={stats.usualWait === 0 ? 'Same day' : stats.usualWait === 1 ? '1 day' : `${stats.usualWait} days`} label={stats.usualWait === 0 ? `is when ${isOwn ? 'you' : 'they'} usually log a flip` : 'is the usual wait from flip to log'} colors={colors} />
+          )}
+          <Tile value={oneIn} label={`of the albums ${isOwn ? 'you’ve' : 'they’ve'} logged came from a flip`} colors={colors} />
+          {stats.topDecade && <Tile value={stats.topDecade.label} label={`is ${your} best flip decade, rated ${stats.topDecade.avg.toFixed(1)} on average`} colors={colors} />}
+        </View>
+      )}
+
+      {stats.monthsUsed > 1 && (
+        <View style={card}>
+          <Text style={[s.title, { color: colors.text }]}>{MONTH_NAMES[busiest.month]} was {your} biggest month</Text>
+          <MonthBars months={stats.months} busiest={busiest.key} colors={colors} />
+        </View>
+      )}
     </View>
   );
 }
 
-// A streak tile: the level's record, its name and what it is.
-function StreakTile({ streak, caption, colors }: { streak: number; caption: string; colors: Colors }) {
-  const tier = getStreakTier(streak);
-  const meta = STREAK_META[tier];
-  return (
-    <View style={s.streak}>
-      <View style={tier === 0 && { opacity: 0.45 }}><StreakRecord streak={streak} size={84} behind={colors.cardBg} /></View>
-      <Text style={[s.streakTier, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{tier > 0 ? meta.label : 'No streak yet'}</Text>
-      <Text style={[s.streakCaption, { color: colors.subtext }]} numberOfLines={1}>{caption}</Text>
-    </View>
-  );
-}
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
-function Legend({ color, label, textColor, hollow, faded }: { color: string; label: string; textColor: string; hollow?: boolean; faded?: boolean }) {
+// The flip they rated highest, in its cover's colour.
+function BestFind({ album, label, fallback, onPress }: { album: LoggedAlbum; label: string; fallback: Page; onPress: () => void }) {
+  const c = useCoverColors(album.artworkUrl) ?? accentHero(fallback);
+  const rating = effectiveRating(album);
   return (
-    <View style={s.legendItem}>
-      <View style={[s.dot, hollow ? { borderWidth: 1, borderColor: color } : { backgroundColor: color, opacity: faded ? 0.45 : 1 }]} />
-      <Text style={[s.legendText, { color: textColor }]}>{label}</Text>
-    </View>
-  );
-}
-
-function Meter({ label, value, highlight, colors }: { label: string; value: number; highlight?: boolean; colors: Colors }) {
-  return (
-    <View style={s.meterRow}>
-      <Text style={[s.meterLabel, { color: highlight ? colors.text : colors.subtext }]}>{label}</Text>
-      <View style={[s.meterTrack, { backgroundColor: colors.cardBorder }]}>
-        <View style={{ width: `${Math.min(100, value * 10)}%` as `${number}%`, backgroundColor: colors.tint, opacity: highlight ? 1 : 0.45, borderRadius: 4 }} />
+    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [s.best, { backgroundColor: c.bg, opacity: pressed ? 0.85 : 1 }]}>
+      {album.artworkUrl
+        ? <ExpoImage source={{ uri: album.artworkUrl }} style={s.bestCover} contentFit="cover" cachePolicy="disk" />
+        : <View style={[s.bestCover, { backgroundColor: album.coverColor }]} />}
+      <View style={{ flex: 1 }}>
+        <Text style={[s.bestLabel, { color: c.subtext }]}>{label}</Text>
+        <Text style={[s.bestTitle, { color: c.text }]} numberOfLines={2}>{album.title}</Text>
+        <Text style={[s.bestArtist, { color: c.subtext }]} numberOfLines={1}>{album.artist}</Text>
+        <View style={s.bestScore}>
+          <Text style={[s.bestNumber, { color: c.text }]}>{rating}</Text>
+          <Text style={[s.bestWord, { color: c.text }]}>{RATING_LABELS[rating]}</Text>
+        </View>
       </View>
-      <Text style={[s.meterValue, { color: colors.text }]}>{value.toFixed(1)}</Text>
+    </Pressable>
+  );
+}
+
+function Side({ value, label, wins, colors, hero }: { value: number; label: string; wins: boolean; colors: Colors; hero: { bg: string; text: string } }) {
+  const ink = wins ? hero.text : colors.text;
+  return (
+    <View style={[s.side, { backgroundColor: wins ? hero.bg : colors.cardBorder }]}>
+      <Text style={[s.huge, { color: ink }]}>{value.toFixed(1)}</Text>
+      <Text style={[s.sideLabel, { color: ink }]}>{label}</Text>
+    </View>
+  );
+}
+
+function Tile({ value, label, colors }: { value: string; label: string; colors: Colors }) {
+  return (
+    <View style={[s.tile, { backgroundColor: colors.cardBg }]}>
+      <Text style={[s.tileValue, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{value}</Text>
+      <Text style={[s.sub, { color: colors.subtext }]}>{label}</Text>
+    </View>
+  );
+}
+
+const BAR_MAX = 96;
+
+// Flips a month, the biggest one picked out.
+function MonthBars({ months, busiest, colors }: { months: { key: string; label: string; flips: number }[]; busiest: string; colors: Colors }) {
+  const most = Math.max(...months.map(m => m.flips), 1);
+  return (
+    <View style={s.months}>
+      {months.map(m => (
+        <View key={m.key} style={s.month} accessible accessibilityLabel={`${m.label}: ${m.flips} flipped`}>
+          <Text style={[s.monthCount, { color: colors.text }]}>{m.flips > 0 ? m.flips : ' '}</Text>
+          <View style={[s.monthBar, { height: m.flips > 0 ? Math.max(10, (m.flips / most) * BAR_MAX) : 4, backgroundColor: m.key === busiest ? colors.tint : colors.cardBorder }]} />
+          <Text style={[s.monthLabel, { color: colors.subtext }]}>{m.label}</Text>
+        </View>
+      ))}
     </View>
   );
 }
 
 const s = StyleSheet.create({
+  stack:      { gap: 14 },
+  heading:    { fontSize: 24, fontWeight: '800', letterSpacing: -0.8, marginTop: 14 },
   card:       { borderRadius: 18, padding: 18, gap: 14 },
-  titleRow:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title:      { fontSize: 17, fontWeight: '800', letterSpacing: -0.4 },
-  titleValue: { fontSize: 15, fontWeight: '700' },
   headline:   { fontSize: 17, fontWeight: '700' },
-  sub:        { fontSize: 13, lineHeight: 18 },
+  sub:        { fontSize: 13.5, lineHeight: 18 },
+  huge:       { fontSize: 46, lineHeight: 52, fontWeight: '800', letterSpacing: -2 },
 
-  pctRow:     { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginBottom: 10 },
-  pct:        { fontSize: 34, fontWeight: '800', letterSpacing: -1 },
-  pctLabel:   { fontSize: 14, fontWeight: '500', flexShrink: 1 },
-  bar:        { height: 10, borderRadius: 5, overflow: 'hidden', flexDirection: 'row' },
-  legend:     { flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 8 },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  dot:        { width: 8, height: 8, borderRadius: 4 },
-  legendText: { fontSize: 12, fontWeight: '500' },
+  best:       { flexDirection: 'row', alignItems: 'center', gap: 16, borderRadius: 24, padding: 16 },
+  bestCover:  { width: 132, height: 132, borderRadius: 14 },
+  bestLabel:  { fontSize: 13.5, fontWeight: '700' },
+  bestTitle:  { fontSize: 20, lineHeight: 23, fontWeight: '800', letterSpacing: -0.6, marginTop: 3 },
+  bestArtist: { fontSize: 14, fontWeight: '600', marginTop: 2 },
+  bestScore:  { flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 6 },
+  bestNumber: { fontSize: 34, fontWeight: '800', letterSpacing: -1.5 },
+  bestWord:   { fontSize: 15, fontWeight: '800' },
 
-  tileRow:    { flexDirection: 'row', gap: 10 },
-  streak:     { flex: 1, borderRadius: 18, paddingVertical: 14, paddingHorizontal: 10, alignItems: 'center', gap: 2, overflow: 'hidden' },
-  streakTier:    { fontSize: 14, fontWeight: '800', letterSpacing: -0.3, marginTop: 10 },
-  streakCaption: { fontSize: 12, fontWeight: '500', marginTop: 2 },
-  section:    { gap: 10, marginTop: 4 },
-  sectionTitle: { fontSize: 15, fontWeight: '700' },
+  // Covers run to the card's edge instead of stopping short of it.
+  findsBleed: { marginHorizontal: -18 },
+  finds:      { gap: 12, paddingHorizontal: 18 },
+  cover:      { width: COVER, height: COVER, borderRadius: 10 },
+  rating:     { position: 'absolute', top: 5, right: 5, minWidth: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },
+  ratingText: { fontSize: 13, fontWeight: '800' },
+  findTitle:  { fontSize: 13.5, fontWeight: '700', marginTop: 6 },
+  findArtist: { fontSize: 13 },
 
+  artists:    { flexDirection: 'row', alignItems: 'center', gap: 10 },
   chips:      { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip:       { borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6, maxWidth: '100%' },
-  chipText:   { fontSize: 12, fontWeight: '600', flexShrink: 1 },
+  chip:       { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, padding: 5, paddingRight: 12, maxWidth: '100%' },
+  chipCover:  { width: 32, height: 32, borderRadius: 8 },
+  chipText:   { fontSize: 14, fontWeight: '700', flexShrink: 1 },
 
-  meterRow:   { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  meterLabel: { width: 78, fontSize: 13, fontWeight: '600' },
-  meterTrack: { flex: 1, height: 8, borderRadius: 4, overflow: 'hidden', flexDirection: 'row' },
-  meterValue: { width: 30, textAlign: 'right', fontSize: 14, fontWeight: '700' },
+  pair:       { flexDirection: 'row', gap: 10 },
+  side:       { flex: 1, borderRadius: 16, paddingVertical: 14, alignItems: 'center' },
+  sideLabel:  { fontSize: 14.5, fontWeight: '700' },
 
-  finds:      { gap: 10 },
-  cover:      { width: COVER, height: COVER, borderRadius: 6 },
-  rating:     { position: 'absolute', top: 4, right: 4, minWidth: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
-  ratingText: { color: '#fff', fontSize: 11, fontWeight: '800' },
-  findTitle:  { fontSize: 12, fontWeight: '600', marginTop: 5 },
-  findArtist: { fontSize: 11 },
+  streak:     { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  linkText:   { fontSize: 14, fontWeight: '800', letterSpacing: -0.2, marginTop: 8 },
 
-  cta:        { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 10, paddingVertical: 11 },
-  ctaText:    { color: '#fff', fontSize: 14, fontWeight: '700' },
+  tiles:      { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  tile:       { flexGrow: 1, flexBasis: '45%', borderRadius: 18, padding: 16, gap: 3 },
+  tileValue:  { fontSize: 26, fontWeight: '800', letterSpacing: -1 },
+
+  months:     { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  month:      { flex: 1, alignItems: 'center', gap: 5 },
+  monthCount: { fontSize: 14, fontWeight: '800' },
+  monthBar:   { alignSelf: 'stretch', borderRadius: 8 },
+  monthLabel: { fontSize: 13, fontWeight: '600' },
+
+  cta:        { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 22, paddingVertical: 13 },
+  ctaText:    { fontSize: 15, fontWeight: '800' },
 });

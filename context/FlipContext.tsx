@@ -89,6 +89,24 @@ export async function fetchFlipHistory(userId: string): Promise<FlippedRecord[]>
   return data.map(rowToRecord);
 }
 
+export type LoggedFlip = FlippedRecord & { artworkUrl?: string };
+
+/** What another profile's flips page shows: their history for the streaks, and the albums they logged. Null if it couldn't be read. */
+export async function fetchTheirFlips(userId: string): Promise<{ history: FlippedRecord[]; logged: LoggedFlip[] } | null> {
+  const { data, error } = await supabase
+    .from('flip_records')
+    .select(`${HISTORY_COLUMNS}, artwork_url`)
+    .eq('user_id', userId)
+    .not('pool_id', 'is', null)
+    .order('flipped_at', { ascending: false });
+  if (error || !data) return null;
+  const logged = new Map<string, LoggedFlip>();
+  for (const row of data) {
+    if (row.status === 'logged' && !logged.has(row.pool_id)) logged.set(row.pool_id, { ...rowToRecord(row), artworkUrl: row.artwork_url ?? undefined });
+  }
+  return { history: data.map(rowToRecord), logged: [...logged.values()] };
+}
+
 const COOLDOWN_MS_FREE = 12 * 60 * 60 * 1000; // 12 hours for free users
 const COOLDOWN_MS_PRO  =  1 * 60 * 60 * 1000; //  1 hour  for pro users
 

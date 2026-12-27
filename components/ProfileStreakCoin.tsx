@@ -22,11 +22,13 @@ type OwnFlip = FlipRow & { id: string; title: string; artist: string };
 
 const PAGE = 300;
 
-export function ProfileStreakCoin({ history, userId, onOpenFlip, name, isOwn, colors, size = 20 }: {
+export function ProfileStreakCoin({ history, userId, onOpenFlip, onSeeFlips, name, isOwn, colors, size = 20 }: {
   history?: OwnFlip[];
   userId?: string;
   /** Navigate to Flip a Record — called after the sheet closes. */
   onOpenFlip: () => void;
+  /** Open this person's flips page — same. */
+  onSeeFlips: () => void;
   /** Whose streak, for the sheet's title. */
   name: string;
   isOwn: boolean;
@@ -114,6 +116,7 @@ export function ProfileStreakCoin({ history, userId, onOpenFlip, name, isOwn, co
       visible={open}
       onClose={() => setOpen(false)}
       onOpenFlip={() => { setOpen(false); onOpenFlip(); }}
+      onSeeFlips={() => { setOpen(false); onSeeFlips(); }}
       streak={streak}
       best={bestFlipStreak(rows)}
       covers={history ? streakCovers(rows) : theirCovers}

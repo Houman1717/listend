@@ -890,7 +890,7 @@ export default function FlipARecordScreen() {
             return (
               <>
                 <Pressable
-                  onPress={() => router.push('/my-flips' as any)}
+                  onPress={() => router.push({ pathname: '/my-flips', params: { tab: 'flipped' } } as any)}
                   hitSlop={6}
                   accessibilityRole="button"
                   style={({ pressed }) => [sf.lowerHead, { opacity: pressed ? 0.6 : 1 }]}>

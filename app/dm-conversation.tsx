@@ -13,7 +13,7 @@ import {
   SafeAreaView,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
-import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useState, useEffect, useRef, useCallback } from 'react';
@@ -107,7 +107,7 @@ export default function DMConversationScreen() {
   const { user }   = useAuth();
   const { loggedAlbums } = useAlbums();
   const { getSongReview } = useSongReviews();
-  const { markMessagesRead } = useNotifications();
+  const { openChat } = useNotifications();
   const navigation = useNavigation();
   const router     = useRouter();
 
@@ -203,11 +203,11 @@ export default function DMConversationScreen() {
     };
   }, [user, otherUserId]);
 
-  // ── Mark any unread message notifications from this sender as read ───────────
-  useEffect(() => {
+  // ── Their messages count as read while this chat is on screen ────────────────
+  useFocusEffect(useCallback(() => {
     if (!user || !otherUserId) return;
-    markMessagesRead(otherUserId);
-  }, [user?.id, otherUserId]);
+    return openChat(otherUserId);
+  }, [user?.id, otherUserId]));
 
   // ── Pre-load the other user's reviews as soon as the screen opens ────────────
   useEffect(() => {

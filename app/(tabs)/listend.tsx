@@ -221,7 +221,7 @@ function ProfileHeader({
         {/* Username, with the Flip a Record streak coin while one is going */}
         <View style={ph.handleRow}>
           {ownHandle ? <Text style={[ph.username, { color: hero.subtext, marginTop: 0, marginBottom: 0 }]}>{ownHandle}</Text> : null}
-          <ProfileStreakCoin history={flipHistory} onOpenFlip={() => router.push('/flip-a-record' as any)} name={shownName} isOwn colors={colors} />
+          <ProfileStreakCoin history={flipHistory} onOpenFlip={() => router.push('/flip-a-record' as any)} onSeeFlips={() => router.push('/my-flips' as any)} name={shownName} isOwn colors={colors} />
         </View>
 
         {/* Bio */}
@@ -867,6 +867,7 @@ const ss = StyleSheet.create({
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function ListendScreen() {
+  const { history: flipHistory, isLoaded: flipsLoaded, libraryLoggedIds } = useFlip();
   const colorScheme = useColorScheme();
   const { isPro, proTheme, showPaywall } = usePro();
   const colors = (isPro && proTheme !== 'default')
@@ -993,11 +994,15 @@ export default function ListendScreen() {
   const hero = useMemo(() => accentHero(colors), [colors]);
   const headerIconColor = hero.text;
   const headerBtnStyle = { width: 34, height: 36, alignItems: 'center', justifyContent: 'center' } as const;
-  const headerDotStyle = {
-    position: 'absolute', top: 3, right: 3,
-    width: 11, height: 11, borderRadius: 6,
-    backgroundColor: hero.text, borderWidth: 2, borderColor: hero.bg,
-  } as const;
+  // Grows to the right from the icon's corner, so two figures don't cover it.
+  const headerCount = (n: number) => n > 0 && (
+    // Two circles, not a border: the dark one shows through a border's outer edge.
+    <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: n > 99 ? 9 : 18, borderRadius: 9, padding: 1.5, backgroundColor: hero.bg }}>
+      <View style={{ minWidth: 15, height: 15, borderRadius: 7.5, paddingHorizontal: 3, alignItems: 'center', justifyContent: 'center', backgroundColor: hero.text }}>
+        <Text allowFontScaling={false} style={{ fontSize: 10, lineHeight: 13, fontWeight: '800', color: hero.bg }}>{n > 99 ? '99+' : n}</Text>
+      </View>
+    </View>
+  );
   useEffect(() => {
     // Whose profile this is, under the wordmark, so a screenshot of it carries
     // the name. The handle is what people search for; accounts that never
@@ -1020,21 +1025,21 @@ export default function ListendScreen() {
       headerRight: () => (
         // Equal 34×36 boxes, no gap — four icons must still clear the title
         // and handle on 375pt iPhones. Equal boxes so the glyphs (different natural widths)
-        // sit on an even rhythm; dots anchor to the box, not the glyph.
+        // sit on an even rhythm; counts anchor to the box, not the glyph.
         <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 8 }}>
           {/* Share profile (QR card + share sheet) — each platform's own share glyph */}
           <Pressable onPress={openShareProfile} hitSlop={6} style={headerBtnStyle}>
             <Ionicons name={Platform.OS === 'ios' ? 'share-outline' : 'share-social-outline'} size={21} color={headerIconColor} />
           </Pressable>
           {/* DMs icon with unread badge */}
-          <Pressable onPress={() => router.push('/dms')} hitSlop={6} style={headerBtnStyle}>
+          <Pressable onPress={() => router.push('/dms')} accessibilityRole="button" accessibilityLabel={unreadDMCount > 0 ? `DMs, ${unreadDMCount} unread` : 'DMs'} hitSlop={6} style={headerBtnStyle}>
             <FontAwesome name="paper-plane-o" size={18} color={headerIconColor} />
-            {unreadDMCount > 0 && <View style={headerDotStyle} />}
+            {headerCount(unreadDMCount)}
           </Pressable>
           {/* Bell icon with unread badge */}
-          <Pressable onPress={() => router.push('/notifications')} hitSlop={6} style={headerBtnStyle}>
+          <Pressable onPress={() => router.push('/notifications')} accessibilityRole="button" accessibilityLabel={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'} hitSlop={6} style={headerBtnStyle}>
             <FontAwesome name="bell-o" size={20} color={headerIconColor} />
-            {unreadCount > 0 && <View style={headerDotStyle} />}
+            {headerCount(unreadCount)}
           </Pressable>
           {/* Hamburger */}
           <Pressable onPress={openSettings} hitSlop={6} style={headerBtnStyle}>
@@ -1264,7 +1269,7 @@ export default function ListendScreen() {
         <ProfileNavButton colors={colors} icon="repeat" label="Re-Listend" count={statsKnown ? reListendAlbumCount + reListendSongCount : null} onPress={() => router.push('/re-listened')} />
         <ProfileNavButton colors={colors} icon="clock-o" label="Recent Activity" onPress={() => router.push('/recent-activity')} />
         <ProfileNavButton colors={colors} icon="heart" label="Liked Artists" count={likedArtists.length} onPress={() => router.push('/liked-artists')} />
-        <ProfileNavButton colors={colors} icon="paper-plane-o" label="DMs" badge={unreadDMCount} onPress={() => router.push('/dms')} />
+        <ProfileNavButton colors={colors} icon="record" label="My Flips" count={flipsLoaded ? new Set(flipHistory.filter(f => f.status === 'logged' || libraryLoggedIds.has(f.id)).map(f => f.id)).size : null} onPress={() => router.push('/my-flips' as any)} />
         {/* Always navigate — my-stats renders its own tease for free users, which
             sells better than firing the paywall straight off this button. */}
         <ProfileNavButton colors={colors} icon="bar-chart" label="My Stats" wide onPress={() => router.push('/my-stats')} />

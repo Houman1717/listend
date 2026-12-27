@@ -21,9 +21,13 @@ type NotificationsContextType = {
   unreadCount: number;
   /** Unread DMs — shown on the DMs icon, never on the bell. */
   unreadDMCount: number;
-  markAllRead: () => Promise<void>;
-  /** Mark all unread DM notifications (messages + message likes) from a specific actor as read. */
-  markMessagesRead: (actorId: string) => Promise<void>;
+  /** Mark the bell's notifications read, as far as the newest one on screen (its created_at). */
+  markAllRead: (upTo: string) => Promise<void>;
+  /**
+   * This person's chat is on screen: their messages and message likes are read,
+   * and any that land while it stays open. Returns what to call when it leaves.
+   */
+  openChat: (actorId: string) => () => void;
   refresh: () => void;
 };
 
@@ -31,7 +35,7 @@ const NotificationsContext = createContext<NotificationsContextType>({
   unreadCount: 0,
   unreadDMCount: 0,
   markAllRead: async () => {},
-  markMessagesRead: async () => {},
+  openChat: () => () => {},
   refresh: () => {},
 });
 
@@ -64,6 +68,22 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     if (dms   != null) setUnreadDMCount(dms);
   }
 
+  // Whoever's chat is on screen: their messages are being read as they arrive.
+  const openChatWith = useRef<string | null>(null);
+  async function recount(uid: string) {
+    const actorId = openChatWith.current;
+    if (actorId && AppState.currentState === 'active') {
+      await supabase
+        .from('notifications')
+        .update({ read: true })
+        .eq('user_id', uid)
+        .in('type', DM_NOTIFICATION_TYPES)
+        .eq('actor_id', actorId)
+        .eq('read', false);
+    }
+    await fetchUnreadCount(uid);
+  }
+
   useEffect(() => {
     if (!user) {
       setUnreadCount(0);
@@ -81,7 +101,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${uid}` },
-        () => fetchUnreadCount(uid),
+        () => recount(uid),
       )
       .subscribe();
 
@@ -90,9 +110,9 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     // Realtime alone can miss inserts (socket dropped while backgrounded), so
     // also recount when the app comes back to the foreground or a push lands.
     const appStateSub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') fetchUnreadCount(uid);
+      if (state === 'active') recount(uid);
     });
-    const pushSub = Notifications.addNotificationReceivedListener(() => fetchUnreadCount(uid));
+    const pushSub = Notifications.addNotificationReceivedListener(() => recount(uid));
 
     return () => {
       supabase.removeChannel(channel);
@@ -110,27 +130,22 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   }, [unreadCount, unreadDMCount]);
 
   // Bell only — DMs stay unread until their conversation is opened.
-  async function markAllRead() {
+  async function markAllRead(upTo: string) {
     if (!user) return;
     await supabase
       .from('notifications')
       .update({ read: true })
       .eq('user_id', user.id)
       .not('type', 'in', DM_NOTIFICATION_TYPES_FILTER)
-      .eq('read', false);
-    setUnreadCount(0);
+      .eq('read', false)
+      .lte('created_at', upTo);
+    await fetchUnreadCount(user.id);
   }
 
-  async function markMessagesRead(actorId: string) {
-    if (!user) return;
-    await supabase
-      .from('notifications')
-      .update({ read: true })
-      .eq('user_id', user.id)
-      .in('type', DM_NOTIFICATION_TYPES)
-      .eq('actor_id', actorId)
-      .eq('read', false);
-    fetchUnreadCount(user.id);
+  function openChat(actorId: string) {
+    openChatWith.current = actorId;
+    if (user) recount(user.id);
+    return () => { if (openChatWith.current === actorId) openChatWith.current = null; };
   }
 
   return (
@@ -138,7 +153,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       unreadCount,
       unreadDMCount,
       markAllRead,
-      markMessagesRead,
+      openChat,
       refresh: () => user && fetchUnreadCount(user.id),
     }}>
       {children}

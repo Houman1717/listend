@@ -22,6 +22,7 @@ import { cardWidth as calcCardWidth, GAP, COLS, PADDING } from '@/components/Alb
 import { FLIP_POOL } from '@/constants/FlipPool';
 import { useFlip, poolLoggedIds, fetchFlipHistory, type FlippedRecord } from '@/context/FlipContext';
 import { bestFlipStreak } from '@/lib/flipStreak';
+import { useLoggedPage } from '@/hooks/useLoggedPage';
 import { FlipStatsCard } from '@/components/FlipStatsCard';
 import { libraryMatcher } from '@/lib/albumMatch';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -599,7 +600,9 @@ function YearChart({
 export default function MyStatsScreen() {
   const colorScheme = useColorScheme();
   const { isPro, proLoaded, proTheme: ownProTheme, showPaywall } = usePro();
-  const params = useLocalSearchParams<{ userId?: string; proTheme?: string; displayName?: string; viewedIsPro?: string }>();
+  const params = useLocalSearchParams<{ userId?: string; proTheme?: string; displayName?: string; viewedIsPro?: string; focus?: string }>();
+  // From a flips page: open on the Flip a Record card.
+  const toFlips = params.focus === 'flips';
   const viewedUserId  = params.userId ?? null;
   const viewedIsPro   = params.viewedIsPro === '1';
 
@@ -613,6 +616,7 @@ export default function MyStatsScreen() {
   const router = useRouter();
   const { loggedAlbums: ownAlbums, isLoaded: ownLoaded, topAlbums: myTop5Albums, topArtists: myTop5Artists, updateDurations } = useAlbums();
   const { history: ownFlipHistory } = useFlip();
+  const logged = useLoggedPage(viewedUserId ?? undefined, colors);
 
   // Another user's flips — followers can read them (RLS); anyone else gets
   // an empty list and the Flip card stays hidden.
@@ -716,12 +720,15 @@ export default function MyStatsScreen() {
   const [genreView,      setGenreView]        = useState<'listend' | 'rated'>('listend');
 
   // ── Compare tab ───────────────────────────────────────────────────────────
-  const [mainTab,          setMainTab]          = useState<StatsTab>('overview');
+  const [mainTab,          setMainTab]          = useState<StatsTab>(toFlips ? 'habits' : 'overview');
   // Groups stay mounted once opened, so going back to one is instant and
   // nothing in it is fetched twice.
-  const [openedTabs,       setOpenedTabs]       = useState<StatsTab[]>(['overview']);
+  const [openedTabs,       setOpenedTabs]       = useState<StatsTab[]>([toFlips ? 'habits' : 'overview']);
+  // Cards above it are still filling in, so it's followed until the first touch.
+  const followFlips = useRef(toFlips);
   const statsScrollRef = useRef<ScrollView>(null);
   function openTab(t: StatsTab) {
+    followFlips.current = false;
     setMainTab(t);
     setOpenedTabs(prev => (prev.includes(t) ? prev : [...prev, t]));
     statsScrollRef.current?.scrollTo({ y: 0, animated: false });
@@ -1693,10 +1700,11 @@ export default function MyStatsScreen() {
     ];
     // The same groups Pro users get as buttons.
     const lockedSections = [
+      ...(toFlips ? [{ icon: 'random', label: 'Flips', sub: 'Your best finds, the new artists they led to and how flips rate next to your own picks' }] : []),
       { icon: 'pie-chart', label: 'Taste',   sub: 'Your genres, decades, top artists and how much of each one you’ve heard' },
       { icon: 'bar-chart', label: 'Ratings', sub: 'Where you rate higher or lower than everyone else' },
       { icon: 'music',     label: 'Songs',   sub: 'Your favourite tracks, and how they compare with their albums' },
-      { icon: 'repeat',    label: 'Habits',  sub: 'Streaks, re-listens, reviews you’ve written and your flips' },
+      { icon: 'repeat',    label: 'Habits',  sub: 'Streaks, re-listens' + (toFlips ? ' and reviews you’ve written' : ', reviews you’ve written and your flips') },
       { icon: 'users',     label: 'Compare', sub: 'Your taste match with a friend' },
     ];
 
@@ -2052,6 +2060,7 @@ export default function MyStatsScreen() {
       {(mainTab !== 'compare' || viewedUserId) && (
       <ScrollView
         ref={statsScrollRef}
+        onScrollBeginDrag={() => { followFlips.current = false; }}
         style={[s.container, { backgroundColor: colors.background }]}
         contentContainerStyle={[s.content, { paddingBottom: insets.bottom + 32 }]}
         showsVerticalScrollIndicator={false}>
@@ -2434,16 +2443,28 @@ export default function MyStatsScreen() {
         />
 
         {/* ── Flip a Record: follow-through, streaks, where it took you ──── */}
+        <View onLayout={e => { if (followFlips.current) statsScrollRef.current?.scrollTo({ y: e.nativeEvent.layout.y, animated: false }); }}>
         <FlipStatsCard
           history={flipHistory}
           albums={loggedAlbums}
           isOwn={!viewedUserId}
-          onAlbumPress={handleAlbumPress}
+          onAlbumPress={album => {
+            logged.open({ titles: [album.title], artists: [album.artist] })
+              .catch(() => false)
+              .then(opened => { if (!opened) handleAlbumPress(album); });
+          }}
           onShowAlbums={(title, albums) => setListModal({ title, albums })}
           onShowArtists={artists => { setFlipArtists(artists); setRankedModal('flipArtists'); }}
           onStartFlipping={() => router.push('/flip-a-record' as any)}
+          onOpenTrophies={() => router.push({
+            pathname: '/my-flips',
+            params: viewedUserId ? { userId: viewedUserId, name: params.displayName ?? '', proTheme: params.proTheme ?? 'default' } : {},
+          } as any)}
           colors={{ tint: colors.tint, text: colors.text, subtext: colors.subtext, muted: colors.textMuted, cardBg, cardBorder }}
+          page={colors}
         />
+        {logged.page}
+        </View>
 
         {/* ── Playlist Progress ──────────────────────────────────────────── */}
         <View style={[s.card, { backgroundColor: cardBg }]}>
@@ -2640,7 +2661,12 @@ function StatsTabs({ tabs, value, onChange, colors }: {
           return (
             <Pressable
               key={t.key}
-              onLayout={e => { xs.current[t.key] = e.nativeEvent.layout.x; }}
+              onLayout={e => {
+                const x = e.nativeEvent.layout.x;
+                // Opened on a later one: bring it into view.
+                if (on && xs.current[t.key] == null) ref.current?.scrollTo({ x: Math.max(0, x - 90), animated: false });
+                xs.current[t.key] = x;
+              }}
               onPress={() => {
                 onChange(t.key);
                 // Keep the button before it in view, so both ways are a tap away

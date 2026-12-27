@@ -11,6 +11,7 @@ type Props = {
   visible: boolean;
   onClose: () => void;
   onOpenFlip: () => void;
+  onSeeFlips: () => void;
   streak: number;
   /** Longest run we know of; shown when it's beaten the current one. */
   best: number;
@@ -40,7 +41,7 @@ export function StreakSheet(props: Props) {
   );
 }
 
-function Sheet({ onClose, onOpenFlip, streak, best, covers, name, isOwn, colors: c }: Props) {
+function Sheet({ onClose, onOpenFlip, onSeeFlips, streak, best, covers, name, isOwn, colors: c }: Props) {
   const insets = useSafeAreaInsets();
   const top = accentHero(c);
   const tier = getStreakTier(streak);
@@ -90,11 +91,19 @@ function Sheet({ onClose, onOpenFlip, streak, best, covers, name, isOwn, colors:
             Flip a Record picks a classic album at random. {isOwn ? 'Log it to keep your streak, skip it and you start again.' : 'Every one you log adds to your streak.'}
           </Text>
 
+          {/* Your own leads to the next flip, someone else's to what they've flipped. */}
           <Pressable
-            onPress={onOpenFlip}
+            onPress={isOwn ? onOpenFlip : onSeeFlips}
             accessibilityRole="button"
             style={({ pressed }) => [s.cta, { backgroundColor: c.tint, opacity: pressed ? 0.85 : 1 }]}>
-            <Text style={[s.ctaText, { color: textOn(c.tint) }]}>{isOwn ? 'Open Flip a Record' : 'Try Flip a Record'}</Text>
+            <Text style={[s.ctaText, { color: textOn(c.tint) }]} numberOfLines={1}>{isOwn ? 'Open Flip a Record' : `See ${name}’s flips`}</Text>
+          </Pressable>
+          <Pressable
+            onPress={isOwn ? onSeeFlips : onOpenFlip}
+            hitSlop={6}
+            accessibilityRole="button"
+            style={({ pressed }) => [s.second, { opacity: pressed ? 0.6 : 1 }]}>
+            <Text style={[s.secondText, { color: c.text }]}>{isOwn ? 'See your flips' : 'Try Flip a Record'}</Text>
           </Pressable>
         </View>
       </View>
@@ -123,6 +132,8 @@ const s = StyleSheet.create({
   fill:      { height: 8, borderRadius: 4 },
   best:      { fontSize: 13, fontWeight: '500' },
   explain:   { fontSize: 13.5, lineHeight: 19, marginTop: 14, paddingHorizontal: 4 },
-  cta:       { borderRadius: 26, paddingVertical: 16, alignItems: 'center', marginTop: 18 },
+  cta:       { borderRadius: 26, paddingVertical: 16, paddingHorizontal: 20, alignItems: 'center', marginTop: 18 },
+  second:    { alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 12, marginTop: 8 },
+  secondText: { fontSize: 15, fontWeight: '700' },
   ctaText:   { fontSize: 16, fontWeight: '800', letterSpacing: -0.2 },
 });

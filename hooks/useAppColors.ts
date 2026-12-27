@@ -83,6 +83,12 @@ export function useProfileColors(): AppColors {
   return isPro && proTheme !== 'default' ? fromTheme(getProTheme(proTheme).key) : PLAIN[dark ? 'dark' : 'light'];
 }
 
+/** A page of someone else's profile: their Pro theme, passed along by the profile, or the plain colours. */
+export function useTheirColors(themeKey?: string): AppColors {
+  const dark = useColorScheme() === 'dark';
+  return themeKey && themeKey !== 'default' ? fromTheme(getProTheme(themeKey).key) : PLAIN[dark ? 'dark' : 'light'];
+}
+
 const GOLD = '#D4A017';
 const INK = new Set(['#1A0F0A', '#0F0A07']);
 const EMPTY = new Set(['#2A1E14', '#2E2018', '#3A2820']);

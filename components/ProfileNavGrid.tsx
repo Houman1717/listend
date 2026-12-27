@@ -12,35 +12,33 @@ export function ProfileNavGrid({ children }: { children: ReactNode }) {
   return <View style={s.grid}>{children}</View>;
 }
 
-export function ProfileNavButton({ icon, label, count, badge, wide, onPress, colors }: {
-  icon: ComponentProps<typeof FontAwesome>['name'];
+export function ProfileNavButton({ icon, label, count, wide, onPress, colors }: {
+  /** `record` is drawn, as there's no vinyl among the icons. */
+  icon: ComponentProps<typeof FontAwesome>['name'] | 'record';
   label: string;
   /** Left out when there's nothing to count, or it isn't known yet. */
   count?: number | string | null;
-  /** Unread messages: shown as a pill in place of the count. */
-  badge?: number;
   /** Full width, for an odd one out at the end. */
   wide?: boolean;
   onPress: () => void;
   colors: ColorsShape;
 }) {
   const accent = accentHero(colors);
-  const hasBadge = !!badge && badge > 0;
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={[label, hasBadge ? `${badge} unread` : count].filter(x => x != null).join(', ')}
+      accessibilityLabel={[label, count].filter(x => x != null).join(', ')}
       style={({ pressed }) => [s.button, wide && s.wide, { backgroundColor: colors.card, opacity: pressed ? 0.6 : 1 }]}>
       <View style={[s.icon, { backgroundColor: accent.bg }]}>
-        <FontAwesome name={icon} size={15} color={accent.text} />
+        {icon === 'record' ? (
+          <View style={[s.record, { backgroundColor: accent.text }]}>
+            <View style={[s.recordLabel, { backgroundColor: accent.bg }]} />
+          </View>
+        ) : <FontAwesome name={icon} size={15} color={accent.text} />}
       </View>
       <Text style={[s.label, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{label}</Text>
-      {hasBadge ? (
-        <View style={[s.badge, { backgroundColor: accent.bg }]}>
-          <Text style={[s.badgeText, { color: accent.text }]}>{badge > 99 ? '99+' : badge}</Text>
-        </View>
-      ) : count != null ? (
+      {count != null ? (
         <Text style={[s.count, { color: colors.subtext }]}>{count}</Text>
       ) : null}
     </Pressable>
@@ -52,8 +50,8 @@ const s = StyleSheet.create({
   button: { width: '48.8%', height: 54, borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 9, paddingRight: 11 },
   wide:   { width: '100%' },
   icon:   { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  record: { width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  recordLabel: { width: 7, height: 7, borderRadius: 3.5 },
   label:  { flex: 1, fontSize: 14, fontWeight: '700' },
   count:  { fontSize: 13, fontWeight: '700' },
-  badge:  { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
-  badgeText: { fontSize: 12, fontWeight: '800' },
 });

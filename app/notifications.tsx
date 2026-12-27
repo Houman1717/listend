@@ -212,10 +212,9 @@ export default function NotificationsScreen() {
   useEffect(() => {
     if (!user) return;
     load();
-    markAllRead();
   }, [user?.id]);
 
-  const pull = usePullRefresh(async () => { await load(true); markAllRead(); });
+  const pull = usePullRefresh(async () => { await load(true); });
 
   async function load(quiet = false) {
     if (!user) return;
@@ -281,6 +280,9 @@ export default function NotificationsScreen() {
       }),
     );
     setLoading(false);
+    // Only once they're up, so new ones keep their highlight and one that
+    // arrived meanwhile isn't cleared unseen.
+    markAllRead((rows[0] as any).created_at);
   }
 
   const rows = useMemo(() => toRows(items), [items]);

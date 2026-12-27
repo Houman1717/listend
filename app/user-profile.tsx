@@ -449,6 +449,7 @@ export default function UserProfileScreen() {
   const [reviewCount,   setReviewCount]   = useState(0);
   const [wantCount,     setWantCount]     = useState<number | null>(null);
   const [songCount,     setSongCount]     = useState<number | null>(null);
+  const [flipCount,     setFlipCount]     = useState<number | null>(null);
   const [loadError,     setLoadError]     = useState(false);
   const [reloadKey,     setReloadKey]     = useState(0);
   const [ratingModalVisible, setRatingModalVisible] = useState(false);
@@ -604,15 +605,18 @@ export default function UserProfileScreen() {
           }
         }
 
-        const [wantRes, songsRes] = await Promise.all([
+        const [wantRes, songsRes, flipsRes] = await Promise.all([
           supabase.from('want_to_listen').select('*', { count: 'exact', head: true }).eq('user_id', viewedUserId),
           // Same rows their Songs page lists (rated, reviewed or just listened).
           supabase.from('song_reviews').select('*', { count: 'exact', head: true }).eq('user_id', viewedUserId),
+          // Rows, not a count: an album flipped twice is one album on their Flips page.
+          supabase.from('flip_records').select('pool_id').eq('user_id', viewedUserId).eq('status', 'logged').not('pool_id', 'is', null),
         ]);
         const want  = countOrNull(wantRes);
         const songs = countOrNull(songsRes);
         if (want != null) setWantCount(want);
         if (songs != null) setSongCount(songs);
+        if (flipsRes.data) setFlipCount(new Set(flipsRes.data.map(f => f.pool_id)).size);
 
       } catch (e) {
         console.error('[UserProfile] unexpected load error:', e);
@@ -936,6 +940,7 @@ export default function UserProfileScreen() {
   }
 
   const navProTheme = profile?.is_pro ? (profile.pro_theme ?? 'default') : undefined;
+  const openFlips = () => router.push({ pathname: '/my-flips', params: { userId: viewedUserId, name, ...(navProTheme && { proTheme: navProTheme }) } } as any);
 
   return (
     <>
@@ -996,7 +1001,7 @@ export default function UserProfileScreen() {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
           {handle ? <Text style={[s.username, { color: hero.subtext, marginTop: 0 }]}>{handle}</Text> : null}
           {!isPrivateWall && !isBlocked && (
-            <ProfileStreakCoin userId={viewedUserId} onOpenFlip={() => router.push('/flip-a-record' as any)} name={name} isOwn={false} colors={colors} />
+            <ProfileStreakCoin userId={viewedUserId} onOpenFlip={() => router.push('/flip-a-record' as any)} onSeeFlips={openFlips} name={name} isOwn={false} colors={colors} />
           )}
         </View>
 
@@ -1267,7 +1272,8 @@ export default function UserProfileScreen() {
             <ProfileNavButton icon="repeat" label="Re-listend" onPress={() => router.push({ pathname: '/re-listened',      params: { userId: viewedUserId,                                    ...(navProTheme && { proTheme: navProTheme }) } } as any)} colors={colors} />
             <ProfileNavButton icon="list" label="Playlists" onPress={() => router.push({ pathname: '/my-playlists',     params: { userId: viewedUserId,                                    ...(navProTheme && { proTheme: navProTheme }) } })} colors={colors} />
             <ProfileNavButton icon="heart" label="Liked Artists" onPress={() => router.push({ pathname: '/liked-artists',    params: { readOnly: '1', userId: viewedUserId,                     ...(navProTheme && { proTheme: navProTheme }) } })} colors={colors} />
-            <ProfileNavButton icon="bar-chart" label="Stats" onPress={() => router.push({ pathname: '/my-stats',         params: { userId: viewedUserId, displayName: nameOrHandle(profile?.display_name, profile?.username, viewedUserId, ''), viewedIsPro: profile?.is_pro ? '1' : '0', ...(navProTheme && { proTheme: navProTheme }) } })} colors={colors} />
+            <ProfileNavButton icon="record" label="Flips" count={flipCount} onPress={openFlips} colors={colors} />
+            <ProfileNavButton icon="bar-chart" label="Stats" wide onPress={() => router.push({ pathname: '/my-stats',         params: { userId: viewedUserId, displayName: nameOrHandle(profile?.display_name, profile?.username, viewedUserId, ''), viewedIsPro: profile?.is_pro ? '1' : '0', ...(navProTheme && { proTheme: navProTheme }) } })} colors={colors} />
           </ProfileNavGrid>
         </>
       )}
