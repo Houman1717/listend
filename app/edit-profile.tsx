@@ -198,7 +198,12 @@ export default function EditProfileScreen() {
         // random placeholder (sometimes in the name too). Offer something usable
         // instead; it differs from loadedUsername, so saving validates it.
         const unnamed = isOnboarding && isAutoUsername(data.username, user.id);
-        const name    = unnamed && data.display_name === data.username ? '' : data.display_name ?? '';
+        const saved   = unnamed && data.display_name === data.username ? '' : data.display_name ?? '';
+        // The database makes a bare profile at sign-up, so the name Google or
+        // Apple sent only lives on the login. Filled in here, where they can see
+        // it and change it before it's saved.
+        const meta    = user.user_metadata ?? {};
+        const name    = saved || (unnamed ? String(meta.full_name ?? meta.name ?? '').trim() : '');
         setDisplayName(name);
         setUsername(unnamed ? suggestUsername(name) : data.username ?? '');
         setLoadedUsername(data.username  ?? '');
