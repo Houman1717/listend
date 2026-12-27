@@ -2,34 +2,33 @@ import { StyleSheet, View, Text, Pressable, Share, Platform, ScrollView } from '
 import { Image as ExpoImage } from 'expo-image';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
 import { usePro } from '@/context/ProContext';
 import { useAuth } from '@/context/AuthContext';
-import { getProTheme, themeToColors } from '@/lib/proThemes';
+import { useProfileColors } from '@/hooks/useAppColors';
 import { isAutoUsername } from '@/lib/userHandle';
-import { textOn } from '@/lib/coverColor';
+import { accentHero } from '@/lib/coverColor';
+import { CoverStatusBar } from '@/components/CoverStatusBar';
+import { ProBadge } from '@/components/ProBadge';
+import { ProRing } from '@/components/ProRing';
 import { QRCode } from '@/components/QRCode';
 
-// Instagram-style "Share profile": a QR card plus the share sheet. Built only
+// Your profile's colour, a QR code and the share sheet. Built only
 // from core RN + JS so it ships over OTA. Copy link / save image need native
 // modules (expo-clipboard, react-native-view-shot) and wait for the next build.
 
-const ACCENT   = '#D4A017';
 const CARD_INK = '#1A0F0A';
 const QR_SIZE  = 220;
-const AVATAR   = 64;
+const AVATAR   = 88;
+const CODE_PAD = 26;
 
 function profileShareUrl(username: string) {
   return `https://listend.uk/u/${encodeURIComponent(username)}`;
 }
 
 export default function ShareProfileScreen() {
-  const colorScheme = useColorScheme();
   const { isPro, proTheme } = usePro();
-  const colors = (isPro && proTheme && proTheme !== 'default')
-    ? themeToColors(getProTheme(proTheme))
-    : Colors[colorScheme ?? 'dark'];
+  // The coloured top of your profile, as a whole page.
+  const hero = accentHero(useProfileColors());
   const router = useRouter();
   const { user } = useAuth();
   const { username = '', displayName = '', avatarUrl = '' } =
@@ -52,26 +51,27 @@ export default function ShareProfileScreen() {
 
   const header = (
     <Stack.Screen options={{
-      title: 'Share Profile',
-      headerStyle: { backgroundColor: colors.background },
-      headerTintColor: colors.text,
+      title: 'Share profile',
+      headerStyle: { backgroundColor: hero.bg },
+      headerTintColor: hero.text,
       headerShadowVisible: false,
     }} />
   );
 
   if (!hasHandle) {
     return (
-      <View style={[s.container, s.center, { backgroundColor: colors.background }]}>
+      <View style={[s.center, s.empty, { backgroundColor: hero.bg }]}>
+        <CoverStatusBar cover={hero} />
         {header}
-        <FontAwesome name="at" size={36} color={ACCENT} />
-        <Text style={[s.emptyTitle, { color: colors.text }]}>Pick a username first</Text>
-        <Text style={[s.emptySub, { color: colors.subtext }]}>
+        <FontAwesome name="at" size={36} color={hero.text} />
+        <Text style={[s.emptyTitle, { color: hero.text }]}>Pick a username first</Text>
+        <Text style={[s.emptySub, { color: hero.subtext }]}>
           Your profile link and QR code use your username.
         </Text>
         <Pressable
           onPress={() => router.replace('/choose-username?mode=settings')}
-          style={({ pressed }) => [s.primaryBtn, { backgroundColor: colors.tint, opacity: pressed ? 0.8 : 1 }]}>
-          <Text style={[s.primaryBtnText, { color: textOn(colors.tint) }]}>Choose username</Text>
+          style={({ pressed }) => [s.button, { backgroundColor: hero.text, opacity: pressed ? 0.8 : 1 }]}>
+          <Text style={[s.buttonText, { color: hero.bg }]}>Choose username</Text>
         </Pressable>
       </View>
     );
@@ -79,99 +79,63 @@ export default function ShareProfileScreen() {
 
   return (
     <ScrollView
-      style={{ flex: 1, backgroundColor: colors.background }}
+      style={{ flex: 1, backgroundColor: hero.bg }}
       contentContainerStyle={s.content}>
+      <CoverStatusBar cover={hero} />
       {header}
 
-      <View style={s.card}>
-        <View style={s.avatarWrap}>
-          {avatarUrl
-            ? <ExpoImage source={{ uri: avatarUrl }} style={s.avatarImg} contentFit="cover" cachePolicy="disk" />
-            : <View style={s.avatarFallback}><Text style={s.avatarInitial}>{initial}</Text></View>}
-        </View>
-
-        <QRCode value={url} size={QR_SIZE} color={CARD_INK} />
-
-        <Text style={s.handle} numberOfLines={1}>@{username}</Text>
-        {displayName && displayName !== username
-          ? <Text style={s.name} numberOfLines={1}>{displayName}</Text>
-          : null}
-
-        <View style={s.brandRow}>
-          <FontAwesome name="music" size={12} color="#6B4C35" />
-          <Text style={s.brand}>Listend</Text>
-        </View>
+      <ProRing theme={isPro ? proTheme : null} size={AVATAR} on={hero.bg}>
+        {avatarUrl
+          ? <ExpoImage source={{ uri: avatarUrl }} style={s.avatar} contentFit="cover" cachePolicy="disk" />
+          : (
+            <View style={[s.avatar, s.center, { backgroundColor: hero.text }]}>
+              <Text style={[s.avatarInitial, { color: hero.bg }]}>{initial}</Text>
+            </View>
+          )}
+      </ProRing>
+      <View style={s.nameRow}>
+        <Text style={[s.name, { color: hero.text }]} numberOfLines={1}>{displayName || `@${username}`}</Text>
+        {isPro && <ProBadge color={hero.text} />}
       </View>
+      {!!displayName && displayName !== `@${username}` && (
+        <Text style={[s.handle, { color: hero.subtext }]} numberOfLines={1}>@{username}</Text>
+      )}
 
-      <Text style={[s.hint, { color: colors.subtext }]}>
-        Friends can scan this or open your link to find your profile.
-      </Text>
+      <View>
+        {/* Always dark on white, so any camera can read it. */}
+        <View style={s.code}>
+          <QRCode value={url} size={QR_SIZE} color={CARD_INK} />
+        </View>
+        <Text style={[s.link, { color: hero.subtext }]} selectable>{url.replace('https://', '')}</Text>
 
-      <Pressable
-        onPress={handleShare}
-        style={({ pressed }) => [s.primaryBtn, { backgroundColor: colors.tint, opacity: pressed ? 0.8 : 1 }]}>
-        <FontAwesome name="share" size={15} color={textOn(colors.tint)} />
-        <Text style={[s.primaryBtnText, { color: textOn(colors.tint) }]}>Share profile</Text>
-      </Pressable>
-
-      <Text style={[s.link, { color: colors.textMuted }]} selectable>
-        {url.replace('https://', '')}
-      </Text>
+        <Pressable
+          onPress={handleShare}
+          accessibilityRole="button"
+          style={({ pressed }) => [s.button, { backgroundColor: hero.text, opacity: pressed ? 0.8 : 1 }]}>
+          <Text style={[s.buttonText, { color: hero.bg }]}>Share profile</Text>
+        </Pressable>
+      </View>
     </ScrollView>
   );
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1 },
-  center: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 },
-  content: { alignItems: 'center', paddingHorizontal: 24, paddingTop: 48, paddingBottom: 40 },
+  center:  { alignItems: 'center', justifyContent: 'center' },
+  empty:   { flex: 1, paddingHorizontal: 32 },
+  content: { flexGrow: 1, alignItems: 'center', paddingHorizontal: 24, paddingTop: 24, paddingBottom: 40 },
 
-  card: {
-    width: '100%',
-    maxWidth: 320,
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    paddingTop: AVATAR / 2 + 20,
-    paddingBottom: 20,
-    paddingHorizontal: 24,
-  },
-  avatarWrap: {
-    position: 'absolute',
-    top: -AVATAR / 2,
-    width: AVATAR,
-    height: AVATAR,
-    borderRadius: AVATAR / 2,
-    overflow: 'hidden',
-    borderWidth: 3,
-    borderColor: '#FFFFFF',
-    backgroundColor: '#2a1e14',
-  },
-  avatarImg: { width: '100%', height: '100%' },
-  avatarFallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  avatarInitial: { color: ACCENT, fontSize: 26, fontWeight: '700' },
+  avatar:        { width: AVATAR, height: AVATAR, borderRadius: AVATAR / 2 },
+  avatarInitial: { fontSize: 34, fontWeight: '800' },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 18 },
+  name:    { fontSize: 28, fontWeight: '800', letterSpacing: -0.6, flexShrink: 1 },
+  handle:  { fontSize: 14, fontWeight: '600', marginTop: 2 },
 
-  handle: { color: CARD_INK, fontSize: 22, fontWeight: '800', marginTop: 16, letterSpacing: -0.2 },
-  name:   { color: '#6B4C35', fontSize: 14, marginTop: 2 },
-  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 14 },
-  brand:  { color: '#6B4C35', fontSize: 14, fontWeight: '800', letterSpacing: -0.3 },
+  code: { backgroundColor: '#FFFFFF', borderRadius: 28, padding: CODE_PAD, marginTop: 24 },
+  link: { fontSize: 14, fontWeight: '600', marginTop: 16, textAlign: 'center' },
 
-  hint: { fontSize: 13, textAlign: 'center', marginTop: 24, marginBottom: 20, maxWidth: 280 },
+  button:     { alignItems: 'center', borderRadius: 26, paddingVertical: 16, paddingHorizontal: 32, marginTop: 24 },
+  buttonText: { fontSize: 16, fontWeight: '700' },
 
-  primaryBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: ACCENT,
-    borderRadius: 24,
-    paddingVertical: 13,
-    paddingHorizontal: 40,
-    marginTop: 4,
-  },
-  primaryBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
-  link: { fontSize: 12, marginTop: 14 },
-
-  emptyTitle: { fontSize: 18, fontWeight: '700', marginTop: 14 },
-  emptySub:   { fontSize: 14, textAlign: 'center', marginTop: 6, marginBottom: 20 },
+  emptyTitle: { fontSize: 22, fontWeight: '800', letterSpacing: -0.4, marginTop: 14 },
+  emptySub:   { fontSize: 15, textAlign: 'center', marginTop: 6 },
 });
