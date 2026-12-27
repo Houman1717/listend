@@ -11,7 +11,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import * as Linking from 'expo-linking';
 import { supabase } from '@/lib/supabase';
 import { isAutoUsername } from '@/lib/userHandle';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import 'react-native-reanimated';
 import { PostHogProvider } from 'posthog-react-native';
 import { posthog, identifyUser, resetAnalytics, capture } from '@/lib/analytics';
@@ -20,6 +20,7 @@ import { navigateToReviewNotification } from '@/lib/navigateToReviewNotification
 
 import { useColorScheme } from '@/components/useColorScheme';
 import { ThemeProvider } from '@/context/ThemeContext';
+import { launchLookRead } from '@/lib/launchLook';
 import { AlbumsProvider } from '@/context/AlbumsContext';
 import { SongReviewsProvider } from '@/context/SongReviewsContext';
 import { SongPlaylistsProvider } from '@/context/SongPlaylistsContext';
@@ -56,12 +57,16 @@ export const unstable_settings = {
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  const [loaded, error] = useFonts({
+  const [fontsLoaded, error] = useFonts({
     SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
     ...FontAwesome.font,
     ...speakerFont,
     ...MaterialCommunityIcons.font,
   });
+  // The loading screen stays up until the app knows which colours to open in.
+  const [lookRead, setLookRead] = useState(false);
+  useEffect(() => { launchLookRead.then(() => setLookRead(true)); }, []);
+  const loaded = fontsLoaded && lookRead;
 
   useEffect(() => {
     configureGoogleSignIn();

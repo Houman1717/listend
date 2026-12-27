@@ -1,10 +1,10 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useMemo, useState } from 'react';
 import { useColorScheme as useSystemColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { launchLook, THEME_PREFERENCE_KEY } from '@/lib/launchLook';
 
 export type ThemePreference = 'dark' | 'light' | 'system';
 
-const STORAGE_KEY = '@listend_theme_preference';
 
 interface ThemeContextValue {
   preference: ThemePreference;
@@ -20,19 +20,15 @@ const ThemeContext = createContext<ThemeContextValue>({
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const systemScheme = useSystemColorScheme() ?? 'dark';
-  const [preference, setPreferenceState] = useState<ThemePreference>('system');
-
-  useEffect(() => {
-    AsyncStorage.getItem(STORAGE_KEY).then(val => {
-      if (val === 'dark' || val === 'light' || val === 'system') {
-        setPreferenceState(val);
-      }
-    });
-  }, []);
+  const [preference, setPreferenceState] = useState<ThemePreference>(() => {
+    // Already read: the app isn't drawn until it is (app/_layout).
+    const saved = launchLook().preference;
+    return saved === 'dark' || saved === 'light' ? saved : 'system';
+  });
 
   function setPreference(p: ThemePreference) {
     setPreferenceState(p);
-    AsyncStorage.setItem(STORAGE_KEY, p);
+    AsyncStorage.setItem(THEME_PREFERENCE_KEY, p);
   }
 
   const colorScheme: 'dark' | 'light' =

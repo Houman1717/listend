@@ -5,6 +5,7 @@ import { useAuth } from './AuthContext';
 import { getProTheme, type ProThemeKey } from '@/lib/proThemes';
 import { SchemeOverride } from './ThemeContext';
 import { capture } from '@/lib/analytics';
+import { launchLook, saveAppTheme } from '@/lib/launchLook';
 
 /** What a Pro member picked for the app: a theme, or whatever their profile has. */
 export type AppThemeChoice = ProThemeKey | 'profile';
@@ -58,9 +59,12 @@ export function ProProvider({ children }: { children: React.ReactNode }) {
   const [proLoaded,       setProLoaded]       = useState(false);
   const [proTheme,        setProThemeState]   = useState<ProThemeKey>('default');
   const [appTheme,        setAppThemeState]   = useState<AppThemeChoice | null>(null);
-  // Only once their profile has said so: offline, or while it's still loading,
-  // the app keeps the colour it had.
-  const [knownFree,       setKnownFree]       = useState(false);
+  // Whether their profile has said if they're Pro, and whether their saved
+  // choices are in. Until both, or offline, the app keeps the colour it had.
+  const [profileKnown,    setProfileKnown]    = useState(false);
+  const [choicesRead,     setChoicesRead]     = useState(false);
+  // The colour the app opened in. Null once it no longer applies.
+  const [openedIn,        setOpenedIn]        = useState(() => launchLook().appTheme);
   const [paywallVisible,  setPaywallVisible]  = useState(false);
   const [paywallSource,   setPaywallSource]   = useState('unknown');
   const loadedFor = useRef<string | null>(null);
@@ -84,7 +88,7 @@ export function ProProvider({ children }: { children: React.ReactNode }) {
         if (data) {
           setIsPro(data.is_pro ?? false);
           setProThemeState((data.pro_theme as ProThemeKey) ?? 'default');
-          setKnownFree(!data.is_pro);
+          setProfileKnown(true);
           loadedFor.current = user.id;
           AsyncStorage.setItem(lastThemeStorage(user.id), data.pro_theme ?? 'default').catch(() => {});
         }
@@ -100,13 +104,14 @@ export function ProProvider({ children }: { children: React.ReactNode }) {
     // loaded-and-false and flashed the upsells at paying users.
     if (authLoading) return;
     // Genuinely signed out — nothing to wait for.
-    if (!user) { setProLoaded(true); return; }
+    if (!user) { loadedFor.current = null; setProLoaded(true); setOpenedIn(null); return; }
     if (loadedFor.current !== user.id) loadPro();
   }, [user?.id, authLoading, loadPro]);
 
   useEffect(() => {
     setAppThemeState(null);
-    setKnownFree(false);
+    setProfileKnown(false);
+    setChoicesRead(false);
     if (!user?.id) return;
     let cancelled = false;
     AsyncStorage.multiGet([appThemeStorage(user.id), lastThemeStorage(user.id)])
@@ -115,18 +120,24 @@ export function ProProvider({ children }: { children: React.ReactNode }) {
         if (app) setAppThemeState(app as AppThemeChoice);
         if (last && loadedFor.current !== user.id) setProThemeState(last as ProThemeKey);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => { if (!cancelled) setChoicesRead(true); });
     return () => { cancelled = true; };
   }, [user?.id]);
 
   function setAppTheme(theme: AppThemeChoice) {
     if (!user) return;
+    setOpenedIn(null);
     setAppThemeState(theme);
     AsyncStorage.setItem(appThemeStorage(user.id), theme).catch(() => {});
   }
 
-  const appPick = !user || !appTheme || (knownFree && !isPro) ? 'default' : appTheme === 'profile' ? proTheme : appTheme;
-  const appThemeKey = appPick === 'default' ? null : appPick;
+  const settled = !authLoading && (!user || (profileKnown && choicesRead));
+  const appPick = !user || !appTheme || (profileKnown && !isPro) ? 'default' : appTheme === 'profile' ? proTheme : appTheme;
+  const ownTheme = appPick === 'default' ? null : appPick;
+  const appThemeKey = settled || openedIn === null ? ownTheme : (openedIn || null) as ProThemeKey | null;
+
+  useEffect(() => { if (settled) saveAppTheme(appThemeKey); }, [settled, appThemeKey]);
 
   async function setProTheme(theme: ProThemeKey) {
     if (!user) return;
@@ -152,7 +163,7 @@ export function ProProvider({ children }: { children: React.ReactNode }) {
       // RevenueCat's own purchase/restore result is already ground truth —
       // set it immediately instead of racing the fire-and-forget Supabase
       // mirror write that syncCustomerInfo kicks off in RevenueCatContext.
-      markProActive: () => { loadedFor.current = user?.id ?? null; setIsPro(true); setProLoaded(true); },
+      markProActive: () => { loadedFor.current = user?.id ?? null; setIsPro(true); setProfileKnown(true); setProLoaded(true); },
     }}>
       <SchemeOverride scheme={appThemeKey && (getProTheme(appThemeKey).isDark ? 'dark' : 'light')}>
         {children}
