@@ -43,6 +43,7 @@ export default function TabLayout() {
   return (
     <Tabs
       screenOptions={{
+        tabBarLabelPosition: 'below-icon',
         tabBarActiveTintColor: colors.text,
         tabBarInactiveTintColor: colors.subtext,
         tabBarStyle: {

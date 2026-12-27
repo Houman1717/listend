@@ -385,7 +385,8 @@ export default function FlipARecordScreen() {
   const revealTranslateY = revealAnim.interpolate({ inputRange: [0, 1], outputRange: [40, 0] });
   // It rolls out, and stops with the cover on its label the right way up.
   const discTurn         = discAnim.interpolate({ inputRange: [0, 1], outputRange: ['-150deg', '0deg'] });
-  const discX            = discAnim.interpolate({ inputRange: [0, 1], outputRange: [COVER - COVER_DISC - 6, SCREEN_W - PAGE_PAD - COVER_DISC + 14] });
+  // The cap keeps the record tucked behind its cover on an iPad.
+  const discX            = discAnim.interpolate({ inputRange: [0, 1], outputRange: [COVER - COVER_DISC - 6, Math.min(SCREEN_W - PAGE_PAD - COVER_DISC + 14, COVER * 0.6)] });
 
   // ── Vinyl animations ──────────────────────────────────────────────────────
   // Idle: slow continuous rotation
