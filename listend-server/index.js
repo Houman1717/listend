@@ -1058,6 +1058,246 @@ pinStorefront('br', [
   '1442624245', '1442624253', '1442624258', '1442624355', '1442624359', '1442624366',
   '1442624368', '1442624373',
 ]);
+// Roberto Vecchioni — Ipertensione (1975)
+pinStorefront('it', [
+  '1442512001',
+  '1442512005', '1442512006', '1442512008', '1442512010', '1442512012', '1442512014',
+  '1442512015',
+]);
+// Roberto Vecchioni — Elisir (1976)
+pinStorefront('it', [
+  '1442442379',
+  '1442442384', '1442442386', '1442442390', '1442442391', '1442442393', '1442442395',
+  '1442442397', '1442442399', '1442442582', '1442442583',
+]);
+// Roberto Vecchioni — Samarcanda (1977)
+pinStorefront('it', [
+  '1442268215',
+  '1442268216', '1442268220', '1442268701', '1442268704', '1442268705', '1442268707',
+  '1442268709',
+]);
+// Roberto Vecchioni — Calabuig (1978)
+pinStorefront('it', [
+  '1442385304',
+  '1442385305', '1442385306', '1442385307', '1442385308', '1442385310', '1442385641',
+  '1442385643', '1442385644',
+]);
+// Roberto Vecchioni — Per Amore Mio (1991)
+pinStorefront('it', [
+  '724037566',
+  '724037666', '724037668', '724037670', '724037672', '724037676', '724037682',
+  '724037824', '724037825', '724037826', '724037829',
+]);
+// Roberto Vecchioni — Camper (1992)
+pinStorefront('it', [
+  '723973089',
+  '723973194', '723973201', '723973264', '723973265', '723973275', '723973293',
+  '723973375', '723973383', '723973386', '723973390', '723973398', '723973422',
+  '723973424', '723973467', '723973472', '723973510', '723973512', '723973523',
+  '723973533', '723973558',
+]);
+// Roberto Vecchioni — Blumùn (1993)
+pinStorefront('it', [
+  '713413040',
+  '713413068', '713413070', '713413072', '713413074', '713413076', '713413077',
+  '713413080', '713413093', '713413097', '713413102', '713413105',
+]);
+// Roberto Vecchioni — Il Cielo Capovolto (1995)
+pinStorefront('it', [
+  '724616896',
+  '724617342', '724617347', '724617351', '724617358', '724617362', '724617367',
+  '724617371', '724617520', '724617604', '724617618',
+]);
+// Roberto Vecchioni — El bandolero stanco (1997)
+pinStorefront('it', [
+  '724205401',
+  '724205430', '724205436', '724205443', '724205452', '724205458', '724205462',
+  '724205469', '724205474', '724205478', '724205483',
+]);
+// Roberto Vecchioni — Samarcanda e altri successi (1998)
+pinStorefront('it', [
+  '1442573935',
+  '1442573942', '1442573947', '1442574224', '1442574227', '1442574231', '1442574235',
+  '1442574240', '1442574245', '1442574249', '1442574372',
+]);
+// Roberto Vecchioni — Sogna, ragazzo, sogna (1999)
+pinStorefront('it', [
+  '723992279',
+  '723992369', '723992537', '723992541', '723992550', '723992557', '723992563',
+  '723992583', '723992589', '723992602', '723992618',
+]);
+// Roberto Vecchioni — Canzoni e cicogne (2000)
+pinStorefront('it', [
+  '712819044',
+  '712819074', '712819133', '712819136', '712819139', '712819325', '712819328',
+  '712819329', '712819332', '712819335', '712819338', '712819344', '712819348',
+  '712819396', '712819400', '712819406', '712819460', '712819465', '712819493',
+  '712819540', '712819544', '712819623', '712819625', '712819628', '712819638',
+  '712819669', '712819753',
+]);
+// Roberto Vecchioni — Superstars: Roberto Vecchioni (2000)
+pinStorefront('it', [
+  '1442238838',
+  '1442238840', '1442238842', '1442238844', '1442238846', '1442238849', '1442238850',
+  '1442239062', '1442239063', '1442239066', '1442239067', '1442239069', '1442239072',
+]);
+// Roberto Vecchioni — Il Lanciatore Di Coltelli (2002)
+pinStorefront('it', [
+  '714210501',
+  '714210514', '714210517', '714210520', '714210523', '714210535', '714210541',
+  '714210546', '714210553', '714210569', '714210575',
+]);
+// Roberto Vecchioni — Collezione Italiana (2006)
+pinStorefront('it', [
+  '726175107',
+  '726175162', '726175163', '726175165', '726175168', '726175171', '726175173',
+  '726175175', '726175179', '726175182', '726175186', '726175192', '726175195',
+  '726175198', '726175246', '726175248', '726175250', '726175252', '726175290',
+  '726175291', '726175294', '726175299', '726175306', '726175313', '726175322',
+  '726175331', '726175338', '726175409', '726175516', '726175536', '726175548',
+  '726175563', '726175601',
+]);
+// Roberto Vecchioni — Roberto Vecchioni (2006)
+pinStorefront('it', [
+  '714284277',
+  '714284315', '714284335', '714284336', '714284337', '714284340', '714284342',
+  '714284345', '714284347', '714284349', '714284351', '714284354', '714284357',
+  '714284365', '714284398', '714284401',
+]);
+// Roberto Vecchioni — Roberto Vecchioni: The Best of Platinum (2007)
+pinStorefront('it', [
+  '713368932',
+  '713368980', '713368983', '713368985', '713368987', '713368989', '713368992',
+  '713368994', '713368996', '713368999', '713369002', '713369003', '713369006',
+  '713369009', '713369011', '713369013', '713369015',
+]);
+// Roberto Vecchioni — The Capitol Collection: Stranamore (2008)
+pinStorefront('it', [
+  '713951724',
+  '713952018', '713952022', '713952033', '713952034', '713952036', '713952038',
+  '713952040', '713952041', '713952050', '713952052', '713952055', '713952058',
+  '713952061', '713952064', '713952073', '713952076', '713952078', '713952082',
+]);
+// Roberto Vecchioni — Sogna, ragazzo, sogna - The Best of (2011)
+pinStorefront('it', [
+  '713093431',
+  '713093442', '713093443', '713093445', '713093447', '713093449', '713093452',
+  '713093456', '713093499', '713093509', '713093517', '713093525', '713093532',
+  '713093535', '713093538', '713093540', '713093543', '713093551', '713093589',
+  '713093592', '713093596',
+]);
+// Roberto Vecchioni — Roberto Vecchioni - The EMI Album Collection, Vol. 1 (2011)
+pinStorefront('it', [
+  '713451593',
+  '713451691', '713451694', '713451696', '713451698', '713451699', '713451701',
+  '713451703', '713451705', '713451706', '713451708', '713451710', '713451712',
+  '713451714', '713451715', '713451717', '713451719', '713451721', '713451724',
+  '713451725', '713451727', '713451729', '713451731', '713451733', '713451796',
+  '713452974', '713452977', '713452979', '713452981', '713452984', '713452986',
+  '713452989', '713452991', '713452993', '713452996', '713452998', '713453000',
+  '713453003', '713453005', '713453008', '713453010', '713453013', '713453015',
+  '713453017', '713453020', '713453022', '713453024', '713453027', '713453029',
+  '713453031', '713453034', '713453036', '713453247', '713453248', '713453250',
+]);
+// Roberto Vecchioni — The EMI Album Collection: Roberto Vecchioni, Vol. 2 (2011)
+pinStorefront('it', [
+  '713867938',
+  '713867996', '713867997', '713867998', '713867999', '713868000', '713868001',
+  '713868002', '713868003', '713868004', '713868005', '713868006', '713868007',
+  '713868008', '713868009', '713868010', '713868011', '713868012', '713868013',
+  '713868014', '713868015', '713868016', '713868017', '713868018', '713868020',
+  '713868023', '713868024', '713868025', '713868026', '713868027', '713868028',
+  '713868034', '713868047', '713868155', '713868157', '713868158', '713868160',
+  '713868161', '713868162', '713868163', '713868164', '713868165', '713868166',
+  '713868167', '713868246', '713868335', '713868336', '713868339', '713868340',
+  '713868438', '713868478', '713868479',
+]);
+// Roberto Vecchioni — Essential (2012)
+pinStorefront('it', [
+  '714015307',
+  '714015376', '714015380', '714015386', '714015391', '714015398', '714015404',
+  '714015444', '714015456', '714015562', '714015687', '714015691', '714015694',
+]);
+// Franco Battiato — Orizzonti perduti (Remastered) (1983)
+pinStorefront('it', [
+  '713521322',
+  '713521431', '713521435', '713521460', '713521465', '713521507', '713521511',
+  '713521515', '713521519',
+]);
+// Franco Battiato — Mondi lontanissimi (1985)
+pinStorefront('it', [
+  '713522108',
+  '713522167', '713522168', '713522170', '713522172', '713522174', '713522211',
+  '713522212', '713522214', '713522216',
+]);
+// Franco Battiato — Una Vita Scellerata (1990)
+pinStorefront('it', [
+  '781562935',
+  '781562948', '781562949', '781562950', '781562951', '781562952', '781562953',
+  '781562954', '781562956', '781562963', '781562964', '781562970', '781562971',
+  '781562972', '781562973', '781562974', '781562976', '781562977', '781562979',
+  '781562983', '781562984', '781563003', '781563042', '781563044', '781563065',
+  '781563164', '781563180', '781563222', '781563223', '781563226',
+]);
+// Franco Battiato — Come Un Cammello In Una Grondaia (1991)
+pinStorefront('it', [
+  '1021579181',
+  '1021579188', '1021579191', '1021579193', '1021579194', '1021579199', '1021579204',
+  '1021579546', '1021579551',
+]);
+// Franco Battiato — Caffé De La Paix (1993)
+pinStorefront('it', [
+  '1021575667',
+  '1021575668', '1021575669', '1021575670', '1021575671', '1021575672', '1021575673',
+  '1021575674', '1021575675',
+]);
+// Franco Battiato — L'ombrello e la macchina da cucire (2008 Remastered Edition) (1995)
+pinStorefront('it', [
+  '713802965',
+  '713802974', '713802975', '713802976', '713802977', '713802978', '713802979',
+  '713802980', '713802981', '713802982',
+]);
+// Franco Battiato — Shock In My Town - EP (1998)
+pinStorefront('it', [
+  '1445117378',
+  '1445117379', '1445117502', '1445117504', '1445117505',
+]);
+// Franco Battiato — Il ballo del potere - EP (1998)
+pinStorefront('it', [
+  '1445148110',
+  '1445148112', '1445148114', '1445148115', '1445148116',
+]);
+// Franco Battiato — Dieci stratagemmi (2004)
+pinStorefront('it', [
+  '1341769265',
+  '1341769571', '1341769588', '1341769589', '1341769590', '1341769591', '1341769592',
+  '1341769593', '1341769597', '1341769598', '1341769599',
+]);
+// Franco Battiato — Un soffio al cuore di natura elettrica (Live) (2005)
+pinStorefront('it', [
+  '1342286402',
+  '1342286721', '1342286722', '1342286723', '1342286724', '1342286725', '1342286726',
+  '1342286727', '1342286728', '1342286729', '1342286730', '1342286731', '1342286732',
+  '1342286733', '1342286734', '1342286735', '1342286736',
+]);
+// Franco Battiato — Il Vuoto (Remix) - EP (2007)
+pinStorefront('it', [
+  '1444302468',
+  '1444302470', '1444302472', '1444302473',
+]);
+// Franco Battiato — Fisiognomica (2008 Remastered Edition) (1988)
+pinStorefront('it', [
+  '713785467',
+  '713785636', '713785638', '713785640', '713785641', '713785644', '713785673',
+  '713785675', '713785677',
+]);
+// Franco Battiato — Del suo veloce volo (2013)
+pinStorefront('it', [
+  '1442645292',
+  '1442645502', '1442645579', '1442645587', '1442645681', '1442645685', '1442645690',
+  '1442645695', '1442645699', '1442645705', '1442645709', '1442646015', '1442646022',
+  '1442646029', '1442646038', '1442646228', '1442646342',
+]);
 const storefrontFor = id => NON_US_STOREFRONT_IDS.get(id) ?? 'us';
 
 // Absolute base for images this server hosts itself, under public/.
@@ -1888,6 +2128,174 @@ const CANONICAL_ALBUM_OVERRIDES = {
   'osparalamasdosucesso::vamobatlata': {
     id: '1453151715', title: 'Vamo Batê Lata: Paralamas Ao Vivo (Live)', artist: 'Os Paralamas do Sucesso', year: 1995,
     artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/30/3a/8b/303a8bf1-667a-4125-9c40-61b725e839e4/15UMGIM07917.rgb.jpg/500x500bb.jpg',
+  },
+  'robertovecchioni::ipertensione': {
+    id: '1442512001', title: 'Ipertensione', artist: 'Roberto Vecchioni', year: 1975,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music128/v4/12/ee/b0/12eeb0c5-f640-9c10-7806-90a246245bf8/00042283288928.rgb.jpg/500x500bb.jpg',
+  },
+  'robertovecchioni::elisir': {
+    id: '1442442379', title: 'Elisir', artist: 'Roberto Vecchioni', year: 1976,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music128/v4/ec/ba/5a/ecba5a16-6cd2-eb28-57c7-7c5117bd5ea3/00042283289024.rgb.jpg/500x500bb.jpg',
+  },
+  'robertovecchioni::samarcanda': {
+    id: '1442268215', title: 'Samarcanda', artist: 'Roberto Vecchioni', year: 1977,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/9e/63/54/9e635401-e40c-65c6-88ab-5e802adf02b8/00042283288829.rgb.jpg/500x500bb.jpg',
+  },
+  'robertovecchioni::calabuig': {
+    id: '1442385304', title: 'Calabuig', artist: 'Roberto Vecchioni', year: 1978,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music128/v4/25/cb/97/25cb9757-9083-7aab-25bf-2b4f702624cb/00042283289123.rgb.jpg/500x500bb.jpg',
+  },
+  'robertovecchioni::peramoremio': {
+    id: '724037566', title: 'Per Amore Mio', artist: 'Roberto Vecchioni', year: 1991,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music/v4/46/44/d6/4644d6e8-460c-3650-c058-c07146214f51/00077779538652.jpg/500x500bb.jpg',
+  },
+  'robertovecchioni::camper': {
+    id: '723973089', title: 'Camper', artist: 'Roberto Vecchioni', year: 1992,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music/v4/26/e3/e5/26e3e5f8-eb4e-c438-e0f6-ecc5c88fde9b/00077779912858.jpg/500x500bb.jpg',
+  },
+  'robertovecchioni::blumn': {
+    id: '713413040', title: 'Blumùn', artist: 'Roberto Vecchioni', year: 1993,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music6/v4/31/87/42/318742e9-7f1c-0168-7aa1-0698b4072645/00094639798056.jpg/500x500bb.jpg',
+  },
+  'robertovecchioni::ilcielocapovolto': {
+    id: '724616896', title: 'Il Cielo Capovolto', artist: 'Roberto Vecchioni', year: 1995,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music4/v4/93/4c/80/934c8039-7fd1-93ec-f964-dbb0dc253c83/00724383549054.jpg/500x500bb.jpg',
+  },
+  'robertovecchioni::elbandolerostanco': {
+    id: '724205401', title: 'El bandolero stanco', artist: 'Roberto Vecchioni', year: 1997,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music/v4/3c/c2/74/3cc27422-5e34-b847-206a-f095baa9e0cd/00724385712456.jpg/500x500bb.jpg',
+  },
+  'robertovecchioni::samarcandaealtrisuccessi': {
+    id: '1442573935', title: 'Samarcanda e altri successi', artist: 'Roberto Vecchioni', year: 1998,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/29/3c/6c/293c6ca9-bce0-e57e-772c-8bf1287d30c6/00731455824223.rgb.jpg/500x500bb.jpg',
+  },
+  'robertovecchioni::sognaragazzosogna': {
+    id: '723992279', title: 'Sogna, ragazzo, sogna', artist: 'Roberto Vecchioni', year: 1999,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music6/v4/8a/46/69/8a466983-9317-3312-5ad1-116db591bf45/00724349911956.jpg/500x500bb.jpg',
+  },
+  'robertovecchioni::canzoniecicogne': {
+    id: '712819044', title: 'Canzoni e cicogne', artist: 'Roberto Vecchioni', year: 2000,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music6/v4/0c/a5/94/0ca5947e-9e53-5da2-ab24-38192e697d19/00094639798254.jpg/500x500bb.jpg',
+  },
+  'robertovecchioni::superstarsrobertovecchioni': {
+    id: '1442238838', title: 'Superstars: Roberto Vecchioni', artist: 'Roberto Vecchioni', year: 2000,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/96/4c/53/964c538b-091e-bcf1-4266-ed78d5e3483c/00731454292627.rgb.jpg/500x500bb.jpg',
+  },
+  'robertovecchioni::illanciatoredicoltelli': {
+    id: '714210501', title: 'Il Lanciatore Di Coltelli', artist: 'Roberto Vecchioni', year: 2002,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music4/v4/c6/84/d6/c684d672-db02-7461-1f37-731ce2ca94df/00094639798353.jpg/500x500bb.jpg',
+  },
+  'robertovecchioni::collezioneitaliana': {
+    id: '726175107', title: 'Collezione Italiana', artist: 'Roberto Vecchioni', year: 2006,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music4/v4/81/44/50/814450d1-d9b6-14c8-d14e-f7bf89aa13b6/00094637698952.jpg/500x500bb.jpg',
+  },
+  'robertovecchioni::robertovecchioni': {
+    id: '714284277', title: 'Roberto Vecchioni', artist: 'Roberto Vecchioni', year: 2006,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music/v4/90/7b/05/907b05bd-4543-86b9-85cc-5be953a712e8/00094637304754.jpg/500x500bb.jpg',
+  },
+  'robertovecchioni::robertovecchionithebestofplatinum': {
+    id: '713368932', title: 'Roberto Vecchioni: The Best of Platinum', artist: 'Roberto Vecchioni', year: 2007,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music4/v4/e3/a0/f0/e3a0f002-ca8a-3f6b-08ae-c78494135afb/00094639088157.jpg/500x500bb.jpg',
+  },
+  'robertovecchioni::thecapitolcollectionstranamore': {
+    id: '713951724', title: 'The Capitol Collection: Stranamore', artist: 'Roberto Vecchioni', year: 2008,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music/v4/f5/36/2c/f5362ccb-9fb9-125f-26d3-6c5255f74490/05099920818555.jpg/500x500bb.jpg',
+  },
+  'robertovecchioni::sognaragazzosognathebestof': {
+    id: '713093431', title: 'Sogna, ragazzo, sogna - The Best of', artist: 'Roberto Vecchioni', year: 2011,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music/v4/71/8d/ff/718dff39-e7b5-251c-51e9-b6a31ac2e1b0/05099902690650.jpg/500x500bb.jpg',
+  },
+  'robertovecchioni::robertovecchionitheemialbumcollectionvol1': {
+    id: '713451593', title: 'Roberto Vecchioni - The EMI Album Collection, Vol. 1', artist: 'Roberto Vecchioni', year: 2011,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music/v4/46/a6/b5/46a6b500-23a1-b6ef-55d6-2c3f1a8aec26/05099902915951.jpg/500x500bb.jpg',
+  },
+  'robertovecchioni::theemialbumcollectionrobertovecchionivol2': {
+    id: '713867938', title: 'The EMI Album Collection: Roberto Vecchioni, Vol. 2', artist: 'Roberto Vecchioni', year: 2011,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music4/v4/fe/58/1e/fe581ef5-abfa-03af-ac5b-8f782489d6d8/05099902918358.jpg/500x500bb.jpg',
+  },
+  'robertovecchioni::essential': {
+    id: '714015307', title: 'Essential', artist: 'Roberto Vecchioni', year: 2012,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/29/e1/39/29e13925-64cf-5a09-c29d-04abcc683335/13UABIM58498.rgb.jpg/500x500bb.jpg',
+  },
+  'robertovecchioni::calabuigstranamoreedaltriincidenti': {
+    id: '1442385304', title: 'Calabuig', artist: 'Roberto Vecchioni', year: 1978,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music128/v4/25/cb/97/25cb9757-9083-7aab-25bf-2b4f702624cb/00042283289123.rgb.jpg/500x500bb.jpg',
+  },
+  'robertovecchioni::blumun': {
+    id: '713413040', title: 'Blumùn', artist: 'Roberto Vecchioni', year: 1993,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music6/v4/31/87/42/318742e9-7f1c-0168-7aa1-0698b4072645/00094639798056.jpg/500x500bb.jpg',
+  },
+  'francobattiato::orizzontiperdutiremastered': {
+    id: '713521322', title: 'Orizzonti perduti (Remastered)', artist: 'Franco Battiato', year: 1983,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music/v4/c0/3f/fc/c03ffc7e-4a98-f87f-fa4e-f567059b075d/05099952240751.jpg/500x500bb.jpg',
+  },
+  'francobattiato::mondilontanissimi': {
+    id: '713522108', title: 'Mondi lontanissimi', artist: 'Franco Battiato', year: 1985,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music6/v4/2f/e3/98/2fe39878-1cc7-fc36-3dfe-deabf8160b67/05099952240850.jpg/500x500bb.jpg',
+  },
+  'francobattiato::unavitascellerata': {
+    id: '781562935', title: 'Una Vita Scellerata', artist: 'Franco Battiato', year: 1990,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music/v4/e0/49/4d/e0494d25-516a-83b9-9bd4-2c71d6f6e58f/00077779562053.jpg/500x500bb.jpg',
+  },
+  'francobattiato::comeuncammelloinunagrondaia': {
+    id: '1021579181', title: 'Come Un Cammello In Una Grondaia', artist: 'Franco Battiato', year: 1991,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music7/v4/46/d2/4d/46d24de6-cdf2-45ab-99e8-2525cc654caf/00077779812158.jpg/500x500bb.jpg',
+  },
+  'francobattiato::caffdelapaix': {
+    id: '1021575667', title: 'Caffé De La Paix', artist: 'Franco Battiato', year: 1993,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music7/v4/04/cd/1e/04cd1ec8-fb23-130c-2a7b-a46b9b34af70/00724382748250.jpg/500x500bb.jpg',
+  },
+  'francobattiato::lombrelloelamacchinadacucire2008remasterededition': {
+    id: '713802965', title: 'L\'ombrello e la macchina da cucire (2008 Remastered Edition)', artist: 'Franco Battiato', year: 1995,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music4/v4/99/65/cd/9965cd3e-ab2f-5a9c-2681-ff3995d2b385/05099952241253.jpg/500x500bb.jpg',
+  },
+  'francobattiato::shockinmytownep': {
+    id: '1445117378', title: 'Shock In My Town - EP', artist: 'Franco Battiato', year: 1998,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music128/v4/68/05/27/68052777-97ed-5029-4dd1-dd76fb13c8c5/00731456637921.rgb.jpg/500x500bb.jpg',
+  },
+  'francobattiato::ilballodelpotereep': {
+    id: '1445148110', title: 'Il ballo del potere - EP', artist: 'Franco Battiato', year: 1998,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music128/v4/0e/96/ed/0e96ede2-5cd8-c944-0d9d-7e0ef85f9f34/00731456670720.rgb.jpg/500x500bb.jpg',
+  },
+  'francobattiato::diecistratagemmi': {
+    id: '1341769265', title: 'Dieci stratagemmi', artist: 'Franco Battiato', year: 2004,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music128/v4/57/3e/a9/573ea9de-ae0b-75ff-fc79-5f6692fe01c7/886446954479.jpg/500x500bb.jpg',
+  },
+  'francobattiato::unsoffioalcuoredinaturaelettricalive': {
+    id: '1342286402', title: 'Un soffio al cuore di natura elettrica (Live)', artist: 'Franco Battiato', year: 2005,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/88/e8/f1/88e8f1de-92af-fbd1-d25e-8573dddc8e06/886446954486.jpg/500x500bb.jpg',
+  },
+  'francobattiato::ilvuotoremixep': {
+    id: '1444302468', title: 'Il Vuoto (Remix) - EP', artist: 'Franco Battiato', year: 2007,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music128/v4/89/b0/b4/89b0b4da-c8a9-6e6e-500d-12a4759c3843/00602517308145.rgb.jpg/500x500bb.jpg',
+  },
+  'francobattiato::fisiognomica2008remasterededition': {
+    id: '713785467', title: 'Fisiognomica (2008 Remastered Edition)', artist: 'Franco Battiato', year: 1988,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music6/v4/2a/ec/d7/2aecd7ab-9ebe-f920-7367-cbdf1d4c6698/05099952240959.jpg/500x500bb.jpg',
+  },
+  'francobattiato::delsuovelocevolo': {
+    id: '1442645292', title: 'Del suo veloce volo', artist: 'Franco Battiato', year: 2013,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/a0/7d/88/a07d88ef-f8cf-bb6e-3691-5489ec77f0d3/00602537651467.rgb.jpg/500x500bb.jpg',
+  },
+  'francobattiato::orizzontiperduti': {
+    id: '713521322', title: 'Orizzonti perduti (Remastered)', artist: 'Franco Battiato', year: 1983,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music/v4/c0/3f/fc/c03ffc7e-4a98-f87f-fa4e-f567059b075d/05099952240751.jpg/500x500bb.jpg',
+  },
+  'francobattiato::caffedelapaix': {
+    id: '1021575667', title: 'Caffé De La Paix', artist: 'Franco Battiato', year: 1993,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music7/v4/04/cd/1e/04cd1ec8-fb23-130c-2a7b-a46b9b34af70/00724382748250.jpg/500x500bb.jpg',
+  },
+  'francobattiato::lombrelloelamacchinadacucire': {
+    id: '713802965', title: 'L\'ombrello e la macchina da cucire (2008 Remastered Edition)', artist: 'Franco Battiato', year: 1995,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music4/v4/99/65/cd/9965cd3e-ab2f-5a9c-2681-ff3995d2b385/05099952241253.jpg/500x500bb.jpg',
+  },
+  'francobattiato::unsoffioalcuoredinaturaelettrica': {
+    id: '1342286402', title: 'Un soffio al cuore di natura elettrica (Live)', artist: 'Franco Battiato', year: 2005,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/88/e8/f1/88e8f1de-92af-fbd1-d25e-8573dddc8e06/886446954486.jpg/500x500bb.jpg',
+  },
+  'francobattiato::fisiognomica': {
+    id: '713785467', title: 'Fisiognomica (2008 Remastered Edition)', artist: 'Franco Battiato', year: 1988,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music6/v4/2a/ec/d7/2aecd7ab-9ebe-f920-7367-cbdf1d4c6698/05099952240959.jpg/500x500bb.jpg',
   },
   'cro::trip': {
     id: '1579322186', title: 'trip', artist: 'Cro', year: 2021,
@@ -7457,6 +7865,220 @@ const ARTIST_ALBUM_OVERRIDES = {
       url: 'https://music.apple.com/br/album/a-arte-de-os-paralamas-do-sucesso/1442623906', type: 'album',
     },
   ],
+  '14567620': [ // Roberto Vecchioni — not licensed for `us`
+    {
+      id: '1442512001', title: 'Ipertensione',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music128/v4/12/ee/b0/12eeb0c5-f640-9c10-7806-90a246245bf8/00042283288928.rgb.jpg/500x500bb.jpg',
+      year: 1975, isSingle: false, isCompilation: false, trackCount: 7,
+      url: 'https://music.apple.com/it/album/ipertensione/1442512001', type: 'album',
+    },
+    {
+      id: '1442442379', title: 'Elisir',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music128/v4/ec/ba/5a/ecba5a16-6cd2-eb28-57c7-7c5117bd5ea3/00042283289024.rgb.jpg/500x500bb.jpg',
+      year: 1976, isSingle: false, isCompilation: false, trackCount: 10,
+      url: 'https://music.apple.com/it/album/elisir/1442442379', type: 'album',
+    },
+    {
+      id: '1442268215', title: 'Samarcanda',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/9e/63/54/9e635401-e40c-65c6-88ab-5e802adf02b8/00042283288829.rgb.jpg/500x500bb.jpg',
+      year: 1977, isSingle: false, isCompilation: false, trackCount: 7,
+      url: 'https://music.apple.com/it/album/samarcanda/1442268215', type: 'album',
+    },
+    {
+      id: '1442385304', title: 'Calabuig',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music128/v4/25/cb/97/25cb9757-9083-7aab-25bf-2b4f702624cb/00042283289123.rgb.jpg/500x500bb.jpg',
+      year: 1978, isSingle: false, isCompilation: false, trackCount: 8,
+      url: 'https://music.apple.com/it/album/calabuig/1442385304', type: 'album',
+    },
+    {
+      id: '724037566', title: 'Per Amore Mio',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music/v4/46/44/d6/4644d6e8-460c-3650-c058-c07146214f51/00077779538652.jpg/500x500bb.jpg',
+      year: 1991, isSingle: false, isCompilation: false, trackCount: 10,
+      url: 'https://music.apple.com/it/album/per-amore-mio/724037566', type: 'album',
+    },
+    {
+      id: '723973089', title: 'Camper',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music/v4/26/e3/e5/26e3e5f8-eb4e-c438-e0f6-ecc5c88fde9b/00077779912858.jpg/500x500bb.jpg',
+      year: 1992, isSingle: false, isCompilation: false, isLive: true, trackCount: 20,
+      url: 'https://music.apple.com/it/album/camper/723973089', type: 'album',
+    },
+    {
+      id: '713413040', title: 'Blumùn',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music6/v4/31/87/42/318742e9-7f1c-0168-7aa1-0698b4072645/00094639798056.jpg/500x500bb.jpg',
+      year: 1993, isSingle: false, isCompilation: false, trackCount: 11,
+      url: 'https://music.apple.com/it/album/blum%C3%B9n/713413040', type: 'album',
+    },
+    {
+      id: '724616896', title: 'Il Cielo Capovolto',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music4/v4/93/4c/80/934c8039-7fd1-93ec-f964-dbb0dc253c83/00724383549054.jpg/500x500bb.jpg',
+      year: 1995, isSingle: false, isCompilation: false, trackCount: 10,
+      url: 'https://music.apple.com/it/album/il-cielo-capovolto/724616896', type: 'album',
+    },
+    {
+      id: '724205401', title: 'El bandolero stanco',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music/v4/3c/c2/74/3cc27422-5e34-b847-206a-f095baa9e0cd/00724385712456.jpg/500x500bb.jpg',
+      year: 1997, isSingle: false, isCompilation: false, trackCount: 10,
+      url: 'https://music.apple.com/it/album/el-bandolero-stanco/724205401', type: 'album',
+    },
+    {
+      id: '1442573935', title: 'Samarcanda e altri successi',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/29/3c/6c/293c6ca9-bce0-e57e-772c-8bf1287d30c6/00731455824223.rgb.jpg/500x500bb.jpg',
+      year: 1998, isSingle: false, isCompilation: true, trackCount: 10,
+      url: 'https://music.apple.com/it/album/samarcanda-e-altri-successi/1442573935', type: 'album',
+    },
+    {
+      id: '723992279', title: 'Sogna, ragazzo, sogna',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music6/v4/8a/46/69/8a466983-9317-3312-5ad1-116db591bf45/00724349911956.jpg/500x500bb.jpg',
+      year: 1999, isSingle: false, isCompilation: false, trackCount: 10,
+      url: 'https://music.apple.com/it/album/sogna-ragazzo-sogna/723992279', type: 'album',
+    },
+    {
+      id: '712819044', title: 'Canzoni e cicogne',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music6/v4/0c/a5/94/0ca5947e-9e53-5da2-ab24-38192e697d19/00094639798254.jpg/500x500bb.jpg',
+      year: 2000, isSingle: false, isCompilation: false, isLive: true, trackCount: 26,
+      url: 'https://music.apple.com/it/album/canzoni-e-cicogne/712819044', type: 'album',
+    },
+    {
+      id: '1442238838', title: 'Superstars: Roberto Vecchioni',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/96/4c/53/964c538b-091e-bcf1-4266-ed78d5e3483c/00731454292627.rgb.jpg/500x500bb.jpg',
+      year: 2000, isSingle: false, isCompilation: true, trackCount: 12,
+      url: 'https://music.apple.com/it/album/superstars-roberto-vecchioni/1442238838', type: 'album',
+    },
+    {
+      id: '714210501', title: 'Il Lanciatore Di Coltelli',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music4/v4/c6/84/d6/c684d672-db02-7461-1f37-731ce2ca94df/00094639798353.jpg/500x500bb.jpg',
+      year: 2002, isSingle: false, isCompilation: false, trackCount: 10,
+      url: 'https://music.apple.com/it/album/il-lanciatore-di-coltelli/714210501', type: 'album',
+    },
+    {
+      id: '726175107', title: 'Collezione Italiana',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music4/v4/81/44/50/814450d1-d9b6-14c8-d14e-f7bf89aa13b6/00094637698952.jpg/500x500bb.jpg',
+      year: 2006, isSingle: false, isCompilation: true, trackCount: 32,
+      url: 'https://music.apple.com/it/album/collezione-italiana/726175107', type: 'album',
+    },
+    {
+      id: '714284277', title: 'Roberto Vecchioni',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music/v4/90/7b/05/907b05bd-4543-86b9-85cc-5be953a712e8/00094637304754.jpg/500x500bb.jpg',
+      year: 2006, isSingle: false, isCompilation: true, trackCount: 15,
+      url: 'https://music.apple.com/it/album/roberto-vecchioni/714284277', type: 'album',
+    },
+    {
+      id: '713368932', title: 'Roberto Vecchioni: The Best of Platinum',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music4/v4/e3/a0/f0/e3a0f002-ca8a-3f6b-08ae-c78494135afb/00094639088157.jpg/500x500bb.jpg',
+      year: 2007, isSingle: false, isCompilation: true, trackCount: 16,
+      url: 'https://music.apple.com/it/album/roberto-vecchioni-the-best-of-platinum/713368932', type: 'album',
+    },
+    {
+      id: '713951724', title: 'The Capitol Collection: Stranamore',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music/v4/f5/36/2c/f5362ccb-9fb9-125f-26d3-6c5255f74490/05099920818555.jpg/500x500bb.jpg',
+      year: 2008, isSingle: false, isCompilation: true, trackCount: 18,
+      url: 'https://music.apple.com/it/album/the-capitol-collection-stranamore/713951724', type: 'album',
+    },
+    {
+      id: '713093431', title: 'Sogna, ragazzo, sogna - The Best of',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music/v4/71/8d/ff/718dff39-e7b5-251c-51e9-b6a31ac2e1b0/05099902690650.jpg/500x500bb.jpg',
+      year: 2011, isSingle: false, isCompilation: true, trackCount: 20,
+      url: 'https://music.apple.com/it/album/sogna-ragazzo-sogna-the-best-of/713093431', type: 'album',
+    },
+    {
+      id: '713451593', title: 'Roberto Vecchioni - The EMI Album Collection, Vol. 1',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music/v4/46/a6/b5/46a6b500-23a1-b6ef-55d6-2c3f1a8aec26/05099902915951.jpg/500x500bb.jpg',
+      year: 2011, isSingle: false, isCompilation: true, trackCount: 54,
+      url: 'https://music.apple.com/it/album/roberto-vecchioni-the-emi-album-collection-vol-1/713451593', type: 'album',
+    },
+    {
+      id: '713867938', title: 'The EMI Album Collection: Roberto Vecchioni, Vol. 2',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music4/v4/fe/58/1e/fe581ef5-abfa-03af-ac5b-8f782489d6d8/05099902918358.jpg/500x500bb.jpg',
+      year: 2011, isSingle: false, isCompilation: true, trackCount: 51,
+      url: 'https://music.apple.com/it/album/the-emi-album-collection-roberto-vecchioni-vol-2/713867938', type: 'album',
+    },
+    {
+      id: '714015307', title: 'Essential',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/29/e1/39/29e13925-64cf-5a09-c29d-04abcc683335/13UABIM58498.rgb.jpg/500x500bb.jpg',
+      year: 2012, isSingle: false, isCompilation: true, trackCount: 12,
+      url: 'https://music.apple.com/it/album/essential/714015307', type: 'album',
+    },
+  ],
+  '14553571': [ // Franco Battiato — not licensed for `us`
+    {
+      id: '713521322', title: 'Orizzonti perduti (Remastered)',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music/v4/c0/3f/fc/c03ffc7e-4a98-f87f-fa4e-f567059b075d/05099952240751.jpg/500x500bb.jpg',
+      year: 1983, isSingle: false, isCompilation: false, trackCount: 8,
+      url: 'https://music.apple.com/it/album/orizzonti-perduti-remastered/713521322', type: 'album',
+    },
+    {
+      id: '713522108', title: 'Mondi lontanissimi',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music6/v4/2f/e3/98/2fe39878-1cc7-fc36-3dfe-deabf8160b67/05099952240850.jpg/500x500bb.jpg',
+      year: 1985, isSingle: false, isCompilation: false, trackCount: 9,
+      url: 'https://music.apple.com/it/album/mondi-lontanissimi/713522108', type: 'album',
+    },
+    {
+      id: '781562935', title: 'Una Vita Scellerata',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music/v4/e0/49/4d/e0494d25-516a-83b9-9bd4-2c71d6f6e58f/00077779562053.jpg/500x500bb.jpg',
+      year: 1990, isSingle: false, isCompilation: false, trackCount: 29,
+      url: 'https://music.apple.com/it/album/una-vita-scellerata/781562935', type: 'album',
+    },
+    {
+      id: '1021579181', title: 'Come Un Cammello In Una Grondaia',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music7/v4/46/d2/4d/46d24de6-cdf2-45ab-99e8-2525cc654caf/00077779812158.jpg/500x500bb.jpg',
+      year: 1991, isSingle: false, isCompilation: false, trackCount: 8,
+      url: 'https://music.apple.com/it/album/come-un-cammello-in-una-grondaia/1021579181', type: 'album',
+    },
+    {
+      id: '1021575667', title: 'Caffé De La Paix',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music7/v4/04/cd/1e/04cd1ec8-fb23-130c-2a7b-a46b9b34af70/00724382748250.jpg/500x500bb.jpg',
+      year: 1993, isSingle: false, isCompilation: false, trackCount: 8,
+      url: 'https://music.apple.com/it/album/caff%C3%A9-de-la-paix/1021575667', type: 'album',
+    },
+    {
+      id: '713802965', title: 'L\'ombrello e la macchina da cucire (2008 Remastered Edition)',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music4/v4/99/65/cd/9965cd3e-ab2f-5a9c-2681-ff3995d2b385/05099952241253.jpg/500x500bb.jpg',
+      year: 1995, isSingle: false, isCompilation: false, trackCount: 9,
+      url: 'https://music.apple.com/it/album/lombrello-e-la-macchina-da-cucire-2008-remastered-edition/713802965', type: 'album',
+    },
+    {
+      id: '1445117378', title: 'Shock In My Town - EP',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music128/v4/68/05/27/68052777-97ed-5029-4dd1-dd76fb13c8c5/00731456637921.rgb.jpg/500x500bb.jpg',
+      year: 1998, isSingle: false, isCompilation: false, trackCount: 4,
+      url: 'https://music.apple.com/it/album/shock-in-my-town-ep/1445117378', type: 'album',
+    },
+    {
+      id: '1445148110', title: 'Il ballo del potere - EP',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music128/v4/0e/96/ed/0e96ede2-5cd8-c944-0d9d-7e0ef85f9f34/00731456670720.rgb.jpg/500x500bb.jpg',
+      year: 1998, isSingle: false, isCompilation: false, trackCount: 4,
+      url: 'https://music.apple.com/it/album/il-ballo-del-potere-ep/1445148110', type: 'album',
+    },
+    {
+      id: '1341769265', title: 'Dieci stratagemmi',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music128/v4/57/3e/a9/573ea9de-ae0b-75ff-fc79-5f6692fe01c7/886446954479.jpg/500x500bb.jpg',
+      year: 2004, isSingle: false, isCompilation: false, trackCount: 10,
+      url: 'https://music.apple.com/it/album/dieci-stratagemmi/1341769265', type: 'album',
+    },
+    {
+      id: '1342286402', title: 'Un soffio al cuore di natura elettrica (Live)',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/88/e8/f1/88e8f1de-92af-fbd1-d25e-8573dddc8e06/886446954486.jpg/500x500bb.jpg',
+      year: 2005, isSingle: false, isCompilation: false, trackCount: 16,
+      url: 'https://music.apple.com/it/album/un-soffio-al-cuore-di-natura-elettrica-live/1342286402', type: 'album',
+    },
+    {
+      id: '1444302468', title: 'Il Vuoto (Remix) - EP',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music128/v4/89/b0/b4/89b0b4da-c8a9-6e6e-500d-12a4759c3843/00602517308145.rgb.jpg/500x500bb.jpg',
+      year: 2007, isSingle: false, isCompilation: false, trackCount: 3,
+      url: 'https://music.apple.com/it/album/il-vuoto-remix-ep/1444302468', type: 'album',
+    },
+    {
+      id: '713785467', title: 'Fisiognomica (2008 Remastered Edition)',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music6/v4/2a/ec/d7/2aecd7ab-9ebe-f920-7367-cbdf1d4c6698/05099952240959.jpg/500x500bb.jpg',
+      year: 1988, isSingle: false, isCompilation: false, trackCount: 8,
+      url: 'https://music.apple.com/it/album/fisiognomica-2008-remastered-edition/713785467', type: 'album',
+    },
+    {
+      id: '1442645292', title: 'Del suo veloce volo',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/a0/7d/88/a07d88ef-f8cf-bb6e-3691-5489ec77f0d3/00602537651467.rgb.jpg/500x500bb.jpg',
+      year: 2013, isSingle: false, isCompilation: false, isLive: true, trackCount: 16,
+      url: 'https://music.apple.com/it/album/del-suo-veloce-volo/1442645292', type: 'album',
+    },
+  ],
   '469647548': [ // Cro — not licensed for `us`
     {
       id: '1579322186', title: 'trip',
@@ -7764,6 +8386,8 @@ async function buildArtistDiscography(id, bust = false) {
     // The Stone Roses' singles and B-sides, which Apple doesn't flag.
     'turns into stone',
     'the stone roses: turns into stone',
+    // A best-of Apple doesn't flag.
+    'i grandi successi: roberto vecchioni',
   ];
   const inCollectionTitles = title => COLLECTION_TITLES.includes(title.toLowerCase());
 
