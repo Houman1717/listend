@@ -16,6 +16,7 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useColorScheme } from '@/components/useColorScheme';
+import { AuthButton, AuthPage } from '@/components/AuthPage';
 import Colors, { linkColor } from '@/constants/Colors';
 import { SocialAuthButtons } from '@/components/SocialAuthButtons';
 import { LegalConsent } from '@/components/LegalConsent';
@@ -148,6 +149,33 @@ export default function SignUpScreen() {
     }
   }
 
+  if (awaitingConfirmation) {
+    const address = <Text style={{ fontWeight: '800' }}>{email.trim()}</Text>;
+    return (
+      <AuthPage
+        icon="mail-unread"
+        title={sendFailed ? 'Almost there' : 'Check your email'}
+        sub={sendFailed
+          ? <>Your account was created, but we couldn't send the confirmation link to {address}. Tap Resend email to try again.</>
+          : <>We've sent a confirmation link to {address}. Tap it to verify your account, then sign in.</>}>
+        <AuthButton
+          label="Back to Sign In"
+          onPress={() => router.dismissTo({ pathname: '/login', params: { email: email.trim() } })}
+        />
+        <Text style={[s.confirmHint, { color: colors.subtext }]}>Didn't get it? Check your spam folder.</Text>
+        <Pressable onPress={handleResend} disabled={resending || cooldown > 0} hitSlop={8} style={s.resendBtn}>
+          {resending
+            ? <ActivityIndicator color={ACCENT} />
+            : (
+              <Text style={[s.resendText, { color: cooldown > 0 ? colors.subtext : link }]}>
+                {cooldown > 0 ? `Resend email in ${cooldown}s` : 'Resend email'}
+              </Text>
+            )}
+        </Pressable>
+      </AuthPage>
+    );
+  }
+
   return (
     <KeyboardAvoidingView
       style={[s.root, { backgroundColor: colors.background }]}
@@ -159,130 +187,83 @@ export default function SignUpScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         alwaysBounceVertical={false}>
-        {!awaitingConfirmation && <Image source={require('@/assets/images/listend-logo.png')} style={s.logo} />}
+        <Image source={require('@/assets/images/listend-logo.png')} style={s.logo} />
 
-        {awaitingConfirmation ? (
-          <View style={s.confirmBox}>
-            <View style={[s.iconWrap, { marginBottom: 16 }]}>
-              <Ionicons name="mail-unread" size={32} color={INK} />
-            </View>
-            <Text style={[s.confirmTitle, { color: colors.text }]}>
-              {sendFailed ? 'Almost there' : 'Check your email'}
-            </Text>
-            {sendFailed ? (
-              <Text style={[s.confirmText, { color: colors.subtext }]}>
-                Your account was created, but we couldn't send the confirmation link to{' '}
-                <Text style={{ color: colors.text, fontWeight: '600' }}>{email.trim()}</Text>.
-                {'\n'}Tap Resend email below to try again.
-              </Text>
-            ) : (
-              <Text style={[s.confirmText, { color: colors.subtext }]}>
-                We've sent a confirmation link to{' '}
-                <Text style={{ color: colors.text, fontWeight: '600' }}>{email.trim()}</Text>.
-                {'\n'}Tap it to verify your account, then sign in.
-              </Text>
-            )}
+        <Text style={[s.title, { color: colors.text }]}>Create your account</Text>
+
+        <View style={s.form}>
+          <TextInput
+            style={[s.input, {
+              backgroundColor: colors.surface,
+              color:           colors.text,
+            }]}
+            placeholder="Username"
+            placeholderTextColor={colors.subtext}
+            value={username}
+            onChangeText={t => setUsername(normalizeUsername(t))}
+            autoCapitalize="none"
+            autoCorrect={false}
+            textContentType="username"
+          />
+          <TextInput
+            style={[s.input, {
+              backgroundColor: colors.surface,
+              color:           colors.text,
+            }]}
+            placeholder="Email"
+            placeholderTextColor={colors.subtext}
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+            keyboardType="email-address"
+            textContentType="emailAddress"
+          />
+          <View style={s.pwWrap}>
+            <TextInput
+              style={[s.input, s.pwInput, {
+                backgroundColor: colors.surface,
+                color:           colors.text,
+              }]}
+              placeholder="Password"
+              placeholderTextColor={colors.subtext}
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry={!showPassword}
+              textContentType="newPassword"
+            />
             <Pressable
-              style={({ pressed }) => [s.btn, { backgroundColor: ACCENT, opacity: pressed ? 0.85 : 1, width: '100%' }]}
-              onPress={() => router.dismissTo({ pathname: '/login', params: { email: email.trim() } })}>
-              <Text style={s.btnText}>Back to Sign In</Text>
-            </Pressable>
-            <Text style={[s.confirmHint, { color: colors.subtext }]}>
-              Didn't get it? Check your spam folder.
-            </Text>
-            <Pressable
-              onPress={handleResend}
-              disabled={resending || cooldown > 0}
-              hitSlop={8}
-              style={s.resendBtn}>
-              {resending
-                ? <ActivityIndicator color={ACCENT} />
-                : (
-                  <Text style={[s.resendText, { color: cooldown > 0 ? colors.subtext : link }]}>
-                    {cooldown > 0 ? `Resend email in ${cooldown}s` : 'Resend email'}
-                  </Text>
-                )}
+              style={s.eyeBtn}
+              onPress={() => setShowPassword((v) => !v)}
+              hitSlop={8}>
+              <Ionicons
+                name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                size={20}
+                color={colors.subtext}
+              />
             </Pressable>
           </View>
-        ) : (
-          <>
-            <Text style={[s.title, { color: colors.text }]}>Create your account</Text>
+          <Text style={[s.pwHint, { color: colors.subtext }]}>{PASSWORD_HINT}</Text>
 
-            <View style={s.form}>
-              <TextInput
-                style={[s.input, {
-                  backgroundColor: colors.surface,
-                  color:           colors.text,
-                }]}
-                placeholder="Username"
-                placeholderTextColor={colors.subtext}
-                value={username}
-                onChangeText={t => setUsername(normalizeUsername(t))}
-                autoCapitalize="none"
-                autoCorrect={false}
-                textContentType="username"
-              />
-              <TextInput
-                style={[s.input, {
-                  backgroundColor: colors.surface,
-                  color:           colors.text,
-                }]}
-                placeholder="Email"
-                placeholderTextColor={colors.subtext}
-                value={email}
-                onChangeText={setEmail}
-                autoCapitalize="none"
-                keyboardType="email-address"
-                textContentType="emailAddress"
-              />
-              <View style={s.pwWrap}>
-                <TextInput
-                  style={[s.input, s.pwInput, {
-                    backgroundColor: colors.surface,
-                    color:           colors.text,
-                  }]}
-                  placeholder="Password"
-                  placeholderTextColor={colors.subtext}
-                  value={password}
-                  onChangeText={setPassword}
-                  secureTextEntry={!showPassword}
-                  textContentType="newPassword"
-                />
-                <Pressable
-                  style={s.eyeBtn}
-                  onPress={() => setShowPassword((v) => !v)}
-                  hitSlop={8}>
-                  <Ionicons
-                    name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-                    size={20}
-                    color={colors.subtext}
-                  />
-                </Pressable>
-              </View>
-              <Text style={[s.pwHint, { color: colors.subtext }]}>{PASSWORD_HINT}</Text>
+          <Pressable
+            style={({ pressed }) => [s.btn, { backgroundColor: ACCENT, opacity: pressed ? 0.85 : 1 }]}
+            onPress={handleSignUp}
+            disabled={loading}>
+            {loading
+              ? <ActivityIndicator color={INK} />
+              : <Text style={s.btnText}>Sign Up</Text>}
+          </Pressable>
+        </View>
 
-              <Pressable
-                style={({ pressed }) => [s.btn, { backgroundColor: ACCENT, opacity: pressed ? 0.85 : 1 }]}
-                onPress={handleSignUp}
-                disabled={loading}>
-                {loading
-                  ? <ActivityIndicator color={INK} />
-                  : <Text style={s.btnText}>Sign Up</Text>}
-              </Pressable>
-            </View>
+        <Text style={[s.orText, { color: colors.subtext }]}>or</Text>
 
-            <Text style={[s.orText, { color: colors.subtext }]}>or</Text>
+        <SocialAuthButtons />
 
-            <SocialAuthButtons />
+        <LegalConsent verb="signing up" color={colors.subtext} />
 
-            <LegalConsent verb="signing up" color={colors.subtext} />
-
-            <Pressable onPress={() => router.dismissTo('/login')} style={s.switchRow}>
-              <Text style={[s.switchText, { color: colors.subtext }]}>Already have an account? </Text>
-              <Text style={[s.switchText, { color: link }]}>Sign In</Text>
-            </Pressable>
-          </>
-        )}
+        <Pressable onPress={() => router.dismissTo('/login')} style={s.switchRow}>
+          <Text style={[s.switchText, { color: colors.subtext }]}>Already have an account? </Text>
+          <Text style={[s.switchText, { color: link }]}>Sign In</Text>
+        </Pressable>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -339,18 +320,7 @@ const s = StyleSheet.create({
   switchText: { fontSize: 15, fontWeight: '600' },
 
   // Email-confirmation screen
-  iconWrap: {
-    width: 76, height: 76, borderRadius: 38, backgroundColor: ACCENT,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  confirmBox: {
-    width: '100%',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-  },
-  confirmTitle: { fontSize: 28, fontWeight: '800', letterSpacing: -0.8, marginBottom: 10 },
-  confirmText:  { fontSize: 15, textAlign: 'center', lineHeight: 22, marginBottom: 28 },
-  confirmHint:  { fontSize: 13, textAlign: 'center', marginTop: 16 },
-  resendBtn:    { marginTop: 12, minHeight: 24, justifyContent: 'center' },
-  resendText:   { fontSize: 14, fontWeight: '600' },
+  confirmHint:  { fontSize: 14, textAlign: 'center', marginTop: 10 },
+  resendBtn:    { minHeight: 24, alignItems: 'center', justifyContent: 'center' },
+  resendText:   { fontSize: 15, fontWeight: '700' },
 });

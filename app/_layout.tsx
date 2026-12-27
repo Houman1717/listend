@@ -202,9 +202,10 @@ function AuthGate() {
   const onboardingOpenedFor = useRef<string | null>(null);
   useEffect(() => {
     if (needsOnboarding && session && !recoveryMode) {
+      clearNeedsOnboarding();
+      if (onboardingOpenedFor.current === session.user.id) return;   // already on that step
       onboardingOpenedFor.current = session.user.id;
       router.push('/edit-profile?onboarding=1');
-      clearNeedsOnboarding();
     }
   }, [needsOnboarding, session, recoveryMode]);
 
@@ -233,10 +234,15 @@ function AuthGate() {
         // A failed read is "we couldn't tell", not "no username" — never trap
         // someone behind a mandatory screen because the network blipped.
         if (error || !data) return;
+        // No username at all is a brand new account: ensureProfile is filling it
+        // in right now and opens this step itself. Opening it here too left a
+        // second copy underneath, and finishing onboarding landed back on it.
+        if (!data.username) return;
         if (onboardingOpenedFor.current === uid) return;   // already on that step
         if (!isAutoUsername(data.username, uid)) return;
         const name = (data.display_name ?? '').trim();
         if (name && name !== data.username) return;
+        onboardingOpenedFor.current = uid;
         router.push('/edit-profile?onboarding=1');
       });
   }, [session?.user?.id, recoveryMode, needsOnboarding]);

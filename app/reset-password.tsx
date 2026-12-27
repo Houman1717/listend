@@ -1,25 +1,13 @@
-import {
-  StyleSheet,
-  View,
-  Text,
-  TextInput,
-  Pressable,
-  KeyboardAvoidingView,
-  Platform,
-  ActivityIndicator,
-  Alert,
-} from 'react-native';
+import { StyleSheet, View, Text, TextInput, Pressable, ActivityIndicator, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { useColorScheme } from '@/components/useColorScheme';
+import { AuthButton, AuthPage } from '@/components/AuthPage';
 import Colors from '@/constants/Colors';
 import { PASSWORD_HINT, passwordProblem, weakPasswordMessage } from '@/lib/auth/passwordRules';
-
-const ACCENT = '#D4A017';
-const INK    = '#1A0F0A';
 
 export default function ResetPasswordScreen() {
   const colorScheme = useColorScheme();
@@ -63,10 +51,9 @@ export default function ResetPasswordScreen() {
   // than flashing the failure state on every successful reset.
   if (recoveryPending) {
     return (
-      <View style={[s.root, s.inner, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color={ACCENT} />
-        <Text style={[s.body, { color: colors.subtext }]}>Checking your link…</Text>
-      </View>
+      <AuthPage icon="key" title="Checking your link" sub="One moment.">
+        <ActivityIndicator size="large" color={colors.tint} style={{ marginTop: 24 }} />
+      </AuthPage>
     );
   }
 
@@ -75,127 +62,60 @@ export default function ResetPasswordScreen() {
   // had already been used or expired.
   if (recoveryError || !session) {
     return (
-      <View style={[s.root, s.inner, { backgroundColor: colors.background }]}>
-        <Ionicons name="alert-circle-outline" size={56} color={ACCENT} />
-        <Text style={[s.title, { color: colors.text }]}>This link didn't work</Text>
-        <Text style={[s.body, { color: colors.subtext }]}>
-          {recoveryError ??
-            'Reset links expire and can only be used once, on the same device that asked for them.'}
-        </Text>
-        <Pressable
-          style={({ pressed }) => [s.btn, { backgroundColor: ACCENT, opacity: pressed ? 0.85 : 1 }]}
-          onPress={() => { endRecovery(); router.replace('/forgot-password'); }}>
-          <Text style={s.btnText}>Send a New Link</Text>
-        </Pressable>
-      </View>
+      <AuthPage
+        icon="alert"
+        title="This link didn't work"
+        sub={recoveryError ?? 'Reset links expire and can only be used once, on the same device that asked for them.'}>
+        <AuthButton label="Send a New Link" onPress={() => { endRecovery(); router.replace('/forgot-password'); }} />
+      </AuthPage>
     );
   }
 
   return (
-    <KeyboardAvoidingView
-      style={[s.root, { backgroundColor: colors.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <View style={s.inner}>
-        <View style={s.iconWrap}>
-          <Ionicons name="key" size={32} color={INK} />
-        </View>
-        <Text style={[s.title, { color: colors.text }]}>Set a new password</Text>
-        <Text style={[s.body, { color: colors.subtext }]}>
-          For {session.user.email}. {PASSWORD_HINT}
-        </Text>
-
-        <View style={s.form}>
-          <View style={s.pwWrap}>
-            <TextInput
-              style={[s.input, s.pwInput, {
-                backgroundColor: colors.surface,
-                color:           colors.text,
-              }]}
-              placeholder="New password"
-              placeholderTextColor={colors.subtext}
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry={!show}
-              autoCapitalize="none"
-              textContentType="newPassword"
-            />
-            <Pressable style={s.eyeBtn} onPress={() => setShow(v => !v)} hitSlop={8}>
-              <Ionicons
-                name={show ? 'eye-off-outline' : 'eye-outline'}
-                size={20}
-                color={colors.subtext}
-              />
-            </Pressable>
-          </View>
-
-          <TextInput
-            style={[s.input, {
-              backgroundColor: colors.surface,
-              color:           colors.text,
-            }]}
-            placeholder="Confirm new password"
-            placeholderTextColor={colors.subtext}
-            value={confirm}
-            onChangeText={setConfirm}
-            secureTextEntry={!show}
-            autoCapitalize="none"
-            textContentType="newPassword"
-          />
-
-          <Pressable
-            style={({ pressed }) => [s.btn, { backgroundColor: ACCENT, opacity: pressed ? 0.85 : 1 }]}
-            onPress={handleSave}
-            disabled={loading}>
-            {loading
-              ? <ActivityIndicator color={INK} />
-              : <Text style={s.btnText}>Save Password</Text>}
-          </Pressable>
-        </View>
+    <AuthPage
+      icon="key"
+      title="Set a new password"
+      sub={<>For <Text style={{ fontWeight: '800' }}>{session.user.email}</Text></>}>
+      <View style={s.pwWrap}>
+        <TextInput
+          style={[s.input, s.pwInput, { backgroundColor: colors.surface, color: colors.text }]}
+          placeholder="New password"
+          placeholderTextColor={colors.subtext}
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry={!show}
+          autoCapitalize="none"
+          textContentType="newPassword"
+        />
+        <Pressable
+          style={s.eyeBtn}
+          onPress={() => setShow(v => !v)}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={show ? 'Hide password' : 'Show password'}>
+          <Ionicons name={show ? 'eye-off-outline' : 'eye-outline'} size={20} color={colors.subtext} />
+        </Pressable>
       </View>
-    </KeyboardAvoidingView>
+      <TextInput
+        style={[s.input, { backgroundColor: colors.surface, color: colors.text }]}
+        placeholder="Confirm new password"
+        placeholderTextColor={colors.subtext}
+        value={confirm}
+        onChangeText={setConfirm}
+        secureTextEntry={!show}
+        autoCapitalize="none"
+        textContentType="newPassword"
+      />
+      <Text style={[s.hint, { color: colors.subtext }]}>{PASSWORD_HINT}</Text>
+      <AuthButton label="Save Password" onPress={handleSave} busy={loading} />
+    </AuthPage>
   );
 }
 
 const s = StyleSheet.create({
-  root:  { flex: 1 },
-  inner: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-    gap: 12,
-  },
-  iconWrap: {
-    width: 76, height: 76, borderRadius: 38, backgroundColor: ACCENT,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  title: { fontSize: 28, fontWeight: '800', letterSpacing: -0.8, textAlign: 'center', marginTop: 6 },
-  body:  { fontSize: 15, lineHeight: 21, textAlign: 'center' },
-  form:  { width: '100%', gap: 12, marginTop: 12 },
-  input: {
-    height: 50,
-    borderRadius: 18,
-    paddingHorizontal: 16,
-    fontSize: 16,
-  },
-  pwWrap:  { position: 'relative', width: '100%' },
-  pwInput: { paddingRight: 46 },
-  eyeBtn:  {
-    position: 'absolute',
-    right: 0,
-    top: 0,
-    width: 46,
-    height: 50,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  btn: {
-    height: 50,
-    borderRadius: 25,
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: '100%',
-    marginTop: 4,
-  },
-  btnText: { color: INK, fontSize: 16, fontWeight: '700' },
+  input:   { height: 52, borderRadius: 18, paddingHorizontal: 16, fontSize: 16 },
+  pwWrap:  { justifyContent: 'center' },
+  pwInput: { paddingRight: 48 },
+  eyeBtn:  { position: 'absolute', right: 0, top: 0, bottom: 0, width: 48, alignItems: 'center', justifyContent: 'center' },
+  hint:    { fontSize: 13, lineHeight: 18, paddingHorizontal: 4, marginTop: -2 },
 });

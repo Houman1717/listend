@@ -1,24 +1,11 @@
-import {
-  StyleSheet,
-  View,
-  Text,
-  TextInput,
-  Pressable,
-  KeyboardAvoidingView,
-  Platform,
-  ActivityIndicator,
-  Alert,
-} from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { StyleSheet, View, Text, TextInput, Pressable, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Linking from 'expo-linking';
 import { useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useColorScheme } from '@/components/useColorScheme';
+import { AuthButton, AuthPage } from '@/components/AuthPage';
 import Colors, { linkColor } from '@/constants/Colors';
-
-const ACCENT = '#D4A017';
-const INK    = '#1A0F0A';
 
 // Must be present in Supabase → Authentication → URL Configuration → Redirect URLs.
 // In a standalone build this resolves to listend://reset-password.
@@ -76,108 +63,54 @@ export default function ForgotPasswordScreen() {
 
   if (sent) {
     return (
-      <View style={[s.root, s.inner, { backgroundColor: colors.background }]}>
-        <View style={s.iconWrap}>
-          <Ionicons name="mail" size={32} color={INK} />
+      <AuthPage
+        icon="mail"
+        title="Check your email"
+        sub={<>If there's a Listend account for <Text style={{ fontWeight: '800' }}>{email.trim()}</Text>, we've sent it a link to set a new password.</>}>
+        <View style={[s.card, { backgroundColor: colors.surface }]}>
+          <Text style={[s.cardText, { color: colors.text }]}>
+            Tap the link, choose a new password, then come back here and sign in. The link lasts an hour.
+          </Text>
         </View>
-        <Text style={[s.title, { color: colors.text }]}>Check your email</Text>
-        <Text style={[s.body, { color: colors.subtext }]}>
-          If there's a Listend account for {email.trim()}, we've sent it a link to set a
-          new password. Tap the link, choose your new password, then come back here and
-          sign in with it. The link expires in an hour.
-        </Text>
-        <Text style={[s.body, { color: colors.subtext }]}>
-          Signed up with Apple or Google? You can still set a password here — or just
-          use the same button you originally signed up with.
-        </Text>
-        <Pressable
-          style={({ pressed }) => [s.btn, { backgroundColor: ACCENT, opacity: pressed ? 0.85 : 1 }]}
-          onPress={() => router.replace('/login')}>
-          <Text style={s.btnText}>Back to Sign In</Text>
-        </Pressable>
-      </View>
+        <View style={[s.card, { backgroundColor: colors.surface }]}>
+          <Text style={[s.cardText, { color: colors.text }]}>
+            Signed up with Apple or Google? You can still set a password, or just use that button to sign in.
+          </Text>
+        </View>
+        <AuthButton label="Back to Sign In" onPress={() => router.replace('/login')} />
+      </AuthPage>
     );
   }
 
   return (
-    <KeyboardAvoidingView
-      style={[s.root, { backgroundColor: colors.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <View style={s.inner}>
-        <View style={s.iconWrap}>
-          <Ionicons name="lock-open" size={32} color={INK} />
-        </View>
-        <Text style={[s.title, { color: colors.text }]}>Forgot your password?</Text>
-        <Text style={[s.body, { color: colors.subtext }]}>
-          Enter the email on your account and we'll send you a link to set a new one.
-          Your reviews and album collection stay exactly where they are.
-        </Text>
-
-        <View style={s.form}>
-          <TextInput
-            style={[s.input, {
-              backgroundColor: colors.surface,
-              color:           colors.text,
-            }]}
-            placeholder="Email"
-            placeholderTextColor={colors.subtext}
-            value={email}
-            onChangeText={setEmail}
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="email-address"
-            textContentType="emailAddress"
-          />
-          <Pressable
-            style={({ pressed }) => [s.btn, { backgroundColor: ACCENT, opacity: pressed ? 0.85 : 1 }]}
-            onPress={handleSend}
-            disabled={loading}>
-            {loading
-              ? <ActivityIndicator color={INK} />
-              : <Text style={s.btnText}>Send Reset Link</Text>}
-          </Pressable>
-        </View>
-
-        <Pressable onPress={() => router.dismissTo('/login')} style={s.switchRow}>
-          <Text style={[s.switchText, { color: colors.subtext }]}>Remembered it? </Text>
-          <Text style={[s.switchText, { color: link }]}>Sign In</Text>
-        </Pressable>
-      </View>
-    </KeyboardAvoidingView>
+    <AuthPage
+      icon="lock-open"
+      title="Forgot your password?"
+      sub="Enter your email and we'll send you a link to set a new one. Your albums and reviews are safe.">
+      <TextInput
+        style={[s.input, { backgroundColor: colors.surface, color: colors.text }]}
+        placeholder="Email"
+        placeholderTextColor={colors.subtext}
+        value={email}
+        onChangeText={setEmail}
+        autoCapitalize="none"
+        autoCorrect={false}
+        keyboardType="email-address"
+        textContentType="emailAddress"
+      />
+      <AuthButton label="Send Reset Link" onPress={handleSend} busy={loading} />
+      <Pressable onPress={() => router.dismissTo('/login')} hitSlop={8} style={s.switchRow}>
+        <Text style={[s.switchText, { color: colors.subtext }]}>Remembered it? </Text>
+        <Text style={[s.switchText, { color: link }]}>Sign In</Text>
+      </Pressable>
+    </AuthPage>
   );
 }
 
 const s = StyleSheet.create({
-  root:  { flex: 1 },
-  inner: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-    gap: 12,
-  },
-  iconWrap: {
-    width: 76, height: 76, borderRadius: 38, backgroundColor: ACCENT,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  title: { fontSize: 28, fontWeight: '800', letterSpacing: -0.8, textAlign: 'center', marginTop: 6 },
-  body:  { fontSize: 15, lineHeight: 21, textAlign: 'center' },
-  form:  { width: '100%', gap: 12, marginTop: 12 },
-  input: {
-    height: 50,
-    borderRadius: 18,
-    paddingHorizontal: 16,
-    fontSize: 16,
-  },
-  btn: {
-    height: 50,
-    borderRadius: 25,
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: '100%',
-    marginTop: 4,
-  },
-  btnText:    { color: INK, fontSize: 16, fontWeight: '700' },
-  switchRow:  { flexDirection: 'row', marginTop: 16 },
+  input:      { height: 52, borderRadius: 18, paddingHorizontal: 16, fontSize: 16 },
+  card:       { borderRadius: 22, padding: 18 },
+  cardText:   { fontSize: 15, lineHeight: 21, fontWeight: '500' },
+  switchRow:  { flexDirection: 'row', justifyContent: 'center', marginTop: 12 },
   switchText: { fontSize: 15, fontWeight: '600' },
 });
