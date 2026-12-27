@@ -7,6 +7,7 @@ import { useSongReviews } from '@/context/SongReviewsContext';
 import { effectiveRating } from '@/lib/effectiveRating';
 import { fetchUserSongReviews, type SongReview } from '@/lib/songReviews';
 import { StatTile } from '@/components/StatTile';
+import { groupByArtist } from '@/lib/songGroups';
 import { countRatings } from '@/lib/volume';
 import VolumeBars from '@/components/VolumeBars';
 
@@ -37,6 +38,7 @@ export function SongStatsCard({
   albums,
   colors,
   onSongPress,
+  onArtistPress,
   within,
   minSongs = MIN_SONG_LOGS,
   split = false,
@@ -48,6 +50,8 @@ export function SongStatsCard({
   albums: LoggedAlbum[];
   colors: CardColors;
   onSongPress: (song: SongReview) => void;
+  /** Opens an artist's songs. Left out where only a month or year is counted. */
+  onArtistPress?: (artist: string) => void;
   /** Month / Year in Review: keep only songs logged in that period. */
   within?: (listenedAt: Date) => boolean;
   /** Hide the card below this many songs; a month has far fewer than a library. */
@@ -112,16 +116,11 @@ export function SongStatsCard({
     const vsAlbums = albumGaps.length > 0 ? albumGaps.reduce((n, d) => n + d, 0) / albumGaps.length : null;
     standouts.sort((a, b) => b.gap - a.gap || b.song.rating - a.song.rating);
 
-    const byArtist = new Map<string, { artist: string; count: number; sum: number; rated: number }>();
-    for (const s of songs) {
-      const k = norm(s.artist);
-      if (!k) continue;
-      const e = byArtist.get(k) ?? { artist: s.artist, count: 0, sum: 0, rated: 0 };
-      e.count += 1;
-      if (s.rating > 0) { e.sum += s.rating; e.rated += 1; }
-      byArtist.set(k, e);
-    }
-    const topArtists = [...byArtist.values()]
+    const topArtists = groupByArtist(songs.filter(s => !!norm(s.artist)))
+      .map(g => {
+        const ratings = g.songs.map(s => s.rating).filter(r => r > 0);
+        return { artist: g.artist, count: g.songs.length, sum: ratings.reduce((n, r) => n + r, 0), rated: ratings.length };
+      })
       .sort((a, b) => b.count - a.count || (b.rated ? b.sum / b.rated : 0) - (a.rated ? a.sum / a.rated : 0))
       .slice(0, TOP_ARTISTS);
 
@@ -318,7 +317,12 @@ export function SongStatsCard({
             {stats.topArtists.map(a => {
               const img = artistImages[a.artist];
               return (
-                <View key={a.artist} style={st.artistCard}>
+                <Pressable
+                  key={a.artist}
+                  onPress={onArtistPress ? () => onArtistPress(a.artist) : undefined}
+                  disabled={!onArtistPress}
+                  accessibilityRole={onArtistPress ? 'button' : undefined}
+                  style={({ pressed }) => [st.artistCard, { opacity: pressed ? 0.7 : 1 }]}>
                   {img ? (
                     <ExpoImage source={{ uri: img }} style={st.artistPhoto} contentFit="cover" cachePolicy="disk" />
                   ) : (
@@ -330,7 +334,7 @@ export function SongStatsCard({
                   <Text style={[st.artistSub, { color: colors.subtext }]} numberOfLines={1}>
                     {a.count} song{a.count !== 1 ? 's' : ''}{a.rated > 0 ? ` · ${(a.sum / a.rated).toFixed(1)}` : ''}
                   </Text>
-                </View>
+                </Pressable>
               );
             })}
           </ScrollView>

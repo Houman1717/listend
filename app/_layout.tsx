@@ -435,6 +435,7 @@ function AppNavigator() {
         <Stack.Screen name="recent-listens" options={{ title: 'Recent Listens', ...header }} />
         <Stack.Screen name="my-reviews" options={{ title: 'My Reviews', ...header }} />
         <Stack.Screen name="my-songs" options={{ title: 'My Songs', ...header }} />
+        <Stack.Screen name="artist-songs" options={{ title: 'Your songs', ...header }} />
         <Stack.Screen name="song-detail" options={{ headerShown: false }} />
         <Stack.Screen name="song-playlist-detail" options={{ headerShown: false }} />
         <Stack.Screen name="song-playlist-add" options={{ title: 'Add Songs', ...header }} />

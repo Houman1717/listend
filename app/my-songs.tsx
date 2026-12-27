@@ -2,78 +2,54 @@ import {
   StyleSheet,
   View,
   Text,
-  Pressable,
   FlatList,
   TextInput,
   PixelRatio,
-  LayoutAnimation,
 } from 'react-native';
-import { Image as ExpoImage } from 'expo-image';
 import { useRouter, useLocalSearchParams, Stack } from 'expo-router';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { useState, useMemo, useEffect, useRef, useCallback, memo } from 'react';
+import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
-import { CompactRating } from '@/components/CompactRating';
 import { usePro } from '@/context/ProContext';
 import { getProTheme, themeToColors } from '@/lib/proThemes';
 import { useSongReviews } from '@/context/SongReviewsContext';
 import { SongReviewCard } from '@/components/SongReviewCard';
 import { SortBar, SortSheet, applySort, SortKey, COMMUNITY_SORTS } from '@/components/SortSheet';
 import { useAuth } from '@/context/AuthContext';
-import { LibraryHero, LIBRARY_HERO_H, LIBRARY_HERO_GAP } from '@/components/LibraryHero';
-import { EmptyList, FilterTabs } from '@/components/ListChrome';
-import { SongGroupCard, songGroupHeight } from '@/components/SongGroupCard';
-import { groupSongs, type SongGroup } from '@/lib/songGroups';
+import { EmptyList } from '@/components/ListChrome';
+import { SongCard, SONG_CARD_GAP, SONG_CARD_H } from '@/components/SongCard';
 import { ratingLabel, wholeRating } from '@/lib/volume';
 import { SONG_MIN_RATINGS, fetchSongCommunityRatings, fetchUserSongReviews, type SongReview, type SongRatingStats } from '@/lib/songReviews';
 
 // My Songs — every song the user has logged (rated, reviewed or just marked
-// listened). Opens on a card per album, since one row per song gets endless;
-// Artists groups the same way and All songs is the plain list.
+// listened), newest first. There's no
+// view by album or artist: that's My Listend and the album pages, and My Stats.
 // With ?userId= it shows another user's songs read-only; tapping a song still
 // opens the rate/review sheet for *your* rating of it.
 
 // Songs have no release year here, so the release sorts don't apply.
 const EXCLUDED_SORTS: SortKey[] = ['release_new', 'release_old'];
 
-// Fixed row height so the list can lay out a big library arithmetically.
-const ROW_H = Math.ceil(72 * PixelRatio.getFontScale());
+// Fixed heights so the list can lay out a big library arithmetically.
 const HEAD_H = Math.ceil(46 * PixelRatio.getFontScale());
 const LIST_TOP = 4;
 
-type Tab = 'albums' | 'artists' | 'songs';
-const TABS: { key: Tab; label: string }[] = [
-  { key: 'albums',  label: 'Albums' },
-  { key: 'artists', label: 'Artists' },
-  { key: 'songs',   label: 'All songs' },
-];
-
 type Row =
-  | { kind: 'group'; key: string; group: SongGroup; open: boolean }
-  | { kind: 'hero'; key: string; song: SongReview }
   | { kind: 'head'; key: string; title: string; count: number }
   | { kind: 'song'; key: string; song: SongReview };
 
 const songRow = (song: SongReview): Row => ({ kind: 'song', key: song.songId, song });
 const rowHeight = (row: Row): number => {
   switch (row.kind) {
-    case 'group': return songGroupHeight(row.group, row.open);
-    case 'hero':  return LIBRARY_HERO_H + LIBRARY_HERO_GAP;
     case 'head':  return HEAD_H;
-    case 'song':  return ROW_H;
+    case 'song':  return SONG_CARD_H + SONG_CARD_GAP;
   }
 };
 
-/** All songs, same shape as My Listend: newest first leads with your latest listen, "My
- * Rating" is a section per rating, anything else a plain list. `songs` arrive
- * already sorted. */
+/** All songs: "My Rating" is a section per rating, anything else a plain list.
+ * `songs` arrive already sorted. */
 function buildRows(songs: SongReview[], sortKey: SortKey): Row[] {
-  if (sortKey === 'date_new' && songs.length > 0) {
-    const [latest, ...rest] = songs;
-    return [{ kind: 'hero', key: `hero-${latest.songId}`, song: latest }, ...rest.map(songRow)];
-  }
   if (sortKey !== 'my_rating_high' && sortKey !== 'my_rating_low') return songs.map(songRow);
 
   const groups = new Map<number, SongReview[]>();
@@ -93,44 +69,6 @@ type SortableSong = SongReview & {
   communityAvgRating?: number;
   communityRatingCount?: number;
 };
-
-const SongRow = memo(function SongRow({ song, colors, isDark, onPress }: {
-  song: SongReview;
-  colors: any;
-  isDark: boolean;
-  onPress: (song: SongReview) => void;
-}) {
-  return (
-    <Pressable
-      onPress={() => onPress(song)}
-      style={({ pressed }) => [s.row, { height: ROW_H, opacity: pressed ? 0.7 : 1 }]}>
-      {song.artworkUrl ? (
-        <ExpoImage source={{ uri: song.artworkUrl }} style={s.art} contentFit="cover" cachePolicy="disk" transition={200} />
-      ) : (
-        <View style={[s.art, { backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' }]}>
-          <FontAwesome name="music" size={16} color={colors.subtext} />
-        </View>
-      )}
-      <View style={s.text}>
-        <View style={s.titleRow}>
-          <Text style={[s.title, { color: colors.text }]} numberOfLines={1}>{song.title}</Text>
-          {song.isFavorite && <Ionicons name="trophy" size={11} color={colors.tint} />}
-        </View>
-        <Text style={[s.sub, { color: colors.subtext }]} numberOfLines={1}>
-          {song.artist}{song.albumTitle ? ` · ${song.albumTitle}` : ''}
-        </Text>
-      </View>
-      <View style={s.right}>
-        {song.rating > 0 ? (
-          <CompactRating value={song.rating} color={colors.tint} />
-        ) : (
-          <Text style={[s.listened, { color: colors.subtext }]}>Listened</Text>
-        )}
-        {!!song.review && <FontAwesome name="quote-left" size={9} color={colors.tint} />}
-      </View>
-    </Pressable>
-  );
-});
 
 export default function MySongsScreen() {
   const colorScheme = useColorScheme();
@@ -157,8 +95,6 @@ export default function MySongsScreen() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [stats, setStats]           = useState<Map<string, SongRatingStats>>(new Map());
   const [cardSong, setCardSong]     = useState<SongReview | null>(null);
-  const [tab, setTab]               = useState<Tab>('albums');
-  const [openKeys, setOpenKeys]     = useState<ReadonlySet<string>>(new Set());
   const { user } = useAuth();
   const searchInputRef = useRef<TextInput>(null);
 
@@ -214,18 +150,11 @@ export default function MySongsScreen() {
       (x.albumTitle ?? '').toLowerCase().includes(q));
   }, [sorted, query]);
 
-  // Searching looks for a song, so it always lists songs whichever tab it's on.
   const searching = !!query.trim();
-  const groups = useMemo(
-    () => (searching || tab === 'songs' ? null : groupSongs(display, tab, sortKey)),
-    [display, tab, sortKey, searching],
+  const rows = useMemo<Row[]>(
+    () => (searching ? display.map(songRow) : buildRows(display, sortKey)),
+    [display, sortKey, searching],
   );
-  const rows = useMemo<Row[]>(() => {
-    if (groups) return groups.map(group => ({ kind: 'group', key: group.key, group, open: openKeys.has(group.key) }));
-    return searching ? display.map(songRow) : buildRows(display, sortKey);
-  }, [groups, openKeys, display, sortKey, searching]);
-  const count = groups?.length ?? display.length;
-  const noun  = groups ? (tab === 'albums' ? 'album' : 'artist') : 'song';
   const layout = useMemo(() => {
     let offset = LIST_TOP;
     return rows.map((r, index) => {
@@ -243,51 +172,35 @@ export default function MySongsScreen() {
 
   // Like My Listend: a song opens its review card; the card links to the Song page.
   const handlePress = useCallback((song: SongReview) => setCardSong(song), []);
-  const toggleGroup = useCallback((key: string) => {
-    LayoutAnimation.configureNext(LayoutAnimation.create(200, 'easeInEaseOut', 'opacity'));
-    setOpenKeys(prev => {
-      const next = new Set(prev);
-      if (!next.delete(key)) next.add(key);
-      return next;
-    });
-  }, []);
   const renderItem = useCallback(({ item }: { item: Row }) => {
-    if (item.kind === 'group') return (
-      <SongGroupCard group={item.group} open={item.open} isDark={isDark} onToggle={toggleGroup} onSongPress={handlePress} />
-    );
     if (item.kind === 'head') return (
       <View style={[s.head, { height: HEAD_H }]}>
         <Text style={[s.headTitle, { color: colors.text }]} numberOfLines={1}>{item.title}</Text>
         <Text style={[s.headCount, { color: colors.subtext }]}>{item.count}</Text>
       </View>
     );
-    const { song } = item;
-    if (item.kind === 'hero') return (
-      <LibraryHero
-        artworkUrl={song.artworkUrl}
-        label="Latest listen"
-        title={song.title}
-        subtitle={song.artist}
-        isDark={isDark}
-        onPress={() => handlePress(song)}
-        footer={c => (
-          <View style={s.heroMeta}>
-            {song.rating > 0
-              ? <CompactRating value={song.rating} color={c.text} />
-              : <Text style={[s.listened, { color: c.subtext }]}>Listened</Text>}
-            {!!song.review && <FontAwesome name="quote-left" size={9} color={c.text} />}
-          </View>
-        )}
-      />
-    );
-    return <SongRow song={song} colors={colors} isDark={isDark} onPress={handlePress} />;
-  }, [colors, isDark, handlePress, toggleGroup]);
+    return <SongCard song={item.song} isDark={isDark} onPress={handlePress} />;
+  }, [colors, isDark, handlePress]);
 
   let empty: string;
   if (!loaded) empty = otherFailed ? "Couldn't load songs. Try again in a moment." : 'Loading…';
   else if (query.trim()) empty = `No songs matching "${query.trim()}"`;
   else empty = 'No songs';
   const nothing = loaded && source.length === 0;
+  const emptyView = !nothing ? (
+      <Text style={[s.emptyText, { color: colors.subtext }]}>{empty}</Text>
+    ) : viewingOther ? (
+      <EmptyList icon="play-circle-o" title="No songs yet" colors={colors} />
+    ) : (
+      <EmptyList
+        icon="play-circle-o"
+        title="Rate your first song"
+        sub="Tap a song on any album page, or search for one."
+        action="Search songs"
+        onAction={() => router.navigate('/(tabs)/search')}
+        colors={colors}
+      />
+    );
 
   return (
     <View style={[s.root, { backgroundColor: colors.background }]}>
@@ -297,12 +210,11 @@ export default function MySongsScreen() {
         headerTintColor: colors.text,
         headerShadowVisible: false,
       }} />
-      <FilterTabs tabs={TABS} active={tab} onChange={setTab} colors={colors} />
       {!nothing && (
         <SortBar
           sortKey={sortKey}
-          count={count}
-          noun={count === 1 ? noun : `${noun}s`}
+          count={display.length}
+          noun={display.length === 1 ? 'song' : 'songs'}
           isDark={isDark}
           onPress={() => setSheetOpen(true)}
           onSearchPress={() => {
@@ -337,8 +249,6 @@ export default function MySongsScreen() {
         </View>
       )}
       <FlatList
-        // A fresh list per tab, so each one starts at the top.
-        key={tab}
         data={rows}
         renderItem={renderItem}
         keyExtractor={item => item.key}
@@ -349,20 +259,7 @@ export default function MySongsScreen() {
         windowSize={7}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        ListEmptyComponent={!nothing ? (
-          <Text style={[s.emptyText, { color: colors.subtext }]}>{empty}</Text>
-        ) : viewingOther ? (
-          <EmptyList icon="play-circle-o" title="No songs yet" colors={colors} />
-        ) : (
-          <EmptyList
-            icon="play-circle-o"
-            title="Rate your first song"
-            sub="Tap a song on any album page, or search for one."
-            action="Search songs"
-            onAction={() => router.navigate('/(tabs)/search')}
-            colors={colors}
-          />
-        )}
+        ListEmptyComponent={emptyView}
       />
 
       <SortSheet
@@ -393,15 +290,6 @@ const s = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   headTitle: { fontSize: 18, fontWeight: '800', letterSpacing: -0.4, flexShrink: 1 },
   headCount: { fontSize: 14, fontWeight: '600' },
-  heroMeta: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 3 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  art: { width: 56, height: 56, borderRadius: 10 },
-  text: { flex: 1, gap: 2 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  title: { fontSize: 16, fontWeight: '700', letterSpacing: -0.2, flexShrink: 1 },
-  sub: { fontSize: 13 },
-  right: { alignItems: 'flex-end', gap: 5 },
-  listened: { fontSize: 12 },
   emptyText: { textAlign: 'center', marginTop: 80, fontSize: 15, paddingHorizontal: 32, lineHeight: 21 },
   searchBar: {
     flexDirection: 'row', alignItems: 'center', gap: 10,

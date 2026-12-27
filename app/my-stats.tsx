@@ -2336,6 +2336,7 @@ export default function MyStatsScreen() {
           minSongs={1}
           empty={<EmptyState text={viewedUserId ? 'No songs logged yet.' : 'Log or rate a song to see your song stats.'} />}
           onSongPress={song => openSongPage(router, { id: song.songId, title: song.title, artist: song.artist, artworkUrl: song.artworkUrl, albumId: song.albumId, albumTitle: song.albumTitle, durationMs: song.durationMs })}
+          onArtistPress={artist => router.push({ pathname: '/artist-songs', params: { artist, ...(viewedUserId && { userId: viewedUserId }), ...(params.proTheme && { proTheme: params.proTheme }) } })}
         />
         </StatsGroup>
 
