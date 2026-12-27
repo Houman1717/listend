@@ -1626,8 +1626,8 @@ function AlbumDetail() {
       {listenHistory && (
         <AlbumListenHistoryModal
           data={listenHistory}
-          isDark={pg.isDark}
-          colors={pg}
+          isDark={colors.isDark}
+          colors={colors}
           onClose={() => setListenHistory(null)}
           onAlbumPress={() => setListenHistory(null)}
           onDeleteEntry={(entry) => {

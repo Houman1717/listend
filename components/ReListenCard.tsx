@@ -21,14 +21,15 @@ export const ReListenCard = memo(function ReListenCard({ artworkUrl, title, arti
   scores: number[];
   isDark: boolean;
   loading?: boolean;
-  onPress: () => void;
+  onPress?: () => void;
 }) {
   const c = useCoverCard(artworkUrl, isDark);
   const shown = scores.slice(-MAX_BARS);
   return (
     <Pressable
       onPress={onPress}
-      accessibilityLabel={`${title} by ${artist}, ${listens} listens${scores.some(n => n > 0) ? `, scores ${scores.map(n => n || 'not rated').join(', ')}` : ''}`}
+      disabled={!onPress}
+      accessibilityLabel={`${title} by ${artist}, ${listens} listen${listens === 1 ? '' : 's'}${scores.some(n => n > 0) ? `, scores ${scores.map(n => n || 'not rated').join(', ')}` : ''}`}
       style={({ pressed }) => [s.card, { backgroundColor: c.bg, opacity: pressed ? 0.85 : 1 }]}>
       {artworkUrl
         ? <ExpoImage source={{ uri: artworkUrl }} style={s.art} contentFit="cover" cachePolicy="disk" />
@@ -36,24 +37,29 @@ export const ReListenCard = memo(function ReListenCard({ artworkUrl, title, arti
       <View style={s.info}>
         <Text style={[s.title, { color: c.text }]} numberOfLines={2}>{title}</Text>
         <Text style={[s.artist, { color: c.subtext }]} numberOfLines={1}>{artist}</Text>
-        <Text style={[s.listens, { color: c.text }]}>{listens} listens</Text>
+        <Text style={[s.listens, { color: c.text }]}>{listens} listen{listens === 1 ? '' : 's'}</Text>
       </View>
       {loading ? <ActivityIndicator size="small" color={c.text} /> : (
         <View style={s.bars}>
           {shown.map((n, i) => {
             const latest = i === shown.length - 1;
-            return (
-              <View key={i} style={s.col}>
-                <Text style={[s.score, { color: latest ? c.text : c.subtext }]}>{n > 0 ? n : '–'}</Text>
-                <View style={[s.bar, { height: n > 0 ? Math.round((n / 10) * BAR_H) : 5, backgroundColor: latest ? c.text : c.off }]} />
-              </View>
-            );
+            return <ScoreBar key={i} score={n} color={latest ? c.text : c.off} textColor={latest ? c.text : c.subtext} />;
           })}
         </View>
       )}
     </Pressable>
   );
 });
+
+/** One listen's rating with its bar, or a dash if it wasn't rated. */
+function ScoreBar({ score, color, textColor }: { score: number; color: string; textColor: string }) {
+  return (
+    <View style={s.col}>
+      <Text style={[s.score, { color: textColor }]}>{score > 0 ? score : '–'}</Text>
+      <View style={[s.bar, { height: score > 0 ? Math.round((score / 10) * BAR_H) : 5, backgroundColor: color }]} />
+    </View>
+  );
+}
 
 const s = StyleSheet.create({
   card:    { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18, marginHorizontal: 16, marginBottom: 10 },

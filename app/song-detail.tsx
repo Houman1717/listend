@@ -656,8 +656,8 @@ export default function SongDetailScreen() {
       {historyOpen && mine && (
         <SongListenHistoryModal
           song={mine}
-          isDark={isDark}
-          colors={colors}
+          isDark={app.isDark}
+          colors={app}
           onClose={() => setHistoryOpen(false)}
         />
       )}
