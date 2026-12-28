@@ -57,6 +57,9 @@ export function UpdateHomeCard({ onVisibleChange }: {
         if (cancelled) return;
         const newest: unknown = data?.[Platform.OS];
         if (typeof newest !== 'string' || compareVersions(installed, newest) >= 0) return;
+        // Builds from this one on get everything in `newest` over the air, so
+        // there's nothing in the store for them.
+        if (typeof data?.sameFrom === 'string' && compareVersions(installed, data.sameFrom) >= 0) return;
 
         const [dismissedFor, at] = (rawDismissed ?? '').split('|');
         const recentlyDismissed =

@@ -11,6 +11,7 @@ const { sendPush } = require('./sendPush');
 const { runReengagement } = require('./reengagement');
 const { runReleaseFriday } = require('./releaseFriday');
 const { runYearInReviewPush } = require('./yearInReviewPush');
+const { runUpdateAnnouncement, isSendDay } = require('./updateAnnouncement');
 const { runRefresh, refreshHomeArtists } = require('./refresh');
 const { getCached, setCache, deleteCache, deleteCachePrefix, pruneExpiredCache, TTL_24H, TTL_7D } = require('./cache');
 const path = require('path');
@@ -3171,7 +3172,9 @@ app.get('/health', (req, res) => res.json({ ok: true }));
 // that build is actually live in its store — otherwise users tap through to a
 // listing that still offers the version they already have.
 
-const LATEST_APP_VERSION = { ios: '1.1.0', android: '1.1.0' };
+// sameFrom: the oldest build that gets all of it by EAS update (same
+// runtimeVersion), so its owner isn't told to update for nothing.
+const LATEST_APP_VERSION = { ios: '1.1.0', android: '1.1.0', sameFrom: '1.0.5' };
 
 app.get('/app-version', (req, res) => {
   res.set('Cache-Control', 'public, max-age=300');
@@ -10348,14 +10351,47 @@ cron.schedule('0 18 * * *', () => {
   // Fridays belong to Release Friday (12:00): no come-back push on top of it.
   const isFriday = new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: 'Europe/London' }).format(new Date()) === 'Fri';
   const releaseFridayOn = process.env.RELEASE_FRIDAY_ENABLED === 'true';
-  if (process.env.REENGAGEMENT_ENABLED === 'true' && !(isFriday && releaseFridayOn)) {
+  // Nor on the day the "new Listend" push goes out (updateAnnouncement.js).
+  if (process.env.REENGAGEMENT_ENABLED === 'true' && !(isFriday && releaseFridayOn) && !isSendDay('push')) {
     runReengagement({ channel: 'push' }).catch(err => console.error('[cron:reengagement]', err.message ?? err));
   }
-  // Emails for quiet accounts with no push token — separate switch.
-  if (process.env.REENGAGEMENT_EMAILS_ENABLED === 'true') {
+  // Emails for quiet accounts with no push token — separate switch. While the
+  // "new Listend" email is going out they wait, so nobody gets both.
+  if (process.env.REENGAGEMENT_EMAILS_ENABLED === 'true' && !isSendDay('email')) {
     runReengagement({ channel: 'email' }).catch(err => console.error('[cron:reengagement-email]', err.message ?? err));
   }
 }, { timezone: 'Europe/London' });
+
+// "Listend has a whole new look": the push once, the email a slice a day, on
+// the dates set in updateAnnouncement.js (none set = nothing goes out). The
+// 18:10 and 18:20 ticks only matter if a deploy restarts the server at 18:00:
+// each person gets it once, and the email's daily limit counts what's gone.
+cron.schedule('0,10,20 18 * * *', () => {
+  for (const channel of ['push', 'email']) {
+    if (!isSendDay(channel)) continue;
+    runUpdateAnnouncement({ channel, dryRun: false }).catch(err => console.error(`[cron:update-${channel}]`, err.message ?? err));
+  }
+}, { timezone: 'Europe/London' });
+
+// POST /api/admin/update-announcement  { channel?: 'push'|'email', dryRun?: bool, userId?: uuid }
+// dryRun:true (the default) says how many it would reach. userId + dryRun:false
+// sends to just that account and doesn't record it, so it can be repeated.
+// Everyone else is reached by the cron only.
+app.post('/api/admin/update-announcement', requireAdmin, [
+  body('channel').optional().isIn(['push', 'email']),
+  body('dryRun').optional().isBoolean(),
+  body('userId').optional().isUUID(),
+  validate,
+], async (req, res) => {
+  try {
+    const { channel = 'push', dryRun = true, userId = null } = req.body ?? {};
+    if (!dryRun && !userId) return res.status(400).json({ error: 'Real sends need a userId; the cron handles the rest.' });
+    res.json(await runUpdateAnnouncement({ channel, dryRun, userId }));
+  } catch (err) {
+    console.error('[admin/update-announcement]', err.message ?? err);
+    res.status(500).json({ error: err.message ?? 'Failed' });
+  }
+});
 
 // One-off: Friday 18 Dec 2026, 6 pm UK. "Your 2026 in music is ready" to
 // everyone it qualifies for (yearInReviewPush.js). The 18:10 and 18:20 ticks

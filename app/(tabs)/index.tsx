@@ -53,6 +53,7 @@ import { RankCorner } from '@/components/ListChrome';
 import { MentionText } from '@/components/MentionText';
 import { ProHomeCard } from '@/components/ProHomeCard';
 import { UpdateHomeCard } from '@/components/UpdateHomeCard';
+import { WhatsNewSheet } from '@/components/WhatsNewSheet';
 import { PeopleToFollowSection } from '@/components/PeopleToFollowSection';
 import { FirstAlbumsHomeCard } from '@/components/FirstAlbumsHomeCard';
 import { usePro } from '@/context/ProContext';
@@ -1066,6 +1067,7 @@ export default function HomeScreen() {
 
   return (
     <>
+    <WhatsNewSheet blocked={!!storyYear || !!expandedFriend || !!expandedReview} />
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.background }}
       contentContainerStyle={s.content}

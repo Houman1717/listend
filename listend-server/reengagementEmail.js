@@ -1,4 +1,5 @@
 const supabase = require('./db');
+const { renderUpdateEmail } = require('./updateEmail');
 
 // Come-back emails for quiet accounts with no push token. Who gets which
 // email is decided by reengagement_candidates(p_channel => 'email'); this
@@ -214,7 +215,8 @@ async function sendReengagementEmails(candidates) {
     const token = tokens.get(c.user_id);
     if (!token || !c.email) continue;
     const unsubUrl = `${SITE}/unsubscribe?t=${token}`;
-    const { subject, html, text } = renderEmail(c, unsubUrl);
+    // The big update's email has its own design; the rest share one template.
+    const { subject, html, text } = c.kind.startsWith('update_') ? renderUpdateEmail(c, unsubUrl) : renderEmail(c, unsubUrl);
     messages.push({
       userId: c.user_id,
       payload: {
