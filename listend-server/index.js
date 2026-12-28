@@ -3171,7 +3171,7 @@ app.get('/health', (req, res) => res.json({ ok: true }));
 // that build is actually live in its store — otherwise users tap through to a
 // listing that still offers the version they already have.
 
-const LATEST_APP_VERSION = { ios: '1.0.5', android: '1.0.5' };
+const LATEST_APP_VERSION = { ios: '1.1.0', android: '1.1.0' };
 
 app.get('/app-version', (req, res) => {
   res.set('Cache-Control', 'public, max-age=300');
