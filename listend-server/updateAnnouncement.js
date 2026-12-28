@@ -18,10 +18,11 @@ const KIND = 'update_1_1_0';
 const RELEASED_AT = '2026-12-28T12:00:00Z';
 
 // THE SWITCH. London dates, 6 pm. Nothing goes out while these are null.
+// ~5,600 emails take 7 days (to 4 January); the 5th is for any that failed.
 // push: that one day. emailFrom / emailUntil: every day from the first to the
 // last, both included; come-back emails wait on those days.
 // Kill switch without a deploy: UPDATE_ANNOUNCEMENT=off in Railway.
-const SCHEDULE = { push: null, emailFrom: null, emailUntil: null };
+const SCHEDULE = { push: '2026-12-29', emailFrom: '2026-12-29', emailUntil: '2027-01-05' };
 
 // Emails a day. The domain normally sends 300; a sudden jump to thousands is
 // what gets a sender put in spam, so it steps up, most active people first.
