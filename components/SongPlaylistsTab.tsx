@@ -1,6 +1,7 @@
 import { View, Text, Pressable, ScrollView, StyleSheet, ActivityIndicator, Alert } from 'react-native';
+import { EmptyCard } from '@/components/EmptyCard';
+import { EmptyList } from '@/components/ListChrome';
 import { Image as ExpoImage } from 'expo-image';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { PlaylistRow, NewPlaylistButton, handCovers } from '@/components/PlaylistLook';
 import { useEffect, useState } from 'react';
 import { usePro } from '@/context/ProContext';
@@ -105,15 +106,14 @@ export function SongPlaylistsTab({ viewingUserId, albumPlaylistCount, query, col
             ? <Text style={[s.emptySub, { color: colors.subtext, marginTop: 60 }]}>Couldn't load playlists. Try again in a moment.</Text>
             : <ActivityIndicator color={colors.tint} style={{ marginTop: 60 }} />
         ) : shown.length === 0 ? (
-          <View style={s.emptyWrap}>
-            <FontAwesome name="music" size={36} color={isDark ? '#3a2818' : '#ddd'} />
-            <Text style={[s.emptyTitle, { color: colors.text }]}>
-              {q ? `No song playlists matching "${query.trim()}"` : 'No song playlists yet'}
-            </Text>
-            {!q && !viewingUserId && (
-              <Text style={[s.emptySub, { color: colors.subtext }]}>Make a mixtape of your favourite tracks.</Text>
-            )}
-          </View>
+          q ? <EmptyList icon="music" title={`No song playlists matching "${query.trim()}"`} colors={colors} />
+          : <EmptyCard
+              art="playlist"
+              style={{ marginHorizontal: 0, marginTop: 6 }}
+              title={viewingUserId ? 'No song playlists yet' : 'Make your first mixtape'}
+              sub={viewingUserId ? 'Song playlists they make show up here.' : 'Put your favourite tracks in one place. New song playlist at the top starts one.'}
+              colors={colors}
+            />
         ) : (
           shown.map(pl => (
             <PlaylistRow
@@ -146,7 +146,5 @@ export function SongPlaylistsTab({ viewingUserId, albumPlaylistCount, query, col
 
 const s = StyleSheet.create({
   list: { padding: 16, paddingBottom: 48, gap: 12 },
-  emptyWrap: { alignItems: 'center', paddingTop: 80, gap: 10 },
-  emptyTitle: { fontSize: 18, fontWeight: '800', marginTop: 8 },
   emptySub: { fontSize: 14, textAlign: 'center', lineHeight: 20 },
 });

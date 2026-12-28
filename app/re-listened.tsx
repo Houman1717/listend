@@ -16,6 +16,7 @@ import { Stack } from 'expo-router';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { EmptyList, FilterTabs, SearchToggle } from '@/components/ListChrome';
+import { EmptyCard } from '@/components/EmptyCard';
 import { ReListenCard } from '@/components/ReListenCard';
 import { fetchAllRows } from '@/lib/supabaseQuery';
 import { useAlbums, LoggedAlbum } from '@/context/AlbumsContext';
@@ -54,7 +55,7 @@ export default function ReListenedScreen() {
   const isDark      = colors.isDark;
   const router      = useRouter();
   const { user }    = useAuth();
-  const { loggedAlbums, removeReListenEntry } = useAlbums();
+  const { loggedAlbums, removeReListenEntry, isRemoteLoaded } = useAlbums();
   const { songReviews, songReListens } = useSongReviews();
 
   const viewingOther = params.userId && params.userId !== user?.id ? params.userId : null;
@@ -257,12 +258,16 @@ export default function ReListenedScreen() {
           contentContainerStyle={{ paddingBottom: 40 }}
           ListEmptyComponent={
             otherLoading ? null : (
-              <EmptyList
-                icon="repeat"
-                title={query.trim() ? 'No albums found' : 'No re-listens yet'}
-                sub={query.trim() || viewingOther ? undefined : "Played an album again? Tap Re-listen on its page and it's counted here."}
-                colors={colors}
-              />
+              query.trim() ? <EmptyList icon="repeat" title="No albums found" colors={colors} />
+              : !viewingOther && !isRemoteLoaded ? <ActivityIndicator color={colors.tint} style={{ marginTop: 60 }} />
+              : <EmptyCard
+                  art="relisten"
+                  title="No re-listens yet"
+                  sub={viewingOther ? 'Albums they play again show up here.' : 'Played an album again? Tap Re-listen on its page and it’s counted here.'}
+                  action={viewingOther ? undefined : loggedAlbums.length > 0 ? 'Pick an album' : 'Log your first album'}
+                  onAction={() => router.push(loggedAlbums.length > 0 ? '/my-listend' : '/first-albums?source=home_card')}
+                  colors={colors}
+                />
             )
           }
           renderItem={({ item }) => (
@@ -290,12 +295,15 @@ export default function ReListenedScreen() {
               viewingOther && !otherSongs && !songsFailed ? (
                 <ActivityIndicator color={colors.tint} style={{ marginTop: 60 }} />
               ) : (
-                <EmptyList
-                  icon="repeat"
-                  title={songsFailed ? "Couldn't load songs" : query.trim() ? 'No songs found' : 'No song re-listens yet'}
-                  sub={query.trim() || songsFailed || viewingOther ? undefined : "Tap Re-listen on a song you've logged, or re-rate the tracks when you re-listen an album."}
-                  colors={colors}
-                />
+                songsFailed || query.trim() ? <EmptyList icon="repeat" title={songsFailed ? "Couldn't load songs" : 'No songs found'} colors={colors} />
+                : <EmptyCard
+                    art="relisten"
+                    title="No song re-listens yet"
+                    sub={viewingOther ? 'Songs they play again show up here.' : 'Tap Re-listen on a song you’ve logged, or re-rate the tracks when you re-listen an album.'}
+                    action={viewingOther ? undefined : 'Go to My Songs'}
+                    onAction={() => router.push('/my-songs')}
+                    colors={colors}
+                  />
               )
             }
             renderItem={({ item }) => (

@@ -24,7 +24,8 @@ import { CoverStatusBar } from '@/components/CoverStatusBar';
 import { useState, useEffect, useMemo, useCallback, useRef, memo } from 'react';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors, { type ColorsShape, VOLUME_EMPTY_DARK, VOLUME_EMPTY_LIGHT } from '@/constants/Colors';
-import { EmptyList, FilterTabs, SearchToggle } from '@/components/ListChrome';
+import { FilterTabs, SearchToggle } from '@/components/ListChrome';
+import { EmptyCard } from '@/components/EmptyCard';
 import VolumeBars from '@/components/VolumeBars';
 import { useAlbums, LoggedAlbum } from '@/context/AlbumsContext';
 import { useAuth } from '@/context/AuthContext';
@@ -930,6 +931,7 @@ export default function MyReviewsScreen() {
   return (
     <View style={[s.container, { backgroundColor: colors.background }]}>
       <Stack.Screen options={{
+        title: viewingOther ? 'Reviews' : 'My Reviews',
         headerStyle: { backgroundColor: colors.background },
         headerTintColor: colors.text,
         headerShadowVisible: false,
@@ -1011,12 +1013,12 @@ export default function MyReviewsScreen() {
                 </Text>
               </View>
             ) : viewingOther ? (
-              <EmptyList icon="pencil" title="No reviews yet" colors={colors} />
+              <EmptyCard art="review" title="No reviews yet" sub="Album reviews they write show up here." colors={colors} />
             ) : isRemoteLoaded ? (
-              <EmptyList
-                icon="pencil"
+              <EmptyCard
+                art="review"
                 title="Write your first review"
-                sub="Pick an album you've logged and say what you think of it."
+                sub={loggedAlbums.length > 0 ? 'Pick an album you’ve logged and say what you think of it.' : 'Log an album, then say what you think of it.'}
                 action={loggedAlbums.length > 0 ? 'Pick an album' : 'Log an album'}
                 onAction={() => router.push(loggedAlbums.length > 0 ? '/my-listend' : '/first-albums?source=home_card')}
                 colors={colors}
@@ -1092,17 +1094,19 @@ export default function MyReviewsScreen() {
             style={{ flex: 1 }}
             contentContainerStyle={s.listContent}
             showsVerticalScrollIndicator={false}
-            ListEmptyComponent={() => (
+            ListEmptyComponent={queryLiked.trim() ? (
               <View style={s.empty}>
-                <Text style={[s.emptyTitle, { color: colors.text }]}>
-                  {queryLiked.trim() ? `No reviews matching "${queryLiked}"` : 'No liked reviews'}
-                </Text>
-                {!queryLiked.trim() && (
-                  <Text style={[s.emptySubtext, { color: colors.subtext }]}>
-                    {viewingOther ? 'This user has not liked any reviews yet.' : 'Like reviews from other users to find them here.'}
-                  </Text>
-                )}
+                <Text style={[s.emptyTitle, { color: colors.text }]}>{`No reviews matching "${queryLiked}"`}</Text>
               </View>
+            ) : (
+              <EmptyCard
+                art="likedReview"
+                title="No liked reviews yet"
+                sub={viewingOther ? 'Reviews they like show up here.' : 'Tap the heart on a review and it’s kept here.'}
+                action={viewingOther ? undefined : 'See popular reviews'}
+                onAction={() => router.push('/popular-reviews')}
+                colors={colors}
+              />
             )}
             renderItem={renderLikedRow}
           />
@@ -1213,7 +1217,6 @@ const s = StyleSheet.create({
   // Empty state
   empty:        { alignItems: 'center', marginTop: 80, paddingHorizontal: 32 },
   emptyTitle:   { fontSize: 18, fontWeight: '800', marginBottom: 8 },
-  emptySubtext: { fontSize: 14, textAlign: 'center', lineHeight: 20 },
 
   searchBar: {
     flexDirection: 'row', alignItems: 'center', gap: 10,

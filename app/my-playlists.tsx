@@ -16,6 +16,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { EmptyList, FilterTabs, SearchToggle } from '@/components/ListChrome';
+import { EmptyCard } from '@/components/EmptyCard';
 import { useAlbums, LoggedAlbum, Playlist } from '@/context/AlbumsContext';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
@@ -170,7 +171,7 @@ export default function MyPlaylistsScreen() {
     : Colors[colorScheme ?? 'dark'];
   const isDark      = colorScheme === 'dark';
   const router      = useRouter();
-  const { loggedAlbums, playlists, createPlaylist, deletePlaylist } = useAlbums();
+  const { loggedAlbums, playlists, createPlaylist, deletePlaylist, isRemoteLoaded } = useAlbums();
   const { user }    = useAuth();
 
   const viewingOther = paramUserId || null;
@@ -438,6 +439,7 @@ export default function MyPlaylistsScreen() {
   return (
     <View style={[s.root, { backgroundColor: colors.background }]}>
       <Stack.Screen options={{
+        title: viewingOther ? 'Playlists' : 'My Playlists',
         headerStyle: { backgroundColor: colors.background },
         headerTintColor: colors.text,
         headerShadowVisible: false,
@@ -515,12 +517,15 @@ export default function MyPlaylistsScreen() {
             const q = query.trim().toLowerCase();
             const filtered = q ? playlists.filter(p => p.name.toLowerCase().includes(q)) : playlists;
             return filtered.length === 0 ? (
-              <EmptyList
-                icon="list"
-                title={q ? `No playlists matching "${query}"` : 'No playlists yet'}
-                sub={q ? undefined : 'Make one for a mood, a year or a run of favourites.'}
-                colors={colors}
-              />
+              q ? <EmptyList icon="list" title={`No playlists matching "${query}"`} colors={colors} />
+              : !isRemoteLoaded ? <ActivityIndicator color={colors.tint} style={{ marginTop: 60 }} />
+              : <EmptyCard
+                  art="playlist"
+                  style={s.emptyCard}
+                  title="Make your first playlist"
+                  sub="For a mood, a year or a run of favourites. New playlist at the top starts one."
+                  colors={colors}
+                />
             ) : (
               <>
                 {filtered.map((playlist) => (
@@ -546,11 +551,8 @@ export default function MyPlaylistsScreen() {
             const q = query.trim().toLowerCase();
             const filtered = q ? otherPlaylists.filter(p => p.name.toLowerCase().includes(q)) : otherPlaylists;
             return filtered.length === 0 ? (
-              <EmptyList
-                icon="list"
-                title={q ? `No playlists matching "${query}"` : 'No playlists yet'}
-                colors={colors}
-              />
+              q ? <EmptyList icon="list" title={`No playlists matching "${query}"`} colors={colors} />
+              : <EmptyCard art="playlist" style={s.emptyCard} title="No playlists yet" sub="Album playlists they make show up here." colors={colors} />
             ) : (
               <>
                 {filtered.map((playlist) => {
@@ -612,12 +614,16 @@ export default function MyPlaylistsScreen() {
                   )
                 : allEntries;
               return filteredEntries.length === 0 ? (
-              <EmptyList
-                icon="heart"
-                title={q ? `No playlists matching "${queryLiked}"` : 'No liked playlists yet'}
-                sub={q || viewingOther ? undefined : 'Tap the heart on any playlist to keep it here.'}
-                colors={colors}
-              />
+              q ? <EmptyList icon="heart" title={`No playlists matching "${queryLiked}"`} colors={colors} />
+              : <EmptyCard
+                  art="likedPlaylist"
+                  style={s.emptyCard}
+                  title="No liked playlists yet"
+                  sub={viewingOther ? 'Playlists they like show up here.' : 'Tap the heart on any playlist and it’s kept here.'}
+                  action={viewingOther ? undefined : 'Browse playlists'}
+                  onAction={() => router.navigate('/(tabs)/discover')}
+                  colors={colors}
+                />
             ) : (
               filteredEntries.map(entry =>
                 entry.kind === 'song' ? (
@@ -698,6 +704,7 @@ const s = StyleSheet.create({
   root: { flex: 1 },
 
   // ── List ─────────────────────────────────────────────────────────────────────
+  emptyCard: { marginHorizontal: 0, marginTop: 6 },
   listWrap: { padding: 16, paddingBottom: 48, gap: 12 },
 
   // ── Liked playlists loading ───────────────────────────────────────────────────

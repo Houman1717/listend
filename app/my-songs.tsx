@@ -17,7 +17,7 @@ import { useSongReviews } from '@/context/SongReviewsContext';
 import { SongReviewCard } from '@/components/SongReviewCard';
 import { SortBar, SortSheet, applySort, SortKey, COMMUNITY_SORTS } from '@/components/SortSheet';
 import { useAuth } from '@/context/AuthContext';
-import { EmptyList } from '@/components/ListChrome';
+import { EmptyCard } from '@/components/EmptyCard';
 import { SongCard, SONG_CARD_GAP, SONG_CARD_H } from '@/components/SongCard';
 import { ratingLabel, wholeRating } from '@/lib/volume';
 import { SONG_MIN_RATINGS, fetchSongCommunityRatings, fetchUserSongReviews, type SongReview, type SongRatingStats } from '@/lib/songReviews';
@@ -190,12 +190,13 @@ export default function MySongsScreen() {
   const emptyView = !nothing ? (
       <Text style={[s.emptyText, { color: colors.subtext }]}>{empty}</Text>
     ) : viewingOther ? (
-      <EmptyList icon="play-circle-o" title="No songs yet" colors={colors} />
+      <EmptyCard art="song" title="No songs yet" sub="Songs they rate show up here." colors={colors} style={s.emptyCard} />
     ) : (
-      <EmptyList
-        icon="play-circle-o"
+      <EmptyCard
+        art="song"
+        style={s.emptyCard}
         title="Rate your first song"
-        sub="Tap a song on any album page, or search for one."
+        sub="Tap any song on an album page to rate it."
         action="Search songs"
         onAction={() => router.navigate('/(tabs)/search')}
         colors={colors}
@@ -290,6 +291,7 @@ const s = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   headTitle: { fontSize: 18, fontWeight: '800', letterSpacing: -0.4, flexShrink: 1 },
   headCount: { fontSize: 14, fontWeight: '600' },
+  emptyCard: { marginHorizontal: 0, marginTop: 6 },
   emptyText: { textAlign: 'center', marginTop: 80, fontSize: 15, paddingHorizontal: 32, lineHeight: 21 },
   searchBar: {
     flexDirection: 'row', alignItems: 'center', gap: 10,

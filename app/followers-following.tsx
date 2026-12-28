@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { useFocusEffect, useLocalSearchParams, useRouter, Stack } from 'expo-router';
+import { EmptyCard } from '@/components/EmptyCard';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { supabase } from '@/lib/supabase';
@@ -383,11 +384,20 @@ export default function FollowersFollowingScreen() {
           keyExtractor={item => item.id}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
-          contentContainerStyle={shown.length === 0 && !showPeople ? s.center : s.list}
+          contentContainerStyle={s.list}
           ListEmptyComponent={
-            <Text style={[s.empty, { color: colors.subtext }, showPeople && { paddingTop: 20 }]}>
-              {query.trim() ? 'No one matches that name.' : tab === 'followers' ? 'No followers yet.' : 'Not following anyone yet.'}
-            </Text>
+            query.trim() ? <Text style={[s.empty, { color: colors.subtext, paddingTop: 60 }]}>No one matches that name.</Text>
+            : <EmptyCard
+                art="people"
+                style={{ marginHorizontal: 0, marginTop: 6 }}
+                title={tab === 'followers' ? 'No followers yet' : 'Not following anyone yet'}
+                sub={!isOwn ? (tab === 'followers' ? 'People who follow them show up here.' : 'People they follow show up here.')
+                  : tab === 'followers' ? 'Follow a few people and some follow back.'
+                  : showPeople ? 'Here are some people to start with.' : 'Follow people to see what they’re listening to on Home.'}
+                action={isOwn && !showPeople ? 'Find people' : undefined}
+                onAction={() => router.push('/find-people?mode=browse')}
+                colors={colors}
+              />
           }
           ListFooterComponent={people}
           renderItem={({ item, index }) => person(item, index === 0, index === shown.length - 1)}

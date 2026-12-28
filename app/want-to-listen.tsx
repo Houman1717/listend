@@ -20,7 +20,7 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useAlbums, WantToListenAlbum } from '@/context/AlbumsContext';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
-import { EmptyList } from '@/components/ListChrome';
+import { EmptyCard } from '@/components/EmptyCard';
 import { SortBar, SortSheet, applySort, SortKey, COMMUNITY_SORTS, DURATION_SORTS } from '@/components/SortSheet';
 import { fetchCommunityStats, communityStatsKey, CommunityStats } from '@/lib/communityStats';
 import { fetchAlbumDurations } from '@/lib/albumDurations';
@@ -380,12 +380,13 @@ export default function WantToListenScreen() {
               </Text>
             </View>
           ) : viewingOther ? (
-            <EmptyList icon="bookmark-o" title="Nothing saved yet" colors={colors} />
+            <EmptyCard art="want" title="Nothing saved yet" sub="Albums they want to hear show up here." colors={colors} style={s.emptyCard} />
           ) : isRemoteLoaded ? (
-            <EmptyList
-              icon="bookmark-o"
+            <EmptyCard
+              art="want"
+              style={s.emptyCard}
               title="Save albums for later"
-              sub="Tap Want to Listen on any album and it waits for you here."
+              sub="Tap Want to Listen on any album page."
               action="Find an album"
               onAction={() => router.navigate('/(tabs)/discover')}
               colors={colors}
@@ -411,6 +412,7 @@ export default function WantToListenScreen() {
 
 const s = StyleSheet.create({
   container: { flex: 1 },
+  emptyCard: { marginHorizontal: 0, marginTop: 6 },
   gridWrap:  { paddingHorizontal: PADDING, paddingTop: LIST_TOP, paddingBottom: 48 },
   pickBtn:   { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, marginTop: 5, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14 },
   pickText:  { fontSize: 12, fontWeight: '700' },

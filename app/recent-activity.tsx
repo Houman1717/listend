@@ -17,6 +17,7 @@ import { usePro } from '@/context/ProContext';
 import { getProTheme, themeToColors } from '@/lib/proThemes';
 import { useMemo, useState, useEffect, useRef } from 'react';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { EmptyCard } from '@/components/EmptyCard';
 import { SpeakerIcon } from '@/components/SpeakerIcon';
 import { useReviewSheet } from '@/hooks/useReviewSheet';
 import { CoverStatusBar } from '@/components/CoverStatusBar';
@@ -812,7 +813,7 @@ export default function RecentActivityScreen() {
 
   const router = useRouter();
   const { user } = useAuth();
-  const { loggedAlbums, wantToListen } = useAlbums();
+  const { loggedAlbums, wantToListen, isRemoteLoaded } = useAlbums();
   const { likedPlaylists: featuredLikedPlaylists } = useLikedFeaturedPlaylists();
 
   const viewingOther = paramUserId || null;
@@ -1094,7 +1095,7 @@ export default function RecentActivityScreen() {
 
   const rows = useMemo(() => toRows(feed, openStacks), [feed, openStacks]);
 
-  if (loadingOther) {
+  if (loadingOther || (!viewingOther && !isRemoteLoaded && feed.length === 0)) {
     return (
       <View style={[s.loadingWrap, { backgroundColor: colors.background }]}>
         <ActivityIndicator color={colors.tint} size="large" />
@@ -1104,17 +1105,16 @@ export default function RecentActivityScreen() {
 
   if (feed.length === 0) {
     return (
-      <View style={[s.emptyWrap, { backgroundColor: colors.background }]}>
-        <View style={[s.emptyRing, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <FontAwesome name="clock-o" size={36} color={colors.tint} />
-        </View>
-        <Text style={[s.emptyTitle, { color: colors.text }]}>No activity yet</Text>
-        <Text style={[s.emptySub, { color: colors.subtext }]}>
-          {viewingOther
-            ? 'This user has no public activity yet.'
-            : 'Log your first album to see\nyour activity here.'}
-        </Text>
-      </View>
+      <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ paddingBottom: 40 }}>
+        <EmptyCard
+          art="activity"
+          title="No activity yet"
+          sub={viewingOther ? 'What they log, rate and like shows up here.' : 'What you log, rate and like shows up here.'}
+          action={viewingOther ? undefined : 'Log an album'}
+          onAction={() => router.push('/first-albums?source=home_card')}
+          colors={colors}
+        />
+      </ScrollView>
     );
   }
 
@@ -1347,21 +1347,6 @@ const s = StyleSheet.create({
     flex: 1,
     alignItems: 'center', justifyContent: 'center',
   },
-
-  emptyWrap: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 40,
-  },
-  emptyRing: {
-    width: 84, height: 84, borderRadius: 42,
-    borderWidth: 1,
-    justifyContent: 'center', alignItems: 'center',
-    marginBottom: 20,
-  },
-  emptyTitle: { fontSize: 18, fontWeight: '800', marginBottom: 10 },
-  emptySub:   { fontSize: 14, lineHeight: 21, textAlign: 'center' },
 });
 
 const rm = StyleSheet.create({

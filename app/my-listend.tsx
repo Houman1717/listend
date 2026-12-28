@@ -22,7 +22,7 @@ import VolumeBars from '@/components/VolumeBars';
 import { useAlbums, LoggedAlbum } from '@/context/AlbumsContext';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
-import { EmptyList } from '@/components/ListChrome';
+import { EmptyCard } from '@/components/EmptyCard';
 import { SortBar, SortSheet, applySort, SortKey, COMMUNITY_SORTS, DURATION_SORTS } from '@/components/SortSheet';
 import { fetchCommunityStats, communityStatsKey } from '@/lib/communityStats';
 import { fetchAllRows } from '@/lib/supabaseQuery';
@@ -426,6 +426,7 @@ export default function MyListendScreen() {
   return (
     <View style={[s.root, { backgroundColor: colors.background }]}>
       <Stack.Screen options={{
+        title: viewingOther ? 'Listend' : 'My Listend',
         headerStyle: { backgroundColor: colors.background },
         headerTintColor: colors.text,
         headerShadowVisible: false,
@@ -487,12 +488,13 @@ export default function MyListendScreen() {
               {`No ${filterLabel ? `${filterLabel} ` : ''}albums${query.trim() ? ` matching "${query}"` : ''}`}
             </Text>
           ) : viewingOther ? (
-            <EmptyList icon="music" title="No albums yet" colors={colors} />
+            <EmptyCard art="album" title="No albums yet" sub="Every album they log shows up here." colors={colors} style={s.emptyCard} />
           ) : isRemoteLoaded ? (
-            <EmptyList
-              icon="music"
-              title="Your diary starts here"
-              sub="Every album you log shows up on this page."
+            <EmptyCard
+              art="album"
+              style={s.emptyCard}
+              title="Your collection starts here"
+              sub="Every album you log is kept on this page."
               action="Log your first album"
               onAction={() => router.push('/first-albums?source=home_card')}
               colors={colors}
@@ -569,6 +571,7 @@ export default function MyListendScreen() {
 
 const s = StyleSheet.create({
   root:    { flex: 1 },
+  emptyCard: { marginHorizontal: 0, marginTop: 6 },
   gridWrap:{ paddingHorizontal: PADDING, paddingTop: LIST_TOP, paddingBottom: 48 },
   row:     { flexDirection: 'row', gap: GAP, marginBottom: GAP },
   head:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

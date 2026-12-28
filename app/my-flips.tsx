@@ -4,6 +4,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { EmptyList, FilterTabs, ListendProgress } from '@/components/ListChrome';
 import { AlbumGridCard, cardWidth, COLS, GAP, PADDING } from '@/components/AlbumGridCard';
+import { EmptyCard } from '@/components/EmptyCard';
 import { StreakRecord } from '@/components/StreakRecord';
 import { TrophyRoom } from '@/components/TrophyRoom';
 import { FLIP_POOL } from '@/constants/FlipPool';
@@ -308,9 +309,9 @@ export default function MyFlipsScreen() {
           maxToRenderPerBatch={4}
           windowSize={7}
           ListEmptyComponent={view === 'trophies' ? null : (
-            <EmptyList
-              icon="random"
-              title={empty.title}
+            <EmptyCard
+              art="flip"
+              title={!isOwn && name && tab === 'flipped' ? `${name} hasn’t flipped yet` : empty.title}
               sub={empty.sub}
               action={isOwn && tab === 'flipped' ? 'Flip a Record' : undefined}
               onAction={openFlip}

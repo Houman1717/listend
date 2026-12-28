@@ -14,6 +14,7 @@ import { useRouter, Stack } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { PullRecord, pullControl, usePullRefresh } from '@/components/PullRefresh';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { EmptyCard } from '@/components/EmptyCard';
 import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/context/NotificationsContext';
 import { supabase } from '@/lib/supabase';
@@ -312,14 +313,17 @@ export default function NotificationsScreen() {
         {top}
         <ScrollView
           style={{ flex: 1, backgroundColor: colors.background }}
-          contentContainerStyle={n.emptyWrap}
+          contentContainerStyle={{ paddingBottom: 40 }}
           refreshControl={pullControl(pull, colors.tint)}>
           <PullRecord refreshing={pull.refreshing} disc={colors.text} label={colors.tint} />
-          <View style={[n.emptyRing, { backgroundColor: colors.surface }]}>
-            <FontAwesome name="bell-o" size={32} color={colors.tint} />
-          </View>
-          <Text style={[n.emptyTitle, { color: colors.text }]}>No notifications yet</Text>
-          <Text style={[n.emptySub, { color: colors.subtext }]}>You'll see follows, follow requests, messages, and likes here.</Text>
+          <EmptyCard
+            art="notifications"
+            title="No notifications yet"
+            sub="Follows, likes, comments and @ mentions."
+            action="Find people"
+            onAction={() => router.push('/find-people?mode=browse')}
+            colors={colors}
+          />
         </ScrollView>
       </>
     );
@@ -412,15 +416,4 @@ const n = StyleSheet.create({
   requestBtnText: { fontSize: 13, fontWeight: '700' },
 
 
-  emptyWrap: {
-    flexGrow: 1,
-    alignItems: 'center', justifyContent: 'center', paddingHorizontal: 40,
-  },
-  emptyRing: {
-    width: 80, height: 80, borderRadius: 40,
-    justifyContent: 'center', alignItems: 'center',
-    marginBottom: 20,
-  },
-  emptyTitle: { fontSize: 18, fontWeight: '800', marginBottom: 8 },
-  emptySub:   { fontSize: 14, lineHeight: 21, textAlign: 'center' },
 });

@@ -1,9 +1,11 @@
-import { View, Text, Pressable, FlatList, TextInput, StyleSheet } from 'react-native';
+import { ActivityIndicator, View, Text, Pressable, FlatList, TextInput, StyleSheet } from 'react-native';
+import { useRouter } from 'expo-router';
 import { Image as ExpoImage } from 'expo-image';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useCoverCard } from '@/hooks/useCoverColors';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { EmptyCard } from '@/components/EmptyCard';
 import { CompactRating } from '@/components/CompactRating';
 import { SortBar, SortSheet, applySort, SortKey } from '@/components/SortSheet';
 import { useSongReviews } from '@/context/SongReviewsContext';
@@ -63,6 +65,7 @@ export function SongReviewsTab({ viewingUserId, colors, isDark, onOpen }: {
   isDark: boolean;
   onOpen: (song: SongReview) => void;
 }) {
+  const router = useRouter();
   const { songReviews, songsLoaded } = useSongReviews();
   const [other, setOther] = useState<SongReview[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -106,7 +109,7 @@ export function SongReviewsTab({ viewingUserId, colors, isDark, onOpen }: {
 
   return (
     <>
-      <SortBar
+      {written.length > 0 && <SortBar
         sortKey={sortKey}
         count={display.length}
         noun="reviews"
@@ -124,8 +127,8 @@ export function SongReviewsTab({ viewingUserId, colors, isDark, onOpen }: {
         surface={colors.surface}
         subtext={colors.subtext}
         labelColor={colors.text}
-      />
-      {searchOpen && (
+      />}
+      {searchOpen && written.length > 0 && (
         <View style={[s.searchBar, { backgroundColor: colors.surface }]}>
           <FontAwesome name="search" size={14} color={colors.subtext} />
           <TextInput
@@ -149,19 +152,22 @@ export function SongReviewsTab({ viewingUserId, colors, isDark, onOpen }: {
         contentContainerStyle={s.list}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        ListEmptyComponent={() => (
-          <View style={s.empty}>
-            <Text style={[s.emptyTitle, { color: colors.text }]}>
-              {!loaded
-                ? (failed ? "Couldn't load song reviews." : 'Loading…')
-                : query.trim() ? `No song reviews matching "${query.trim()}"` : 'No song reviews yet'}
-            </Text>
-            {loaded && !query.trim() && !viewingUserId && (
-              <Text style={[s.emptySub, { color: colors.subtext }]}>
-                Tap any track on an album, or a song in Search, to write about it.
-              </Text>
-            )}
-          </View>
+        ListEmptyComponent={!loaded ? (
+          failed
+            ? <View style={s.empty}><Text style={[s.emptyTitle, { color: colors.text }]}>Couldn't load song reviews.</Text></View>
+            : <ActivityIndicator color={colors.tint} style={{ marginTop: 60 }} />
+        ) : query.trim() ? (
+          <View style={s.empty}><Text style={[s.emptyTitle, { color: colors.text }]}>{`No song reviews matching "${query.trim()}"`}</Text></View>
+        ) : (
+          <EmptyCard
+            art="songReview"
+            style={{ marginHorizontal: 0 }}
+            title={viewingUserId ? 'No song reviews yet' : 'Review your first song'}
+            sub={viewingUserId ? 'Song reviews they write show up here.' : 'Tap a track on any album to write about it.'}
+            action={viewingUserId ? undefined : 'Search songs'}
+            onAction={() => router.navigate('/(tabs)/search')}
+            colors={colors}
+          />
         )}
         renderItem={({ item }) => (
           <SongReviewRow item={item} isDark={isDark} onOpen={onOpen} />
@@ -197,7 +203,6 @@ const s = StyleSheet.create({
   review: { fontSize: 14, lineHeight: 20, marginTop: 3 },
   empty: { alignItems: 'center', marginTop: 80, paddingHorizontal: 32, gap: 8 },
   emptyTitle: { fontSize: 18, fontWeight: '800', textAlign: 'center' },
-  emptySub: { fontSize: 14, textAlign: 'center', lineHeight: 20 },
   searchBar: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
     marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 14,

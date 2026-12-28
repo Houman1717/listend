@@ -5,7 +5,8 @@ import { useState, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { effectiveRating } from '@/lib/effectiveRating';
 import { useRouter, Stack, useLocalSearchParams } from 'expo-router';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { textOn } from '@/lib/coverColor';
+import { EmptyCard } from '@/components/EmptyCard';
+import { accentHero, textOn } from '@/lib/coverColor';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { usePro } from '@/context/ProContext';
@@ -298,7 +299,7 @@ export default function MyStatsScreen() {
     : Colors[colorScheme ?? 'dark'];
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { loggedAlbums: ownAlbums, isLoaded: ownLoaded, topAlbums: myTop5Albums, topArtists: myTop5Artists, updateDurations } = useAlbums();
+  const { loggedAlbums: ownAlbums, isLoaded: ownLoaded, isRemoteLoaded, topAlbums: myTop5Albums, topArtists: myTop5Artists, updateDurations } = useAlbums();
   const { history: ownFlipHistory } = useFlip();
   const logged = useLoggedPage(viewedUserId ?? undefined, colors);
 
@@ -1281,28 +1282,51 @@ export default function MyStatsScreen() {
     else router.push({ pathname: '/discover-featured-playlist', params: { id: pl.id, name: pl.name } } as any);
   }
 
-  // ── Other-user gate — the viewed profile isn't Pro, so there's nothing to show ──
+  // ── Other-user gate — the viewed profile isn't Pro. What their profile shows
+  //    anyone (covers, album count) still opens the page; the stats stay shut. ──
   if (viewedUserId && !viewedIsPro) {
     const c = Colors[colorScheme ?? 'dark'];
+    const who = params.displayName || 'This member';
+    const hero = accentHero({ tint: ACCENT, background: c.background, text: c.text });
     return (
       <>
         <Stack.Screen options={{
-          title: 'My Stats',
+          title: params.displayName ? `${params.displayName}’s stats` : 'Stats',
           headerStyle: { backgroundColor: c.background },
           headerTintColor: c.text,
           headerShadowVisible: false,
         }} />
-        <View style={{ flex: 1, backgroundColor: c.background, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 20 }}>
-          <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: '#2A1E00', borderWidth: 1.5, borderColor: ACCENT, alignItems: 'center', justifyContent: 'center' }}>
-            <FontAwesome name="lock" size={28} color={ACCENT} />
-          </View>
-          <Text style={{ color: c.text, fontSize: 22, fontWeight: '800', textAlign: 'center', letterSpacing: -0.3 }}>
-            Stats Not Available
-          </Text>
-          <Text style={{ color: SUBTEXT, fontSize: 14, textAlign: 'center', lineHeight: 21 }}>
-            {`${params.displayName || 'This user'} hasn't unlocked Listend Pro, so their stats aren't available to view.`}
-          </Text>
-        </View>
+        <ScrollView
+          style={{ flex: 1, backgroundColor: c.background }}
+          contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32, gap: 14 }}
+          showsVerticalScrollIndicator={false}>
+          {!otherLoaded ? <ActivityIndicator color={ACCENT} style={{ marginTop: 60 }} /> : (
+            <>
+              {loggedAlbums.length > 0 && (
+                <ReviewHero
+                  label={`${who} has logged`}
+                  albums={loggedAlbums}
+                  note={firstLogged ? `Since ${firstLogged}` : undefined}
+                  colors={{ tint: ACCENT, background: c.background, text: c.text }}
+                />
+              )}
+              <View style={{ backgroundColor: c.card, borderRadius: 24, padding: 22 }}>
+                <Text style={{ color: c.text, fontSize: 23, lineHeight: 28, fontWeight: '800', letterSpacing: -0.7 }}>
+                  {`${who} doesn’t have Pro yet`}
+                </Text>
+                <Text style={{ color: c.subtext, fontSize: 15, lineHeight: 21, marginTop: 6 }}>
+                  Top artists, genres, decades and the rest of a stats page come with Listend Pro.
+                </Text>
+                <Pressable
+                  onPress={() => router.push('/my-stats')}
+                  accessibilityRole="button"
+                  style={({ pressed }) => ({ backgroundColor: hero.bg, borderRadius: 26, paddingVertical: 16, alignItems: 'center', marginTop: 18, opacity: pressed ? 0.85 : 1 })}>
+                  <Text style={{ color: hero.text, fontSize: 16, fontWeight: '800', letterSpacing: -0.2 }}>See your own stats</Text>
+                </Pressable>
+              </View>
+            </>
+          )}
+        </ScrollView>
       </>
     );
   }
@@ -1322,6 +1346,30 @@ export default function MyStatsScreen() {
         <View style={{ flex: 1, backgroundColor: c.background, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator color={ACCENT} />
         </View>
+      </>
+    );
+  }
+
+  // ── Nothing logged: no numbers to show or sell yet, Pro or not ──
+  if (!viewedUserId && isRemoteLoaded && loggedAlbums.length === 0) {
+    return (
+      <>
+        <Stack.Screen options={{
+          title: 'My Stats',
+          headerStyle: { backgroundColor: colors.background },
+          headerTintColor: colors.text,
+          headerShadowVisible: false,
+        }} />
+        <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
+          <EmptyCard
+            art="stats"
+            title="Your stats start with one album"
+            sub="They build as you log what you’ve heard."
+            action="Log your first album"
+            onAction={() => router.push('/first-albums?source=home_card')}
+            colors={{ ...colors, surface: colors.card }}
+          />
+        </ScrollView>
       </>
     );
   }

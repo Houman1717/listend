@@ -18,6 +18,7 @@ import { useLikedArtists, LikedArtist } from '@/context/LikedArtistsContext';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { EmptyList, SearchToggle } from '@/components/ListChrome';
+import { EmptyCard } from '@/components/EmptyCard';
 import { useAlbums } from '@/context/AlbumsContext';
 import { useCoverCard } from '@/hooks/useCoverColors';
 import { fetchAllRows } from '@/lib/supabaseQuery';
@@ -194,14 +195,15 @@ export default function LikedArtistsScreen() {
       )}
 
       {filtered.length === 0 ? (
-        <EmptyList
-          icon="heart"
-          title={query.trim() ? `No artists matching "${query}"` : 'No liked artists yet'}
-          sub={query.trim() || userId ? undefined : 'Tap the heart on any artist page to keep them here.'}
-          action={query.trim() || userId ? undefined : 'Find an artist'}
-          onAction={() => router.navigate('/(tabs)/search')}
-          colors={colors}
-        />
+        query.trim() ? <EmptyList icon="heart" title={`No artists matching "${query}"`} colors={colors} />
+        : <EmptyCard
+            art="artists"
+            title="No liked artists yet"
+            sub={userId ? 'Artists they like show up here.' : 'Tap the heart on any artist page.'}
+            action={userId ? undefined : 'Find an artist'}
+            onAction={() => router.navigate('/(tabs)/search')}
+            colors={colors}
+          />
       ) : (
         <FlatList
           data={grid}

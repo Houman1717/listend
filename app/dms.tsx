@@ -11,6 +11,7 @@ import { useRouter, Stack, useFocusEffect } from 'expo-router';
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { PullRecord, pullControl, usePullRefresh } from '@/components/PullRefresh';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { EmptyCard } from '@/components/EmptyCard';
 import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/context/NotificationsContext';
 import { supabase } from '@/lib/supabase';
@@ -222,20 +223,19 @@ export default function DMsScreen() {
       style={[s.container, { backgroundColor: colors.background }]}
       data={conversations}
       keyExtractor={item => item.partnerId}
-      contentContainerStyle={conversations.length === 0 ? s.centerContent : { paddingBottom: 40 }}
+      contentContainerStyle={{ paddingBottom: 40 }}
       refreshControl={pullControl(pull, colors.tint)}
       ListHeaderComponent={<PullRecord refreshing={pull.refreshing} disc={colors.text} label={colors.tint} inList={{}} />}
-      ListEmptyComponent={() => (
-        <View style={s.emptyWrap}>
-          <View style={[s.emptyIconRing, { backgroundColor: colors.surface }]}>
-            <FontAwesome name="comments" size={36} color={colors.tint} />
-          </View>
-          <Text style={[s.emptyTitle, { color: colors.text }]}>No conversations yet</Text>
-          <Text style={[s.emptySub, { color: colors.subtext }]}>
-            When friends message you,{'\n'}they'll show up here.
-          </Text>
-        </View>
-      )}
+      ListEmptyComponent={
+        <EmptyCard
+          art="messages"
+          title="No messages yet"
+          sub="Send the first one from someone’s profile."
+          action="Find people"
+          onAction={() => router.push('/find-people?mode=browse')}
+          colors={colors}
+        />
+      }
       renderItem={({ item }) => {
         const initial = item.partnerName.charAt(0).toUpperCase();
         // A like newer than the last message is the latest thing in the chat —
@@ -327,7 +327,6 @@ function formatTime(iso: string): string {
 const s = StyleSheet.create({
   container:    { flex: 1 },
   center:       { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  centerContent:{ flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
 
 
   row: {
@@ -354,12 +353,4 @@ const s = StyleSheet.create({
   time:      { fontSize: 12 },
   unreadDot: { width: 10, height: 10, borderRadius: 5, marginBottom: 4 },
 
-  emptyWrap: { alignItems: 'center', paddingTop: 80, paddingHorizontal: 40 },
-  emptyIconRing: {
-    width: 84, height: 84, borderRadius: 42,
-    justifyContent: 'center', alignItems: 'center',
-    marginBottom: 20,
-  },
-  emptyTitle: { fontSize: 18, fontWeight: '800', marginBottom: 10 },
-  emptySub:   { fontSize: 14, lineHeight: 21, textAlign: 'center' },
 });

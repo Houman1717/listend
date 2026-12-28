@@ -9,8 +9,6 @@ import {
   KeyboardAvoidingView,
   Keyboard,
   Platform,
-  Modal,
-  SafeAreaView,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
@@ -42,7 +40,8 @@ import { useNotifications } from '@/context/NotificationsContext';
 import { supabase } from '@/lib/supabase';
 import { nameOrHandle } from '@/lib/userHandle';
 import { fetchAllRows } from '@/lib/supabaseQuery';
-import { notifyMessageRecipient, sendAlbumMessage } from '@/lib/directMessages';
+import { notifyMessageRecipient, sendAlbumMessage, type DMAlbum } from '@/lib/directMessages';
+import { AlbumPickerSheet, SleeveIcon } from '@/components/AlbumPickerSheet';
 import { useSongReviews } from '@/context/SongReviewsContext';
 import { openSongPage } from '@/lib/openSong';
 import Colors, { type ColorsShape } from '@/constants/Colors';
@@ -53,7 +52,6 @@ import { useProfileColors } from '@/hooks/useAppColors';
 
 const ACCENT = '#D4A017';
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL ?? '';
 const POLL_INTERVAL_MS = 5000;
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -90,14 +88,6 @@ type Message = {
 // Swipe a message this far right to reply to it.
 const REPLY_SWIPE = 56;
 
-type AlbumResult = {
-  id: string;
-  title: string;
-  artist: string;
-  artworkUrl: string;
-  year?: number;
-};
-
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function DMConversationScreen() {
@@ -132,10 +122,7 @@ export default function DMConversationScreen() {
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
 
   // Album search sheet
-  const [albumSheetVisible,  setAlbumSheetVisible]  = useState(false);
-  const [albumQuery,         setAlbumQuery]         = useState('');
-  const [albumResults,       setAlbumResults]       = useState<AlbumResult[]>([]);
-  const [albumSearchLoading, setAlbumSearchLoading] = useState(false);
+  const [albumSheetVisible, setAlbumSheetVisible] = useState(false);
 
   // Other user's reviews for album messages (keyed by album id, with title+artist fallback key)
   const [otherUserReviews, setOtherUserReviews] = useState<Record<string, { rating?: number; review?: string }>>({});
@@ -148,7 +135,6 @@ export default function DMConversationScreen() {
   const inputRef      = useRef<TextInput>(null);
   const highlightTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pollTimer     = useRef<ReturnType<typeof setInterval> | null>(null);
-  const albumDebounce = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // ── Set header title to other user's name ───────────────────────────────────
   useEffect(() => {
@@ -356,42 +342,25 @@ export default function DMConversationScreen() {
   }
 
   // ── Send album message ───────────────────────────────────────────────────────
-  async function sendAlbum(album: AlbumResult) {
-    if (!user || !otherUserId) return;
-    setAlbumSheetVisible(false);
-    setAlbumQuery('');
-    setAlbumResults([]);
+  function theirLog(album: { id: string; title: string; artist: string }) {
+    return otherUserReviews[album.id] ?? otherUserReviews[`${album.title.toLowerCase()}::${album.artist.toLowerCase()}`];
+  }
 
-    if (await sendAlbumMessage(user.id, otherUserId, album, loggedAlbums)) {
-      fetchMessages();
+  /** The album card, then the note under it as a message of its own. */
+  async function sendAlbum(album: DMAlbum, note: string): Promise<boolean> {
+    if (!user || !otherUserId) return false;
+    if (!(await sendAlbumMessage(user.id, otherUserId, album, loggedAlbums))) return false;
+    if (note) {
+      const { error } = await supabase.from('messages').insert({
+        sender_id: user.id, receiver_id: otherUserId, content: note, type: 'text',
+      });
+      // The album did go, so keep the words in the box rather than lose them.
+      if (error) setInputText(prev => (prev.trim() ? `${prev}\n${note}` : note));
     }
+    fetchMessages();
+    listRef.current?.scrollToOffset({ offset: 0, animated: true });
+    return true;
   }
-
-  // ── Album search ─────────────────────────────────────────────────────────────
-  function handleAlbumQueryChange(text: string) {
-    setAlbumQuery(text);
-    if (albumDebounce.current) clearTimeout(albumDebounce.current);
-    if (!text.trim() || text.trim().length < 2) { setAlbumResults([]); return; }
-    albumDebounce.current = setTimeout(() => searchAlbums(text), 700);
-  }
-
-  async function searchAlbums(q: string) {
-    setAlbumSearchLoading(true);
-    try {
-      const res = await fetch(
-        `${API_URL}/search?q=${encodeURIComponent(q.trim())}&type=album`
-      );
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data: AlbumResult[] = await res.json();
-      setAlbumResults(data);
-    } catch (e) {
-      console.error('[DMConversation] album search error:', e);
-      setAlbumResults([]);
-    } finally {
-      setAlbumSearchLoading(false);
-    }
-  }
-
 
   // ── Render ───────────────────────────────────────────────────────────────────
 
@@ -414,7 +383,8 @@ export default function DMConversationScreen() {
     <KeyboardAvoidingView
       style={[s.root, { backgroundColor: colors.background, paddingBottom: keyboardHeight }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? headerHeight : 0}>
+      // Less the home-bar space the input bar keeps under it, so it sits just above the keys.
+      keyboardVerticalOffset={Platform.OS === 'ios' ? headerHeight - Math.max(insets.bottom - 8, 0) : 0}>
       <CoverStatusBar cover={colors} />
 
       {/* ── Message list ───────────────────────────────────────────────────── */}
@@ -479,9 +449,8 @@ export default function DMConversationScreen() {
                   senderReview={item.album_data.sender_review}
                   myLoggedEntry={(() => {
                     const ad = item.album_data!;
-                    const fallbackKey = `${ad.title.toLowerCase()}::${ad.artist.toLowerCase()}`;
                     if (isMe) {
-                      return otherUserReviews[ad.id] ?? otherUserReviews[fallbackKey];
+                      return theirLog(ad);
                     } else {
                       return (
                         loggedAlbums.find(a => a.id === ad.id)
@@ -561,128 +530,56 @@ export default function DMConversationScreen() {
 
       {/* ── Input bar ──────────────────────────────────────────────────────── */}
       <View style={[s.inputBar, {
-        backgroundColor: colors.surface,
         // Keep the safe-area inset even while the keyboard is up: Android
         // reports the IME height measured from *above* the navigation bar, so
         // the root's keyboard padding alone leaves the bar a nav-bar's height
         // short and the keys cover it.
-        paddingBottom: 10 + insets.bottom,
+        paddingBottom: (insets.bottom || 10) + (Platform.OS === 'android' ? 8 : 0),
       }]}>
         <Pressable
-          style={({ pressed }) => [s.albumBtn, {
-            backgroundColor: colors.elevated,
-            borderColor: colors.border,
-            opacity: pressed ? 0.7 : 1,
-          }]}
-          onPress={() => setAlbumSheetVisible(true)}
-          hitSlop={8}>
-          <FontAwesome name="music" size={18} color={colors.tint} />
+          style={({ pressed }) => [s.albumBtn, { backgroundColor: colors.surface, opacity: pressed ? 0.7 : 1 }]}
+          onPress={() => { Keyboard.dismiss(); setAlbumSheetVisible(true); }}
+          accessibilityLabel="Send an album"
+          hitSlop={4}>
+          <SleeveIcon sleeve={colors.tint} record={colors.text} />
         </Pressable>
 
-        <TextInput
-          ref={inputRef}
-          style={[s.textInput, {
-            backgroundColor: colors.background,
-            borderColor: colors.border,
-            color: colors.text,
-          }]}
-          value={inputText}
-          onChangeText={setInputText}
-          placeholder="Message…"
-          placeholderTextColor={colors.subtext}
-          multiline
-          maxLength={1000}
-          returnKeyType="default"
-        />
-
-        <Pressable
-          style={({ pressed }) => [
-            s.sendBtn, { backgroundColor: colors.tint },
-            { backgroundColor: colors.tint },
-            (!inputText.trim() || sending) && s.sendBtnDisabled,
-            { opacity: pressed ? 0.7 : 1 },
-          ]}
-          onPress={sendText}
-          disabled={!inputText.trim() || sending}
-          hitSlop={8}>
-          <FontAwesome name="send" size={16} color={textOn(colors.tint)} />
-        </Pressable>
+        <View style={[s.inputPill, { backgroundColor: colors.surface }]}>
+          <TextInput
+            ref={inputRef}
+            style={[s.textInput, { color: colors.text }]}
+            value={inputText}
+            onChangeText={setInputText}
+            placeholder="Message"
+            placeholderTextColor={colors.subtext}
+            multiline
+            maxLength={1000}
+            returnKeyType="default"
+          />
+          {/* Only there once there's something to send. */}
+          {(inputText.trim().length > 0 || sending) && (
+            <Animated.View entering={ZoomIn.duration(140)} exiting={ZoomOut.duration(100)}>
+              <Pressable
+                style={({ pressed }) => [s.sendBtn, { backgroundColor: colors.tint, opacity: pressed || sending ? 0.7 : 1 }]}
+                onPress={sendText}
+                disabled={!inputText.trim() || sending}
+                accessibilityLabel="Send"
+                hitSlop={8}>
+                <FontAwesome name="arrow-up" size={16} color={textOn(colors.tint)} />
+              </Pressable>
+            </Animated.View>
+          )}
+        </View>
       </View>
 
-      {/* ── Album search sheet ─────────────────────────────────────────────── */}
-      <Modal
+      <AlbumPickerSheet
         visible={albumSheetVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setAlbumSheetVisible(false)}>
-        <KeyboardAvoidingView
-          style={as.overlay}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setAlbumSheetVisible(false)} />
-          <SafeAreaView style={[as.sheet, { backgroundColor: colors.surface }]}>
-            {/* Handle + header */}
-            <View style={[as.handle, { backgroundColor: colors.border }]} />
-            <View style={as.header}>
-              <Text style={[as.title, { color: colors.text }]}>Send an Album</Text>
-              <Pressable onPress={() => setAlbumSheetVisible(false)} hitSlop={12}>
-                <FontAwesome name="times" size={18} color={colors.subtext} />
-              </Pressable>
-            </View>
-
-            {/* Search input */}
-            <View style={[as.searchBar, { backgroundColor: colors.background }]}>
-              <FontAwesome name="search" size={14} color={colors.subtext} style={{ marginTop: 1 }} />
-              <TextInput
-                style={[as.searchInput, { color: colors.text }]}
-                value={albumQuery}
-                onChangeText={handleAlbumQueryChange}
-                placeholder="Search albums…"
-                placeholderTextColor={colors.subtext}
-                autoFocus
-                autoCorrect={false}
-                autoCapitalize="none"
-              />
-              {albumQuery.length > 0 && (
-                <Pressable onPress={() => { setAlbumQuery(''); setAlbumResults([]); }} hitSlop={8}>
-                  <FontAwesome name="times-circle" size={14} color={colors.subtext} />
-                </Pressable>
-              )}
-            </View>
-
-            {/* Results */}
-            {albumSearchLoading ? (
-              <ActivityIndicator color={colors.tint} style={{ marginTop: 32 }} />
-            ) : (
-              <FlatList
-                data={albumResults}
-                keyExtractor={a => a.id}
-                contentContainerStyle={{ paddingBottom: 20 }}
-                keyboardShouldPersistTaps="handled"
-                renderItem={({ item }) => (
-                  <Pressable
-                    style={({ pressed }) => [as.result, { opacity: pressed ? 0.7 : 1 }]}
-                    onPress={() => sendAlbum(item)}>
-                    {item.artworkUrl ? (
-                      <ExpoImage source={{ uri: item.artworkUrl }} style={as.artwork} 
-            contentFit="cover" cachePolicy="disk"
-          />
-                    ) : (
-                      <View style={[as.artwork, { backgroundColor: colors.border }]} />
-                    )}
-                    <View style={as.resultText}>
-                      <Text style={[as.resultTitle, { color: colors.text }]} numberOfLines={1}>{item.title}</Text>
-                      <Text style={[as.resultSub, { color: colors.subtext }]} numberOfLines={1}>
-                        {item.artist}{item.year ? ` · ${item.year}` : ''}
-                      </Text>
-                    </View>
-                    <FontAwesome name="paper-plane-o" size={14} color={colors.tint} />
-                  </Pressable>
-                )}
-              />
-            )}
-          </SafeAreaView>
-        </KeyboardAvoidingView>
-      </Modal>
+        name={otherName}
+        colors={colors}
+        theirs={theirLog}
+        onSend={sendAlbum}
+        onClose={() => setAlbumSheetVisible(false)}
+      />
 
     </KeyboardAvoidingView>
   );
@@ -976,41 +873,46 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-end',
     paddingHorizontal: 12,
-    paddingVertical: 10,
-    paddingBottom: Platform.OS === 'ios' ? 10 : 10,
+    paddingTop: 8,
     gap: 8,
   },
   albumBtn: {
-    width: 36, height: 36,
-    borderRadius: 18,
+    width: 46, height: 46,
+    borderRadius: 23,
     alignItems: 'center', justifyContent: 'center',
-    alignSelf: 'flex-end', marginBottom: 1,
+  },
+  inputPill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    borderRadius: 23,
+    minHeight: 46,
   },
   textInput: {
     flex: 1,
-    minHeight: 36,
-    maxHeight: 120,
-    borderRadius: 18,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    fontSize: 15,
+    maxHeight: 130,
+    paddingLeft: 18,
+    paddingRight: 12,
+    paddingTop: 13,
+    paddingBottom: 13,
+    fontSize: 16,
   },
   sendBtn: {
     width: 36, height: 36,
     borderRadius: 18,
-    backgroundColor: ACCENT,
     alignItems: 'center', justifyContent: 'center',
-    alignSelf: 'flex-end', marginBottom: 1,
+    margin: 5,
   },
-  sendBtnDisabled: { opacity: 0.4 },
 
   // Replying-to bar
   replyBar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    marginHorizontal: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 18,
   },
   replyBarAccent:  { width: 3, alignSelf: 'stretch', borderRadius: 2 },
   replyBarText:    { flex: 1, gap: 1 },
@@ -1107,56 +1009,4 @@ const b = StyleSheet.create({
 
   reviewText:        { fontSize: 13, lineHeight: 18 },
   reviewPlaceholder: { fontSize: 12 },
-});
-
-// Album search sheet styles
-const as = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0,0,0,0.6)',
-  },
-  sheet: {
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    maxHeight: '80%',
-    flexShrink: 1,
-  },
-  handle: {
-    width: 36, height: 4, borderRadius: 2,
-    alignSelf: 'center',
-    marginTop: 10, marginBottom: 6,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingBottom: 12,
-  },
-  title: { fontSize: 17, fontWeight: '700' },
-
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginHorizontal: 16,
-    marginBottom: 8,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    height: 42,
-    gap: 8,
-  },
-  searchInput: { flex: 1, fontSize: 15, height: '100%' },
-
-  result: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    gap: 12,
-  },
-  artwork: { width: 48, height: 48, borderRadius: 4 },
-  resultText:  { flex: 1, gap: 3 },
-  resultTitle: { fontSize: 14, fontWeight: '600' },
-  resultSub:   { fontSize: 12 },
 });
