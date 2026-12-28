@@ -64,7 +64,7 @@ import { handleText, isAutoUsername, nameOrHandle } from '@/lib/userHandle';
 import { ShareCardSheet } from '@/components/share/ShareCardSheet';
 import { Top5Card, top5CardImages, top5ModesFor, TOP5_MODES, useOwnCardColors, type Top5Mode } from '@/components/share/ShareCards';
 import { ShareIcon } from '@/components/share/ShareIcon';
-import { useMemberColors } from '@/hooks/useAppColors';
+import { useProfileColors } from '@/hooks/useAppColors';
 
 const DARK_BG   = '#0F0A07';
 const CARD_BG   = '#2E2018';
@@ -646,7 +646,7 @@ function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => 
   const { signOut, user } = useAuth();
   const { preference, setPreference } = useTheme();
   const { isPro, proLoaded, showPaywall, appThemeKey } = usePro();
-  const colors = useMemberColors();
+  const colors = useProfileColors();
   const accent   = colors.tint;
   const onAccent = textOn(accent);
   const danger   = colors.isDark ? '#E07A6E' : '#8B1A1A';

@@ -46,7 +46,8 @@ import { notifyMessageRecipient, sendAlbumMessage } from '@/lib/directMessages';
 import { useSongReviews } from '@/context/SongReviewsContext';
 import { openSongPage } from '@/lib/openSong';
 import Colors, { type ColorsShape } from '@/constants/Colors';
-import { useMemberColors } from '@/hooks/useAppColors';
+import { CoverStatusBar } from '@/components/CoverStatusBar';
+import { useProfileColors } from '@/hooks/useAppColors';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -100,7 +101,7 @@ type AlbumResult = {
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function DMConversationScreen() {
-  const colors = useMemberColors();
+  const colors = useProfileColors();
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
 
@@ -397,6 +398,7 @@ export default function DMConversationScreen() {
   if (loadingMsgs) {
     return (
       <View style={[s.center, { backgroundColor: colors.background }]}>
+        <CoverStatusBar cover={colors} />
         <ActivityIndicator color={colors.tint} size="large" />
       </View>
     );
@@ -413,6 +415,7 @@ export default function DMConversationScreen() {
       style={[s.root, { backgroundColor: colors.background, paddingBottom: keyboardHeight }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? headerHeight : 0}>
+      <CoverStatusBar cover={colors} />
 
       {/* ── Message list ───────────────────────────────────────────────────── */}
       <FlatList

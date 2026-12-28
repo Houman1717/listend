@@ -17,7 +17,7 @@ import { useAuth } from '@/context/AuthContext';
 import { nameOrHandle } from '@/lib/userHandle';
 import { setFriendActivityBell, BELL_OFF, type BellPrefs } from '@/lib/friendActivity';
 import { accentHero } from '@/lib/coverColor';
-import { useMemberColors } from '@/hooks/useAppColors';
+import { useProfileColors } from '@/hooks/useAppColors';
 
 type BelledFriend = {
   id: string;
@@ -36,7 +36,7 @@ function prefsSummary(p: BellPrefs): string {
 export default function NotificationSettingsScreen() {
   const router      = useRouter();
   const { user }    = useAuth();
-  const colors      = useMemberColors();
+  const colors      = useProfileColors();
 
   const [friends,  setFriends]  = useState<BelledFriend[]>([]);
   const [loading,  setLoading]  = useState(true);

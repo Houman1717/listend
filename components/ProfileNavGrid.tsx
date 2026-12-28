@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import type { ColorsShape } from '@/constants/Colors';
 import { accentHero } from '@/lib/coverColor';
@@ -24,6 +24,11 @@ export function ProfileNavButton({ icon, label, count, wide, onPress, colors }: 
   colors: ColorsShape;
 }) {
   const accent = accentHero(colors);
+  // One size for every label, set by the longest ("Recent Activity", ~106 wide
+  // at 14): left to shrink one by one, they came out at different sizes.
+  const { width } = useWindowDimensions();
+  const room = (width - 40) * 0.488 - 61;
+  const fontSize = Math.min(14, Math.floor((140 * room) / 108) / 10);
   return (
     <Pressable
       onPress={onPress}
@@ -37,21 +42,24 @@ export function ProfileNavButton({ icon, label, count, wide, onPress, colors }: 
           </View>
         ) : <FontAwesome name={icon} size={15} color={accent.text} />}
       </View>
-      <Text style={[s.label, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{label}</Text>
-      {count != null ? (
-        <Text style={[s.count, { color: colors.subtext }]}>{count}</Text>
-      ) : null}
+      <View style={s.words}>
+        <Text style={[s.label, { color: colors.text, fontSize }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{label}</Text>
+        {count != null ? (
+          <Text style={[s.count, { color: colors.subtext }]} numberOfLines={1}>{count}</Text>
+        ) : null}
+      </View>
     </Pressable>
   );
 }
 
 const s = StyleSheet.create({
   grid:   { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 8, marginHorizontal: 20, marginTop: 20 },
-  button: { width: '48.8%', height: 54, borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 9, paddingRight: 11 },
+  button: { width: '48.8%', height: 54, borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 9, paddingRight: 10 },
   wide:   { width: '100%' },
   icon:   { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   record: { width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   recordLabel: { width: 7, height: 7, borderRadius: 3.5 },
-  label:  { flex: 1, fontSize: 14, fontWeight: '700' },
-  count:  { fontSize: 13, fontWeight: '700' },
+  words:  { flex: 1 },
+  label:  { fontWeight: '700' },
+  count:  { fontSize: 12, fontWeight: '600', marginTop: 1 },
 });

@@ -15,7 +15,7 @@ import { FIRST_ALBUMS } from '@/constants/FirstAlbums';
 import { effectiveRating } from '@/lib/effectiveRating';
 import { capture } from '@/lib/analytics';
 import { textOn } from '@/lib/coverColor';
-import { useMemberColors, useAppStyles } from '@/hooks/useAppColors';
+import { useAppColors, useAppStyles } from '@/hooks/useAppColors';
 
 // "Tap the albums you've heard": an onboarding step (after edit-profile,
 // before Find People) and the screen behind Home's "Log your first album"
@@ -33,13 +33,13 @@ const SIDE = 16;
 type Source = 'onboarding' | 'home_card' | 'push';
 
 export default function FirstAlbumsScreen() {
-  const s = useAppStyles(sBase, useMemberColors());
+  const s = useAppStyles(sBase, useAppColors());
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const colorScheme = useColorScheme();
   const isDark = colorScheme === 'dark';
-  const colors = useMemberColors();
+  const colors = useAppColors();
   const { source: sourceParam } = useLocalSearchParams<{ source?: string }>();
   const source: Source = sourceParam === 'home_card' || sourceParam === 'push' ? sourceParam : 'onboarding';
   const onboarding = source === 'onboarding';

@@ -8,6 +8,7 @@ import { FLIP_POOL } from '@/constants/FlipPool';
 import { scheduleFlipCooldownNotification, cancelFlipCooldownNotification } from '@/lib/flipNotification';
 import { capture } from '@/lib/analytics';
 import { libraryMatcher } from '@/lib/albumMatch';
+import { fetchAllRows } from '@/lib/supabaseQuery';
 
 const FLIP_POOL_BY_ID = new Map(FLIP_POOL.map(a => [a.id, a]));
 
@@ -89,22 +90,36 @@ export async function fetchFlipHistory(userId: string): Promise<FlippedRecord[]>
   return data.map(rowToRecord);
 }
 
-export type LoggedFlip = FlippedRecord & { artworkUrl?: string };
+/** An album in someone's library, as far as the flips page needs it. */
+export type TheirAlbum = { id: string; title: string; artist: string; artworkUrl?: string; dateLogged?: string };
 
-/** What another profile's flips page shows: their history for the streaks, and the albums they logged. Null if it couldn't be read. */
-export async function fetchTheirFlips(userId: string): Promise<{ history: FlippedRecord[]; logged: LoggedFlip[] } | null> {
-  const { data, error } = await supabase
-    .from('flip_records')
-    .select(`${HISTORY_COLUMNS}, artwork_url`)
-    .eq('user_id', userId)
-    .not('pool_id', 'is', null)
-    .order('flipped_at', { ascending: false });
-  if (error || !data) return null;
-  const logged = new Map<string, LoggedFlip>();
-  for (const row of data) {
-    if (row.status === 'logged' && !logged.has(row.pool_id)) logged.set(row.pool_id, { ...rowToRecord(row), artworkUrl: row.artwork_url ?? undefined });
-  }
-  return { history: data.map(rowToRecord), logged: [...logged.values()] };
+/**
+ * What another profile's flips page is built from: everything they've flipped,
+ * and their library to tell what they've listened to since. `art` is the cover
+ * of their last logged flip. Null if it couldn't be read.
+ */
+export async function fetchTheirFlips(userId: string): Promise<{ history: FlippedRecord[]; albums: TheirAlbum[]; art?: string } | null> {
+  const [{ data, error }, library] = await Promise.all([
+    supabase
+      .from('flip_records')
+      .select(`${HISTORY_COLUMNS}, artwork_url`)
+      .eq('user_id', userId)
+      .not('pool_id', 'is', null)
+      .order('flipped_at', { ascending: false }),
+    fetchAllRows<{ spotify_id: string; title: string; artist: string; artwork_url: string | null; listened_at: string }>((from, to) => supabase
+      .from('user_albums')
+      .select('spotify_id, title, artist, artwork_url, listened_at')
+      .eq('user_id', userId)
+      .not('listened_at', 'is', null)
+      .order('listened_at', { ascending: false })
+      .range(from, to), 20),
+  ]);
+  if (error || !data || !library) return null;
+  return {
+    history: data.map(rowToRecord),
+    albums: library.map(a => ({ id: a.spotify_id, title: a.title, artist: a.artist, artworkUrl: a.artwork_url ?? undefined, dateLogged: a.listened_at })),
+    art: data.find(r => r.status === 'logged' && r.artwork_url)?.artwork_url ?? undefined,
+  };
 }
 
 const COOLDOWN_MS_FREE = 12 * 60 * 60 * 1000; // 12 hours for free users

@@ -46,6 +46,7 @@ import { navigateToProfile } from '@/lib/navigateToProfile';
 import { MentionText } from '@/components/MentionText';
 import { reportContent } from '@/lib/reports';
 import { ProBadge } from '@/components/ProBadge';
+import { LikedBy } from '@/components/LikedBy';
 import { ProRing } from '@/components/ProRing';
 import { ReviewTrackRatings } from '@/components/ReviewTrackRatings';
 import { SongReviewsTab } from '@/components/SongReviewsTab';
@@ -469,6 +470,8 @@ function ReviewDetailModal({
                 />
               </Pressable>
             </View>
+
+            <LikedBy targetId={reviewId} likes={likeState} colors={colors} onLeave={onClose} style={{ marginHorizontal: 16 }} />
 
             {commentsExpanded && (
               <CommentsSection

@@ -46,6 +46,7 @@ import { MentionInput } from '@/components/MentionInput';
 import { useReviewSocial } from '@/hooks/useReviewSocial';
 import { getCommentCount, getLikes, loadReviews, loadThread, seedReviews } from '@/lib/reviewSocial';
 import { ProBadge } from '@/components/ProBadge';
+import { LikedBy } from '@/components/LikedBy';
 import { ProRing } from '@/components/ProRing';
 import { EditListenDateModal } from '@/components/EditListenDateModal';
 import { SendAlbumSheet } from '@/components/SendAlbumSheet';
@@ -306,6 +307,7 @@ function AlbumReviewCard({
   onAddComment,
   shareAlbum,
   cover,
+  onLeave,
 }: {
   review: CommunityReview;
   liked: boolean;
@@ -330,6 +332,8 @@ function AlbumReviewCard({
   /** Paint the card in the album cover's colour. */
   cover?: CoverColors | null;
   shareAlbum?: { title: string; artist: string; year?: number; artworkUrl?: string };
+  /** Closes the pop-up the card is in, before opening a profile. */
+  onLeave?: () => void;
 }) {
   const s = useAppStyles(sBase);
   const displayCount = currentLikeCount ?? review.likeCount;
@@ -421,6 +425,16 @@ function AlbumReviewCard({
           )}
         </View>
       </View>
+
+      {fullWidth && (
+        <LikedBy
+          targetId={review.id}
+          likes={{ liked: !!liked, count: displayCount }}
+          colors={cover ? { text: cover.text, subtext: cover.subtext, background: cover.bg, surface: cover.bg } : { ...colors, background: colors.surface }}
+          onLeave={onLeave}
+          style={{ marginTop: 8 }}
+        />
+      )}
 
       {/* Comments section — only in full-width (modal) expanded mode */}
       {commentsExpanded && fullWidth && (
@@ -640,6 +654,8 @@ function AlbumSingleReviewModal({
                 />
               </Pressable>
             </View>
+
+            <LikedBy targetId={review.id} likes={{ liked, count: likeCount }} colors={colors} onLeave={onClose} style={{ marginTop: 8 }} />
 
             {commentsExpanded && (
               <CommentsSection
@@ -2333,6 +2349,7 @@ function AlbumDetail() {
                 onUsernamePress={(username) => { setShowAllReviews(false); navigateToProfile(username, router); }}
                 onAuthorPress={(userId) => { setShowAllReviews(false); router.push({ pathname: '/user-profile', params: { userId } } as any); }}
                 onCommentCountPress={() => handleToggleComments(r.id)}
+                onLeave={() => setShowAllReviews(false)}
                 commentCount={social.commentCount(r.id, r.commentCount)}
                 currentLikeCount={social.likeState(r.id, r.likeCount).count}
                 comments={social.comments(r.id)}

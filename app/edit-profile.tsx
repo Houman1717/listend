@@ -37,7 +37,7 @@ import { useColorScheme } from '@/context/ThemeContext';
 import Colors from '@/constants/Colors';
 import { usePro } from '@/context/ProContext';
 import { getProTheme, themeToColors } from '@/lib/proThemes';
-import { useMemberColors } from '@/hooks/useAppColors';
+import { useProfileColors } from '@/hooks/useAppColors';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -148,7 +148,7 @@ export default function EditProfileScreen() {
   const { user }   = useAuth();
   const colorScheme = useColorScheme();
   const isDark = colorScheme === 'dark';
-  const palette = useMemberColors();
+  const palette = useProfileColors();
   const { background: bg, surface: cardBg, border, text, subtext, tint: accent } = palette;
 
   // The profile's own solid top.

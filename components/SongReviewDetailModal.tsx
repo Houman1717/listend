@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Modal, View, Text, Pressable, ScrollView, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image as ExpoImage } from 'expo-image';
+import { LikedBy } from '@/components/LikedBy';
 import { ProRing } from '@/components/ProRing';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { SpeakerIcon } from '@/components/SpeakerIcon';
@@ -96,6 +97,9 @@ export function SongReviewDetailModal({
   const comments = engagement.comments(targetId);
   const commentCount = engagement.commentCount(targetId);
   const likeColor = likes.liked ? accent : muted;
+  // Opened from inside an album's review there's only onUsernamePress, which
+  // closes that one too.
+  const openLiker = onUserPress ?? (onUsernamePress && ((_id: string, name: string | null) => { if (name) onUsernamePress(name); else onClose(); }));
   const date     = new Date(entry.listenedAt);
   const dateStr  = isNaN(date.getTime()) ? '' : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -228,6 +232,7 @@ export function SongReviewDetailModal({
               <FontAwesome name={commentsOpen ? 'chevron-up' : 'chevron-down'} size={10} color={muted} style={{ marginLeft: 'auto' }} />
             </Pressable>
           </View>
+          <LikedBy targetId={targetId} likes={likes} colors={colors} onLeave={onClose} onProfile={openLiker} style={{ marginTop: 8 }} />
           {commentsOpen && (
             <CommentsSection
               comments={comments}

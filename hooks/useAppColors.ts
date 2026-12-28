@@ -67,16 +67,9 @@ export function useAppColors(): AppColors {
 }
 
 /**
- * Your own pages away from your profile: settings, messages, notifications.
- * They follow the app's colour, or your profile's if you never picked one.
+ * Your own profile's colours: what everyone who opens it sees. Also on what
+ * opens from it (settings, messages, notifications), whatever the app wears.
  */
-export function useMemberColors(): AppColors {
-  const app = useAppColors();
-  const { isPro, proTheme, appTheme } = usePro();
-  return !appTheme && isPro && proTheme !== 'default' ? fromTheme(getProTheme(proTheme).key) : app;
-}
-
-/** Your own profile's colours: what everyone who opens it sees. */
 export function useProfileColors(): AppColors {
   const dark = useColorScheme() === 'dark';
   const { isPro, proTheme } = usePro();

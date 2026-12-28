@@ -1,7 +1,8 @@
 import React from 'react';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Tabs } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useClientOnlyValue } from '@/components/useClientOnlyValue';
 import { useNotifications } from '@/context/NotificationsContext';
@@ -34,7 +35,14 @@ const s = StyleSheet.create({
   dot:    { position: 'absolute', top: 1, right: 12, width: 11, height: 11, borderRadius: 6, borderWidth: 2 },
 });
 
+// The library's row is 49 tall and ours needs 60: on a phone with a home bar the
+// names run into the spare room there, but over Android's own buttons, or on an
+// iPhone with a home button, there is none and they were cut off.
+const ROW_HEIGHT = 64;
+
 export default function TabLayout() {
+  const { bottom } = useSafeAreaInsets();
+  const barHeight = Platform.OS === 'android' || bottom === 0 ? { height: ROW_HEIGHT + bottom } : null;
   const colors = useAppColors();
   const profile = useProfileColors();
   const { unreadCount, unreadDMCount } = useNotifications();
@@ -50,6 +58,7 @@ export default function TabLayout() {
           backgroundColor: colors.background,
           borderTopWidth: 0,
           elevation: 0,
+          ...barHeight,
         },
         tabBarItemStyle: { paddingTop: 6 },
         tabBarLabelStyle: { fontSize: 11, fontWeight: '600', marginTop: 3 },
@@ -96,7 +105,7 @@ export default function TabLayout() {
           // The bar wears the profile's colour while you're on it.
           tabBarActiveTintColor: profile.text,
           tabBarInactiveTintColor: profile.subtext,
-          tabBarStyle: { backgroundColor: profile.background, borderTopWidth: 0, elevation: 0 },
+          tabBarStyle: { backgroundColor: profile.background, borderTopWidth: 0, elevation: 0, ...barHeight },
           // headerRight is injected dynamically from listend.tsx via useNavigation().setOptions
         }}
       />

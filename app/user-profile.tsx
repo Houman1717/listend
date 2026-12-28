@@ -23,6 +23,7 @@ import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { SongReviewCard } from '@/components/SongReviewCard';
 import { SONG_REVIEW_COLUMNS, rowToSongReview, songKey, applySongReListens, fetchUserSongReListens, type SongReview } from '@/lib/songReviews';
+import { poolLoggedIds } from '@/context/FlipContext';
 import { countOrNull, displayCount, fetchAllRows } from '@/lib/supabaseQuery';
 import { openSongPage } from '@/lib/openSong';
 import Colors, { type ColorsShape } from '@/constants/Colors';
@@ -610,13 +611,16 @@ export default function UserProfileScreen() {
           // Same rows their Songs page lists (rated, reviewed or just listened).
           supabase.from('song_reviews').select('*', { count: 'exact', head: true }).eq('user_id', viewedUserId),
           // Rows, not a count: an album flipped twice is one album on their Flips page.
-          supabase.from('flip_records').select('pool_id').eq('user_id', viewedUserId).eq('status', 'logged').not('pool_id', 'is', null),
+          supabase.from('flip_records').select('pool_id, status').eq('user_id', viewedUserId).not('pool_id', 'is', null),
         ]);
         const want  = countOrNull(wantRes);
         const songs = countOrNull(songsRes);
         if (want != null) setWantCount(want);
         if (songs != null) setSongCount(songs);
-        if (flipsRes.data) setFlipCount(new Set(flipsRes.data.map(f => f.pool_id)).size);
+        if (flipsRes.data) {
+          const heard = poolLoggedIds(userAlbums ?? []);
+          setFlipCount(new Set(flipsRes.data.filter(f => f.status === 'logged' || heard.has(f.pool_id)).map(f => f.pool_id)).size);
+        }
 
       } catch (e) {
         console.error('[UserProfile] unexpected load error:', e);

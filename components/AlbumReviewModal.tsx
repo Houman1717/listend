@@ -3,6 +3,7 @@ import {
   Modal, Platform, KeyboardAvoidingView,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
+import { LikedBy } from '@/components/LikedBy';
 import { ProRing } from '@/components/ProRing';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { SpeakerIcon } from '@/components/SpeakerIcon';
@@ -250,6 +251,8 @@ export function AlbumReviewModal({
                 />
               </Pressable>
             </View>
+
+            <LikedBy targetId={targetId} likes={social.likeState(targetId)} colors={colors} onLeave={onClose} style={{ marginTop: 8 }} />
 
             {commentsExpanded && (
               <CommentsSection

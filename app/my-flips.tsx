@@ -10,7 +10,7 @@ import { FLIP_POOL } from '@/constants/FlipPool';
 import { useAlbums } from '@/context/AlbumsContext';
 import { usePro } from '@/context/ProContext';
 import { useAuth } from '@/context/AuthContext';
-import { fetchTheirFlips, useFlip } from '@/context/FlipContext';
+import { fetchTheirFlips, poolLoggedIds, useFlip, type FlippedRecord, type TheirAlbum } from '@/context/FlipContext';
 import { useProfileColors, useTheirColors, type AppColors } from '@/hooks/useAppColors';
 import { useLoggedPage } from '@/hooks/useLoggedPage';
 import { accentHero, hex, mix, rgb } from '@/lib/coverColor';
@@ -32,6 +32,11 @@ const EMPTY: Record<Tab, { title: string; sub: string }> = {
   unheard: { title: 'Nothing waiting', sub: 'Flips you haven\'t listend to yet show up here.' },
   heard:   { title: 'Nothing listend to yet', sub: 'Log any of the albums and it shows up here, flipped or not.' },
 };
+const THEIR_EMPTY: Record<Tab, { title: string; sub: string }> = {
+  flipped: { title: 'No flips yet', sub: 'Every record they flip shows up here.' },
+  unheard: { title: 'Nothing waiting', sub: 'Flips they haven\'t listend to yet show up here.' },
+  heard:   { title: 'Nothing listend to yet', sub: 'Albums from the list they\'ve logged show up here, flipped or not.' },
+};
 
 type Item = {
   /** Its place in the pool. */
@@ -49,6 +54,8 @@ type Item = {
 
 type Row = { key: string; items: Item[] };
 const NO_ROWS: Row[] = [];
+const NO_ALBUMS: TheirAlbum[] = [];
+const NO_HISTORY: FlippedRecord[] = [];
 const POOL = new Map(FLIP_POOL.map(a => [a.id, a]));
 
 function gridRows(items: Item[]): Row[] {
@@ -73,8 +80,8 @@ function PeekingRecord({ width, colors: c }: { width: number; colors: AppColors 
   );
 }
 
-function FlipTile({ item, width, colors, showMark, onPress }: {
-  item: Item; width: number; colors: AppColors; showMark: boolean; onPress: (artworkUrl: string) => void;
+function FlipTile({ item, width, colors, ticked, onPress }: {
+  item: Item; width: number; colors: AppColors; ticked: boolean; onPress: (artworkUrl: string) => void;
 }) {
   const [found, setFound] = useState(poolCache[item.id] ?? '');
   const cover = item.artworkUrl || found;
@@ -91,7 +98,7 @@ function FlipTile({ item, width, colors, showMark, onPress }: {
       album={{ id: item.id, title: item.title, artist: item.artist, artworkUrl: cover }}
       width={width}
       isDark={colors.isDark}
-      isLogged={showMark && item.heard}
+      isLogged={ticked}
       textColor={colors.text}
       subColor={colors.subtext}
       onPress={() => onPress(cover)}
@@ -101,8 +108,8 @@ function FlipTile({ item, width, colors, showMark, onPress }: {
 }
 
 /**
- * Your streak, trophies and everything you've flipped. Anyone else's shows the
- * streak, trophies and the flips they logged, never what they skipped.
+ * Your streak, trophies and everything you've flipped. Anyone else's page is the
+ * same, from their flips and library.
  */
 export default function MyFlipsScreen() {
   const { width } = useWindowDimensions();
@@ -136,7 +143,7 @@ export default function MyFlipsScreen() {
     if (opening.current) return;
     opening.current = true;
     const known = POOL.get(item.id);
-    const opened = (!isOwn || item.heard) && await logged.open({
+    const opened = item.heard && await logged.open({
       titles: [item.title, ...(known?.matchTitles ?? [])],
       artists: [item.artist, ...(known?.matchArtists ?? [])],
     }).catch(() => false);
@@ -148,19 +155,18 @@ export default function MyFlipsScreen() {
     } as any);
   };
   const failed = !isOwn && theirs === null;
-  const shownHistory = isOwn ? history : theirs?.history ?? [];
-  const theirRows = useMemo(() => gridRows((theirs?.logged ?? []).map(r => ({
-    id: r.id, title: r.title, artist: r.artist, year: r.year, artworkUrl: r.artworkUrl,
-    heard: libraryLoggedIds.has(r.id), flipped: true, loggedAt: 0,
-  }))), [theirs, libraryLoggedIds]);
-
+  const shownHistory = isOwn ? history : theirs?.history ?? NO_HISTORY;
   const [tab, setTab] = useState<Tab>(TABS.find(t => t.key === openTab)?.key ?? 'flipped');
   const [view, setView] = useState<'trophies' | 'albums'>(openTab ? 'albums' : 'trophies');
   const { prepare } = logged;
   useEffect(() => { if (view === 'albums') prepare(); }, [view, prepare]);
 
+  // Whose page it is decides whose library says what's been listened to.
+  const library: TheirAlbum[] = isOwn ? loggedAlbums : theirs?.albums ?? NO_ALBUMS;
+  const heardIds = useMemo(() => isOwn ? libraryLoggedIds : poolLoggedIds(library), [isOwn, libraryLoggedIds, library]);
+
   const lists = useMemo(() => {
-    const find = libraryFinder(loggedAlbums);
+    const find = libraryFinder(library);
     const toItem = (r: { id: string; title: string; artist: string; year: number }, loggedFlip: boolean): Item => {
       const known = POOL.get(r.id);
       const titles  = [r.title, ...(known?.matchTitles ?? [])];
@@ -176,24 +182,30 @@ export default function MyFlipsScreen() {
     };
     // One entry per album, its latest flip.
     const flips = new Map<string, Item>();
-    for (const r of history) if (!flips.has(r.id)) flips.set(r.id, toItem(r, r.status === 'logged'));
+    for (const r of shownHistory) if (!flips.has(r.id)) flips.set(r.id, toItem(r, r.status === 'logged'));
     const flipped = [...flips.values()];
-    const others  = FLIP_POOL.filter(a => libraryLoggedIds.has(a.id) && !flips.has(a.id)).map(a => toItem(a, true));
+    const latestFirst = (a: Item, b: Item) => b.loggedAt - a.loggedAt;
+    const others  = FLIP_POOL.filter(a => heardIds.has(a.id) && !flips.has(a.id)).map(a => toItem(a, true));
     return {
       flipped: gridRows(flipped),
       unheard: gridRows(flipped.filter(i => !i.heard)),
-      heard:   gridRows([...flipped.filter(i => i.heard).map(i => ({ ...i, flipped: true })), ...others].sort((a, b) => b.loggedAt - a.loggedAt)),
+      // The ones that came from a flip lead, whenever they were logged.
+      heard:   gridRows([
+        ...flipped.filter(i => i.heard).map(i => ({ ...i, flipped: true })).sort(latestFirst),
+        ...others.sort(latestFirst),
+      ]),
       heardFromFlip: flipped.filter(i => i.heard).length,
     };
-  }, [history, libraryLoggedIds, loggedAlbums]);
+  }, [shownHistory, heardIds, library]);
 
   const streak = currentFlipStreak(shownHistory);
   const best = Math.max(streak, bestFlipStreak(shownHistory));
-  const newest = theirs?.logged[0] ?? history.find(r => r.status === 'logged');
-  const art = theirs?.logged[0]?.artworkUrl ?? (newest && poolCache[newest.id]);
+  const newest = shownHistory.find(r => r.status === 'logged');
+  const art = theirs?.art ?? (newest && poolCache[newest.id]);
   const next = nextTierProgress(streak);
-  const rows = isOwn ? lists[tab] : theirRows;
-  const withRecords = !isOwn || tab === 'heard';
+  const rows = lists[tab];
+  const withRecords = tab === 'heard';
+  const empty = (isOwn ? EMPTY : THEIR_EMPTY)[tab];
   const who = isOwn ? 'My Flips' : name ? `${name}’s flips` : 'Flips';
 
   // Their stats only show if they're Pro, which is when a theme gets passed along.
@@ -255,13 +267,13 @@ export default function MyFlipsScreen() {
             </Pressable>
           )}
           {/* With nothing won yet, up here rather than under twelve grey records. */}
-          {!started && flipButton}
+          {isOwn && !started && flipButton}
           <TrophyRoom best={best} art={art} colors={colors} />
         </>
-      ) : isOwn ? (
+      ) : (
         <View>
           <View style={s.progress}>
-            <ListendProgress done={libraryLoggedIds.size} total={FLIP_POOL.length} text={colors.text} subtext={colors.subtext} fill={colors.tint} track={colors.surface} />
+            <ListendProgress done={heardIds.size} total={FLIP_POOL.length} text={colors.text} subtext={colors.subtext} fill={colors.tint} track={colors.surface} />
           </View>
           <FilterTabs tabs={TABS} active={tab} onChange={setTab} colors={colors} />
           {tab === 'heard' && lists.heardFromFlip > 0 && (
@@ -269,11 +281,6 @@ export default function MyFlipsScreen() {
               <Text style={{ color: colors.text, fontWeight: '800' }}>{lists.heardFromFlip}</Text> came from a flip
             </Text>
           )}
-        </View>
-      ) : (
-        <View style={s.theirHead}>
-          <Text style={[s.theirTitle, { color: colors.text }]}>Flipped and logged</Text>
-          <Text style={[s.theirCount, { color: colors.subtext }]}>{theirs?.logged.length ?? 0}</Text>
         </View>
       )}
     </View>
@@ -300,19 +307,17 @@ export default function MyFlipsScreen() {
           initialNumToRender={6}
           maxToRenderPerBatch={4}
           windowSize={7}
-          ListEmptyComponent={view === 'trophies' ? null : isOwn ? (
+          ListEmptyComponent={view === 'trophies' ? null : (
             <EmptyList
               icon="random"
-              title={EMPTY[tab].title}
-              sub={EMPTY[tab].sub}
-              action={tab === 'flipped' ? 'Flip a Record' : undefined}
+              title={empty.title}
+              sub={empty.sub}
+              action={isOwn && tab === 'flipped' ? 'Flip a Record' : undefined}
               onAction={openFlip}
               colors={colors}
             />
-          ) : (
-            <EmptyList icon="random" title="Nothing here yet" sub="Albums they flip and log show up here." action="Flip a Record" onAction={openFlip} colors={colors} />
           )}
-          ListFooterComponent={(view === 'trophies' ? started : rows.length > 0) ? flipButton : null}
+          ListFooterComponent={isOwn && (view === 'trophies' ? started : rows.length > 0) ? flipButton : null}
           renderItem={({ item: row }) => (
             <View style={[s.row, { marginTop: withRecords ? PEEK + 14 : GAP + 4 }]}>
               {row.items.map(item => (
@@ -321,7 +326,8 @@ export default function MyFlipsScreen() {
                   item={item}
                   width={cw}
                   colors={colors}
-                  showMark={!isOwn || tab !== 'heard'}
+                  // On someone else's page the tick is still yours, as on every cover.
+                  ticked={isOwn ? tab !== 'heard' && item.heard : libraryLoggedIds.has(item.id)}
                   onPress={artworkUrl => openAlbum(item, artworkUrl)}
                 />
               ))}
@@ -352,9 +358,6 @@ const s = StyleSheet.create({
   hero:       { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 18, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
   level:      { fontSize: 23, fontWeight: '800', letterSpacing: -0.7 },
   heroLine:   { fontSize: 14, lineHeight: 20, fontWeight: '600', marginTop: 1 },
-  theirHead:  { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: PADDING, marginTop: 24 },
-  theirTitle: { fontSize: 20, fontWeight: '800', letterSpacing: -0.5 },
-  theirCount: { fontSize: 14, fontWeight: '600' },
   flipBtn:    { marginHorizontal: PADDING, marginTop: 26, borderRadius: 26, paddingVertical: 16, alignItems: 'center' },
   flipBtnText: { fontSize: 16, fontWeight: '800', letterSpacing: -0.2 },
   // Only the part above the sleeve is drawn, so nothing shows through a cover.

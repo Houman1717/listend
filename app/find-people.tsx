@@ -14,7 +14,7 @@ import {
 import { SuggestionRow, useFollowSuggestions } from '@/components/FollowSuggestions';
 import { capture } from '@/lib/analytics';
 import { textOn } from '@/lib/coverColor';
-import { useMemberColors, useAppStyles } from '@/hooks/useAppColors';
+import { useAppColors, useAppStyles } from '@/hooks/useAppColors';
 
 // Last onboarding step (after username + profile): say who invited you, and
 // follow a few people. Accounts that follow someone are far likelier to still
@@ -30,10 +30,10 @@ const INVITE_MESSAGES: Record<Exclude<InviteResult, 'following' | 'requested'>, 
 };
 
 export default function FindPeopleScreen() {
-  const s = useAppStyles(sBase, useMemberColors());
+  const s = useAppStyles(sBase, useAppColors());
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const colors = useMemberColors();
+  const colors = useAppColors();
   const { user } = useAuth();
   // mode=browse: opened from Home's "See All", so a normal pushed screen.
   const { mode } = useLocalSearchParams<{ mode?: string }>();

@@ -13,6 +13,7 @@ import { AlbumGridCard, cardWidth, COLS, GAP, PADDING } from '@/components/Album
 import { ChartHero, RankCorner } from '@/components/ListChrome';
 import { MentionText } from '@/components/MentionText';
 import { ProBadge } from '@/components/ProBadge';
+import { LikedBy } from '@/components/LikedBy';
 import { ProRing } from '@/components/ProRing';
 import { CommentsSection, avatarColor } from '@/components/ReviewComments';
 import { useAlbums } from '@/context/AlbumsContext';
@@ -279,6 +280,8 @@ function FriendRow({ friend, social, isDark, router }: {
           </Pressable>
         </View>
       </View>
+
+      <LikedBy targetId={friend.id} likes={{ liked, count }} colors={{ text: c.text, subtext: c.subtext, background: c.bg, surface: c.bg }} style={{ marginHorizontal: 14, marginTop: -6, marginBottom: 12 }} />
 
       {open && (
         <View style={{ paddingHorizontal: 14, paddingBottom: 14 }}>

@@ -14,11 +14,12 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { PRO_FEATURES } from '@/components/ProPaywallModal';
 import { textOn } from '@/lib/coverColor';
-import { useMemberColors } from '@/hooks/useAppColors';
+import { CoverStatusBar } from '@/components/CoverStatusBar';
+import { useProfileColors } from '@/hooks/useAppColors';
 
 export default function ProSettingsScreen() {
   // Light/dark like the rest of the app, or the user's pro theme when one is set.
-  const colors = useMemberColors();
+  const colors = useProfileColors();
   const accent = colors.tint;
   const onAccent = textOn(accent);
   // Store page for cancelling / switching plan. Null for Pro granted by hand
@@ -38,6 +39,7 @@ export default function ProSettingsScreen() {
       headerTintColor: colors.text,
       headerShadowVisible: false,
     }} />
+    <CoverStatusBar cover={colors} />
     <ScrollView style={[s.container, { backgroundColor: colors.background }]} contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
 
       {/* Badge info */}

@@ -40,6 +40,7 @@ import { navigateToProfile } from '@/lib/navigateToProfile';
 import { MentionText } from '@/components/MentionText';
 import { useLikedFeaturedPlaylists } from '@/context/LikedFeaturedPlaylistsContext';
 import { ProBadge } from '@/components/ProBadge';
+import { LikedBy } from '@/components/LikedBy';
 import { ProRing } from '@/components/ProRing';
 import { ReviewTrackRatings } from '@/components/ReviewTrackRatings';
 import { SongReviewCard } from '@/components/SongReviewCard';
@@ -705,6 +706,8 @@ function ReviewCardModal({
                 />
               </Pressable>
             </View>
+
+            {reviewId && <LikedBy targetId={reviewId} likes={likeState} colors={colors} onLeave={onClose} style={{ marginHorizontal: 16 }} />}
 
             {commentsExpanded && (
               <CommentsSection

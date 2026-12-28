@@ -24,7 +24,8 @@ import { periodHeading } from '@/lib/dayHeading';
 import { parseReviewTargetId, parseSongReviewTargetId, type ReviewTarget, type SongReviewTarget } from '@/lib/reviewTargets';
 import { navigateToReviewNotification } from '@/lib/navigateToReviewNotification';
 import { DM_NOTIFICATION_TYPES_FILTER } from '@/lib/directMessages';
-import { useMemberColors, type AppColors } from '@/hooks/useAppColors';
+import { CoverStatusBar } from '@/components/CoverStatusBar';
+import { useProfileColors, type AppColors } from '@/hooks/useAppColors';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -186,7 +187,7 @@ export default function NotificationsScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const { markAllRead } = useNotifications();
-  const colors = useMemberColors();
+  const colors = useProfileColors();
 
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -287,10 +288,17 @@ export default function NotificationsScreen() {
 
   const rows = useMemo(() => toRows(items), [items]);
 
+  const top = (
+    <>
+      <Stack.Screen options={{ title: 'Notifications', headerStyle: { backgroundColor: colors.background }, headerTintColor: colors.text, headerShadowVisible: false, contentStyle: { backgroundColor: colors.background } }} />
+      <CoverStatusBar cover={colors} />
+    </>
+  );
+
   if (loading) {
     return (
       <>
-        <Stack.Screen options={{ title: 'Notifications', headerStyle: { backgroundColor: colors.background }, headerTintColor: colors.text, headerShadowVisible: false }} />
+        {top}
         <View style={[n.center, { backgroundColor: colors.background }]}>
           <ActivityIndicator color={colors.tint} size="large" />
         </View>
@@ -301,7 +309,7 @@ export default function NotificationsScreen() {
   if (items.length === 0) {
     return (
       <>
-        <Stack.Screen options={{ title: 'Notifications', headerStyle: { backgroundColor: colors.background }, headerTintColor: colors.text, headerShadowVisible: false }} />
+        {top}
         <ScrollView
           style={{ flex: 1, backgroundColor: colors.background }}
           contentContainerStyle={n.emptyWrap}
@@ -319,7 +327,7 @@ export default function NotificationsScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: 'Notifications', headerStyle: { backgroundColor: colors.background }, headerTintColor: colors.text, headerShadowVisible: false }} />
+      {top}
       <FlatList
         data={rows}
         keyExtractor={r => r.key}

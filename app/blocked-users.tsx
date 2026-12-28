@@ -15,7 +15,7 @@ import { handleText, nameOrHandle } from '@/lib/userHandle';
 import { useAuth } from '@/context/AuthContext';
 import { SettingsTop, settingsHeader } from '@/components/SettingsLook';
 import { textOn } from '@/lib/coverColor';
-import { useMemberColors } from '@/hooks/useAppColors';
+import { useProfileColors } from '@/hooks/useAppColors';
 
 type BlockedUser = {
   id: string;
@@ -32,7 +32,7 @@ function avatarColor(id: string): string {
 }
 
 export default function BlockedUsersScreen() {
-  const colors      = useMemberColors();
+  const colors      = useProfileColors();
   const { user }    = useAuth();
 
   const [blockedUsers, setBlockedUsers] = useState<BlockedUser[]>([]);

@@ -18,7 +18,8 @@ import { nameOrHandle } from '@/lib/userHandle';
 import { DM_NOTIFICATION_TYPES } from '@/lib/directMessages';
 import { ProBadge } from '@/components/ProBadge';
 import { ProRing } from '@/components/ProRing';
-import { useMemberColors } from '@/hooks/useAppColors';
+import { CoverStatusBar } from '@/components/CoverStatusBar';
+import { useProfileColors } from '@/hooks/useAppColors';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -44,7 +45,7 @@ type Conversation = {
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function DMsScreen() {
-  const colors = useMemberColors();
+  const colors = useProfileColors();
 
   const { user } = useAuth();
   const router   = useRouter();
@@ -200,7 +201,9 @@ export default function DMsScreen() {
           headerStyle: { backgroundColor: colors.background },
           headerTintColor: colors.text,
           headerShadowVisible: false,
+          contentStyle: { backgroundColor: colors.background },
         }} />
+        <CoverStatusBar cover={colors} />
         <ActivityIndicator color={colors.tint} size="large" />
       </View>
     );
@@ -212,7 +215,9 @@ export default function DMsScreen() {
         headerStyle: { backgroundColor: colors.background },
         headerTintColor: colors.text,
         headerShadowVisible: false,
+        contentStyle: { backgroundColor: colors.background },
       }} />
+      <CoverStatusBar cover={colors} />
     <FlatList
       style={[s.container, { backgroundColor: colors.background }]}
       data={conversations}

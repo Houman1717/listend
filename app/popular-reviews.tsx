@@ -28,6 +28,7 @@ import { useAuth } from '@/context/AuthContext';
 import { CatalogAlbum } from '@/context/CatalogService';
 import { navigateToProfile } from '@/lib/navigateToProfile';
 import { ProBadge } from '@/components/ProBadge';
+import { LikedBy } from '@/components/LikedBy';
 import { ProRing } from '@/components/ProRing';
 import { MentionText } from '@/components/MentionText';
 import { useAppColors } from '@/hooks/useAppColors';
@@ -141,6 +142,8 @@ function ReviewRow({
           </Pressable>
         </View>
       </View>
+
+      <LikedBy targetId={item.id} likes={social.likeState(item.id, item.likeCount)} colors={{ text: c.text, subtext: c.subtext, background: c.bg, surface: c.bg }} style={{ marginTop: -4 }} />
 
       {/* Comments section */}
       {commentsExpanded && (

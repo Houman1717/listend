@@ -47,6 +47,7 @@ import {
 import { useReviewSocial } from '@/hooks/useReviewSocial';
 import { loadReviews, type LikeState } from '@/lib/reviewSocial';
 import { ProBadge } from '@/components/ProBadge';
+import { LikedBy } from '@/components/LikedBy';
 import { ProRing } from '@/components/ProRing';
 import { SongChartList } from '@/components/SongChartList';
 import { RankCorner } from '@/components/ListChrome';
@@ -551,6 +552,8 @@ function PopularReviewModal({
               </Pressable>
             </View>
 
+            <LikedBy targetId={review.id} likes={likes} colors={colors} onLeave={onClose} style={{ marginTop: 8 }} />
+
             {commentsExpanded && (
               <CommentsSection
                 comments={comments}
@@ -800,6 +803,8 @@ function FriendReviewModal({
                 />
               </Pressable>
             </View>
+
+            <LikedBy targetId={friend.id} likes={likes} colors={colors} onLeave={onClose} style={{ marginTop: 8 }} />
 
             {commentsExpanded && (
               <CommentsSection
