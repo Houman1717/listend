@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { Platform } from 'react-native';
 import Purchases, { CustomerInfo, LOG_LEVEL, PurchasesOfferings as Offerings, PurchasesPackage } from 'react-native-purchases';
 import { useAuth } from './AuthContext';
-import { supabase } from '@/lib/supabase';
+import { syncProWithServer } from '@/lib/proSync';
 
 // Each store has its own public SDK key and the SDK rejects the other one, so
 // an iOS `appl_` key on Android means offerings never load — which the paywall
@@ -78,8 +78,12 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
   // log-out effect doesn't fire on an already-anonymous user.
   const loggedInRef = useRef(false);
 
-  // Sync entitlements whenever customer info changes — also writes to Supabase
-  // so ProContext (which reads profiles.is_pro) stays in sync.
+  // Whose Pro the server has confirmed since it last became active, so the
+  // listener firing repeatedly doesn't ask again each time.
+  const proSyncedForRef = useRef<string | null>(null);
+
+  // Sync entitlements whenever customer info changes — also has the server
+  // update profiles.is_pro, which ProContext and other members' screens read.
   const syncCustomerInfo = useCallback(async (info: CustomerInfo) => {
     let snapshot = info;
     let proActive = PRO_ENTITLEMENT_ID in snapshot.entitlements.active;
@@ -101,23 +105,15 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
     lastKnownProRef.current = proActive;
     setIsPro(proActive);
 
-    // RevenueCat only gets to *revoke* Pro for users it actually issued it to.
-    // `entitlements.all` keeps expired entitlements too, so a real subscriber
-    // whose plan lapsed still shows up here and is downgraded correctly — but
-    // Pro granted by hand in Supabase (comps, testers, early supporters) never
-    // appears at all, and the first sync of every session was mirroring that
-    // absence back as `is_pro: false`, quietly un-Pro-ing those accounts.
-    const ownedByRevenueCat = PRO_ENTITLEMENT_ID in (snapshot.entitlements.all ?? {});
-
-    // Mirror to Supabase so the rest of the app (ProContext, other-user views) reflects reality
-    if (user?.id && (proActive || ownedByRevenueCat)) {
-      supabase
-        .from('profiles')
-        .update({ is_pro: proActive })
-        .eq('id', user.id)
-        .then(({ error }) => {
-          if (error) console.warn('[RevenueCat] Supabase is_pro sync error:', error.message);
-        });
+    // The app can't write is_pro itself: the server checks with RevenueCat and
+    // does it. Only worth asking when there's Pro to switch on. Taking it away
+    // when a plan ends is left to RevenueCat's webhook, so Pro granted by hand,
+    // which RevenueCat has never heard of, is left alone.
+    if (!proActive) {
+      proSyncedForRef.current = null;
+    } else if (user?.id && proSyncedForRef.current !== user.id) {
+      proSyncedForRef.current = user.id;
+      if (!await syncProWithServer(user.id)) proSyncedForRef.current = null;
     }
   }, [user?.id]);
 

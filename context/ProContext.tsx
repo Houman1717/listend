@@ -161,8 +161,8 @@ export function ProProvider({ children }: { children: React.ReactNode }) {
       hidePaywall:  () => setPaywallVisible(false),
       refreshPro:   loadPro,
       // RevenueCat's own purchase/restore result is already ground truth —
-      // set it immediately instead of racing the fire-and-forget Supabase
-      // mirror write that syncCustomerInfo kicks off in RevenueCatContext.
+      // set it immediately instead of racing the server's write to is_pro
+      // that syncCustomerInfo kicks off in RevenueCatContext.
       markProActive: () => { loadedFor.current = user?.id ?? null; setIsPro(true); setProfileKnown(true); setProLoaded(true); },
     }}>
       <SchemeOverride scheme={appThemeKey && (getProTheme(appThemeKey).isDark ? 'dark' : 'light')}>
