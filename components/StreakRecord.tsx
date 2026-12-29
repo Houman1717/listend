@@ -40,19 +40,21 @@ export function StreakVinyl({ tier, size, behind, art, plain }: { tier: StreakTi
 
 /**
  * The level at a glance beside a name: a record in the text's own colour, so
- * it suits any theme, with only the label in the level's.
+ * it suits any theme, with only the label in the level's. Ember Run is black
+ * with an orange label, which goes with anything, so it's drawn as it is.
  */
-export function StreakMark({ streak, size, color }: { streak: number; size: number; color: string }) {
+export function StreakMark({ streak, size, color, behind }: { streak: number; size: number; color: string; behind?: string }) {
   const tier = getStreakTier(streak);
   const { color: level, shade, paper, split } = STREAK_META[tier];
+  const vinyl = tier !== 1 ? color : blends(level, behind) ? shade : level;
   // Silver keeps to its grey: its black label is Ember Run's vinyl.
-  const label = !blends(level, color) ? level : tier === 7 || blends(paper, color) ? shade : paper;
+  const label = tier === 1 ? paper : !blends(level, color) ? level : tier === 7 || blends(paper, color) ? shade : paper;
   return (
-    <View style={[s.centre, { width: size, height: size, borderRadius: size / 2, backgroundColor: color }]}>
+    <View style={[s.centre, { width: size, height: size, borderRadius: size / 2, backgroundColor: vinyl }]}>
       {split
         ? <View style={{ position: 'absolute' }}><StreakVinyl tier={tier} size={size * 0.6} behind={color} plain /></View>
         : <View style={[circle(size * 0.54), { backgroundColor: label }]} />}
-      <View style={[circle(size * 0.13), { backgroundColor: color }]} />
+      <View style={[circle(size * 0.13), { backgroundColor: vinyl }]} />
     </View>
   );
 }

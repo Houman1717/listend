@@ -955,7 +955,7 @@ export default function FlipARecordScreen() {
                   </View>
                   {f.streak > 0 && (
                     <View style={sf.friendStreak}>
-                      <StreakMark streak={f.streak} size={18} color={look.text} />
+                      <StreakMark streak={f.streak} size={18} color={look.text} behind={look.surface} />
                       <Text style={[sf.friendStreakNum, { color: look.text }]}>{f.streak}</Text>
                     </View>
                   )}

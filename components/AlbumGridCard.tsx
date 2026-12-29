@@ -12,7 +12,9 @@ const PADDING = 16;
 export { GAP, COLS, PADDING };
 
 export function cardWidth(screenWidth: number): number {
-  return (screenWidth - PADDING * 2 - GAP * (COLS - 1)) / COLS;
+  // Whole numbers: an exact third can come out a hair too wide on Android, and
+  // the last one in each row wraps onto the next.
+  return Math.floor((screenWidth - PADDING * 2 - GAP * (COLS - 1)) / COLS);
 }
 
 type Album = {

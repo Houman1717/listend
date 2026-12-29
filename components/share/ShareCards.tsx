@@ -232,7 +232,7 @@ export function PeriodCard({ title, albums, full, colors, handle }: {
   const s = periodStats(albums);
   const GAP = 6;
   const cols = 3;
-  const tile = (CARD_W - 52 - GAP * (cols - 1)) / cols;
+  const tile = Math.floor((CARD_W - 52 - GAP * (cols - 1)) / cols);
   const covers = s.covers.slice(0, full ? 6 : 9);
 
   return (

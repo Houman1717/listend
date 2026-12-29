@@ -101,6 +101,7 @@ export function ProfileStreakCoin({ history, userId, onOpenFlip, onSeeFlips, nam
   const streak = currentFlipStreak(rows);
   if (streak === 0) return null;
   const meta = STREAK_META[getStreakTier(streak)];
+  const hero = accentHero(colors);
 
   return (
     <>
@@ -110,7 +111,7 @@ export function ProfileStreakCoin({ history, userId, onOpenFlip, onSeeFlips, nam
       accessibilityRole="button"
       accessibilityLabel={`Flip a Record streak: ${streak} in a row, ${meta.label}`}
       style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
-      <StreakMark streak={streak} size={size} color={accentHero(colors).text} />
+      <StreakMark streak={streak} size={size} color={hero.text} behind={hero.bg} />
     </Pressable>
     <StreakSheet
       visible={open}
