@@ -119,11 +119,14 @@ function Thanks({ c, covers, restored, onDone }: { c: typeof DARK; covers: strin
               </View>}
           <Text style={[s.proName, { color: c.onAccent }]}>Listend Pro</Text>
           <Text style={[s.bigTitle, { color: c.onAccent }]} accessibilityRole="header">
-            {restored ? 'Welcome back\nto Pro' : 'Thank you for\ngetting Pro'}
+            {restored ? 'Welcome back\nto Pro' : 'Thank you,\nseriously'}
           </Text>
           <Text style={[s.heroSub, { color: c.onAccent }]}>
-            {restored ? 'Thank you for supporting Listend.\nIt means a lot.' : 'It really helps keep Listend going,\nand it means a lot.'}
+            {restored
+              ? 'Thank you for sticking with Listend.\nI really appreciate it.'
+              : 'Every person who gets Pro helps me keep building Listend. I really appreciate it.'}
           </Text>
+          <Text style={[s.signed, { color: c.onAccent }]}>Houman</Text>
         </View>
 
         <View style={[s.card, { backgroundColor: c.surface, gap: 16 }]}>
@@ -514,6 +517,7 @@ const s = StyleSheet.create({
   extraIcon:  { width: 22, alignItems: 'center' },
   extraLabel: { fontSize: 15, fontWeight: '600', flex: 1 },
 
+  signed:  { fontSize: 17, fontWeight: '800', letterSpacing: -0.4, marginTop: 10 },
   gotRow:  { flexDirection: 'row', alignItems: 'center', gap: 12 },
   gotIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   gotSub:  { fontSize: 13, lineHeight: 18, marginTop: 1 },
