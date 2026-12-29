@@ -11344,6 +11344,18 @@ app.post('/api/webhook/revenuecat', async (req, res) => {
   }
 });
 
+// POST /api/admin/pro-check  { dryRun?: bool }
+// dryRun:true (the default) lists everyone with Pro and what RevenueCat says.
+// dryRun:false also turns it off for those whose plan has ended.
+app.post('/api/admin/pro-check', requireAdmin, async (req, res) => {
+  try {
+    res.json(await proSync.checkEveryone({ dryRun: req.body?.dryRun !== false }));
+  } catch (err) {
+    console.error('[admin/pro-check]', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // ── Push notification webhook (called by Supabase Database Webhook on notifications INSERT) ───
 
 const PUSH_TITLES = {

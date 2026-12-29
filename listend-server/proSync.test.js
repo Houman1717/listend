@@ -18,7 +18,10 @@ function setup(rows, subs, { status = 200, byHand = [] } = {}) {
       ? { data: byHand.includes(id) ? { user_id: id } : null, error: null }
       : { data: null, error: { message: 'down' } }) }) }),
   } : {
-    select: () => ({ eq: (_, id) => ({ maybeSingle: async () => ({ data: id in rows ? { is_pro: rows[id] } : null, error: null }) }) }),
+    select: () => ({ eq: (_, id) => ({
+      maybeSingle: async () => ({ data: id in rows ? { is_pro: rows[id] } : null, error: null }),
+      order: async () => ({ data: Object.keys(rows).filter(k => rows[k]).map(k => ({ id: k, username: k[0] })), error: null }),
+    }) }),
     update: v => ({ eq: async (_, id) => { if (id in rows) rows[id] = v.is_pro; return { error: null }; } }),
   }) };
   const fetchImpl = async url => {
@@ -102,5 +105,22 @@ test('Pro given by hand during a trial survives the trial ending', async () => {
 test('not knowing whether it was given by hand changes nothing and throws', async () => {
   const s = setup({ [A]: true }, { [A]: pro(PAST) }, { byHand: null });
   await assert.rejects(s.syncFromEvent({ type: 'EXPIRATION', app_user_id: A }));
+  assert.deepEqual(s.rows, { [A]: true });
+});
+
+test('checking everyone reports first, then ends only lapsed plans', async () => {
+  const [C, D] = ['33333333-3333-4333-8333-333333333333', '44444444-4444-4444-8444-444444444444'];
+  const s = setup({ [A]: true, [B]: true, [C]: true, [D]: true }, { [A]: pro(FUTURE), [B]: pro(PAST), [C]: pro(PAST) }, { byHand: [C] });
+  const report = await s.checkEveryone();
+  assert.deepEqual(report.members.filter(m => m.should_end).map(m => m.id), [B]);
+  assert.deepEqual(s.rows, { [A]: true, [B]: true, [C]: true, [D]: true });
+  await s.checkEveryone({ dryRun: false });
+  assert.deepEqual(s.rows, { [A]: true, [B]: false, [C]: true, [D]: true });
+});
+
+test('checking everyone while RevenueCat is down turns nobody off', async () => {
+  const s = setup({ [A]: true }, { [A]: pro(PAST) }, { status: 503 });
+  const { members } = await s.checkEveryone({ dryRun: false });
+  assert.match(members[0].error, /503/);
   assert.deepEqual(s.rows, { [A]: true });
 });

@@ -106,7 +106,33 @@ function createProSync({ supabase, secretKey, fetchImpl = fetch }) {
     return results;
   }
 
-  return { syncFromApp, syncFromEvent };
+  /**
+   * Everyone who has Pro, next to what RevenueCat says. The webhook only hears
+   * about plans that end while it's running, so this catches the rest: plans
+   * that ended before it existed, or while it was down. With dryRun it only
+   * reports. 'none' (RevenueCat has never heard of them) is never turned off
+   * here, only listed.
+   */
+  async function checkEveryone({ dryRun = true } = {}) {
+    const { data, error } = await supabase.from('profiles').select('id, username').eq('is_pro', true).order('id');
+    if (error) throw new Error(`profiles: ${error.message}`);
+    const members = [];
+    for (const { id, username } of data) {
+      const row = { id, username };
+      try {
+        row.revenuecat = await fetchState(id);
+        row.by_hand = await givenByHand(id);
+        row.should_end = row.revenuecat === 'expired' && !row.by_hand;
+        if (row.should_end && !dryRun) { await writePro(id, false); row.turned_off = true; }
+      } catch (err) {
+        row.error = err.message;
+      }
+      members.push(row);
+    }
+    return { dryRun, total: members.length, members };
+  }
+
+  return { syncFromApp, syncFromEvent, checkEveryone };
 }
 
 module.exports = { createProSync, entitlementState, eventUserIds, secretMatches };
