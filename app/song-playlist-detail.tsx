@@ -52,7 +52,11 @@ export default function SongPlaylistDetailScreen() {
   const [ownerHandle, setOwnerHandle] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   // Where the page is, so editing opens on the songs that were showing.
-  const place = useRef<ReorderFrom>({ y: 0, listTop: 0, listHeight: 0 });
+  const place = useRef<ReorderFrom>({ y: 0, panelTop: 0, listTop: 0, listHeight: 0 });
+  const startEditing = (held?: ReorderFrom['held']) => {
+    place.current.held = held;
+    setEditing(true);
+  };
   const [menuOpen, setMenuOpen] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
 
@@ -166,7 +170,10 @@ export default function SongPlaylistDetailScreen() {
       {hero}
       <View
         style={[playlistPanel, s.panelTop, { backgroundColor: colors.background }]}
-        onLayout={e => { place.current.listTop = e.nativeEvent.layout.y + e.nativeEvent.layout.height; }}>
+        onLayout={e => {
+          place.current.panelTop = e.nativeEvent.layout.y;
+          place.current.listTop = e.nativeEvent.layout.y + e.nativeEvent.layout.height;
+        }}>
         {songs.length > 0 && (
           <Text style={[s.count, { color: colors.subtext }]}>
             <Text style={{ color: colors.text, fontWeight: '800' }}>{songs.length}</Text>
@@ -212,7 +219,7 @@ export default function SongPlaylistDetailScreen() {
                 id: item.id, title: item.title, artist: item.artist, artworkUrl: item.artworkUrl,
                 albumId: item.albumId, albumTitle: item.albumTitle,
               })}
-              onLongPress={isOwner ? () => setEditing(true) : undefined}
+              onLongPress={isOwner ? e => startEditing({ id: item.id, pageY: e.nativeEvent.pageY }) : undefined}
               style={({ pressed }) => [s.row, { opacity: pressed ? 0.7 : 1 }]}>
               <Text style={[s.num, { color: colors.subtext }]}>{index + 1}</Text>
               {item.artworkUrl ? (
@@ -256,7 +263,7 @@ export default function SongPlaylistDetailScreen() {
           visible={menuOpen}
           onClose={() => setMenuOpen(false)}
           onDetails={() => setRenameOpen(true)}
-          onReorder={songs.length > 0 ? () => setEditing(true) : undefined}
+          onReorder={songs.length > 0 ? () => startEditing() : undefined}
           noun="songs"
           onDelete={confirmDelete}
           colors={colors}

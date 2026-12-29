@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image as ExpoImage } from 'expo-image';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { Gesture, GestureDetector, ScrollView as GHScrollView } from 'react-native-gesture-handler';
@@ -9,12 +10,13 @@ import Animated, {
   useAnimatedRef,
   useAnimatedScrollHandler,
   useFrameCallback,
+  withDelay,
   withTiming,
   runOnJS,
   scrollTo,
   type SharedValue,
 } from 'react-native-reanimated';
-import { playlistPanel } from '@/components/PlaylistLook';
+import { PLAYLIST_BAR_H, playlistPanel } from '@/components/PlaylistLook';
 import { dangerOn } from '@/lib/coverColor';
 import type { ColorsShape } from '@/constants/Colors';
 
@@ -37,8 +39,19 @@ export type ReorderItem = {
   color?: string;
 };
 
-/** Where the page was scrolled to, and where its list sat, when editing began. */
-export type ReorderFrom = { y: number; listTop: number; listHeight: number };
+/** Where the page was when editing began: how far down, and where its parts sat. */
+export type ReorderFrom = {
+  y: number;
+  panelTop: number;
+  listTop: number;
+  listHeight: number;
+  /** The item held to start editing, and where on the screen the finger was. */
+  held?: { id: string; pageY: number } | null;
+};
+
+const PANEL_BOTTOM = 48;
+// The panel's own padding and the hint line, above the first row.
+const ABOVE_ROWS = 52;
 
 // Places the dragged row under the finger. The page may have auto-scrolled
 // since the drag began, so the row moves by that distance too, or it would
@@ -63,11 +76,13 @@ function placeDraggedRow(
 // ─── Row — drag the handle to move, minus to remove ──────────────────────────
 
 function ReorderRow({
-  item, index, count, draggingIdx, hoverIdx, dragY, dragTranslation, scrollY, scrollAtDragStart, colors, onDragStart, onDrop, onRemove,
+  item, index, count, held, draggingIdx, hoverIdx, dragY, dragTranslation, scrollY, scrollAtDragStart, colors, onDragStart, onDrop, onRemove,
 }: {
   item: ReorderItem;
   index: number;
   count: number;
+  /** Lit up for a moment, to show where the held item went. */
+  held: boolean;
   draggingIdx: SharedValue<number>;
   hoverIdx: SharedValue<number>;
   dragY: SharedValue<number>;
@@ -97,6 +112,10 @@ function ReorderRow({
     return { transform: [{ translateY: withTiming(shift, { duration: 140 }) }, { scale: 1 }], zIndex: 0, shadowOpacity: 0 };
   });
 
+  const glow = useSharedValue(held ? 1 : 0);
+  useEffect(() => { if (held) glow.value = withDelay(500, withTiming(0, { duration: 500 })); }, []);
+  const glowStyle = useAnimatedStyle(() => ({ opacity: glow.value }));
+
   const pan = Gesture.Pan()
     .minDistance(0)
     .onStart(() => {
@@ -125,6 +144,7 @@ function ReorderRow({
         { shadowColor: '#000', shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
         animStyle,
       ]}>
+      {held && <Animated.View pointerEvents="none" style={[s.glow, { backgroundColor: colors.surface }, glowStyle]} />}
       <Text style={[s.rank, { color: colors.subtext }]}>{index + 1}</Text>
       {item.artworkUrl ? (
         <ExpoImage source={{ uri: item.artworkUrl }} style={s.art} contentFit="cover" cachePolicy="disk" />
@@ -175,11 +195,20 @@ export default function PlaylistReorder({ items, header, from, colors, onReorder
   const scrollAtDragStart = useSharedValue(0);
   const itemCount         = useSharedValue(0);
 
-  // Open on the part of the list that was showing.
+  // Open with the held item still under the finger, or else on the part of the
+  // list that was showing.
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const [startY] = useState(() => {
+    const barH = insets.top + PLAYLIST_BAR_H;
+    const rowsTop = from.panelTop + ABOVE_ROWS;
+    const at = from.held ? items.findIndex(x => x.id === from.held!.id) : -1;
     const past = from.y - from.listTop;
-    if (past <= 0 || from.listHeight <= 0) return from.y;
-    return from.listTop + Math.min(1, past / from.listHeight) * items.length * ROW_H;
+    let y = from.y;
+    if (at >= 0) y = rowsTop + (at + 0.5) * ROW_H - (from.held!.pageY - barH);
+    else if (past > 0 && from.listHeight > 0) y = from.listTop + (past / from.listHeight) * items.length * ROW_H;
+    const end = rowsTop + items.length * ROW_H + PANEL_BOTTOM - (height - barH);
+    return Math.max(0, Math.min(y, end));
   });
 
   const scrollRef  = useAnimatedRef<any>();
@@ -272,6 +301,7 @@ export default function PlaylistReorder({ items, header, from, colors, onReorder
               item={item}
               index={i}
               count={items.length}
+              held={item.id === from.held?.id}
               draggingIdx={draggingIdx}
               hoverIdx={hoverIdx}
               dragY={dragY}
@@ -291,9 +321,10 @@ export default function PlaylistReorder({ items, header, from, colors, onReorder
 }
 
 const s = StyleSheet.create({
-  panel:  { paddingHorizontal: 16, paddingBottom: 48 },
+  panel:  { paddingHorizontal: 16, paddingBottom: PANEL_BOTTOM },
   hint:   { fontSize: 13, paddingBottom: 14 },
   row:    { height: ROW_H, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  glow:   { position: 'absolute', top: 2, bottom: 2, left: -8, right: -4, borderRadius: 14 },
   rank:   { width: 26, fontSize: 15, fontWeight: '700', textAlign: 'center', fontVariant: ['tabular-nums'] },
   art:    { width: 48, height: 48, borderRadius: 6 },
   fallback:     { alignItems: 'center', justifyContent: 'center' },

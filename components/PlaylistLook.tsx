@@ -162,6 +162,9 @@ export function usePlaylistTop(cover: string | undefined, colors: ColorsShape) {
   return { page, top };
 }
 
+/** Under the status bar. */
+export const PLAYLIST_BAR_H = 56;
+
 /** Back button and actions, staying put while the page scrolls under them. */
 export function PlaylistBar({ page, top, children }: {
   page: { isDark: boolean } | null;
@@ -173,7 +176,7 @@ export function PlaylistBar({ page, top, children }: {
   return (
     <>
       <CoverStatusBar cover={page} />
-      <View style={[s.bar, { height: insets.top + 56, paddingTop: insets.top + 4, backgroundColor: top.bg }]}>
+      <View style={[s.bar, { height: insets.top + PLAYLIST_BAR_H, paddingTop: insets.top + 4, backgroundColor: top.bg }]}>
         <BarButton icon="back" label="Back" top={top} onPress={() => router.back()} />
         <View style={s.barRight}>{children}</View>
       </View>

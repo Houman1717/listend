@@ -50,13 +50,13 @@ function AlbumCard({
   colors: any;
   listened: boolean;
   onPress: () => void;
-  onHold: () => void;
+  onHold: (pageY: number) => void;
 }) {
   return (
     <View style={{ width: cardWidth }}>
       <Pressable
         onPress={onPress}
-        onLongPress={readOnly ? undefined : onHold}
+        onLongPress={readOnly ? undefined : (e) => onHold(e.nativeEvent.pageY)}
         style={({ pressed }) => [s.card, { opacity: pressed ? 0.7 : 1 }]}>
         {album.artworkUrl ? (
           <ExpoImage
@@ -127,7 +127,12 @@ export default function PlaylistDetailScreen() {
   const [showDetailsSheet, setShowDetailsSheet] = useState(false);
   const [showEditMenu, setShowEditMenu] = useState(false);
   // Where the page is, so editing opens on the albums that were showing.
-  const place = useRef<ReorderFrom>({ y: 0, listTop: 0, listHeight: 0 });
+  const place = useRef<ReorderFrom>({ y: 0, panelTop: 0, listTop: 0, listHeight: 0 });
+
+  const startEditing = (held?: ReorderFrom['held']) => {
+    place.current.held = held;
+    setEditing(true);
+  };
 
   // ── Like state ────────────────────────────────────────────────────────────
   const [liked,     setLiked]     = useState(false);
@@ -426,7 +431,7 @@ export default function PlaylistDetailScreen() {
         <View
           style={[playlistPanel, s.panel, { backgroundColor: colors.background }]}
           onLayout={(e) => {
-            place.current.listTop = e.nativeEvent.layout.y;
+            place.current.panelTop = place.current.listTop = e.nativeEvent.layout.y;
             place.current.listHeight = e.nativeEvent.layout.height;
           }}>
         {albums.length > 0 && (
@@ -456,7 +461,7 @@ export default function PlaylistDetailScreen() {
                 colors={colors}
                 listened={isListened(album)}
                 onPress={() => router.push({ pathname: '/album-detail', params: { id: album.id, title: album.title, artist: album.artist, year: String(album.year ?? ''), artworkUrl: album.artworkUrl ?? '' } })}
-                onHold={() => setEditing(true)}
+                onHold={(pageY) => startEditing({ id: album.id, pageY })}
               />
             ))}
           </View>
@@ -495,7 +500,7 @@ export default function PlaylistDetailScreen() {
           visible={showEditMenu}
           onClose={() => setShowEditMenu(false)}
           onDetails={() => setShowDetailsSheet(true)}
-          onReorder={albums.length > 0 ? () => setEditing(true) : undefined}
+          onReorder={albums.length > 0 ? () => startEditing() : undefined}
           noun="albums"
           onDelete={confirmDeletePlaylist}
           colors={colors}
