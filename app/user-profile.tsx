@@ -683,11 +683,12 @@ export default function UserProfileScreen() {
 
   // ── Follow / Unfollow ────────────────────────────────────────────────────────
   function handleFollow() {
-    // Unfollowing a private account locks you out again until they re-approve.
-    if (isFollowing && profile?.is_private) {
+    // One tap on Following is easy to do by accident.
+    if (isFollowing) {
       Alert.alert(
-        `Unfollow ${nameOrHandle(profile.display_name, profile.username, viewedUserId, 'this user')}?`,
-        "Their account is private. If you change your mind, you'll have to request to follow them again.",
+        `Unfollow ${nameOrHandle(profile?.display_name, profile?.username, viewedUserId, 'this person')}?`,
+        // Unfollowing a private account locks you out again until they re-approve.
+        profile?.is_private ? "Their account is private. If you change your mind, you'll have to request to follow them again." : undefined,
         [
           { text: 'Cancel', style: 'cancel' },
           { text: 'Unfollow', style: 'destructive', onPress: () => toggleFollow() },
