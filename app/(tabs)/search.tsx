@@ -8,13 +8,15 @@ import {
   Pressable,
   ActivityIndicator,
   Alert,
+  BackHandler,
   Keyboard,
   useWindowDimensions,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useNavigation, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { useState, useRef, useCallback, useEffect } from 'react';
+import { useState, useRef, useCallback, useEffect, useLayoutEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
@@ -34,6 +36,10 @@ import { ProRing } from '@/components/ProRing';
 import { fetchMembers, rankMembers, memberQuery } from '@/lib/memberSearch';
 import { useAppColors, useAppStyles, type AppColors } from '@/hooks/useAppColors';
 import { closeKeyboardOnTap } from '@/lib/keyboard';
+import { effectiveRating } from '@/lib/effectiveRating';
+import { CoverFan } from '@/components/CoverFan';
+import { SearchBackButton } from '@/components/SearchBackButton';
+import { AlbumActions, ListendChip, ResultCard, TopResult, useSearchCard } from '@/components/SearchCards';
 
 // ─── Backend URL ──────────────────────────────────────────────────────────────
 
@@ -113,7 +119,7 @@ async function searchBackend(tab: SearchTab, query: string): Promise<ResultItem[
 
   const type = tab === 'albums' ? 'album' : tab === 'songs' ? 'track' : 'artist';
   const q = encodeURIComponent(query.trim());
-  const res = await fetch(`${API_URL}/search?q=${q}&type=${type}`);
+  const res = await fetch(`${API_URL}/search?q=${q}&type=${type}&typing=1`);
   if (!res.ok) throw new Error(`/search → ${res.status}`);
   const data = await res.json();
 
@@ -271,191 +277,84 @@ function resultToRecentItem(item: ResultItem): RecentItem {
 
 // ─── Row components ───────────────────────────────────────────────────────────
 
-function AlbumRow({
-  item, isDark, colors, isBookmarked, isLogged, onView, onLog, onBookmark, onSaveRecent,
-}: {
-  item: CatalogAlbum & { kind: 'album' };
-  isDark: boolean;
+function AlbumRow({ item, top, colors, isBookmarked, myRating, onView, onLog, onBookmark }: {
+  item: CatalogAlbum;
+  /** The first result gets the big card. */
+  top: boolean;
   colors: AppColors;
   isBookmarked: boolean;
-  isLogged: boolean;
+  /** The user's own rating, when they've logged it (0 = no rating). */
+  myRating?: number;
   onView: () => void;
   onLog: () => void;
   onBookmark: () => void;
-  onSaveRecent: () => void;
 }) {
-  const s = useAppStyles(sBase);
-  return (
-    <View style={s.resultRow}>
-      <Pressable
-        style={({ pressed }) => [
-          s.resultMain,
-          { backgroundColor: pressed ? colors.placeholder : 'transparent' },
+  const c = useSearchCard(item.artworkUrl, colors);
+  const logged = myRating !== undefined;
+  const shared = { c, url: item.artworkUrl, title: item.title, sub: item.artist + (item.year ? ` · ${item.year}` : ''), onPress: onView };
+  if (top) {
+    return (
+      <TopResult
+        {...shared}
+        rating={myRating}
+        buttons={[
+          { icon: logged ? 'repeat' : 'headphones', label: logged ? 'Listen again' : 'Listen', onPress: onLog },
+          { icon: isBookmarked ? 'bookmark' : 'bookmark-o', label: isBookmarked ? 'Saved' : 'Save', onPress: onBookmark },
         ]}
-        onPress={() => { onSaveRecent(); onView(); }}>
-        {item.artworkUrl ? (
-          <ExpoImage source={{ uri: item.artworkUrl }} style={s.artwork} 
-            contentFit="cover" cachePolicy="disk"
-          />
-        ) : (
-          <View style={[s.artwork, s.artPlaceholder, { backgroundColor: colors.placeholder }]} />
-        )}
-        <View style={s.resultText}>
-          <Text style={[s.resultTitle, { color: colors.text }]} numberOfLines={1}>{item.title}</Text>
-          <Text style={[s.resultSub, { color: colors.subtext }]} numberOfLines={1}>
-            {item.artist}{item.year ? ` · ${item.year}` : ''}
-          </Text>
-          {isLogged && (
-            <Text style={s.loggedLabel}>Listend</Text>
-          )}
-        </View>
-      </Pressable>
-      <Pressable onPress={onBookmark} hitSlop={12} style={s.actionBtn}>
-        <FontAwesome
-          name={isBookmarked ? 'bookmark' : 'bookmark-o'}
-          size={17}
-          color={isBookmarked ? colors.tint : colors.subtext}
-        />
-      </Pressable>
-      <Pressable onPress={() => { onSaveRecent(); onLog(); }} hitSlop={8} style={s.actionBtn}>
-        <Text style={[s.plusIcon, { color: colors.tint }]}>+</Text>
-      </Pressable>
-    </View>
+      />
+    );
+  }
+  return (
+    <ResultCard
+      {...shared}
+      hasButtons={!logged}
+      right={logged
+        ? <ListendChip c={c} />
+        : <AlbumActions c={c} title={item.title} saved={isBookmarked} onSave={onBookmark} onLog={onLog} />}
+    />
   );
 }
 
-function SongRow({ item, isDark, colors, myRating, onSaveRecent, onPress }: {
-  item: CatalogTrack & { kind: 'song' };
-  isDark: boolean;
+function SongRow({ item, top, colors, myRating, onPress }: {
+  item: CatalogTrack;
+  top: boolean;
   colors: AppColors;
   /** The user's own rating, when they've logged this song (0 = listened, unrated). */
   myRating?: number;
-  onSaveRecent: () => void;
   onPress: () => void;
 }) {
-  const s = useAppStyles(sBase);
+  const c = useSearchCard(item.artworkUrl, colors);
+  const shared = { c, url: item.artworkUrl, title: item.title, sub: item.artist, onPress };
+  if (top) return <TopResult {...shared} rating={myRating} />;
   return (
-    <Pressable
-      style={({ pressed }) => [s.resultRow, { paddingRight: 16, backgroundColor: pressed ? colors.placeholder : 'transparent' }]}
-      onPress={() => { onSaveRecent(); onPress(); }}>
-      <View style={s.resultMain}>
-        {item.artworkUrl ? (
-          <ExpoImage source={{ uri: item.artworkUrl }} style={s.artwork} 
-            contentFit="cover" cachePolicy="disk"
-          />
-        ) : (
-          <View style={[s.artwork, s.artPlaceholder, { backgroundColor: colors.placeholder }]}>
-            <FontAwesome name="music" size={18} color={colors.subtext} />
-          </View>
-        )}
-        <View style={s.resultText}>
-          <Text style={[s.resultTitle, { color: colors.text }]} numberOfLines={1}>{item.title}</Text>
-          <Text style={[s.resultSub, { color: colors.subtext }]} numberOfLines={1}>{item.artist}</Text>
-        </View>
-        {myRating !== undefined && (
-          myRating > 0 ? (
-            <View style={s.songRating}>
-              <CompactRating value={myRating} />
-            </View>
-          ) : (
-            <FontAwesome name="check" size={12} color={colors.tint} />
-          )
-        )}
-      </View>
-    </Pressable>
+    <ResultCard
+      {...shared}
+      right={myRating === undefined ? null : myRating > 0 ? <CompactRating value={myRating} color={c.text} size={14} /> : <ListendChip c={c} />}
+    />
   );
 }
 
-function ArtistRow({ item, isDark, colors, onPress, onSaveRecent }: {
-  item: CatalogArtist & { kind: 'artist' };
-  isDark: boolean;
-  colors: AppColors;
-  onPress: () => void;
-  onSaveRecent: () => void;
-}) {
-  const s = useAppStyles(sBase);
-  return (
-    <Pressable
-      style={({ pressed }) => [s.resultRow, { paddingRight: 16, backgroundColor: pressed ? colors.placeholder : 'transparent' }]}
-      onPress={() => { onSaveRecent(); onPress(); }}>
-      <View style={s.resultMain}>
-        {item.artworkUrl ? (
-          <ExpoImage source={{ uri: item.artworkUrl }} style={[s.artwork, { borderRadius: 26 }]} 
-            contentFit="cover" cachePolicy="disk"
-          />
-        ) : (
-          <View style={[s.artwork, { borderRadius: 26, backgroundColor: colors.placeholder, justifyContent: 'center', alignItems: 'center' }]}>
-            <Text style={[s.artistInitial, { color: colors.subtext }]}>{item.name.charAt(0).toUpperCase()}</Text>
-          </View>
-        )}
-        <View style={s.resultText}>
-          <Text style={[s.resultTitle, { color: colors.text }]} numberOfLines={1}>{item.name}</Text>
-          {item.genre ? (
-            <Text style={[s.resultSub, { color: colors.subtext }]} numberOfLines={1}>{item.genre}</Text>
-          ) : null}
-        </View>
-      </View>
-    </Pressable>
-  );
+function ArtistRow({ item, top, colors, onPress }: { item: CatalogArtist; top: boolean; colors: AppColors; onPress: () => void }) {
+  const c = useSearchCard(item.artworkUrl, colors);
+  const Card = top ? TopResult : ResultCard;
+  return <Card c={c} url={item.artworkUrl} round title={item.name} sub={item.genre} onPress={onPress} />;
 }
 
 // ─── Playlist result row ──────────────────────────────────────────────────────
 
-function PlaylistRow({
-  item,
-  isDark,
-  colors,
-  onPress,
-  onSaveRecent,
-}: {
-  item: PlaylistSearchResult;
-  isDark: boolean;
-  colors: AppColors;
-  onPress: () => void;
-  onSaveRecent: () => void;
-}) {
-  const s = useAppStyles(sBase);
-  const half       = 26;
-  const emptyColor = colors.themed ? colors.border : isDark ? '#2e2018' : '#d4c4a8';
-
+function PlaylistRow({ item, colors, onPress }: { item: PlaylistSearchResult; colors: AppColors; onPress: () => void }) {
+  const covers = item.artworkUrls.slice(0, 3);
+  const c = useSearchCard(covers[0], colors);
+  const count = `${item.albumCount} ${item.isSongPlaylist ? 'song' : 'album'}${item.albumCount === 1 ? '' : 's'}`;
   return (
-    <Pressable
-      onPress={() => { onSaveRecent(); onPress(); }}
-      style={({ pressed }) => [
-        s.resultRow,
-        { paddingRight: 16, backgroundColor: pressed ? colors.placeholder : 'transparent' },
-      ]}>
-      <View style={s.resultMain}>
-        {/* 2×2 mosaic */}
-        <View style={{ width: 52, height: 52, borderRadius: 4, overflow: 'hidden', flexDirection: 'row', flexWrap: 'wrap', flexShrink: 0 }}>
-          {[0, 1, 2, 3].map(i => {
-            const url = item.artworkUrls[i];
-            return url ? (
-              <ExpoImage key={i} source={{ uri: url }} style={{ width: half, height: half }} contentFit="cover" cachePolicy="disk" />
-            ) : (
-              <View key={i} style={{ width: half, height: half, backgroundColor: emptyColor }} />
-            );
-          })}
-        </View>
-        <View style={s.resultText}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-            <Text style={[s.resultTitle, { color: colors.text }]} numberOfLines={1}>{item.name}</Text>
-            {item.isFeatured && (
-              <View style={{ backgroundColor: colors.tint, borderRadius: 4, paddingHorizontal: 5, paddingVertical: 1 }}>
-                <Text style={{ color: colors.onTint, fontSize: 9, fontWeight: '700' }}>by Listend</Text>
-              </View>
-            )}
-          </View>
-          <Text style={[s.resultSub, { color: colors.subtext }]} numberOfLines={1}>
-            {item.isFeatured
-              ? (item.description ?? '')
-              : `${item.albumCount === 1 ? `1 ${item.isSongPlaylist ? 'song' : 'album'}` : `${item.albumCount} ${item.isSongPlaylist ? 'songs' : 'albums'}`}${item.ownerUsername ? `  ·  ${item.ownerUsername}` : ''}`
-            }
-          </Text>
-        </View>
-      </View>
-      <FontAwesome name="chevron-right" size={13} color={colors.textMuted} />
-    </Pressable>
+    <ResultCard
+      c={c}
+      url={covers[0]}
+      picture={covers.length > 1 ? <View style={sBase.fan}><CoverFan covers={covers} size={44} ring={c.bg} /></View> : undefined}
+      title={item.name}
+      sub={item.isFeatured ? (item.description ? `By Listend · ${item.description}` : 'By Listend') : [count, item.ownerUsername].filter(Boolean).join(' · ')}
+      onPress={onPress}
+    />
   );
 }
 
@@ -514,56 +413,31 @@ function RecentTile({ item, isDark, colors, onPress, onRemove, isPro = false }: 
 
 // ─── User result row ──────────────────────────────────────────────────────────
 
-function UserRow({
-  item,
-  isDark,
-  colors,
-  onPress,
-  onSaveRecent,
-}: {
-  item: UserProfile;
-  isDark: boolean;
-  colors: AppColors;
-  onPress: () => void;
-  onSaveRecent: () => void;
-}) {
+function UserRow({ item, colors, onPress }: { item: UserProfile; colors: AppColors; onPress: () => void }) {
   const s = useAppStyles(sBase);
-  const name    = nameOrHandle(item.display_name, item.username, item.id, 'Unknown');
-  const initial = name.charAt(0).toUpperCase();
-
+  const c = useSearchCard(null, colors);
+  const name = nameOrHandle(item.display_name, item.username, item.id, 'Unknown');
   return (
-    <Pressable
-      onPress={() => { onSaveRecent(); onPress(); }}
-      style={({ pressed }) => [
-        s.resultRow,
-        { paddingRight: 16, backgroundColor: pressed ? colors.placeholder : 'transparent' },
-      ]}>
-      <View style={s.resultMain}>
-        {/* Avatar */}
-        <ProRing who={item.id} size={44}>
-          {item.avatar_url ? (
-            <ExpoImage source={{ uri: item.avatar_url }} style={s.userAvatar} 
-              contentFit="cover" cachePolicy="disk"
-            />
-          ) : (
-            <View style={[s.userAvatar, s.userAvatarFallback, { backgroundColor: colors.placeholder }]}>
-              <Text style={[s.userAvatarInitial, { color: colors.subtext }]}>{initial}</Text>
-            </View>
-          )}
-        </ProRing>
-        {/* Text */}
-        <View style={s.resultText}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-            <Text style={[s.resultTitle, { color: colors.text, flexShrink: 1 }]} numberOfLines={1}>{name}</Text>
-            {item.is_pro && <ProBadge size="xs" />}
-          </View>
-          {handleText(item.username, item.id) ? (
-            <Text style={[s.resultSub, { color: colors.subtext }]} numberOfLines={1}>{handleText(item.username, item.id)}</Text>
-          ) : null}
+    <ResultCard
+      c={c}
+      picture={
+        <View style={s.member}>
+          <ProRing who={item.id} size={52} on={c.bg}>
+            {item.avatar_url ? (
+              <ExpoImage source={{ uri: item.avatar_url }} style={s.userAvatar} contentFit="cover" cachePolicy="disk" />
+            ) : (
+              <View style={[s.userAvatar, s.userAvatarFallback, { backgroundColor: colors.placeholder }]}>
+                <Text style={[s.userAvatarInitial, { color: colors.subtext }]}>{name.charAt(0).toUpperCase()}</Text>
+              </View>
+            )}
+          </ProRing>
         </View>
-        <FontAwesome name="chevron-right" size={13} color={colors.textMuted} />
-      </View>
-    </Pressable>
+      }
+      title={name}
+      badge={item.is_pro ? <ProBadge size="xs" /> : null}
+      sub={handleText(item.username, item.id)}
+      onPress={onPress}
+    />
   );
 }
 
@@ -576,11 +450,13 @@ export default function SearchScreen() {
   const isDark = colorScheme === 'dark';
   const router = useRouter();
   const { user } = useAuth();
-  const { setPendingAlbum, wantToListen, addToWantToListen, removeFromWantToListen, loggedAlbums } = useAlbums();
+  const { setPendingAlbum, setReListenMode, wantToListen, addToWantToListen, removeFromWantToListen, loggedAlbums } = useAlbums();
   const { getSongReview } = useSongReviews();
 
   const [activeTab, setActiveTab] = useState<SearchTab>('albums');
   const [query, setQuery] = useState('');
+  const [focused, setFocused] = useState(false);
+  const insets = useSafeAreaInsets();
   const [results, setResults] = useState<ResultItem[]>([]);
   const [playlistResults, setPlaylistResults] = useState<PlaylistSearchResult[]>([]);
   const [userResults, setUserResults] = useState<UserProfile[]>([]);
@@ -688,7 +564,10 @@ export default function SearchScreen() {
     AsyncStorage.removeItem(recentKey).catch(() => {});
   }
 
+  // A slow answer to "ra" mustn't replace the one for "radiohead".
+  const latest = useRef(0);
   const search = useCallback(async (text: string, tab: SearchTab) => {
+    const mine = ++latest.current;
     if (!text.trim()) {
       setResults([]);
       setPlaylistResults([]);
@@ -746,12 +625,12 @@ export default function SearchScreen() {
     setLoading(true);
     try {
       const items = await searchBackend(tab, text);
-      setResults(items);
+      if (mine === latest.current) setResults(items);
     } catch (e) {
       console.error('[Search] Error:', e);
-      setResults([]);
+      if (mine === latest.current) setResults([]);
     } finally {
-      setLoading(false);
+      if (mine === latest.current) setLoading(false);
     }
   }, [user?.id]);
 
@@ -827,7 +706,9 @@ export default function SearchScreen() {
     });
   }
 
-  function handleLogDirect(item: CatalogAlbum) {
+  function handleLogDirect(item: CatalogAlbum, again: boolean) {
+    // Same as Listen again on the album page: counts as a repeat, not a first listen.
+    if (again) setReListenMode(true);
     const pending: PendingAlbum = {
       spotifyId: item.id,
       title: item.title,
@@ -856,10 +737,33 @@ export default function SearchScreen() {
 
   const isEmpty = query.length === 0;
 
+  // While searching, the title makes way and the bar moves up beside a back button.
+  const searching = focused || !isEmpty;
+  const navigation = useNavigation();
+  useLayoutEffect(() => { navigation.setOptions({ headerShown: !searching }); }, [navigation, searching]);
+
+  function leaveSearch() {
+    Keyboard.dismiss();
+    setFocused(false);
+    handleClear();
+  }
+  // Android's own back button does the same instead of leaving the app.
+  const leaveRef = useRef(leaveSearch);
+  leaveRef.current = leaveSearch;
+  useFocusEffect(useCallback(() => {
+    if (!searching) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { leaveRef.current(); return true; });
+    return () => sub.remove();
+  }, [searching]));
+
   return (
-    <View {...closeKeyboardOnTap} style={[s.container, { backgroundColor: colors.background }]}>
+    <View {...closeKeyboardOnTap} style={[s.container, { backgroundColor: colors.background, paddingTop: searching ? insets.top : 0 }]}>
 
       {/* Search bar */}
+      <View style={s.searchRow}>
+      {searching && (
+        <SearchBackButton colors={colors} onPress={leaveSearch} />
+      )}
       <View style={[s.searchBar, {
         backgroundColor: colors.surface,
       }]}>
@@ -875,6 +779,8 @@ export default function SearchScreen() {
           placeholderTextColor={colors.textMuted}
           value={query}
           onChangeText={handleChangeText}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
           returnKeyType="search"
           onSubmitEditing={handleSubmit}
           autoCorrect={false}
@@ -885,6 +791,7 @@ export default function SearchScreen() {
             <FontAwesome name="times-circle" size={15} color={colors.subtext} />
           </Pressable>
         )}
+      </View>
       </View>
 
       {/* Filter tabs */}
@@ -1026,10 +933,8 @@ export default function SearchScreen() {
           renderItem={({ item }) => (
             <UserRow
               item={item}
-              isDark={isDark}
               colors={colors}
-              onPress={() => router.push({ pathname: '/user-profile', params: { userId: item.id } })}
-              onSaveRecent={() => saveUserRecent(item)}
+              onPress={() => { saveUserRecent(item); router.push({ pathname: '/user-profile', params: { userId: item.id } }); }}
             />
           )}
         />
@@ -1057,10 +962,9 @@ export default function SearchScreen() {
           renderItem={({ item }) => (
             <PlaylistRow
               item={item}
-              isDark={isDark}
               colors={colors}
-              onSaveRecent={() => savePlaylistRecent(item)}
               onPress={() => {
+                savePlaylistRecent(item);
                 if (item.isFeatured) {
                   router.push({
                     pathname: '/discover-featured-playlist',
@@ -1091,19 +995,20 @@ export default function SearchScreen() {
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           contentContainerStyle={{ paddingBottom: 40 }}
-          renderItem={({ item }) => {
+          renderItem={({ item, index }) => {
+            const top = index === 0;
             if (item.kind === 'album') {
+              const logged = loggedAlbums.find((a) => a.id === item.id);
               return (
                 <AlbumRow
                   item={item}
-                  isDark={isDark}
+                  top={top}
                   colors={colors}
-                  isBookmarked={!!wantToListen.find((a) => a.id === item.id)}
-                  isLogged={!!loggedAlbums.find((a) => a.id === item.id)}
-                  onView={() => handleLogAlbum(item)}
-                  onLog={() => handleLogDirect(item)}
+                  isBookmarked={wantToListen.some((a) => a.id === item.id)}
+                  myRating={logged && effectiveRating(logged)}
+                  onView={() => { saveRecentItem(item); handleLogAlbum(item); }}
+                  onLog={() => { saveRecentItem(item); handleLogDirect(item, !!logged); }}
                   onBookmark={() => handleToggleBookmark(item)}
-                  onSaveRecent={() => saveRecentItem(item)}
                 />
               );
             }
@@ -1111,21 +1016,19 @@ export default function SearchScreen() {
               return (
                 <SongRow
                   item={item}
-                  isDark={isDark}
+                  top={top}
                   colors={colors}
                   myRating={getSongReview(item)?.rating}
-                  onSaveRecent={() => saveRecentItem(item)}
-                  onPress={() => openSongPage(router, { id: item.id, title: item.title, artist: item.artist, artworkUrl: item.artworkUrl })}
+                  onPress={() => { saveRecentItem(item); openSongPage(router, { id: item.id, title: item.title, artist: item.artist, artworkUrl: item.artworkUrl }); }}
                 />
               );
             }
             return (
               <ArtistRow
                 item={item}
-                isDark={isDark}
+                top={top}
                 colors={colors}
-                onPress={() => router.push({ pathname: '/artist-detail', params: { id: item.id, name: item.name, artworkUrl: item.artworkUrl } })}
-                onSaveRecent={() => saveRecentItem(item)}
+                onPress={() => { saveRecentItem(item); router.push({ pathname: '/artist-detail', params: { id: item.id, name: item.name, artworkUrl: item.artworkUrl } }); }}
               />
             );
           }}
@@ -1140,12 +1043,11 @@ export default function SearchScreen() {
 const sBase = StyleSheet.create({
   container: { flex: 1 },
 
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 16, marginTop: 4, marginBottom: 8 },
   searchBar: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    marginHorizontal: 16,
-    marginTop: 4,
-    marginBottom: 8,
     borderRadius: 14,
     paddingHorizontal: 14,
     height: 48,
@@ -1153,7 +1055,6 @@ const sBase = StyleSheet.create({
   },
   searchIcon: { marginTop: 1 },
   input: { flex: 1, fontSize: 16, height: '100%' },
-  songRating: { flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: 8 },
 
 
   // ── Recent searches ─────────────────────────────────────────────────────────
@@ -1192,39 +1093,14 @@ const sBase = StyleSheet.create({
 
   spinner: { marginTop: 48 },
 
-  // ── Result rows ──────────────────────────────────────────────────────────────
-  resultRow: { flexDirection: 'row', alignItems: 'center', paddingRight: 12 },
-  resultMain: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-  },
-  artwork: { width: 52, height: 52, borderRadius: 8, flexShrink: 0 },
-  artPlaceholder: { justifyContent: 'center', alignItems: 'center' },
-  artistInitial: { fontSize: 20, fontWeight: '700' },
-  loggedLabel: { fontSize: 11, fontWeight: '600', color: '#D4A017' },
-  resultText: { flex: 1, marginLeft: 12, gap: 3 },
-  resultTitle: { fontSize: 15, fontWeight: '700' },
-  resultSub: { fontSize: 13 },
-  actionBtn: { paddingHorizontal: 8 },
-  plusIcon: { fontSize: 24, fontWeight: '300' },
-
-  playlistIcon: {
-    width: 52,
-    height: 52,
-    borderRadius: 4,
-    flexShrink: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  fan: { height: 60, justifyContent: 'center' },
 
   // ── User rows ────────────────────────────────────────────────────────────────
+  member: { width: 60, height: 60, alignItems: 'center', justifyContent: 'center' },
   userAvatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     flexShrink: 0,
   },
   userAvatarFallback: {

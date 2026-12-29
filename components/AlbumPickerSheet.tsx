@@ -122,7 +122,7 @@ export function AlbumPickerSheet({ visible, name, colors, theirs, onSend, onClos
     setSearching(true);
     timer.current = setTimeout(async () => {
       try {
-        const res = await fetch(`${API_URL}/search?q=${encodeURIComponent(q)}&type=album`);
+        const res = await fetch(`${API_URL}/search?q=${encodeURIComponent(q)}&type=album&typing=1`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data: DMAlbum[] = await res.json();
         if (mine === latest.current) setFound(data.map(toDM));

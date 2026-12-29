@@ -422,7 +422,7 @@ function AppNavigator() {
         <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
         <Stack.Screen name="log-album" options={{ presentation: 'modal', headerShown: false }} />
         <Stack.Screen name="album-detail" options={{ headerShown: false }} />
-        <Stack.Screen name="pick-item" options={{ presentation: 'modal', title: 'Search', ...header }} />
+        <Stack.Screen name="pick-item" options={{ presentation: 'modal', headerShown: false }} />
         <Stack.Screen name="discover-results" options={{ ...header }} />
         <Stack.Screen name="discover-new-releases" options={{ headerShown: false }} />
         <Stack.Screen name="discover-coming-soon" options={{ title: 'Coming Soon', ...header }} />

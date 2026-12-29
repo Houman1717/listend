@@ -1,7 +1,6 @@
 import { View, Text, Pressable, ScrollView, StyleSheet, ActivityIndicator, Alert } from 'react-native';
 import { EmptyCard } from '@/components/EmptyCard';
 import { EmptyList } from '@/components/ListChrome';
-import { Image as ExpoImage } from 'expo-image';
 import { PlaylistRow, NewPlaylistButton, handCovers } from '@/components/PlaylistLook';
 import { useEffect, useState } from 'react';
 import { usePro } from '@/context/ProContext';
@@ -13,36 +12,6 @@ import { fetchUserSongPlaylists, type SongPlaylist } from '@/lib/songPlaylists';
 // The free-tier limit is shared with album playlists — 3 playlists in total.
 
 export const FREE_PLAYLIST_LIMIT = 3;
-
-/** 2×2 of the first four distinct covers in the playlist. */
-export function SongPlaylistMosaic({ playlist, size, fallbackColor }: {
-  playlist: SongPlaylist;
-  size: number;
-  fallbackColor: string;
-}) {
-  const covers: string[] = [];
-  for (const x of playlist.songs) {
-    if (x.artworkUrl && !covers.includes(x.artworkUrl)) covers.push(x.artworkUrl);
-    if (covers.length === 4) break;
-  }
-  const half = size / 2;
-  if (covers.length === 1) {
-    return <ExpoImage source={{ uri: covers[0] }} style={{ width: size, height: size, borderRadius: 8 }} contentFit="cover" cachePolicy="disk" />;
-  }
-  return (
-    <View style={{ width: size, height: size, borderRadius: 8, overflow: 'hidden', flexDirection: 'row', flexWrap: 'wrap' }}>
-      {[0, 1, 2, 3].map(i => (
-        <View key={i} style={{ width: half, height: half }}>
-          {covers[i] ? (
-            <ExpoImage source={{ uri: covers[i] }} style={{ width: half, height: half }} contentFit="cover" cachePolicy="disk" />
-          ) : (
-            <View style={{ width: half, height: half, backgroundColor: fallbackColor }} />
-          )}
-        </View>
-      ))}
-    </View>
-  );
-}
 
 export function SongPlaylistsTab({ viewingUserId, albumPlaylistCount, query, colors, isDark, onOpen }: {
   viewingUserId: string | null;

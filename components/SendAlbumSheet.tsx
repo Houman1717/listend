@@ -1,12 +1,10 @@
-import { StyleSheet, View, Text, FlatList, Pressable, Modal, ActivityIndicator, TextInput, LayoutAnimation, Keyboard, useWindowDimensions } from 'react-native';
-import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
-import Animated, { useSharedValue, useAnimatedStyle, withTiming, withSpring, runOnJS } from 'react-native-reanimated';
+import { ActivityIndicator, FlatList, Keyboard, LayoutAnimation, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ItemSheet, type SheetColors } from '@/components/ItemSheet';
 import { textOn } from '@/lib/coverColor';
-import { SearchToggle } from '@/components/ListChrome';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useAuth } from '@/context/AuthContext';
 import { useAlbums } from '@/context/AlbumsContext';
 import { ProBadge } from '@/components/ProBadge';
@@ -15,9 +13,11 @@ import { DMAlbum, DMFriend, fetchDMFriends, sendAlbumMessage, sendSongMessage } 
 import { useSongReviews } from '@/context/SongReviewsContext';
 import type { SongMeta } from '@/lib/songReviews';
 import { useAppColors } from '@/hooks/useAppColors';
-import { closeKeyboardOnTap, listTaps } from '@/lib/keyboard';
+import { listTaps } from '@/lib/keyboard';
 
-type SendState = 'sending' | 'sent' | 'failed';
+const COLUMNS = 4;
+const PAD = 12;
+const AVATAR = 64;
 
 type Props = {
   visible: boolean;
@@ -25,253 +25,224 @@ type Props = {
   album?: DMAlbum;
   /** …or a song card (takes precedence). */
   song?: SongMeta;
-  isDark: boolean;
-  colors: { text: string; subtext: string; border: string; tint: string; surface: string };
+  colors: SheetColors;
   /** The sheet's own colour, on a page painted in a cover's colour. */
   sheetBg?: string;
   onClose: () => void;
 };
 
-/** Bottom sheet listing your friends (mutual follows with DMs on); tap Send to DM them the album or song. */
-export function SendAlbumSheet({ visible, album, song, isDark, colors, sheetBg: ownSheetBg, onClose }: Props) {
+/** Your friends (mutual follows with DMs on): pick one or more, then send them the album or song. */
+export function SendAlbumSheet({ visible, album, song, colors, sheetBg, onClose }: Props) {
   const app = useAppColors();
-  const accent = colors.tint;
-  const onAccent = textOn(accent);
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const { user } = useAuth();
   const { loggedAlbums } = useAlbums();
   const { getSongReview } = useSongReviews();
-  const item = song ?? album!;
+  const bg = sheetBg ?? app.sheet;
+  const accent = colors.tint;
+  const onAccent = textOn(accent);
+
   const [friends, setFriends] = useState<DMFriend[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [sendState, setSendState] = useState<Record<string, SendState>>({});
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'failed'>('idle');
+  const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
-  const searchInputRef = useRef<TextInput>(null);
-  const { height: screenHeight } = useWindowDimensions();
-
-  // Swipe down on the top of the sheet (handle, title, search bar) to close
-  // it. The friend list keeps its own vertical scroll.
-  const dragY = useSharedValue(0);
-  useEffect(() => { if (visible) dragY.value = 0; }, [visible]);
-  function dismiss() {
-    Keyboard.dismiss();
-    onClose();
-  }
-  const swipeDown = Gesture.Pan()
-    .activeOffsetY(8)
-    .failOffsetX([-20, 20])
-    .onUpdate(e => { dragY.value = Math.max(0, e.translationY); })
-    .onEnd(e => {
-      if (e.translationY > 120 || e.velocityY > 800) {
-        dragY.value = withTiming(screenHeight, { duration: 200 }, done => { if (done) runOnJS(dismiss)(); });
-      } else {
-        dragY.value = withSpring(0, { damping: 20, stiffness: 220 });
-      }
-    });
-  const dragStyle = useAnimatedStyle(() => ({ transform: [{ translateY: dragY.value }] }));
-
-  // Same toggle as the library screens' search (my-listend etc.). Searching
-  // expands the sheet to (nearly) full height, pinned under the status bar —
-  // see the sheet style below for why it doesn't dodge the keyboard instead.
-  function toggleSearch() {
-    const next = !searchOpen;
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setSearchOpen(next);
-    if (!next) setQuery('');
-    else setTimeout(() => searchInputRef.current?.focus(), 50);
-  }
-
-  const shownFriends = useMemo(() => {
-    const q = query.trim().toLowerCase().replace(/^@/, '');
-    if (!friends || !q) return friends;
-    return friends.filter(f =>
-      f.name.toLowerCase().includes(q) || (f.username ?? '').toLowerCase().includes(q)
-    );
-  }, [friends, query]);
+  const closing = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (!visible || !user?.id) return;
     let cancelled = false;
     setLoadFailed(false);
-    setSendState({});
-    setSearchOpen(false);
+    setPicked([]);
+    setState('idle');
+    setSearching(false);
     setQuery('');
     fetchDMFriends(user.id).then(result => {
       if (cancelled) return;
       if (result) setFriends(result);
       else setLoadFailed(true);
     });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      if (closing.current) clearTimeout(closing.current);
+    };
   }, [visible, user?.id]);
 
-  async function send(friend: DMFriend) {
-    if (!user?.id) return;
-    const state = sendState[friend.id];
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase().replace(/^@/, '');
+    if (!friends || !q) return friends;
+    return friends.filter(f => f.name.toLowerCase().includes(q) || (f.username ?? '').toLowerCase().includes(q));
+  }, [friends, query]);
+
+  function pick(id: string) {
     if (state === 'sending' || state === 'sent') return;
-    setSendState(prev => ({ ...prev, [friend.id]: 'sending' }));
-    const ok = song
-      ? await sendSongMessage(user.id, friend.id, song, getSongReview(song))
-      : await sendAlbumMessage(user.id, friend.id, album!, loggedAlbums);
-    setSendState(prev => ({ ...prev, [friend.id]: ok ? 'sent' : 'failed' }));
+    Keyboard.dismiss(); // or it covers the Send button
+    setState('idle');
+    setQuery(''); // back to everyone, with who's picked in view
+    setPicked(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
   }
 
-  const sheetBg = ownSheetBg ?? app.sheet;
+  async function send() {
+    if (!user?.id || picked.length === 0 || state === 'sending' || state === 'sent') return;
+    setState('sending');
+    const results = await Promise.all(picked.map(id => (song
+      ? sendSongMessage(user.id, id, song, getSongReview(song))
+      : sendAlbumMessage(user.id, id, album!, loggedAlbums)
+    ).catch(() => false)));
+    // Whoever it didn't reach stays picked, so trying again can't send it twice.
+    const missed = picked.filter((_, i) => !results[i]);
+    if (missed.length > 0) {
+      setPicked(missed);
+      setState('failed');
+      return;
+    }
+    setState('sent');
+    closing.current = setTimeout(onClose, 900);
+  }
+
+  function openSearch() {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setSearching(true);
+  }
+
+  const nameOf = (id: string) => friends?.find(f => f.id === id)?.name ?? '';
+  const label =
+    state === 'sent' ? 'Sent'
+    : state === 'failed' ? 'Try again'
+    : picked.length === 0 ? 'Pick a friend'
+    : picked.length === 1 ? `Send to ${nameOf(picked[0])}`
+    : `Send to ${picked.length} friends`;
+  const cell = Math.floor((width - PAD * 2) / COLUMNS);
 
   let body;
-  if (friends === null && !loadFailed) {
-    body = <ActivityIndicator style={{ marginVertical: 32 }} color={accent} />;
-  } else if (loadFailed && friends === null) {
-    body = <Text style={[s.empty, { color: colors.subtext }]}>Couldn't load your friends. Try again in a moment.</Text>;
-  } else if (friends && friends.length === 0) {
-    body = (
-      <Text style={[s.empty, { color: colors.subtext }]}>
-        No friends to send to yet. Friends are people you follow who follow you back.
-      </Text>
-    );
-  } else if (shownFriends && shownFriends.length === 0) {
-    body = <Text style={[s.empty, { color: colors.subtext }]}>No friends match "{query.trim()}"</Text>;
+  if (friends === null) {
+    body = loadFailed
+      ? <Text style={[s.empty, { color: colors.subtext }]}>Couldn't load your friends. Try again in a moment.</Text>
+      : <ActivityIndicator style={{ marginVertical: 40 }} color={accent} />;
+  } else if (friends.length === 0) {
+    body = <Text style={[s.empty, { color: colors.subtext }]}>No friends to send to yet. Friends are people you follow who follow you back.</Text>;
   } else {
     body = (
-      <FlatList
-        data={shownFriends}
-        keyExtractor={f => f.id}
-        style={s.list}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps={listTaps(query)}
-        keyboardDismissMode="on-drag"
-        // iOS: scroll the last rows out from under the keyboard.
-        automaticallyAdjustKeyboardInsets
-        renderItem={({ item }) => {
-          const state = sendState[item.id];
-          const sent = state === 'sent';
-          return (
-            <View style={s.row}>
-              <ProRing who={item.id} size={40} on={sheetBg}>
-                {item.avatarUrl ? (
-                  <ExpoImage source={{ uri: item.avatarUrl }} style={s.avatar} contentFit="cover" cachePolicy="disk" />
-                ) : (
-                  <View style={[s.avatar, { backgroundColor: colors.border, alignItems: 'center', justifyContent: 'center' }]}>
-                    <Text style={[s.avatarInitial, { color: colors.subtext }]}>{item.name.charAt(0).toUpperCase()}</Text>
-                  </View>
-                )}
-              </ProRing>
-              <View style={s.rowText}>
+      <>
+        <FlatList
+          data={shown}
+          extraData={picked}
+          keyExtractor={f => f.id}
+          numColumns={COLUMNS}
+          style={searching ? { flex: 1 } : s.list}
+          contentContainerStyle={{ paddingHorizontal: PAD, paddingTop: 4, paddingBottom: 12 }}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps={listTaps(query)}
+          keyboardDismissMode="on-drag"
+          ListEmptyComponent={<Text style={[s.empty, { color: colors.subtext }]}>No friends match "{query.trim()}"</Text>}
+          renderItem={({ item }) => {
+            const on = picked.includes(item.id);
+            return (
+              <Pressable
+                onPress={() => pick(item.id)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: on }}
+                accessibilityLabel={item.name}
+                style={({ pressed }) => [s.friend, { width: cell, opacity: pressed ? 0.7 : 1 }]}>
+                <View>
+                  <ProRing who={item.id} size={AVATAR} on={bg}>
+                    {item.avatarUrl ? (
+                      <ExpoImage source={{ uri: item.avatarUrl }} style={s.avatar} contentFit="cover" cachePolicy="disk" />
+                    ) : (
+                      <View style={[s.avatar, s.center, { backgroundColor: colors.surface }]}>
+                        <Text style={[s.initial, { color: colors.subtext }]}>{item.name.charAt(0).toUpperCase()}</Text>
+                      </View>
+                    )}
+                  </ProRing>
+                  {on && (
+                    <View style={[s.tick, s.center, { backgroundColor: accent, borderColor: bg }]}>
+                      <FontAwesome name="check" size={12} color={onAccent} />
+                    </View>
+                  )}
+                </View>
                 <View style={s.nameRow}>
-                  <Text style={[s.name, { color: colors.text }]} numberOfLines={1}>{item.name}</Text>
+                  <Text style={[s.name, { color: colors.text, fontWeight: on ? '800' : '600' }]} numberOfLines={1}>{item.name}</Text>
                   {item.isPro && <ProBadge size="xs" />}
                 </View>
-                {item.username && (
-                  <Text style={[s.username, { color: colors.subtext }]} numberOfLines={1}>@{item.username}</Text>
-                )}
-              </View>
-              <Pressable
-                onPress={() => send(item)}
-                disabled={state === 'sending' || sent}
-                hitSlop={6}
-                style={({ pressed }) => [
-                  s.sendBtn,
-                  sent
-                    ? { backgroundColor: colors.surface }
-                    : { backgroundColor: accent },
-                  { opacity: pressed ? 0.7 : 1 },
-                ]}>
-                {state === 'sending' ? (
-                  <ActivityIndicator size="small" color={onAccent} />
-                ) : sent ? (
-                  <>
-                    <FontAwesome name="check" size={11} color={accent} />
-                    <Text style={[s.sendText, { color: accent }]}>Sent</Text>
-                  </>
-                ) : (
-                  <Text style={[s.sendText, { color: onAccent }]}>{state === 'failed' ? 'Retry' : 'Send'}</Text>
-                )}
               </Pressable>
-            </View>
-          );
-        }}
-      />
+            );
+          }}
+        />
+        <View style={[s.foot, { paddingBottom: insets.bottom + 10 }]}>
+          {state === 'failed' && (
+            <Text style={[s.failed, { color: colors.text }]}>
+              {picked.length === 1 ? `That didn't reach ${nameOf(picked[0])}.` : `That didn't reach ${picked.length} of your friends.`}
+            </Text>
+          )}
+          <Pressable
+            onPress={send}
+            disabled={picked.length === 0 || state === 'sending' || state === 'sent'}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: picked.length === 0, busy: state === 'sending' }}
+            style={({ pressed }) => [s.send, s.center, { backgroundColor: picked.length === 0 ? colors.surface : accent, opacity: pressed ? 0.8 : 1 }]}>
+            {state === 'sending' ? <ActivityIndicator size="small" color={onAccent} /> : (
+              <>
+                {picked.length > 0 && <FontAwesome name={state === 'sent' ? 'check' : 'paper-plane'} size={14} color={onAccent} />}
+                <Text style={[s.sendText, { color: picked.length === 0 ? colors.subtext : onAccent }]} numberOfLines={1}>{label}</Text>
+              </>
+            )}
+          </Pressable>
+        </View>
+      </>
     );
   }
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      {/* A Modal is its own native root, so gestures inside it need their own root view. */}
-      <GestureHandlerRootView style={s.overlay}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <Animated.View {...closeKeyboardOnTap} style={[s.sheet, searchOpen ? s.sheetSearching : s.sheetResting, { backgroundColor: sheetBg }, dragStyle]}>
-          <GestureDetector gesture={swipeDown}>
-            <View>
-              <View style={[s.handle, ownSheetBg ? { backgroundColor: colors.border } : null]} />
-              <View style={s.titleRow}>
-                <View style={s.titleText}>
-                  <Text style={[s.title, { color: colors.text }]}>Send to a Friend</Text>
-                  <Text style={[s.subtitle, { color: colors.subtext }]} numberOfLines={1}>
-                    {item.title} · {item.artist}
-                  </Text>
-                </View>
-                {friends && friends.length > 0 && (
-                  <SearchToggle active={searchOpen} onPress={toggleSearch} colors={colors} />
-                )}
-                {/* Expanded for search the sheet covers the whole backdrop, so
-                    tapping outside can't close it — this always can. */}
-                <Pressable onPress={dismiss} hitSlop={12} style={({ pressed }) => [s.closeBtn, { opacity: pressed ? 0.5 : 1 }]}>
-                  <FontAwesome name="times" size={18} color={colors.subtext} />
-                </Pressable>
-              </View>
-              {searchOpen && (
-                <View style={[s.searchBar, { backgroundColor: colors.surface }]}>
-                  <FontAwesome name="search" size={14} color={colors.subtext} />
-                  <TextInput
-                    ref={searchInputRef}
-                    style={[s.searchInput, { color: colors.text }]}
-                    value={query}
-                    onChangeText={setQuery}
-                    placeholder="Search friends…"
-                    placeholderTextColor={colors.subtext}
-                    autoCorrect={false}
-                    autoCapitalize="none"
-                    returnKeyType="search"
-                    clearButtonMode="while-editing"
-                  />
-                </View>
-              )}
-            </View>
-          </GestureDetector>
-          {body}
-        </Animated.View>
-      </GestureHandlerRootView>
-    </Modal>
+    <ItemSheet
+      visible={visible}
+      title="Send to a friend"
+      item={song ?? album!}
+      colors={colors}
+      bg={bg}
+      full={searching}
+      onClose={onClose}
+      below={friends && friends.length > COLUMNS ? (
+        <View style={[s.search, { backgroundColor: colors.surface }]}>
+          <FontAwesome name="search" size={14} color={colors.subtext} />
+          <TextInput
+            style={[s.searchInput, { color: colors.text }]}
+            value={query}
+            onChangeText={setQuery}
+            onFocus={openSearch}
+            placeholder="Search friends"
+            placeholderTextColor={colors.subtext}
+            autoCorrect={false}
+            autoCapitalize="none"
+            returnKeyType="search"
+          />
+          {query.length > 0 && (
+            <Pressable onPress={() => setQuery('')} hitSlop={10} accessibilityRole="button" accessibilityLabel="Clear search">
+              <FontAwesome name="times-circle" size={16} color={colors.subtext} />
+            </Pressable>
+          )}
+        </View>
+      ) : null}>
+      {body}
+    </ItemSheet>
   );
 }
 
 const s = StyleSheet.create({
-  overlay: { flex: 1, justifyContent: 'flex-end', paddingTop: 60 },
-  sheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 12, paddingBottom: 40 },
-  sheetResting: { maxHeight: '75%' },
-  // While searching the sheet fills the screen below the status bar (the
-  // overlay's paddingTop) and the keyboard simply covers the bottom of the
-  // list. It used to sit in a KeyboardAvoidingView, but inside this Modal that
-  // over-shot by ~250pt on real devices (iOS and Android) and pushed the title
-  // and search bar off the top of the screen. Nothing here moves with the
-  // keyboard now, so it can't overshoot.
-  sheetSearching: { flex: 1 },
-  handle: { width: 36, height: 4, borderRadius: 2, backgroundColor: '#4a3020', alignSelf: 'center', marginBottom: 16 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, marginBottom: 8, gap: 12 },
-  titleText: { flex: 1 },
-  title: { fontSize: 17, fontWeight: '700' },
-  subtitle: { fontSize: 13, marginTop: 2 },
-  closeBtn: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
-  searchBar: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 20, marginBottom: 6, paddingHorizontal: 14, height: 44, borderRadius: 18 },
-  searchInput: { flex: 1, fontSize: 15, height: 36 },
-  list: { flexGrow: 0, flexShrink: 1 },
-  empty: { fontSize: 14, lineHeight: 20, paddingHorizontal: 20, paddingVertical: 24, textAlign: 'center' },
-  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 11, gap: 12 },
-  avatar: { width: 40, height: 40, borderRadius: 20 },
-  avatarInitial: { fontSize: 16, fontWeight: '600' },
-  rowText: { flex: 1, gap: 1 },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  name: { fontSize: 15, fontWeight: '600', flexShrink: 1 },
-  username: { fontSize: 12 },
-  sendBtn: { minWidth: 72, height: 34, paddingHorizontal: 14, borderRadius: 17, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
-  sendText: { fontSize: 13, fontWeight: '600' },
+  center:      { alignItems: 'center', justifyContent: 'center' },
+  search:      { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 16, marginBottom: 14, paddingHorizontal: 14, height: 46, borderRadius: 14 },
+  searchInput: { flex: 1, fontSize: 16, height: '100%' },
+  list:        { flexGrow: 0, flexShrink: 1 },
+  empty:       { fontSize: 15, lineHeight: 21, paddingHorizontal: 24, paddingTop: 20, paddingBottom: 44, textAlign: 'center' },
+  friend:      { alignItems: 'center', gap: 7, paddingBottom: 16, paddingHorizontal: 4 },
+  avatar:      { width: AVATAR, height: AVATAR, borderRadius: AVATAR / 2 },
+  initial:     { fontSize: 24, fontWeight: '800' },
+  tick:        { position: 'absolute', right: -5, bottom: -3, width: 28, height: 28, borderRadius: 14, borderWidth: 3 },
+  nameRow:     { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  name:        { fontSize: 13, flexShrink: 1 },
+  foot:        { paddingHorizontal: 16, paddingTop: 8, gap: 10 },
+  failed:      { fontSize: 14, fontWeight: '600', textAlign: 'center' },
+  send:        { flexDirection: 'row', gap: 9, height: 52, borderRadius: 26, paddingHorizontal: 20 },
+  sendText:    { fontSize: 16, fontWeight: '800', letterSpacing: -0.2, flexShrink: 1 },
 });

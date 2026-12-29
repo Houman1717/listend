@@ -6,8 +6,10 @@ import {
   FlatList,
   Pressable,
   ActivityIndicator,
+  Platform,
 } from 'react-native';
-import { Image as ExpoImage } from 'expo-image';
+import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useState, useRef, useCallback, useMemo } from 'react';
 import { useColorScheme } from '@/components/useColorScheme';
@@ -17,7 +19,9 @@ import { useLikedArtists } from '@/context/LikedArtistsContext';
 import { effectiveRating } from '@/lib/effectiveRating';
 import { songKey } from '@/lib/songReviews';
 import { CatalogAlbum, CatalogTrack, CatalogArtist } from '@/context/CatalogService';
-import { useAppColors } from '@/hooks/useAppColors';
+import { useAppColors, type AppColors } from '@/hooks/useAppColors';
+import { AddMark, ResultCard, useSearchCard } from '@/components/SearchCards';
+import { SearchBackButton } from '@/components/SearchBackButton';
 import { closeKeyboardOnTap, listTaps } from '@/lib/keyboard';
 
 // ─── Backend URL ──────────────────────────────────────────────────────────────
@@ -33,6 +37,7 @@ export default function PickItemScreen() {
   const colors = useAppColors();
   const isDark = colorScheme === 'dark';
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { type, replaceId, slotIndex } = useLocalSearchParams<{ type: 'album' | 'song' | 'artist'; replaceId?: string; slotIndex?: string }>();
   const { loggedAlbums, topAlbums, topSongs, topArtists, addTopAlbum, addTopAlbumAtSlot, addTopSong, addTopSongAtSlot, addTopArtist, addTopArtistAtSlot, removeTopAlbum, removeTopSong, removeTopArtist } = useAlbums();
 
@@ -74,20 +79,23 @@ export default function PickItemScreen() {
       .map(t => ({ id: t.songId, title: t.title, artist: t.artist, artworkUrl: t.artworkUrl ?? '' }));
   }, [isAlbum, isArtist, loggedAlbums, topAlbums, songReviews, topSongs, likedArtists, topArtists]);
 
+  const latest = useRef(0);
   const search = useCallback(async (text: string) => {
-    if (!text.trim()) { setResults([]); setSearched(false); return; }
+    const mine = ++latest.current; // answers to an older search are dropped
+    if (!text.trim()) { setResults([]); setSearched(false); setLoading(false); return; }
     setLoading(true);
     setSearched(true);
     try {
       const q = encodeURIComponent(text.trim());
       const spotifyType = isAlbum ? 'album' : isArtist ? 'artist' : 'track';
-      const res = await fetch(`${API_URL}/search?q=${q}&type=${spotifyType}`);
+      const res = await fetch(`${API_URL}/search?q=${q}&type=${spotifyType}&typing=1`);
       if (!res.ok) throw new Error(`/search → ${res.status}`);
-      setResults(await res.json());
+      const found = await res.json();
+      if (mine === latest.current) setResults(found);
     } catch {
-      setResults([]);
+      if (mine === latest.current) setResults([]);
     } finally {
-      setLoading(false);
+      if (mine === latest.current) setLoading(false);
     }
   }, [isAlbum, isArtist]);
 
@@ -126,8 +134,11 @@ export default function PickItemScreen() {
 
   return (
     <View {...closeKeyboardOnTap} style={[styles.container, { backgroundColor: colors.background }]}>
+      {/* A sheet on iPhone, so there's no status bar to clear; the whole screen on Android. */}
+      <View style={[styles.searchRow, { paddingTop: Platform.OS === 'ios' ? 20 : insets.top + 4 }]}>
+      <SearchBackButton colors={colors} onPress={() => router.back()} />
       <View style={[styles.searchBar, { backgroundColor: colors.surface }]}>
-        <Text style={[styles.searchIcon, { color: colors.subtext }]}>⌕</Text>
+        <FontAwesome name="search" size={15} color={colors.subtext} />
         <TextInput
           style={[styles.input, { color: colors.text }]}
           placeholder={placeholder}
@@ -142,10 +153,11 @@ export default function PickItemScreen() {
           autoCapitalize="none"
         />
         {query.length > 0 && (
-          <Pressable onPress={() => { setQuery(''); setResults([]); setSearched(false); }}>
-            <Text style={[styles.clearButton, { color: colors.subtext }]}>✕</Text>
+          <Pressable onPress={() => { latest.current++; setQuery(''); setResults([]); setSearched(false); setLoading(false); }} hitSlop={8} accessibilityRole="button" accessibilityLabel="Clear search">
+            <FontAwesome name="times-circle" size={15} color={colors.subtext} />
           </Pressable>
         )}
+      </View>
       </View>
 
       {loading && <ActivityIndicator style={styles.spinner} color={colors.tint} />}
@@ -170,72 +182,36 @@ export default function PickItemScreen() {
         ) : null}
         keyExtractor={(item) => item.id}
         keyboardShouldPersistTaps={listTaps(query)}
-        renderItem={({ item }) => {
-          const isArtistItem = isArtist;
-          const title = isArtistItem
-            ? (item as CatalogArtist).name
-            : isAlbum
-            ? (item as CatalogAlbum).title
-            : (item as CatalogTrack).title;
-          const sub = isArtistItem
-            ? (item as CatalogArtist).genre
-            : isAlbum
-            ? `${(item as CatalogAlbum).artist} · ${(item as CatalogAlbum).year || ''}`
-            : (item as CatalogTrack).artist;
-          const artworkRadius = isArtistItem ? 26 : 4;
-          return (
-            <Pressable
-              style={({ pressed }) => [
-                styles.resultRow,
-                { backgroundColor: pressed ? colors.placeholder : 'transparent' },
-              ]}
-              onPress={() => handleSelect(item)}>
-              {item.artworkUrl ? (
-                <ExpoImage source={{ uri: item.artworkUrl }} style={[styles.artwork, { borderRadius: artworkRadius }]} 
-            contentFit="cover" cachePolicy="disk"
-          />
-              ) : (
-                <View style={[styles.artwork, { borderRadius: artworkRadius, backgroundColor: colors.placeholder }]} />
-              )}
-              <View style={styles.resultText}>
-                <Text style={[styles.resultTitle, { color: colors.text }]} numberOfLines={1}>{title}</Text>
-                {sub ? <Text style={[styles.resultArtist, { color: colors.subtext }]} numberOfLines={1}>{sub}</Text> : null}
-              </View>
-              <Text style={[styles.addIcon, { color: colors.tint }]}>+</Text>
-            </Pressable>
-          );
-        }}
+        contentContainerStyle={styles.list}
+        renderItem={({ item }) => <PickRow item={item} round={isArtist} colors={colors} onPress={() => handleSelect(item)} />}
       />
     </View>
   );
 }
 
+function PickRow({ item, round, colors, onPress }: { item: ResultItem; round: boolean; colors: AppColors; onPress: () => void }) {
+  const c = useSearchCard(item.artworkUrl, colors);
+  const title = 'name' in item ? item.name : item.title;
+  const sub = 'name' in item ? item.genre : item.artist + ('year' in item && item.year ? ` · ${item.year}` : '');
+  return <ResultCard c={c} url={item.artworkUrl} round={round} title={title} sub={sub} right={<AddMark c={c} />} onPress={onPress} />;
+}
+
 const styles = StyleSheet.create({
+  list: { paddingBottom: 40 },
   container: { flex: 1 },
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, marginBottom: 10 },
   searchBar: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    margin: 12,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    height: 44,
+    gap: 8,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    height: 48,
   },
-  searchIcon: { fontSize: 22, marginRight: 6, marginTop: -2 },
   input: { flex: 1, fontSize: 16, height: '100%' },
-  clearButton: { fontSize: 14, paddingLeft: 8 },
   spinner: { marginTop: 40 },
   empty: { alignItems: 'center', marginTop: 60 },
   emptyText: { fontSize: 15 },
-  listTitle: { fontSize: 17, fontWeight: '800', letterSpacing: -0.4, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 6 },
-  resultRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-  },
-  artwork: { width: 52, height: 52 },
-  resultText: { flex: 1, marginLeft: 12, gap: 3 },
-  resultTitle: { fontSize: 15, fontWeight: '600' },
-  resultArtist: { fontSize: 13 },
-  addIcon: { fontSize: 24, fontWeight: '300', marginLeft: 8 },
+  listTitle: { fontSize: 17, fontWeight: '800', letterSpacing: -0.4, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10 },
 });

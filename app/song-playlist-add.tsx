@@ -71,7 +71,7 @@ export default function SongPlaylistAddScreen() {
     setSearching(true);
     setSearchFailed(false);
     const t = setTimeout(() => {
-      fetch(`${API_URL}/search?q=${encodeURIComponent(q)}&type=track`)
+      fetch(`${API_URL}/search?q=${encodeURIComponent(q)}&type=track&typing=1`)
         .then(r => r.ok ? r.json() : Promise.reject(r.status))
         .then((data: CatalogTrack[]) => {
           if (seq !== searchSeq.current) return;

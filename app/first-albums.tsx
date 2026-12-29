@@ -83,7 +83,7 @@ export default function FirstAlbumsScreen() {
     let cancelled = false;
     const t = setTimeout(async () => {
       try {
-        const res = await fetch(`${API_URL}/search?q=${encodeURIComponent(q)}&type=album`);
+        const res = await fetch(`${API_URL}/search?q=${encodeURIComponent(q)}&type=album&typing=1`);
         const data: CatalogAlbum[] = res.ok ? await res.json() : [];
         if (!cancelled) setResults(data.slice(0, 30));
       } catch {

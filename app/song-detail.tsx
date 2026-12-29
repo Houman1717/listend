@@ -664,7 +664,6 @@ export default function SongDetailScreen() {
       <SendAlbumSheet
         visible={sending}
         song={song}
-        isDark={isDark}
         colors={sheet}
         sheetBg={page?.card}
         onClose={() => setSending(false)}
@@ -673,7 +672,6 @@ export default function SongDetailScreen() {
         song={song}
         visible={addingToPlaylist}
         onClose={() => setAddingToPlaylist(false)}
-        isDark={isDark}
         colors={sheet}
         sheetBg={page?.card}
       />

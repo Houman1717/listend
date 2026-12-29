@@ -50,6 +50,7 @@ import { LikedBy } from '@/components/LikedBy';
 import { ProRing } from '@/components/ProRing';
 import { EditListenDateModal } from '@/components/EditListenDateModal';
 import { SendAlbumSheet } from '@/components/SendAlbumSheet';
+import { AddToPlaylistSheet } from '@/components/AddToPlaylistSheet';
 import { openSongPage } from '@/lib/openSong';
 import { TrackRatingsEditor, useTrackRatingsDraft } from '@/components/TrackRatingsEditor';
 import { ReviewTrackRatings } from '@/components/ReviewTrackRatings';
@@ -744,7 +745,7 @@ function AlbumDetail() {
   }, [user?.id]);
 
   const {
-    loggedAlbums, updateReview, updateReListenReview, updateDuration, playlists, addAlbumToPlaylist, removeAlbumFromPlaylist,
+    loggedAlbums, updateReview, updateReListenReview, updateDuration, 
     wantToListen, addToWantToListen, removeFromWantToListen,
     setPendingAlbum, reListenMode, setReListenMode, removeLoggedAlbum, undoLastReListenEntry, removeReListenEntry,
   } = useAlbums();
@@ -939,10 +940,10 @@ function AlbumDetail() {
         displayName:  myDisplayName,
         avatarUrl:    myAvatarUrl,
         isPro:        myIsPro,
-        rating:       loggedAlbum!.lastRating ?? loggedAlbum!.rating,
+        rating:       loggedAlbum!.lastRating || loggedAlbum!.rating,
         text:         (loggedAlbum!.isRelistened ? (loggedAlbum!.lastReview ?? loggedAlbum!.review) : loggedAlbum!.review) ?? undefined,
-        dateStr:      formatLoggedDate(loggedAlbum!.dateLogged),
-        listenedAt:   loggedAlbum!.dateLogged,
+        dateStr:      formatLoggedDate(loggedAlbum!.lastListenedAt ?? loggedAlbum!.dateLogged),
+        listenedAt:   loggedAlbum!.lastListenedAt ?? loggedAlbum!.dateLogged,
         likeCount:    social.likeState(`${user.id}_${myAlbumId}`).count,
         commentCount: social.commentCount(`${user.id}_${myAlbumId}`),
       }
@@ -980,7 +981,7 @@ function AlbumDetail() {
     if (!target) return;
     autoOpenedRef.current = true;
     (async () => {
-      const [{ data: row }, { data: relisten }, { data: prof }] = await Promise.all([
+      const [{ data: row }, { data: relistens }, { data: prof }] = await Promise.all([
         supabase.from('user_albums')
           .select('rating, review, listened_at')
           .eq('user_id', target.userId).eq('spotify_id', target.spotifyId)
@@ -988,15 +989,19 @@ function AlbumDetail() {
         supabase.from('re_listens')
           .select('rating, review, listened_at')
           .eq('user_id', target.userId).eq('spotify_id', target.spotifyId)
-          .order('listened_at', { ascending: false }).limit(1)
-          .maybeSingle(),
+          .order('listened_at', { ascending: false }),
         supabase.from('profiles')
           .select('username, display_name, avatar_url, is_pro')
           .eq('id', target.userId)
           .maybeSingle(),
       ]);
       // A re-listen's rating/review supersede the original, as everywhere else.
-      const latest = relisten ?? row;
+      const listens = [...(relistens ?? []), ...(row ? [row] : [])];
+      const latest = listens[0] && {
+        rating:      listens.find(l => l.rating > 0)?.rating ?? 0,
+        review:      listens.find(l => l.review)?.review,
+        listened_at: listens[0].listened_at,
+      };
       if (!latest || (!latest.review && !(latest.rating > 0))) return;
       openReview({
         id:           reviewId,
@@ -1244,6 +1249,13 @@ function AlbumDetail() {
       // Fallback: query by title + year so we find all reviews regardless of which AM
       // catalog ID each user happened to store (IDs diverge across accounts/time).
       // Paged — PostgREST stops at 1000 rows and Graduation is past 600.
+      const reListensLoad = fetchAllRows<any>((from, to) => supabase
+        .from('re_listens')
+        .select('user_id, spotify_id, rating, review, listened_at')
+        .ilike('title', albumTitle)
+        .order('listened_at', { ascending: false })
+        .order('id')
+        .range(from, to), 10);
       const titleRows = await fetchAllRows<any>((from, to) => {
         let q = supabase
           .from('user_albums')
@@ -1256,7 +1268,16 @@ function AlbumDetail() {
         if (user?.id)      q = q.neq('user_id', user.id);
         return q.order('listened_at', { ascending: false }).range(from, to);
       }, 10);
+      const reListens = await reListensLoad;
       if (cancelled || !titleRows) return; // failed — keep what's shown
+      // Their latest rating and review, as the server's list has them.
+      for (const r of titleRows) {
+        const later = (reListens ?? []).filter(l => l.user_id === r.user_id && l.spotify_id === r.spotify_id);
+        if (later.length === 0) continue;
+        r.rating = later.find(l => l.rating > 0)?.rating ?? r.rating;
+        r.review = later.find(l => l.review)?.review ?? r.review;
+        r.listened_at = later[0].listened_at ?? r.listened_at;
+      }
 
       // Deduplicate by user_id keeping most recent, then cross-check artist
       // to avoid false positives from albums with the same title.
@@ -1389,6 +1410,9 @@ function AlbumDetail() {
           reListenByUser.set(row.user_id, { count: 1, rating: row.rating ?? 0, review: row.review ?? undefined, listenedAt: row.listened_at ?? undefined, spotifyId: row.spotify_id ?? undefined });
         } else {
           existing.count++;
+          // One left without a rating or a review keeps the one before.
+          existing.rating ||= row.rating ?? 0;
+          existing.review ||= row.review ?? undefined;
         }
       }
 
@@ -1917,7 +1941,7 @@ function AlbumDetail() {
                   const isWant   = friend.status === 'wantToListen';
 
                   const hasReListens   = (friend.reListenCount ?? 0) > 0;
-                  const displayRating  = hasReListens ? (friend.reListenRating ?? friend.rating) : friend.rating;
+                  const displayRating  = hasReListens ? (friend.reListenRating || friend.rating) : friend.rating;
                   const displayReview  = hasReListens ? (friend.reListenReview ?? friend.review) : friend.review;
                   const displayDate    = hasReListens ? (friend.reListenAt ?? friend.listenedAt) : friend.listenedAt;
                   const hasAnyReview   = !!(displayReview ?? friend.review);
@@ -2409,46 +2433,17 @@ function AlbumDetail() {
         </Pressable>
       </Modal>
 
-      {/* ── Playlist picker modal ─────────────────────────────────────────────── */}
-      <Modal visible={showPlaylists} transparent animationType="slide" onRequestClose={() => setShowPlaylists(false)}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={s.modalOverlay}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowPlaylists(false)} />
-          <View style={[s.modalSheet, { backgroundColor: page?.card ?? sheet.sheet }]}>
-            <View style={[s.modalHandle, page && { backgroundColor: page.off }]} />
-            <Text style={[s.modalTitle, { color: pg.text }]}>Add to Playlist</Text>
-            {playlists.length === 0 ? (
-              <View style={s.modalEmpty}>
-                <Text style={[s.modalEmptyText, { color: pg.subtext }]}>
-                  No playlists yet. Create one from the Playlists tab.
-                </Text>
-              </View>
-            ) : (
-              playlists.map(playlist => {
-                const inPlaylist = playlist.albumIds.includes(myAlbumId);
-                return (
-                  <Pressable
-                    key={playlist.id}
-                    onPress={() => { inPlaylist ? removeAlbumFromPlaylist(playlist.id, myAlbumId) : addAlbumToPlaylist(playlist.id, myAlbumId, { title: albumTitle, artist: albumArtist, year: albumYear, artworkUrl: albumArtwork }); }}
-                    style={({ pressed }) => [s.playlistRow, { opacity: pressed ? 0.6 : 1 }]}>
-                    <View style={s.playlistRowText}>
-                      <Text style={[s.playlistRowName, { color: pg.text }]} numberOfLines={1}>{playlist.name}</Text>
-                      <Text style={[s.playlistRowCount, { color: pg.subtext }]}>{playlist.albumIds.length} albums</Text>
-                    </View>
-                    <View style={[s.checkBox, page && { borderColor: page.subtext }, inPlaylist && s.checkBoxActive, inPlaylist && { backgroundColor: accent, borderColor: accent }]}>
-                      {inPlaylist && <FontAwesome name="check" size={11} color={onAccent} />}
-                    </View>
-                  </Pressable>
-                );
-              })
-            )}
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
+      <AddToPlaylistSheet
+        visible={showPlaylists}
+        album={{ id: myAlbumId, title: albumTitle, artist: albumArtist, year: albumYear, artworkUrl: albumArtwork }}
+        colors={sheet}
+        sheetBg={page?.card}
+        onClose={() => setShowPlaylists(false)}
+      />
 
       <SendAlbumSheet
         visible={showSendSheet}
         album={{ id: albumId, title: albumTitle, artist: albumArtist, artworkUrl: albumArtwork, ...(albumYear ? { year: albumYear } : {}) }}
-        isDark={pg.isDark}
         colors={sheet}
         sheetBg={page?.card}
         onClose={() => setShowSendSheet(false)}
@@ -2650,14 +2645,6 @@ const sBase = StyleSheet.create({
   modalSheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 12, paddingBottom: 40 },
   modalHandle: { width: 36, height: 4, borderRadius: 2, backgroundColor: '#4a3020', alignSelf: 'center', marginBottom: 16 },
   modalTitle: { fontSize: 20, letterSpacing: -0.4, fontWeight: '800', paddingHorizontal: 20, marginBottom: 12 },
-  modalEmpty: { paddingHorizontal: 20, paddingVertical: 24 },
-  modalEmptyText: { fontSize: 14, textAlign: 'center', lineHeight: 20 },
-  playlistRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 13 },
-  playlistRowText: { flex: 1, gap: 2 },
-  playlistRowName: { fontSize: 15, fontWeight: '500' },
-  playlistRowCount: { fontSize: 12 },
-  checkBox: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: '#7a5535', alignItems: 'center', justifyContent: 'center' },
-  checkBoxActive: { backgroundColor: '#D4A017', borderColor: '#D4A017' },
 });
 
 // ─── Album review card styles ─────────────────────────────────────────────────

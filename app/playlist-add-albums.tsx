@@ -26,7 +26,7 @@ const API_URL = process.env.EXPO_PUBLIC_API_URL ?? '';
 
 async function searchAlbums(query: string): Promise<CatalogAlbum[]> {
   const q = encodeURIComponent(query.trim());
-  const res = await fetch(`${API_URL}/search?q=${q}&type=album`);
+  const res = await fetch(`${API_URL}/search?q=${q}&type=album&typing=1`);
   if (!res.ok) throw new Error(`/search → ${res.status}`);
   return res.json();
 }

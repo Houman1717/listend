@@ -264,7 +264,7 @@ function SlotPickerModal({
     const t = setTimeout(async () => {
       setSearching(true);
       try {
-        const res = await fetch(`${API_URL}/search?q=${encodeURIComponent(query.trim())}&type=${apiType}`);
+        const res = await fetch(`${API_URL}/search?q=${encodeURIComponent(query.trim())}&type=${apiType}&typing=1`);
         if (res.ok) setResults(await res.json());
       } catch { } finally {
         setSearching(false);
@@ -1344,8 +1344,11 @@ export default function UserProfileScreen() {
         // otherwise the two modals fight over the presentation context.
         setTimeout(() => showPaywall('pro_tick_sheet'), 300);
       }}
-      displayName={nameOrHandle(profile?.display_name, profile?.username, viewedUserId, 'This user')}
-      themeKey={(profile?.pro_theme as any) ?? null}
+      name={nameOrHandle(profile?.display_name, profile?.username, viewedUserId, 'This user')}
+      avatarUrl={profile?.avatar_url}
+      theme={profile?.pro_theme ?? 'default'}
+      covers={isPrivateWall || isBlocked ? [] : (profile?.top_albums ?? []).flatMap(a => a?.artworkUrl ? [a.artworkUrl] : []).slice(0, 3)}
+      colors={colors}
     />
     <SongReviewCard
       userId={viewedUserId}

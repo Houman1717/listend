@@ -28,6 +28,7 @@ const { DECADE_ALBUMS } = require('./decadeData');
 const { NEW_RELEASE_ALBUMS } = require('./newReleaseData');
 const { FEATURED_PLAYLIST_META, PLAYLIST_ALBUMS, RESERVE_ALBUMS } = require('./featuredPlaylistsData');
 const { matchKey, buildTasteModel, pickForMember, hiddenGems } = require('./recommendations');
+const popularSearch = require('./popularSearch');
 
 async function amFetch(path) {
   const resp = await fetch(`https://api.music.apple.com/v1${path}`, {
@@ -3013,15 +3014,46 @@ function cacheClear(...keys) {
 // The loop stops as soon as a short page comes back, so date-filtered callers
 // still make exactly the requests they did before; only the ones that genuinely
 // have more rows than this see any change.
+//
+// song_reviews then passed 200,000 as well. Whole-table reads use eachRow /
+// fetchAllById below, which have no limit; this one now says so if it's hit.
 async function fetchAllRows(buildQuery, pageSize = 1000, maxPages = 200) {
   let rows = [];
   for (let page = 0; page < maxPages; page++) {
     const from = page * pageSize;
-    const { data, error } = await buildQuery(from, from + pageSize - 1);
+    const query = buildQuery(from, from + pageSize - 1);
+    const { data, error } = await query;
     if (error) throw error;
     rows = rows.concat(data ?? []);
-    if (!data || data.length < pageSize) break;
+    if (!data || data.length < pageSize) return rows;
+    if (page === maxPages - 1) {
+      const table = query.url?.pathname?.split('/').pop() ?? 'unknown table';
+      console.warn(`[fetchAllRows] ${table}: stopped at the ${rows.length}-row cap, later rows are missing. Use eachRow or fetchAllById.`);
+    }
   }
+  return rows;
+}
+
+// Every row, 1,000 at a time in id order, handed to `visit` one by one. For
+// reading a whole table: no row limit, no skipped or repeated rows (unordered
+// .range() pages can do both), and a late page costs the same as the first,
+// where .range() re-reads everything before it. The select must include `id`.
+async function eachRow(build, visit) {
+  for (let last = null; ;) {
+    let q = build().order('id').limit(1000);
+    if (last) q = q.gt('id', last);
+    const { data, error } = await q;
+    if (error) throw error;
+    for (const r of data ?? []) visit(r);
+    if ((data ?? []).length < 1000) return;
+    last = data[data.length - 1].id;
+  }
+}
+
+// eachRow for a caller that needs the rows themselves.
+async function fetchAllById(build) {
+  const rows = [];
+  await eachRow(build, r => rows.push(r));
   return rows;
 }
 
@@ -3506,30 +3538,55 @@ function withArtistSearchOverrides(q, results) {
 
 // Listend popularity: logs per album id and per artist, rebuilt every 6h.
 let listendPopularity = { albums: new Map(), artists: new Map() };
+// The same logs by name, for people typing (popularSearch.js). Null until loaded.
+let popularIndex = null;
+let popularSongs = { rows: [], at: 0 };
+
+/** Counts logs of the same thing. The first name seen for an id is as good as any. */
+function logCounter() {
+  const rows = new Map();
+  return {
+    add(id, title, artist) {
+      if (!id || !title) return;
+      const hit = rows.get(id);
+      if (hit) hit.count++;
+      else rows.set(id, { id, title, artist: artist ?? '', count: 1 });
+    },
+    rows: () => [...rows.values()],
+  };
+}
 
 async function loadListendPopularity() {
   const albums = new Map(), artists = new Map();
+  const named = logCounter();
   try {
-    for (let from = 0, page = 0; page < 200; from += 1000, page++) {
-      const { data, error } = await supabase
-        .from('user_albums')
-        .select('spotify_id, artist')
-        .not('listened_at', 'is', null)
-        .order('user_id').order('spotify_id')
-        .range(from, from + 999);
-      if (error) throw new Error(error.message);
-      for (const r of data ?? []) {
+    await eachRow(
+      () => supabase.from('user_albums').select('id, spotify_id, title, artist').not('listened_at', 'is', null),
+      r => {
         if (r.spotify_id) albums.set(r.spotify_id, (albums.get(r.spotify_id) ?? 0) + 1);
         const a = searchKey(r.artist);
         if (a) artists.set(a, (artists.get(a) ?? 0) + 1);
-      }
-      if ((data ?? []).length < 1000) break;
-    }
+        named.add(r.spotify_id, r.title, r.artist);
+      });
     listendPopularity = { albums, artists };
     console.log(`[search-popularity] ${albums.size} albums, ${artists.size} artists`);
   } catch (err) {
     console.warn('[search-popularity] load failed:', err.message ?? err);
+    return;
   }
+  // There are more song logs than album logs and they move slowly: once a day.
+  if (Date.now() - popularSongs.at > 23 * 60 * 60 * 1000) {
+    const songs = logCounter();
+    try {
+      await eachRow(
+        () => supabase.from('song_reviews').select('id, song_id, title, artist'),
+        r => songs.add(r.song_id, r.title, r.artist));
+      popularSongs = { rows: songs.rows(), at: Date.now() };
+    } catch (err) {
+      console.warn('[search-popularity] songs failed:', err.message ?? err);
+    }
+  }
+  popularIndex = popularSearch.buildIndex({ albums: named.rows(), songs: popularSongs.rows });
 }
 
 // Covers, karaoke and tribute uploads — real, but almost never what's wanted.
@@ -3628,9 +3685,59 @@ function rankSearchResults(type, q, results) {
   return out.slice(0, 15);
 }
 
+// Apple's results in the shape the app uses.
+const searchItem = {
+  album: item => ({
+    id: item.id,
+    title: item.attributes?.name ?? '',
+    artist: item.attributes?.artistName ?? '',
+    year: parseInt(item.attributes?.releaseDate?.slice(0, 4) ?? '0', 10),
+    artworkUrl: amArtwork(item.attributes?.artwork),
+  }),
+  track: item => ({
+    id: item.id,
+    title: item.attributes?.name ?? '',
+    artist: item.attributes?.artistName ?? '',
+    artworkUrl: amArtwork(item.attributes?.artwork),
+    releaseDate: item.attributes?.releaseDate?.slice(0, 4) ?? '',
+    albumTitle: item.attributes?.albumName ?? '',
+    durationMs: item.attributes?.durationInMillis ?? 0,
+  }),
+  artist: item => {
+    const name = item.attributes?.name ?? '';
+    return {
+      id: item.id,
+      name,
+      genre: item.attributes?.genreNames?.[0] ?? '',
+      artworkUrl: artistImageFor(item.id, name, amArtwork(item.attributes?.artwork)),
+    };
+  },
+};
+
+/** What members log that fits what's being typed, looked up at Apple in one request. */
+async function popularMatches(type, picks) {
+  const ids = [...new Set(picks.map(p => String(type === 'artist' ? p.albumId : p.id)).filter(id => /^\d+$/.test(id)))];
+  if (ids.length === 0) return [];
+  try {
+    const { data = [] } = await amFetch(`/catalog/us/${type === 'track' ? 'songs' : 'albums'}?ids=${ids.join(',')}${type === 'artist' ? '&include=artists' : ''}`);
+    if (type !== 'artist') return data.map(item => ({ ...searchItem[type](item), own: true }));
+    // Logs only keep an artist's name; their most logged album says which artist that is.
+    return picks.map(p => data.find(a => a.id === String(p.albumId))?.relationships?.artists?.data
+      ?.find(a => searchKey(a.attributes?.name) === searchKey(p.title)))
+      .filter(Boolean)
+      .map(a => ({ ...searchItem.artist(a), own: true }));
+  } catch (err) {
+    console.warn('[/search] popular matches failed:', err.message ?? err);
+    return [];
+  }
+}
+
+const searchRecordKey = title => normalizeKey(stripContentTag(stripSameContentQualifier(title)).replace(/\b(deluxe)\s+(version|edition|album)\b/i, '$1'));
+
 app.get('/search', [
   query('q').trim().customSanitizer(stripHtml).isLength({ max: 200 }).withMessage('q must be 200 characters or fewer'),
   query('type').trim(),
+  query('typing').optional().trim(),
   validate,
 ], async (req, res) => {
   const { q, type } = req.query;
@@ -3641,9 +3748,21 @@ app.get('/search', [
 
   // v2: 25 candidates per query (was 10) so ranking has something to work with.
   // v3: albums take a second page — see below.
-  const CACHE_KEY = `search4:${type}:${q.trim().toLowerCase()}`;
+  // v5: someone typing in a search box (`typing=1`), as opposed to a page looking
+  // up a name it already has. Keeps { results, typos }.
+  const index = req.query.typing === '1' ? popularIndex : null;
+  const CACHE_KEY = `${index ? 'search5' : 'search4'}:${type}:${q.trim().toLowerCase()}`;
 
   const withOverrides = rawResults => {
+    if (index) {
+      // Pinned and hand-added records take their place among the rest here.
+      const withPins = { album: withAlbumSearchOverrides, track: withTrackSearchOverrides, artist: withArtistSearchOverrides }[type](q, rawResults.results);
+      return popularSearch.rank(index, type, q, withPins, {
+        typos: rawResults.typos,
+        sameRecord: searchRecordKey,
+        hasImage: r => !!artistImageFor(r.id, r.name, r.artworkUrl),
+      });
+    }
     const results = rankSearchResults(type, q, rawResults);
     return type === 'album'  ? withAlbumSearchOverrides(q, results)  :
       type === 'artist' ? withArtistSearchOverrides(q, results) :
@@ -3675,11 +3794,13 @@ app.get('/search', [
     // Apple puts The Corrs' White Light 26th for "white light", one past the
     // first page, so ranking never saw it. Albums take a second page (Apple
     // caps a page at 25); if it fails, the first page still stands.
-    const [resp, page2] = await Promise.all([
+    const suggested = index ? popularSearch.suggest(index, type, q, type === 'artist' ? 5 : 10) : null;
+    const [resp, page2, own] = await Promise.all([
       fetch(url, { headers }),
       type === 'album'
         ? fetch(`${url}&offset=25`, { headers }).then(r => (r.ok ? r.json() : null)).catch(() => null)
         : null,
+      suggested ? popularMatches(type, suggested.picks) : [],
     ]);
     if (!resp.ok) throw new Error(`Apple Music search → ${resp.status}`);
     const data = await resp.json();
@@ -3687,17 +3808,9 @@ app.get('/search', [
       data.results.albums.data = data.results.albums.data.concat(page2.results.albums.data);
     }
 
-    const artworkUrl = raw => (raw?.url ?? '').replace('{w}x{h}', '500x500');
-
     let results;
     if (type === 'album') {
-      const raw = (data.results?.albums?.data ?? []).map(item => ({
-        id: item.id,
-        title: item.attributes?.name ?? '',
-        artist: item.attributes?.artistName ?? '',
-        year: parseInt(item.attributes?.releaseDate?.slice(0, 4) ?? '0', 10),
-        artworkUrl: artworkUrl(item.attributes?.artwork),
-      }));
+      const raw = (data.results?.albums?.data ?? []).map(searchItem.album);
 
       // Collapse remaster/anniversary/reissue/explicit-tag duplicates of the
       // same album into one result (preferring the cleanest title) so
@@ -3719,25 +3832,14 @@ app.get('/search', [
       }
       results = order.map(key => groups.get(key));
     } else if (type === 'track') {
-      results = (data.results?.songs?.data ?? []).map(item => ({
-        id: item.id,
-        title: item.attributes?.name ?? '',
-        artist: item.attributes?.artistName ?? '',
-        artworkUrl: artworkUrl(item.attributes?.artwork),
-        releaseDate: item.attributes?.releaseDate?.slice(0, 4) ?? '',
-        albumTitle: item.attributes?.albumName ?? '',
-        durationMs: item.attributes?.durationInMillis ?? 0,
-      }));
+      results = (data.results?.songs?.data ?? []).map(searchItem.track);
     } else {
-      results = (data.results?.artists?.data ?? []).map(item => {
-        const name = item.attributes?.name ?? '';
-        return {
-          id: item.id,
-          name,
-          genre: item.attributes?.genreNames?.[0] ?? '',
-          artworkUrl: artistImageFor(item.id, name, artworkUrl(item.attributes?.artwork)),
-        };
-      });
+      results = (data.results?.artists?.data ?? []).map(searchItem.artist);
+    }
+
+    if (index) {
+      const have = new Set(results.map(r => r.id));
+      results = { results: [...results, ...own.filter(r => !have.has(r.id))], typos: suggested.typos };
     }
 
     cacheSet(CACHE_KEY, results, TTL_10M);
@@ -4241,16 +4343,14 @@ app.get('/api/discover/community-popular', async (req, res) => {
 
 async function computeCommunityPopular() {
   const [data, relistenData] = await Promise.all([
-    fetchAllRows((from, to) => supabase
+    fetchAllById(() => supabase
       .from('user_albums')
-      .select('spotify_id, user_id, title, artist, year, artwork_url')
-      .not('listened_at', 'is', null)
-      .range(from, to)),
-    fetchAllRows((from, to) => supabase
+      .select('id, spotify_id, user_id, title, artist, year, artwork_url')
+      .not('listened_at', 'is', null)),
+    fetchAllById(() => supabase
       .from('re_listens')
-      .select('spotify_id, user_id, title, artist, year, artwork_url')
-      .not('listened_at', 'is', null)
-      .range(from, to)),
+      .select('id, spotify_id, user_id, title, artist, year, artwork_url')
+      .not('listened_at', 'is', null)),
   ]);
 
   // Cap each user's contribution to an album at 2 (one base log + one
@@ -4316,12 +4416,11 @@ app.get('/api/discover/community-top-rated', async (req, res) => {
 });
 
 async function computeCommunityTopRated() {
-  const data = await fetchAllRows((from, to) => supabase
+  const data = await fetchAllById(() => supabase
     .from('user_albums')
-    .select('spotify_id, user_id, title, artist, year, artwork_url, rating')
+    .select('id, spotify_id, user_id, title, artist, year, artwork_url, rating')
     .not('rating', 'is', null)
-    .gt('rating', 0)
-    .range(from, to));
+    .gt('rating', 0));
 
   // The Search tab's picks come from these same rows (see /api/search/picks).
   try {
@@ -4501,15 +4600,13 @@ const handPickedExclusions = {};
 
 async function computeGenreDecadeCharts() {
   const [albumRows, relistenRows, genreSeed, decadeSeed] = await Promise.all([
-    fetchAllRows((from, to) => supabase
+    fetchAllById(() => supabase
       .from('user_albums')
-      .select('spotify_id, user_id, title, artist, year, artwork_url, rating, listened_at, genre_tags')
-      .range(from, to)),
-    fetchAllRows((from, to) => supabase
+      .select('id, spotify_id, user_id, title, artist, year, artwork_url, rating, listened_at, genre_tags')),
+    fetchAllById(() => supabase
       .from('re_listens')
-      .select('spotify_id, user_id, title, artist, year, artwork_url')
-      .not('listened_at', 'is', null)
-      .range(from, to)),
+      .select('id, spotify_id, user_id, title, artist, year, artwork_url')
+      .not('listened_at', 'is', null)),
     fetchAllRows((from, to) => supabase
       .from('genre_albums')
       .select('genre_label, spotify_id, title, artist, artwork_url, year')
@@ -4824,21 +4921,24 @@ function refreshTopArtists() {
 
 async function computeTopArtistsAllTime() {
   const CACHE_KEY = TOP_ARTISTS_KEY;
-  const [albumRows, relistenRows, songRows] = await Promise.all([
-    fetchAllRows((from, to) => supabase.from('user_albums').select('user_id, spotify_id, artist, rating').not('listened_at', 'is', null).range(from, to)),
-    fetchAllRows((from, to) => supabase.from('re_listens').select('user_id, spotify_id, artist').not('listened_at', 'is', null).range(from, to)),
-    fetchAllRows((from, to) => supabase.from('song_reviews').select('user_id, album_id, artist').range(from, to)),
-  ]);
-
-  const byName = tallyArtistListeners(albumRows, relistenRows, songRows);
-  for (const r of albumRows ?? []) {
-    if (!(r.rating > 0)) continue;
-    const e = byName.get(foldDiacritics(r.artist?.trim()));
-    if (!e) continue;
-    const u = e.ratings.get(r.user_id) ?? { sum: 0, n: 0 };
-    u.sum += r.rating; u.n++;
-    e.ratings.set(r.user_id, u);
-  }
+  // Counted page by page, one table after the other, so the 400,000+ logs are
+  // never all in memory at once.
+  const { byName, add } = artistTally();
+  await eachRow(
+    () => supabase.from('user_albums').select('id, user_id, spotify_id, artist, rating').not('listened_at', 'is', null),
+    r => {
+      const e = add(r.user_id, r.artist, r.spotify_id);
+      if (!e || !(r.rating > 0)) return;
+      const u = e.ratings.get(r.user_id) ?? { sum: 0, n: 0 };
+      u.sum += r.rating; u.n++;
+      e.ratings.set(r.user_id, u);
+    });
+  await eachRow(
+    () => supabase.from('re_listens').select('id, user_id, spotify_id, artist').not('listened_at', 'is', null),
+    r => add(r.user_id, r.artist, r.spotify_id));
+  await eachRow(
+    () => supabase.from('song_reviews').select('id, user_id, album_id, artist'),
+    r => add(r.user_id, r.artist, r.album_id));
 
   let voteSum = 0, votes = 0;
   for (const e of byName.values()) for (const u of e.ratings.values()) { voteSum += u.sum / u.n; votes++; }
@@ -4883,11 +4983,10 @@ app.get('/api/discover/community-top-songs', async (req, res) => {
   if (db) { cacheSet(CACHE_KEY, db, TTL_1H); return res.json(db); }
 
   try {
-    const data = await fetchAllRows((from, to) => supabase
+    const data = await fetchAllById(() => supabase
       .from('top5_changes')
-      .select('item_id, item_name, item_image_url')
-      .eq('category', 'songs')
-      .range(from, to));
+      .select('id, item_id, item_name, item_image_url')
+      .eq('category', 'songs'));
 
     const counts = new Map();
     for (const r of (data ?? [])) {
@@ -4946,10 +5045,9 @@ const SONG_PRIOR_WEIGHT = 5;
 const SONG_CHART_MAX_PER_ALBUM = 3;
 
 async function fetchSongLogs(filter) {
-  return fetchAllRows((from, to) => filter(supabase
+  return fetchAllById(() => filter(supabase
     .from('song_reviews')
-    .select('user_id, song_id, song_key, title, artist, album_id, album_title, artwork_url, duration_ms, rating, listened_at'))
-    .range(from, to));
+    .select('id, user_id, song_id, song_key, title, artist, album_id, album_title, artwork_url, duration_ms, rating, listened_at')));
 }
 
 // The site-wide song mean the rating chart leans on, kept so an artist's Top
@@ -5193,18 +5291,25 @@ async function computeTopArtistsThisWeek(since) {
 
 // Artist name → { name, users (distinct people who logged anything by them),
 // albums (album id → log count, for identifying them), ratings (filled by the
-// caller) } from album, re-listen and song logs.
-function tallyArtistListeners(albumRows, relistenRows, songRows) {
+// caller) } from album, re-listen and song logs. `add` counts one log and
+// returns its artist's entry.
+function artistTally() {
   const byName = new Map();
   const add = (userId, artist, albumId) => {
     const name = artist?.trim();
     const key = foldDiacritics(name);
-    if (!userId || !key) return;
+    if (!userId || !key) return null;
     let e = byName.get(key);
     if (!e) { e = { name, users: new Set(), albums: new Map(), ratings: new Map() }; byName.set(key, e); }
     e.users.add(userId);
     if (albumId) e.albums.set(albumId, (e.albums.get(albumId) ?? 0) + 1);
+    return e;
   };
+  return { byName, add };
+}
+
+function tallyArtistListeners(albumRows, relistenRows, songRows) {
+  const { byName, add } = artistTally();
   for (const r of albumRows ?? [])    add(r.user_id, r.artist, r.spotify_id);
   for (const r of relistenRows ?? []) add(r.user_id, r.artist, r.spotify_id);
   for (const r of songRows ?? [])     add(r.user_id, r.artist, r.album_id);
@@ -5549,7 +5654,8 @@ app.get('/api/home/this-week', async (req, res) => {
 // editions that are the same recording: the plain title, its remasters, dated
 // new mixes, anniversary editions and reissues ("Abbey Road (Remastered)" +
 // "(2019 Mix)" + "(Remastered 2009)"). Deluxe editions carry other tracks and
-// stay separate. One entry per user, their latest log of any of them.
+// stay separate. One entry per user: their latest listen of any of them, with
+// its rating and review.
 //
 // Private accounts: their reviews only go to themselves and their followers
 // (the service key skips RLS, so this is enforced here), but their ratings
@@ -5620,6 +5726,31 @@ function loadAlbumReviews(title, year, albumId) {
 
 const sameRecordKey = title => foldDiacritics(stripContentTag(stripSameContentQualifier(title)));
 
+// A re-listen's rating and review stand in for the first ones, as on every
+// other screen; one left without a rating (or a review) keeps the one before.
+async function withLatestListens(logs) {
+  const reListens = await fetchAllRowsIn([...new Set(logs.map(r => r.spotify_id))], (ids, from, to) => supabase
+    .from('re_listens')
+    .select('user_id, spotify_id, rating, review, listened_at')
+    .in('spotify_id', ids)
+    .not('listened_at', 'is', null)
+    .order('listened_at', { ascending: false })
+    .order('id')
+    .range(from, to));
+  const latest = new Map();
+  for (const r of reListens) {
+    const key = `${r.user_id}_${r.spotify_id}`;
+    let l = latest.get(key);
+    if (!l) latest.set(key, l = { listened_at: r.listened_at });
+    if (!l.rating && r.rating > 0) l.rating = r.rating;
+    if (!l.review && r.review) l.review = r.review;
+  }
+  return logs.map(r => {
+    const l = latest.get(`${r.user_id}_${r.spotify_id}`);
+    return l ? { ...r, rating: l.rating ?? r.rating, review: l.review ?? r.review, listened_at: l.listened_at } : r;
+  });
+}
+
 // The year is the one the page was opened with — but callers don't always
 // know the album's year: the song page passes the song's (a single released
 // the year before), so Revenge opened as 2016 and hid all eleven 2017 logs.
@@ -5672,7 +5803,8 @@ async function computeAlbumLogs(title, year, albumId) {
     if (sameRecordKey(r.title) !== coreKey) continue;
     byRow.set(`${r.user_id}_${r.spotify_id}_${r.listened_at}`, r);
   }
-  const logs = [...byRow.values()].sort((a, b) => Date.parse(b.listened_at) - Date.parse(a.listened_at));
+  const logs = (await withLatestListens([...byRow.values()]))
+    .sort((a, b) => Date.parse(b.listened_at) - Date.parse(a.listened_at));
 
   const seen = new Set();
   const rows = [];
@@ -8265,8 +8397,14 @@ const EP_MAX_RUN_MS = 25 * 60 * 1000;
 // already say what they are. Answers are cached for 30 days; on any failure the
 // release keeps Apple's flag, so an outage leaves the tabs as they were.
 const MB_TYPE_TTL = 30 * 24 * 60 * 60 * 1000;
-const MB_LOOKUPS_PER_BUILD = 8;
 const MB_HEADERS = { 'User-Agent': 'Listend/1.0 (contact@listend.app)' };
+// Albums asked about in one request. Asking one by one held Louis Armstrong's
+// page up for 40 seconds: he has 60-odd flagged releases.
+const MB_BATCH = 10;
+const MB_TRIES = 3;
+// How long a page waits for MusicBrainz before showing Apple's own sorting. The
+// asking carries on behind it, and the finished list is saved for the next visit.
+const MB_PAGE_WAIT_MS = 1500;
 
 // MusicBrainz allows one request a second per client and answers 503 past it.
 let mbQueue = Promise.resolve();
@@ -8276,37 +8414,69 @@ const mbThrottled = fn => {
   return run;
 };
 
-// true: a plain studio album. false: a compilation, live record, etc., or not
-// on MusicBrainz. null: couldn't ask, or `budget.left` (network lookups this
-// caller still allows) ran out before an uncached answer — either way
-// `budget.incomplete` is set, so the caller knows to retry soon.
-async function mbIsPlainAlbum(artistName, title, budget) {
-  const cleanTitle = title.replace(VARIANT_SUFFIX_RE, '').trim() || title;
-  const key = `mb_plain_album_${searchKey(artistName)}_${searchKey(cleanTitle)}`;
-  const mem = cacheGet(key);
-  if (mem) return mem.plain;
-  const db = await getCached(key, MB_TYPE_TTL);
-  if (db) { cacheSet(key, db, TTL_6H); return db.plain; }
-  if (budget.left <= 0) { budget.incomplete = true; return null; }
-  budget.left--;
+const mbCleanTitle = title => title.replace(VARIANT_SUFFIX_RE, '').trim() || title;
+const mbPlainKey = (artistName, cleanTitle) => `mb_plain_album_${searchKey(artistName)}_${searchKey(cleanTitle)}`;
 
+// Saved answer for one title: { plain } or null when it hasn't been asked yet.
+async function mbSavedAnswer(artistName, cleanTitle) {
+  const key = mbPlainKey(artistName, cleanTitle);
+  const mem = cacheGet(key);
+  if (mem) return mem;
+  const db = await getCached(key, MB_TYPE_TTL);
+  if (db) cacheSet(key, db, TTL_6H);
+  return db;
+}
+
+// Asks MusicBrainz about these titles and saves each answer. plain is true for a
+// studio album, false for a compilation, live record, etc., or one MusicBrainz
+// doesn't have. Resolves to whether every title got an answer.
+async function mbAskPlainAlbums(artistName, cleanTitles) {
   const lucene = s => s.replace(/["\\]/g, ' ');
-  const query = `artist:"${lucene(artistName)}" AND releasegroup:"${lucene(cleanTitle)}"`;
-  try {
-    const resp = await mbThrottled(() => fetch(
-      `https://musicbrainz.org/ws/2/release-group?query=${encodeURIComponent(query)}&limit=5&fmt=json`,
-      { headers: MB_HEADERS, signal: AbortSignal.timeout(5000) },
-    ));
-    if (!resp.ok) { budget.incomplete = true; return null; }
-    const groups = (await resp.json())['release-groups'] ?? [];
-    const match = groups.find(g =>
-      searchKey(g.title) === searchKey(cleanTitle) &&
-      (g['artist-credit'] ?? []).some(c => searchKey(c.name) === searchKey(artistName)));
-    const entry = { plain: !!match && match['primary-type'] === 'Album' && (match['secondary-types'] ?? []).length === 0 };
-    cacheSet(key, entry, TTL_6H);
-    await setCache(key, entry).catch(() => {});
-    return entry.plain;
-  } catch { budget.incomplete = true; return null; }
+  const ask = async (titles, limit) => {
+    const names = titles.map(t => `"${lucene(t)}"`).join(' OR ');
+    const query = `artist:"${lucene(artistName)}" AND releasegroup:(${names})`;
+    for (let attempt = 0; attempt < MB_TRIES; attempt++) {
+      try {
+        const data = await mbThrottled(async () => {
+          const resp = await fetch(
+            `https://musicbrainz.org/ws/2/release-group?query=${encodeURIComponent(query)}&limit=${limit}&fmt=json`,
+            { headers: MB_HEADERS, signal: AbortSignal.timeout(5000) },
+          );
+          return resp.ok ? resp.json() : null;
+        });
+        if (data) return data;
+      } catch { /* busy or timed out: go to the back of the queue and try again */ }
+    }
+    return null;
+  };
+
+  let complete = true;
+  for (let i = 0; i < cleanTitles.length; i += MB_BATCH) {
+    const batch = cleanTitles.slice(i, i + MB_BATCH);
+    const data = await ask(batch, 100);
+    // Down, not just busy. Stop, so artists opened meanwhile don't queue behind
+    // requests that won't be answered; the next visit asks for what's left.
+    if (!data) return false;
+    const groups = data['release-groups'] ?? [];
+    for (const title of batch) {
+      const isMatch = g =>
+        searchKey(g.title) === searchKey(title) &&
+        (g['artist-credit'] ?? []).some(c => searchKey(c.name) === searchKey(artistName));
+      let match = groups.find(isMatch);
+      // More results than fit in one answer, so a missing title may just have
+      // been crowded out by the others.
+      if (!match && (data.count ?? 0) > groups.length) {
+        const own = await ask([title], 5);
+        if (!own) { complete = false; continue; }
+        match = (own['release-groups'] ?? []).find(isMatch);
+      }
+      const entry = { plain: !!match && match['primary-type'] === 'Album' && (match['secondary-types'] ?? []).length === 0 };
+      const key = mbPlainKey(artistName, title);
+      cacheSet(key, entry, TTL_6H);
+      await setCache(key, entry);
+    }
+  }
+  return complete;
 }
 
 // Total run time for a handful of albums, in one batched Apple Music call.
@@ -8353,7 +8523,23 @@ async function resolveShortRunTimes(items) {
 // built from the same albums/EPs the Discography tabs show, not from a second
 // opinion that drifts the moment either side is tweaked.
 
-async function buildArtistDiscography(id, bust = false) {
+// The artist page asks for the albums and the rating at the same moment, and both
+// need this list, so whoever comes second waits for the build already running.
+const discographyInflight = new Map();
+
+function buildArtistDiscography(id, bust = false) {
+  if (bust) return computeArtistDiscography(id, true);
+  let run = discographyInflight.get(id);
+  if (!run) {
+    run = computeArtistDiscography(id).finally(() => discographyInflight.delete(id));
+    discographyInflight.set(id, run);
+  }
+  return run;
+}
+
+// `recheck` marks the rebuild that follows a finished MusicBrainz check, which
+// must not start another one.
+async function computeArtistDiscography(id, bust = false, recheck = false) {
   if (!id || id === 'undefined') {
     const err = new Error('artist id is required and must not be "undefined"');
     err.status = 400;
@@ -8517,24 +8703,49 @@ async function buildArtistDiscography(id, bust = false) {
   console.log(`[/catalog/artist/albums] ${allItems.length} total → ${nonSingles.length} after singles exclusion`);
 
   // Releases Apple flags as compilations although their title doesn't say so —
-  // ask MusicBrainz whether each is really a studio album (see mbIsPlainAlbum).
+  // ask MusicBrainz whether each is really a studio album (see mbAskPlainAlbums).
   // The artist's own name is the one most of their releases carry; a feature
-  // credit like "Anthrax & Public Enemy" never outnumbers it. Network lookups
-  // are capped per build so a cold page stays quick; the rest are answered on
-  // later builds as the cache fills.
-  const mbBudget = { left: MB_LOOKUPS_PER_BUILD, incomplete: false };
+  // credit like "Anthrax & Public Enemy" never outnumbers it. The page only waits
+  // MB_PAGE_WAIT_MS for new answers; the list is redone once they are all in.
   const artistName = Object.entries(artistNames.reduce((n, a) => ({ ...n, [a]: (n[a] ?? 0) + 1 }), {}))
     .sort((x, y) => y[1] - x[1])[0]?.[0];
+  let mbIncomplete = false;
   if (artistName) {
-    for (const item of nonSingles) {
-      if (item.isCompilation !== true || !/^\d+$/.test(item.id)) continue;
+    const flagged = nonSingles.filter(item => {
+      if (item.isCompilation !== true || !/^\d+$/.test(item.id)) return false;
       const t = item.title;
-      if (COLLECTION_RE.test(t) || inCollectionTitles(t) || isFalseCompilation(t)) continue;
-      if (LIVE_RE.test(t) && !isLiveFalsePositive(t)) continue;
-      if (await mbIsPlainAlbum(artistName, t, mbBudget) === true) {
-        console.log(`[artist-discography] "${t}": Apple says compilation, MusicBrainz says studio album`);
-        item.isCompilation = false;
+      if (COLLECTION_RE.test(t) || inCollectionTitles(t) || isFalseCompilation(t)) return false;
+      return !(LIVE_RE.test(t) && !isLiveFalsePositive(t));
+    });
+    const titles = [...new Set(flagged.map(item => mbCleanTitle(item.title)))];
+    const answers = new Map(await Promise.all(
+      titles.map(async t => [t, await mbSavedAnswer(artistName, t)])));
+    const unasked = titles.filter(t => !answers.get(t));
+    if (unasked.length > 0 && !recheck) {
+      const asking = mbAskPlainAlbums(artistName, unasked).catch(err => {
+        console.warn('[artist-discography] MusicBrainz check failed:', err.message ?? err);
+        return false;
+      });
+      const inTime = await Promise.race([
+        asking.then(() => true),
+        new Promise(r => setTimeout(r, MB_PAGE_WAIT_MS, false)),
+      ]);
+      for (const t of unasked) answers.set(t, cacheGet(mbPlainKey(artistName, t)));
+      if (!inTime) {
+        asking.then(async complete => {
+          if (!complete) return;
+          await computeArtistDiscography(id, true, true);
+          // Scores worked out from the unfinished list.
+          for (const key of memCache.keys()) if (key.startsWith(`artist_rating_${id}_`)) memCache.delete(key);
+        }).catch(err => console.warn('[artist-discography] rebuild after MusicBrainz failed:', err.message ?? err));
       }
+    }
+    mbIncomplete = titles.some(t => !answers.get(t));
+
+    for (const item of flagged) {
+      if (!answers.get(mbCleanTitle(item.title))?.plain) continue;
+      console.log(`[artist-discography] "${item.title}": Apple says compilation, MusicBrainz says studio album`);
+      item.isCompilation = false;
     }
   }
 
@@ -8661,7 +8872,7 @@ async function buildArtistDiscography(id, bust = false) {
   console.log(`[artist-discography] success — albums:${grouped.albums.length} eps:${grouped.epsAndMixtapes.length} collections:${grouped.collections.length} live:${grouped.live.length}`);
   // A MusicBrainz answer missing (503s are common) would otherwise pin a
   // studio album in Collections for the day; keep this build briefly instead.
-  if (mbBudget.incomplete) {
+  if (mbIncomplete) {
     console.log('[artist-discography] MusicBrainz check incomplete — caching for 10 min only');
     cacheSet(CACHE_KEY, grouped, TTL_10M);
     return grouped;
@@ -9575,12 +9786,13 @@ app.get('/api/admin/purge-artist-rating-cache', requireAdmin, async (req, res) =
 app.get('/api/admin/purge-search-cache', requireAdmin, async (req, res) => {
   try {
     for (const key of memCache.keys()) {
-      if (key.startsWith('search:') || key.startsWith('search2:') || key.startsWith('search3:') || key.startsWith('search4:')) memCache.delete(key);
+      if (key.startsWith('search:') || key.startsWith('search2:') || key.startsWith('search3:') || key.startsWith('search4:') || key.startsWith('search5:')) memCache.delete(key);
     }
     await deleteCachePrefix('search:');
     await deleteCachePrefix('search2:');
     await deleteCachePrefix('search3:');
     await deleteCachePrefix('search4:');
+    await deleteCachePrefix('search5:');
     console.log('[/api/admin/purge-search-cache] done.');
     res.json({ success: true });
   } catch (err) {

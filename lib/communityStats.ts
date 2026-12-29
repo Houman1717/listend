@@ -48,14 +48,14 @@ export async function fetchCommunityStats(
   const pages = await Promise.all(chunks.flatMap(chunk => [
     fetchAllRows<any>((from, to) => supabase
       .from('user_albums')
-      .select('title, artist, rating, user_id')
+      .select('title, artist, rating, user_id, spotify_id')
       .in('title', chunk)
       .not('listened_at', 'is', null)
       .order('id')
       .range(from, to), MAX_PAGES_PER_CHUNK),
     fetchAllRows<any>((from, to) => supabase
       .from('re_listens')
-      .select('title, artist, user_id')
+      .select('title, artist, user_id, spotify_id, rating, listened_at')
       .in('title', chunk)
       .not('listened_at', 'is', null)
       .order('id')
@@ -81,11 +81,20 @@ export async function fetchCommunityStats(
     return e;
   };
 
+  // A re-listen's rating stands in for the first one, as on the album page.
+  const latest = new Map<string, { rating: number; at: string }>();
+  for (const row of relistens) {
+    if (!(row.rating > 0)) continue;
+    const key = `${row.user_id}_${row.spotify_id}`;
+    if (row.listened_at > (latest.get(key)?.at ?? '')) latest.set(key, { rating: row.rating, at: row.listened_at });
+  }
+
   for (const row of (logs ?? []) as any[]) {
     if (!row.title || !row.artist || !row.user_id) continue;
     const e = getEntry(row.title, row.artist);
     e.baseUsers.add(row.user_id);
-    if (row.rating > 0) { e.sum += row.rating; e.ratedCount++; }
+    const rating = latest.get(`${row.user_id}_${row.spotify_id}`)?.rating ?? row.rating;
+    if (rating > 0) { e.sum += rating; e.ratedCount++; }
   }
   for (const row of (relistens ?? []) as any[]) {
     if (!row.title || !row.artist || !row.user_id) continue;
