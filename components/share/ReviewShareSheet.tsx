@@ -8,7 +8,7 @@ import { handleText, nameOrHandle } from '@/lib/userHandle';
 import { ShareCardSheet } from '@/components/share/ShareCardSheet';
 import { type CardColors, useOwnCardColors } from '@/components/share/ShareCards';
 import {
-  MAX_CARD_TRACKS, type RatedTrack, ReviewCard, type ReviewCardAlbum, type ReviewCardPerson, reviewCardImages, TracklistCard,
+  FavoriteCard, type FavoriteSong, MAX_CARD_TRACKS, type RatedTrack, ReviewCard, type ReviewCardAlbum, type ReviewCardPerson, reviewCardImages, TracklistCard,
 } from '@/components/share/ReviewCards';
 
 type ProfileRow = { username?: string | null; display_name?: string | null; avatar_url?: string | null };
@@ -38,17 +38,27 @@ function useOwnPerson(enabled: boolean): ReviewCardPerson | null {
   return person;
 }
 
-/** Your ratings for every song on the album, in order. Null unless you've rated all of them. */
-function useFullTracklist(album: ReviewCardAlbum, enabled: boolean): RatedTrack[] | null {
-  const { songReviews, getSongReview } = useSongReviews();
+type AlbumSongs = {
+  /** Your ratings for every song on the album, in order. Null unless you've rated all of them. */
+  tracks: RatedTrack[] | null;
+  /** Your favourite song on it, rated or not. */
+  favorite: FavoriteSong | null;
+  /** What's left to rate before the tracklist can be shared. */
+  hint: string;
+};
+
+function useAlbumSongs(album: ReviewCardAlbum, enabled: boolean, visible: boolean): AlbumSongs {
+  const { songReviews, songsLoaded, getSongReview } = useSongReviews();
   const mine = useMemo(
-    () => (enabled ? songsMatchingAlbum(songReviews, album).filter(s => s.rating > 0) : []),
+    () => (enabled ? songsMatchingAlbum(songReviews, album) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [enabled, songReviews, album.id, album.title, album.artist],
   );
   // The songs may have been logged from another edition than the review.
   const other = songsAlbumId(mine, album.id);
-  const ids = mine.length > 1 ? [...new Set([album.id, other])].filter(Boolean).join('|') : '';
+  // Ready early when there may be a tracklist to share; otherwise only once opened, for the hint.
+  const wanted = enabled && (visible || mine.filter(s => s.rating > 0).length > 1);
+  const ids = wanted ? [...new Set([album.id, other])].filter(Boolean).join('|') : '';
   const [lists, setLists] = useState<AlbumTrack[][]>([]);
   useEffect(() => {
     setLists([]);
@@ -60,24 +70,35 @@ function useFullTracklist(album: ReviewCardAlbum, enabled: boolean): RatedTrack[
     return () => { cancelled = true; };
   }, [ids]);
 
-  return useMemo(() => {
+  const favorite = useMemo(() => {
+    const f = mine.find(s => s.isFavorite);
+    return f ? { title: f.title, artist: f.artist, rating: f.rating, review: f.review } : null;
+  }, [mine]);
+
+  const { tracks, hint } = useMemo(() => {
+    let best: { done: number; total: number } | null = null;
     for (const list of lists) {
       if (list.length < 2 || list.length > MAX_CARD_TRACKS) continue;
       const rated = list.map(t => {
         const r = getSongReview({ id: t.id, title: t.title, artist: album.artist });
         return { id: t.id, title: t.title, rating: r?.rating ?? 0, isFavorite: !!r?.isFavorite };
       });
-      if (rated.every(t => t.rating > 0)) return rated;
+      const done = rated.filter(t => t.rating > 0).length;
+      if (done === rated.length) return { tracks: rated, hint: '' };
+      if (!best || done > best.done) best = { done, total: rated.length };
     }
-    return null;
-  }, [lists, getSongReview, album.artist]);
+    return {
+      tracks: null,
+      hint: best && songsLoaded ? `Rate all ${best.total} songs to share the tracklist${best.done ? ` (${best.done} done)` : ''}` : '',
+    };
+  }, [lists, getSongReview, songsLoaded, album.artist]);
+
+  return { tracks, favorite, hint };
 }
 
-const OPTIONS = [{ key: 'review', label: 'Review' }, { key: 'tracklist', label: 'Tracklist' }];
-
 /**
- * Share sheet for one album review. On your own review of an album whose every
- * song you've rated, you can share the tracklist instead.
+ * Share sheet for one album review. On your own, you can share your favourite
+ * song instead, or the tracklist once you've rated every song.
  */
 export function ReviewShareSheet({ visible, onClose, album, rating, review, reviewer }: {
   visible: boolean;
@@ -91,7 +112,7 @@ export function ReviewShareSheet({ visible, onClose, album, rating, review, revi
   const own = !reviewer;
   const ownColors = useOwnCardColors();
   const ownPerson = useOwnPerson(own && visible);
-  const tracks = useFullTracklist(album, own);
+  const { tracks, favorite, hint } = useAlbumSongs(album, own, visible);
   const [mode, setMode] = useState('review');
   useEffect(() => { if (visible) setMode('review'); }, [visible]);
 
@@ -99,18 +120,29 @@ export function ReviewShareSheet({ visible, onClose, album, rating, review, revi
   const colors = reviewer?.colors ?? ownColors;
   const card = { album, rating, review: review ?? undefined, colors, person: person ?? { name: '' } };
   const showTracks = mode === 'tracklist' && !!tracks;
+  const showFavorite = mode === 'favorite' && !!favorite;
+  const options = [
+    { key: 'review', label: 'Review' },
+    ...(favorite ? [{ key: 'favorite', label: 'Favourite' }] : []),
+    ...(tracks ? [{ key: 'tracklist', label: 'Tracklist' }] : []),
+  ];
 
   return (
     <ShareCardSheet
       visible={visible}
       onClose={onClose}
-      kind={!own ? 'review_other' : showTracks ? 'review_tracklist' : 'review'}
+      kind={!own ? 'review_other' : showTracks ? 'review_tracklist' : showFavorite ? 'review_favorite' : 'review'}
       images={reviewCardImages(album, person)}
       waiting={!person}
-      options={tracks ? OPTIONS : undefined}
+      options={options}
       selected={mode}
       onSelect={setMode}
-      renderCard={() => (showTracks ? <TracklistCard {...card} tracks={tracks!} /> : <ReviewCard {...card} />)}
+      hint={own && !tracks ? hint : undefined}
+      renderCard={() => (
+        showTracks ? <TracklistCard {...card} tracks={tracks!} />
+          : showFavorite ? <FavoriteCard {...card} song={favorite!} />
+            : <ReviewCard {...card} />
+      )}
     />
   );
 }

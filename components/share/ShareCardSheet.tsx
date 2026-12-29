@@ -60,7 +60,7 @@ function ScaledCard({ scale, cardRef, children }: { scale: number; cardRef: (v: 
   );
 }
 
-export function ShareCardSheet({ visible, onClose, kind, images, renderCard, slides, waiting = false, note, options, selected, onSelect }: {
+export function ShareCardSheet({ visible, onClose, kind, images, renderCard, slides, waiting = false, note, options, selected, onSelect, hint }: {
   visible: boolean;
   onClose: () => void;
   /** Analytics name: 'year' | 'month' | 'review' | 'top5' | 'streak'. */
@@ -78,6 +78,8 @@ export function ShareCardSheet({ visible, onClose, kind, images, renderCard, sli
   options?: { key: string; label: string }[];
   selected?: string;
   onSelect?: (key: string) => void;
+  /** Small line above the card. Pass '' while it loads so its room is kept. */
+  hint?: string;
 }) {
   const app = useAppColors();
   const handle = useOwnHandle();
@@ -116,7 +118,7 @@ export function ShareCardSheet({ visible, onClose, kind, images, renderCard, sli
 
   const hasPicker = !!options && options.length > 1;
   const multi = !!slides && slides.length > 1;
-  const scale = Math.min((width - 48) / CARD_W, (height - (hasPicker ? 370 : multi ? 350 : 310) - (note ? 30 : 0)) / CARD_H, 1);
+  const scale = Math.min((width - 48) / CARD_W, (height - (hasPicker ? 370 : multi ? 350 : 310) - (note ? 30 : 0) - (hint !== undefined ? 30 : 0)) / CARD_H, 1);
   const shownKind = slides ? `${kind}_${slides[page]?.key ?? ''}` : kind;
   const locked = slides?.[page]?.locked;
 
@@ -165,6 +167,12 @@ export function ShareCardSheet({ visible, onClose, kind, images, renderCard, sli
               );
             })}
           </View>
+        )}
+        {hint !== undefined && (
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}
+            style={{ color: app.subtext, fontSize: 13.5, lineHeight: 18, fontWeight: '600', marginBottom: 12, paddingHorizontal: 24 }}>
+            {hint || ' '}
+          </Text>
         )}
         {slides ? (
           <>
