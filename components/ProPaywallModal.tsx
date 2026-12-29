@@ -119,10 +119,10 @@ function Thanks({ c, covers, restored, onDone }: { c: typeof DARK; covers: strin
               </View>}
           <Text style={[s.proName, { color: c.onAccent }]}>Listend Pro</Text>
           <Text style={[s.bigTitle, { color: c.onAccent }]} accessibilityRole="header">
-            {restored ? 'Welcome back\nto Pro' : 'Thanks for\ngetting Pro'}
+            {restored ? 'Welcome back\nto Pro' : 'Thank you for\ngetting Pro'}
           </Text>
           <Text style={[s.heroSub, { color: c.onAccent }]}>
-            {restored ? 'Thanks for supporting Listend.' : 'It helps Listend a lot.'}
+            {restored ? 'Thank you for supporting Listend.\nIt means a lot.' : 'It really helps keep Listend going,\nand it means a lot.'}
           </Text>
         </View>
 

@@ -10,7 +10,7 @@
 -- (postgres), so granting Pro by hand works as before:
 --   UPDATE profiles SET is_pro = true WHERE id = '<uuid>';
 --
--- DO NOT RUN until the server's RevenueCat webhook is live and has been seen
+-- Live since 2026-12-29. On a new project: DO NOT RUN until the server's RevenueCat webhook is live and has been seen
 -- working, or buyers on installed versions pay and get nothing. Order of steps:
 -- docs/pro-server-side.md. Safe to re-run.
 

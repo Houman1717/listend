@@ -26,14 +26,14 @@ This repo is public. Don't push the commit with this file and the SQL until step
 2. **Grants table.** Done 2026-12-29: `supabase/add-pro-manual-grants.sql` is live. It has to be there before the server, which reads it before turning Pro off.
 3. **Server.** Done 2026-12-29. Push every commit but the last to `main`; Railway deploys it. Not between 17:45 and 18:30 London until 5 January, while the update push and emails go out. The startup log should show both variables as set, and the webhook address should answer 401 without the header.
 4. **Webhook.** Done 2026-12-29. In RevenueCat, add a webhook to `https://listend-production.up.railway.app/api/webhook/revenuecat` with the same Authorization value, for production and sandbox. Send its test event: it should get a 200.
-5. **Prove it with a sandbox purchase** on a test account that has never had Pro. The Railway log must show `[webhook/revenuecat] INITIAL_PURCHASE … active`, then `EXPIRATION … expired` once the sandbox plan runs out. Go by the log, because the app still writes `is_pro` too at this point. A real member's renewal shows the same thing. **Don't go on until one of these has come through.** The test event doesn't use the secret key, so this is the first real check of it.
+5. **Prove it with a sandbox purchase** Done 2026-12-29 with a real purchase; switching off on expiry not seen live yet. on a test account that has never had Pro. The Railway log must show `[webhook/revenuecat] INITIAL_PURCHASE … active`, then `EXPIRATION … expired` once the sandbox plan runs out. Go by the log, because the app still writes `is_pro` too at this point. A real member's renewal shows the same thing. **Don't go on until one of these has come through.** The test event doesn't use the secret key, so this is the first real check of it.
 6. **Check everyone who has Pro.** `POST /api/admin/pro-check` lists them with what RevenueCat says, and changes nothing. The webhook only hears about plans that end after step 4, so this finds the ones that ended earlier.
    - `none` and not by hand: neither a plan nor a recorded grant. Either a grant to add (run the `UPDATE … SET is_pro = true` line for them) or someone who used the old hole (set it to false).
    - `should_end`: the plan is over. Once the list looks right, send `{"dryRun": false}` to turn those off.
 
    Do it again after step 8, since a few plans may end in between on older app versions.
 7. **App.** Done 2026-12-29 (ios de34f50c, android 88389eda). Publish the OTA for iOS and Android. It needs step 3, and can go before or after step 8.
-8. **Guard.** Run `supabase/protect-is-pro.sql`. Then check it on a test account inside a transaction that is rolled back:
+8. **Guard.** Done 2026-12-29, all checks passed. Run `supabase/protect-is-pro.sql`. Then check it on a test account inside a transaction that is rolled back:
    ```sql
    BEGIN;
    SELECT set_config('request.jwt.claims', '{"sub":"<test uuid>","role":"authenticated"}', true);
