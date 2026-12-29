@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Modal, View, Text, Pressable, ActivityIndicator, useWindowDimensions, Alert, ScrollView, Platform, PixelRatio, Switch } from 'react-native';
+import { Modal, View, Text, Pressable, ActivityIndicator, useWindowDimensions, Alert, ScrollView, Platform, PixelRatio } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { useAppColors } from '@/hooks/useAppColors';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import { useAuth } from '@/context/AuthContext';
@@ -80,8 +81,8 @@ export function ShareCardSheet({ visible, onClose, kind, images, renderCard, sli
   onSelect?: (key: string) => void;
   /** Small line above the card. Pass '' while it loads so its room is kept. */
   hint?: string;
-  /** Optional switch under the card. `hidden` keeps its room, for a card it doesn't apply to. */
-  toggle?: { label: string; value: boolean; onChange: (on: boolean) => void; hidden?: boolean };
+  /** Optional tick-to-include button under the card. `hidden` keeps its room, for a card it doesn't apply to. */
+  toggle?: { label: string; icon: React.ComponentProps<typeof Ionicons>['name']; value: boolean; onChange: (on: boolean) => void; hidden?: boolean };
 }) {
   const app = useAppColors();
   const handle = useOwnHandle();
@@ -228,12 +229,22 @@ export function ShareCardSheet({ visible, onClose, kind, images, renderCard, sli
         )}
 
         {toggle && (
-          <View pointerEvents={toggle.hidden ? 'none' : 'auto'} accessibilityElementsHidden={toggle.hidden} importantForAccessibility={toggle.hidden ? 'no-hide-descendants' : 'auto'}
-            style={{ width: CARD_W * scale, height: 32, marginTop: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', opacity: toggle.hidden ? 0 : 1 }}>
-            <Text style={{ color: app.text, fontSize: 15, fontWeight: '700' }}>{toggle.label}</Text>
-            <Switch value={toggle.value} onValueChange={toggle.onChange} accessibilityLabel={toggle.label}
-              trackColor={{ false: `${app.subtext}55`, true: app.solid }} thumbColor="#fff" />
-          </View>
+          <Pressable onPress={() => toggle.onChange(!toggle.value)} disabled={toggle.hidden} hitSlop={6}
+            accessibilityRole="checkbox" accessibilityState={{ checked: toggle.value }} accessibilityLabel={toggle.label}
+            accessibilityElementsHidden={toggle.hidden} importantForAccessibility={toggle.hidden ? 'no-hide-descendants' : 'auto'}
+            style={({ pressed }) => ({
+              flexDirection: 'row', alignItems: 'center', gap: 8, height: 36, marginTop: 14, paddingLeft: 14, paddingRight: 8, borderRadius: 18,
+              backgroundColor: app.surface, opacity: toggle.hidden ? 0 : pressed ? 0.75 : 1,
+            })}>
+            <Ionicons name={toggle.icon} size={14} color={toggle.value ? app.text : app.subtext} />
+            <Text style={{ color: toggle.value ? app.text : app.subtext, fontSize: 14, fontWeight: '700' }}>{toggle.label}</Text>
+            <View style={{
+              width: 20, height: 20, borderRadius: 10, marginLeft: 2, alignItems: 'center', justifyContent: 'center',
+              backgroundColor: toggle.value ? app.solid : 'transparent', borderWidth: toggle.value ? 0 : 1.5, borderColor: `${app.subtext}66`,
+            }}>
+              {toggle.value && <Ionicons name="checkmark-sharp" size={13} color={app.onSolid} />}
+            </View>
+          </Pressable>
         )}
         <View style={{ width: CARD_W * scale, marginTop: multi || toggle ? 14 : 20, gap: 10 }}>
           {locked ? (
