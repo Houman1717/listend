@@ -168,7 +168,8 @@ type AlbumsContextType = {
   playlists: Playlist[];
   createPlaylist: (name: string, description?: string) => string;
   updatePlaylist: (id: string, name: string, description?: string) => void;
-  deletePlaylist: (id: string) => void;
+  /** False if it couldn't be deleted, and it's back in the list. */
+  deletePlaylist: (id: string) => Promise<boolean>;
   addAlbumToPlaylist: (playlistId: string, albumId: string, album?: PlaylistAlbumMeta) => void;
   addAlbumsToPlaylist: (playlistId: string, albumIds: string[]) => void;
   removeAlbumFromPlaylist: (playlistId: string, albumId: string) => void;
@@ -1402,16 +1403,18 @@ export function AlbumsProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  function deletePlaylist(id: string) {
+  async function deletePlaylist(id: string): Promise<boolean> {
+    const at = playlists.findIndex((p) => p.id === id);
+    const removed = playlists[at];
     setPlaylists((prev) => prev.filter((p) => p.id !== id));
-
-    if (user) {
-      supabase
-        .from('playlists')
-        .delete()
-        .eq('id', id)
-        .then(({ error }) => { if (error) console.error('[AlbumsContext] deletePlaylist error:', error.message); });
+    if (!user) return true;
+    const { error } = await supabase.from('playlists').delete().eq('id', id);
+    if (error) {
+      console.error('[AlbumsContext] deletePlaylist error:', error.message);
+      if (removed) setPlaylists((prev) => (prev.some((p) => p.id === id) ? prev : [...prev.slice(0, at), removed, ...prev.slice(at)]));
+      return false;
     }
+    return true;
   }
 
   function addAlbumToPlaylist(playlistId: string, albumId: string, album?: PlaylistAlbumMeta) {

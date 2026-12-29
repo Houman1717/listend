@@ -71,7 +71,7 @@ export function PlaylistThumb({ urls, size, icon = 'list', colors }: { urls: str
 const ROW_HAND = 82;
 
 /** A playlist in a list: its hand of covers, on the first one's colour. */
-export function PlaylistRow({ name, covers, by, count, description, like, icon = 'list', colors, onPress }: {
+export function PlaylistRow({ name, covers, by, count, description, like, icon = 'list', colors, onPress, onHold, picked }: {
   name: string;
   covers: string[];
   by?: string | null;
@@ -83,6 +83,9 @@ export function PlaylistRow({ name, covers, by, count, description, like, icon =
   icon?: Icon;
   colors: ColorsShape;
   onPress: () => void;
+  onHold?: () => void;
+  /** Set while several are being picked: whether this one is. */
+  picked?: boolean;
 }) {
   const cover = useCoverColors(covers[0]);
   const c = cover ?? { bg: colors.surface, text: colors.text, subtext: colors.subtext, chip: colors.background };
@@ -95,7 +98,9 @@ export function PlaylistRow({ name, covers, by, count, description, like, icon =
   return (
     <Pressable
       onPress={onPress}
+      onLongPress={onHold}
       accessibilityRole="button"
+      accessibilityState={picked === undefined ? undefined : { selected: picked }}
       style={({ pressed }) => [s.row, { backgroundColor: c.bg, opacity: pressed ? 0.85 : 1 }]}>
       <View style={s.rowHand}>
         {covers.length > 0
@@ -108,7 +113,12 @@ export function PlaylistRow({ name, covers, by, count, description, like, icon =
         {count ? <Text style={[s.rowSub, { color: c.subtext }]} numberOfLines={1}>{count}</Text> : null}
         {description ? <Text style={[s.rowSub, { color: c.subtext }]} numberOfLines={by ? 1 : 2}>{description}</Text> : null}
       </View>
-      {like?.onPress ? (
+      {picked !== undefined ? (
+        // Beside the covers, not on them: it got lost in the artwork.
+        <View style={[s.rowPick, { borderColor: picked ? c.text : c.subtext, backgroundColor: picked ? c.text : 'transparent' }]}>
+          {picked && <Ionicons name="checkmark-sharp" size={17} color={c.bg} />}
+        </View>
+      ) : like?.onPress ? (
         <Pressable
           onPress={like.onPress}
           hitSlop={14}
@@ -319,6 +329,7 @@ const s = StyleSheet.create({
   rowName:  { fontSize: 18, lineHeight: 22, fontWeight: '800', letterSpacing: -0.4 },
   rowBy:    { fontSize: 13, fontWeight: '700' },
   rowSub:   { fontSize: 13, lineHeight: 17 },
+  rowPick:   { width: 28, height: 28, borderRadius: 14, borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginRight: 4 },
   rowLike:  { flexDirection: 'row', alignItems: 'center', gap: 5, marginLeft: 10 },
   rowLikes: { fontSize: 13, fontWeight: '700' },
 

@@ -375,7 +375,9 @@ export default function PlaylistDetailScreen() {
           text: 'Delete',
           style: 'destructive',
           onPress: () => {
-            deletePlaylist(ownPlaylist!.id);
+            deletePlaylist(ownPlaylist!.id).then(ok => {
+              if (!ok) Alert.alert("Couldn't delete playlist", 'Check your connection and try again.');
+            });
             router.back();
           },
         },

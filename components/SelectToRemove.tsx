@@ -5,8 +5,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { textOn } from '@/lib/coverColor';
 import type { ColorsShape } from '@/constants/Colors';
 
-// Removing several albums or songs at once from My Listend and My Songs: hold
-// one (or tap Select at the top), tap the rest, remove them together.
+// Removing several albums, songs or playlists at once from My Listend, My Songs
+// and My Playlists: hold one (or tap Select at the top), tap the rest, remove them
+// together.
 
 /** What's picked. `picked` is null while the page isn't selecting. */
 export function useSelection() {
@@ -58,11 +59,14 @@ export function PickMark({ on, colors, middle }: {
 }
 
 /** Along the bottom while selecting. */
-export function SelectBar({ count, noun, only, colors, onCancel, onRemove }: {
+export function SelectBar({ count, noun, only, verb = 'Remove', warning, colors, onCancel, onRemove }: {
   count: number;
-  noun: 'album' | 'song';
+  noun: 'album' | 'song' | 'playlist';
   /** The title, when just one is picked. */
   only?: string;
+  verb?: 'Remove' | 'Delete';
+  /** What the confirmation says will happen, when it isn't ratings and reviews going. */
+  warning?: string;
   colors: ColorsShape;
   onCancel: () => void;
   onRemove: () => void;
@@ -73,11 +77,11 @@ export function SelectBar({ count, noun, only, colors, onCancel, onRemove }: {
 
   function confirm() {
     Alert.alert(
-      only ? `Remove "${only}"?` : `Remove ${what}?`,
-      `Your ratings and reviews for ${count === 1 ? 'it' : 'them'} will be deleted, including any re-listens. This can't be undone.`,
+      only ? `${verb} "${only}"?` : `${verb} ${what}?`,
+      warning ?? `Your ratings and reviews for ${count === 1 ? 'it' : 'them'} will be deleted, including any re-listens. This can't be undone.`,
       [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Remove', style: 'destructive', onPress: onRemove },
+        { text: verb, style: 'destructive', onPress: onRemove },
       ],
     );
   }
@@ -97,7 +101,7 @@ export function SelectBar({ count, noun, only, colors, onCancel, onRemove }: {
         accessibilityState={{ disabled: count === 0 }}
         style={({ pressed }) => [s.btn, s.remove, { backgroundColor: count === 0 ? colors.surface : red, opacity: pressed ? 0.8 : 1 }]}>
         <Text style={[s.btnText, { color: count === 0 ? colors.subtext : '#FFFFFF' }]} numberOfLines={1}>
-          {count === 0 ? `Tap ${noun}s to select` : `Remove ${what}`}
+          {count === 0 ? `Tap ${noun}s to select` : `${verb} ${what}`}
         </Text>
       </Pressable>
     </View>

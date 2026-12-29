@@ -13,7 +13,7 @@ import { fetchUserSongPlaylists, type SongPlaylist } from '@/lib/songPlaylists';
 
 export const FREE_PLAYLIST_LIMIT = 3;
 
-export function SongPlaylistsTab({ viewingUserId, albumPlaylistCount, query, colors, isDark, onOpen }: {
+export function SongPlaylistsTab({ viewingUserId, albumPlaylistCount, query, colors, isDark, onOpen, picked, onPick }: {
   viewingUserId: string | null;
   /** For the shared free-tier limit. */
   albumPlaylistCount: number;
@@ -21,6 +21,10 @@ export function SongPlaylistsTab({ viewingUserId, albumPlaylistCount, query, col
   colors: any;
   isDark: boolean;
   onOpen: (id: string) => void;
+  /** The ones picked to delete, or null while not selecting. */
+  picked?: Set<string> | null;
+  /** Held, or tapped while selecting. Left out for someone else's. */
+  onPick?: (id: string) => void;
 }) {
   const { isPro, proLoaded, showPaywall } = usePro();
   const { songPlaylists, songPlaylistsLoaded, createSongPlaylist } = useSongPlaylists();
@@ -93,7 +97,9 @@ export function SongPlaylistsTab({ viewingUserId, albumPlaylistCount, query, col
               description={pl.description}
               icon="music"
               colors={colors}
-              onPress={() => onOpen(pl.id)}
+              onPress={() => (picked && onPick ? onPick(pl.id) : onOpen(pl.id))}
+              onHold={onPick && (() => onPick(pl.id))}
+              picked={picked?.has(pl.id)}
             />
           ))
         )}

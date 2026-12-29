@@ -25,6 +25,7 @@ import { handleOrName } from '@/lib/userHandle';
 import { useSongPlaylists } from '@/context/SongPlaylistsContext';
 import { SongPlaylistsTab, FREE_PLAYLIST_LIMIT } from '@/components/SongPlaylistsTab';
 import { PlaylistRow, NewPlaylistButton, handCovers } from '@/components/PlaylistLook';
+import { SelectBar, SelectButton, useSelection } from '@/components/SelectToRemove';
 import {
   SONG_PLAYLIST_LIKE_PREFIX, fetchSongPlaylistsByIds, isSongPlaylistLikeId, setSongPlaylistLiked, type SongPlaylist,
 } from '@/lib/songPlaylists';
@@ -179,7 +180,7 @@ export default function MyPlaylistsScreen() {
 
   // ── Own user — tab state ──────────────────────────────────────────────────
   const [activeTab, setActiveTab] = useState<'mine' | 'songs' | 'liked'>('mine');
-  const { songPlaylists } = useSongPlaylists();
+  const { songPlaylists, deleteSongPlaylist } = useSongPlaylists();
   // Free tier: 3 playlists in total, album and song playlists combined.
   const totalPlaylists = playlists.length + songPlaylists.length;
 
@@ -416,15 +417,22 @@ export default function MyPlaylistsScreen() {
     setShowNewPlaylist(false);
   }
 
-  function confirmDelete(playlist: Playlist) {
-    Alert.alert(
-      'Delete Playlist',
-      `Delete "${playlist.name}"? This cannot be undone.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Delete', style: 'destructive', onPress: () => deletePlaylist(playlist.id) },
-      ]
-    );
+  // ── Deleting several at once, on the Albums or Songs tab ──────────────────
+  const { picked, start: startPicking, stop: stopPicking, toggle: togglePicked } = useSelection();
+  const pickable: { id: string; name: string }[] =
+    viewingOther || activeTab === 'liked' ? [] : activeTab === 'songs' ? songPlaylists : playlists;
+  const pick = (id: string) => { if (picked) togglePicked(id); else startPicking(id); };
+
+  async function deletePicked() {
+    const ids = pickable.filter(p => picked?.has(p.id)).map(p => p.id);
+    const remove = activeTab === 'songs' ? deleteSongPlaylist : deletePlaylist;
+    stopPicking();
+    let failed = 0;
+    // One at a time: a failed one is put back where it was.
+    for (const id of ids) if (!(await remove(id))) failed++;
+    if (failed > 0) {
+      Alert.alert(`Couldn't delete ${failed === 1 ? 'a playlist' : `${failed} playlists`}`, 'Check your connection and try again.');
+    }
   }
 
   // ── Loading spinner for other user ────────────────────────────────────────
@@ -444,13 +452,16 @@ export default function MyPlaylistsScreen() {
         headerStyle: { backgroundColor: colors.background },
         headerTintColor: colors.text,
         headerShadowVisible: false,
+        headerRight: pickable.length > 0 && !picked
+          ? () => <SelectButton colors={colors} onPress={() => startPicking()} />
+          : undefined,
       }} />
 
       {/* Tab bar — always shown */}
       <FilterTabs
         tabs={[{ key: 'mine', label: 'Albums' }, { key: 'songs', label: 'Songs' }, { key: 'liked', label: 'Liked' }]}
         active={activeTab}
-        onChange={setActiveTab}
+        onChange={tab => { stopPicking(); setActiveTab(tab); }}
         colors={colors}>
         {activeTab === 'liked' ? (
           <SearchToggle
@@ -533,9 +544,12 @@ export default function MyPlaylistsScreen() {
                   <PlaylistRow
                     key={playlist.id}
                     {...rowProps(playlist, ownAlbumMap)}
-                    onPress={() =>
-                      router.push({ pathname: '/playlist-detail', params: { id: playlist.id } })
-                    }
+                    onPress={() => {
+                      if (picked) togglePicked(playlist.id);
+                      else router.push({ pathname: '/playlist-detail', params: { id: playlist.id } });
+                    }}
+                    onHold={() => pick(playlist.id)}
+                    picked={picked?.has(playlist.id)}
                     colors={colors}
                   />
                 ))}
@@ -680,7 +694,22 @@ export default function MyPlaylistsScreen() {
           query={query}
           colors={colors}
           isDark={isDark}
+          picked={picked}
+          onPick={viewingOther ? undefined : pick}
           onOpen={(id) => router.push({ pathname: '/song-playlist-detail', params: { id, ...(viewingOther && paramProTheme ? { proTheme: paramProTheme } : {}) } })}
+        />
+      )}
+
+      {picked && (
+        <SelectBar
+          count={picked.size}
+          noun="playlist"
+          verb="Delete"
+          only={picked.size === 1 ? pickable.find(p => picked.has(p.id))?.name : undefined}
+          warning="Your albums, songs, ratings and reviews stay as they are. This can't be undone."
+          colors={colors}
+          onCancel={stopPicking}
+          onRemove={deletePicked}
         />
       )}
 
