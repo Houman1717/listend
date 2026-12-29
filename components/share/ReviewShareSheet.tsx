@@ -8,7 +8,7 @@ import { handleText, nameOrHandle } from '@/lib/userHandle';
 import { ShareCardSheet } from '@/components/share/ShareCardSheet';
 import { type CardColors, useOwnCardColors } from '@/components/share/ShareCards';
 import {
-  FavoriteCard, type FavoriteSong, MAX_CARD_TRACKS, type RatedTrack, ReviewCard, type ReviewCardAlbum, type ReviewCardPerson, reviewCardImages, TracklistCard,
+  type FavoriteSong, MAX_CARD_TRACKS, type RatedTrack, ReviewCard, type ReviewCardAlbum, type ReviewCardPerson, reviewCardImages, TracklistCard,
 } from '@/components/share/ReviewCards';
 
 type ProfileRow = { username?: string | null; display_name?: string | null; avatar_url?: string | null };
@@ -47,7 +47,8 @@ type AlbumSongs = {
   hint: string;
 };
 
-function useAlbumSongs(album: ReviewCardAlbum, enabled: boolean, visible: boolean): AlbumSongs {
+/** Your songs on an album, as far as sharing goes. `visible`: the share sheet is open. */
+export function useAlbumSongs(album: ReviewCardAlbum, enabled: boolean, visible: boolean): AlbumSongs {
   const { songReviews, songsLoaded, getSongReview } = useSongReviews();
   const mine = useMemo(
     () => (enabled ? songsMatchingAlbum(songReviews, album) : []),
@@ -72,7 +73,7 @@ function useAlbumSongs(album: ReviewCardAlbum, enabled: boolean, visible: boolea
 
   const favorite = useMemo(() => {
     const f = mine.find(s => s.isFavorite);
-    return f ? { title: f.title, artist: f.artist, rating: f.rating, review: f.review } : null;
+    return f ? { title: f.title, rating: f.rating } : null;
   }, [mine]);
 
   const { tracks, hint } = useMemo(() => {
@@ -96,9 +97,11 @@ function useAlbumSongs(album: ReviewCardAlbum, enabled: boolean, visible: boolea
   return { tracks, favorite, hint };
 }
 
+const OPTIONS = [{ key: 'review', label: 'Review' }, { key: 'tracklist', label: 'Tracklist' }];
+
 /**
- * Share sheet for one album review. On your own, you can share your favourite
- * song instead, or the tracklist once you've rated every song.
+ * Share sheet for one album review. On your own, your favourite song
+ * goes under it, and you can share the tracklist once you've rated every song.
  */
 export function ReviewShareSheet({ visible, onClose, album, rating, review, reviewer }: {
   visible: boolean;
@@ -119,30 +122,22 @@ export function ReviewShareSheet({ visible, onClose, album, rating, review, revi
   const person = reviewer?.person ?? ownPerson;
   const colors = reviewer?.colors ?? ownColors;
   const card = { album, rating, review: review ?? undefined, colors, person: person ?? { name: '' } };
-  const showTracks = mode === 'tracklist' && !!tracks;
-  const showFavorite = mode === 'favorite' && !!favorite;
-  const options = [
-    { key: 'review', label: 'Review' },
-    ...(favorite ? [{ key: 'favorite', label: 'Favourite' }] : []),
-    ...(tracks ? [{ key: 'tracklist', label: 'Tracklist' }] : []),
-  ];
+  // With nothing said about the album itself, the tracklist is all there is to share.
+  const hasReview = !own || rating > 0 || !!review?.trim() || !tracks;
+  const showTracks = !!tracks && (mode === 'tracklist' || !hasReview);
 
   return (
     <ShareCardSheet
       visible={visible}
       onClose={onClose}
-      kind={!own ? 'review_other' : showTracks ? 'review_tracklist' : showFavorite ? 'review_favorite' : 'review'}
+      kind={!own ? 'review_other' : showTracks ? 'review_tracklist' : 'review'}
       images={reviewCardImages(album, person)}
       waiting={!person}
-      options={options}
+      options={tracks && hasReview ? OPTIONS : undefined}
       selected={mode}
       onSelect={setMode}
       hint={own && !tracks ? hint : undefined}
-      renderCard={() => (
-        showTracks ? <TracklistCard {...card} tracks={tracks!} />
-          : showFavorite ? <FavoriteCard {...card} song={favorite!} />
-            : <ReviewCard {...card} />
-      )}
+      renderCard={() => (showTracks ? <TracklistCard {...card} tracks={tracks!} /> : <ReviewCard {...card} favorite={favorite} />)}
     />
   );
 }

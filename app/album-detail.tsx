@@ -56,7 +56,7 @@ import { openSongPage } from '@/lib/openSong';
 import { TrackRatingsEditor, useTrackRatingsDraft } from '@/components/TrackRatingsEditor';
 import { ReviewTrackRatings } from '@/components/ReviewTrackRatings';
 import { canonicalReviewId, parseReviewTargetId } from '@/lib/reviewTargets';
-import { ReviewShareSheet } from '@/components/share/ReviewShareSheet';
+import { ReviewShareSheet, useAlbumSongs } from '@/components/share/ReviewShareSheet';
 import { rememberTracklist } from '@/lib/albumTracks';
 import { ShareIcon } from '@/components/share/ShareIcon';
 import { AlbumListenHistoryModal, fetchAlbumListenHistory, withoutEntry, type AlbumHistoryData } from '@/components/AlbumListenHistoryModal';
@@ -791,7 +791,10 @@ function AlbumDetail() {
   const [shareOpen, setShareOpen] = useState(false);
   const shareRating = loggedAlbum ? (loggedAlbum.lastRating ?? loggedAlbum.rating ?? 0) : 0;
   const shareReview = loggedAlbum ? ((loggedAlbum.isRelistened ? (loggedAlbum.lastReview ?? loggedAlbum.review) : loggedAlbum.review) ?? '') : '';
-  const canShareReview = !!loggedAlbum && (shareRating > 0 || shareReview.trim().length > 0);
+  const shareSongs = useAlbumSongs({ id: albumId, title: albumTitle, artist: albumArtist }, true, shareOpen);
+  // Songs you've rated can be shared without a review, or without logging the album at all.
+  const canShareReview = !!shareSongs.tracks
+    || (!!loggedAlbum && (shareRating > 0 || shareReview.trim().length > 0 || !!shareSongs.favorite));
   const [showSendSheet, setShowSendSheet] = useState(false);
   const { getSongReview } = useSongReviews();
   // Tracklist shows one set of ratings at a time: Listend's averages (default)
@@ -1933,6 +1936,14 @@ function AlbumDetail() {
             onPress={handleStream}>
             <FontAwesome name="music" size={15} color={pg.text} />
             <Text style={[s.streamBtnText, { color: pg.text }]}>Listen on</Text>
+          </Pressable>
+        )}
+        {!isLogged && canShareReview && (
+          <Pressable
+            style={({ pressed }) => [s.streamBtn, s.ctaCompact, { borderColor: accent, opacity: pressed ? 0.7 : 1 }]}
+            onPress={() => setShareOpen(true)}>
+            <ShareIcon size={16} color={pg.text} />
+            <Text style={[s.streamBtnText, { color: pg.text }]}>Share your ratings</Text>
           </Pressable>
         )}
 

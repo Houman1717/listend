@@ -7,14 +7,14 @@ import VolumeBars from '@/components/VolumeBars';
 import { cleanSongTitle } from '@/components/TopSongsCredits';
 import { APP_ICON, CARD_H, CARD_W, type CardColors, Cover, cardTitle, coverAt, useCardCover } from '@/components/share/ShareCards';
 
-// The images a review can be shared as: the review, your favourite song on the
-// album, or the review with the whole tracklist rated. Each is one flat block in the cover's colour, the
+// The two images a review can be shared as: the review, or the review with the
+// whole tracklist rated. Both are one flat block in the cover's colour, the
 // same as opening the review in the app.
 
 export type ReviewCardAlbum = { id?: string; title: string; artist: string; year?: number; artworkUrl?: string };
 /** Whose review it is. `handle` has its @, and is left out for made-up usernames. */
 export type ReviewCardPerson = { name: string; handle?: string | null; avatarUrl?: string | null };
-export type FavoriteSong = { title: string; artist: string; rating: number; review?: string };
+export type FavoriteSong = { title: string; rating: number };
 export type RatedTrack = { id: string; title: string; rating: number; isFavorite: boolean };
 
 const COVER = CARD_W;
@@ -89,6 +89,28 @@ function AlbumRow({ album, rating, cover, colors, off }: {
   );
 }
 
+/** Just the song's name: guests and edition notes don't fit in a row. */
+const songName = (title: string) => cleanSongTitle(title).replace(/\s*[([](feat|ft|with)\.?\s[^)\]]*[)\]]/gi, '').trim() || title;
+
+/** Your favourite song on the album, under the review as it is in the app. */
+function FavoriteRow({ song, colors, off }: { song: FavoriteSong; colors: CardColors; off: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11, marginTop: 14, backgroundColor: colors.surface, borderRadius: 14, paddingHorizontal: 13, paddingVertical: 8 }}>
+      <Ionicons name="trophy" size={16} color={colors.text} />
+      <View style={{ flex: 1 }}>
+        <Text style={{ color: colors.subtext, fontSize: 11.5, fontWeight: '600' }}>Favourite song</Text>
+        <Text style={{ color: colors.text, fontSize: 15, fontWeight: '800', letterSpacing: -0.3 }} numberOfLines={1}>{songName(song.title)}</Text>
+      </View>
+      {song.rating > 0 && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+          <VolumeBars rating={song.rating} activeColor={colors.text} inactiveColor={off} heights={SMALL_BARS} barWidth={2.4} gap={1.5} />
+          <Text style={{ color: colors.text, fontSize: 15, fontWeight: '800' }}>{song.rating}</Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
 // ─── Review ───────────────────────────────────────────────────────────────────
 
 // The whole review always goes on the card, never "…". A short one gets the
@@ -108,8 +130,8 @@ const REVIEW_LAYOUTS: ReviewLayout[] = [
   { cover: 80, kind: 'row', font: 11 },
 ];
 
-export function ReviewCard({ album, rating, review, colors: theme, person }: {
-  album: ReviewCardAlbum; rating: number; review?: string; colors: CardColors; person: ReviewCardPerson;
+export function ReviewCard({ album, rating, review, favorite, colors: theme, person }: {
+  album: ReviewCardAlbum; rating: number; review?: string; favorite?: FavoriteSong | null; colors: CardColors; person: ReviewCardPerson;
 }) {
   const { colors, off } = useCardColors(album, theme);
   const text = (review ?? '').trim();
@@ -120,7 +142,7 @@ export function ReviewCard({ album, rating, review, colors: theme, person }: {
   const [clamp, setClamp] = useState<number | undefined>(undefined);
   const L = REVIEW_LAYOUTS[step];
   const line = Math.round(L.font * 1.38);
-  useEffect(() => { setStep(0); setContent(0); setClamp(undefined); }, [text, rating, album.title]);
+  useEffect(() => { setStep(0); setContent(0); setClamp(undefined); }, [text, rating, album.title, favorite?.title]);
   // Measure, and drop a step while the content is taller than the space. On
   // the last step, clip to whole lines rather than cut a line in half.
   useEffect(() => {
@@ -173,94 +195,7 @@ export function ReviewCard({ album, rating, review, colors: theme, person }: {
                 {text}
               </Text>
             )}
-          </View>
-        </View>
-      </View>
-      <CardFooter person={person} colors={colors} />
-    </View>
-  );
-}
-
-// ─── Favourite song ───────────────────────────────────────────────────────────
-
-/** Just the song's name: guests and edition notes don't fit in a row. */
-const songName = (title: string) => cleanSongTitle(title).replace(/\s*[([](feat|ft|with)\.?\s[^)\]]*[)\]]/gi, '').trim() || title;
-
-// Same idea as the review: a smaller cover as the words grow. Song reviews can
-// run to 5000 characters, so one that won't fit even at the end is left off.
-const FAVORITE_LAYOUTS = [
-  { cover: CARD_W, font: 16 },
-  { cover: 236, font: 16 },
-  { cover: 190, font: 15 },
-  { cover: 150, font: 14 },
-  { cover: 120, font: 12.5 },
-];
-
-export function FavoriteCard({ album, rating, song, colors: theme, person }: {
-  album: ReviewCardAlbum; rating: number; song: FavoriteSong; colors: CardColors; person: ReviewCardPerson;
-}) {
-  const { colors, off } = useCardColors(album, theme);
-  const words = (song.review ?? '').trim();
-  const [step, setStep] = useState(0);
-  const [space, setSpace] = useState(0);
-  const [content, setContent] = useState(0);
-  const [dropped, setDropped] = useState(false);
-  useEffect(() => { setStep(0); setContent(0); setDropped(false); }, [words, song.title, song.rating, album.title]);
-  useEffect(() => {
-    if (!(space > 0 && content > space + 0.5)) return;
-    if (step < FAVORITE_LAYOUTS.length - 1) { setContent(0); setStep(step + 1); }
-    else if (words && !dropped) { setContent(0); setDropped(true); setStep(0); }
-  }, [space, content, step, words, dropped]);
-
-  const L = FAVORITE_LAYOUTS[step];
-  const full = L.cover === CARD_W;
-  const text = dropped ? '' : words;
-  const name = songName(song.title);
-  // With no words to show, the song's name takes their room.
-  const titleFont = name.length > 44 ? 18 : name.length > 22 ? (text ? 22 : 25) : (text ? 28 : 34);
-  return (
-    <View style={{ width: CARD_W, height: CARD_H, backgroundColor: colors.background }}>
-      <View style={{ flex: 1, overflow: 'hidden', justifyContent: full ? 'flex-start' : 'center', paddingTop: full ? 0 : STORY_BAR }}>
-        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top: full ? 0 : STORY_BAR }} onLayout={e => setSpace(e.nativeEvent.layout.height)} />
-        <View key={`${step}${dropped}`} onLayout={e => setContent(e.nativeEvent.layout.height)}>
-          <View style={{ alignItems: 'center' }}>
-            <Cover url={album.artworkUrl} size={L.cover} fetchSize={COVER} colors={colors} radius={full ? 0 : 14} />
-          </View>
-          <View style={{ paddingHorizontal: SIDE, paddingTop: text ? 16 : 20 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 14 }}>
-              <View style={{ flex: 1 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-                  <Ionicons name="trophy" size={13} color={colors.text} />
-                  <Text style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }}>Favourite song</Text>
-                </View>
-                <Text style={{ color: colors.text, fontSize: titleFont, lineHeight: Math.round(titleFont * 1.16), fontWeight: '800', letterSpacing: -0.7 }} numberOfLines={3}>{name}</Text>
-                <Text style={{ color: colors.subtext, fontSize: 15, fontWeight: '600', marginTop: 3 }} numberOfLines={1}>{song.artist}</Text>
-              </View>
-              {song.rating > 0 && (
-                <View style={{ alignItems: 'flex-end' }}>
-                  <Text style={{ color: colors.text, fontSize: 48, lineHeight: 50, marginTop: -4, fontWeight: '800', letterSpacing: -2 }}>{song.rating}</Text>
-                  <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 5, marginTop: 2 }}>
-                    <SpeakerIcon rating={song.rating} offColor={off} size={12} color={colors.text} />
-                    <VolumeBars rating={song.rating} activeColor={colors.text} inactiveColor={off} heights={SMALL_BARS} barWidth={2.6} gap={1.6} />
-                  </View>
-                </View>
-              )}
-            </View>
-            {text.length > 0 && (
-              <Text style={{ color: colors.text, fontSize: L.font, lineHeight: Math.round(L.font * 1.38), marginTop: 10, fontWeight: '600', letterSpacing: -0.2 }}>{text}</Text>
-            )}
-            {/* The album it's from, with your rating of the whole thing. */}
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: text ? 13 : 18, backgroundColor: colors.surface, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10 }}>
-              <Text style={{ flex: 1, color: colors.text, fontSize: 14, fontWeight: '700' }} numberOfLines={1}>
-                <Text style={{ color: colors.subtext, fontWeight: '600' }}>From </Text>{cardTitle(album.title)}
-              </Text>
-              {rating > 0 && (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-                  <VolumeBars rating={rating} activeColor={colors.text} inactiveColor={off} heights={SMALL_BARS} barWidth={2.4} gap={1.5} />
-                  <Text style={{ color: colors.text, fontSize: 15, fontWeight: '800' }}>{rating}</Text>
-                </View>
-              )}
-            </View>
+            {favorite && <FavoriteRow song={favorite} colors={colors} off={off} />}
           </View>
         </View>
       </View>
@@ -294,6 +229,8 @@ export function TracklistCard({ album, rating, review, tracks, colors: theme, pe
   const showReview = text.length > 0 && forSongs(textH || 1) >= (two ? 18 : 19);
   const rowH = Math.min(forSongs(showReview ? textH : 0), 34);
   const font = two ? Math.min(12.5, rowH * 0.62) : Math.min(15.5, rowH * 0.58);
+  // Half a card is narrow for a name, so it takes a second line when the rows are tall enough.
+  const nameLines = two && rowH >= 30 ? 2 : 1;
   const columns = two ? [tracks.slice(0, rows), tracks.slice(rows)] : [tracks];
 
   return (
@@ -303,13 +240,13 @@ export function TracklistCard({ album, rating, review, tracks, colors: theme, pe
         {showReview && (
           <Text style={{ color: colors.text, fontSize: 14, lineHeight: 19, fontWeight: '600' }} onLayout={e => setTextH(e.nativeEvent.layout.height)}>{text}</Text>
         )}
-        <View style={{ flexDirection: 'row', gap: 18, backgroundColor: colors.surface, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 6 }}>
+        <View style={{ flexDirection: 'row', gap: two ? 13 : 18, backgroundColor: colors.surface, borderRadius: 16, paddingHorizontal: two ? 11 : 14, paddingVertical: 6 }}>
           {columns.map((col, ci) => (
             <View key={ci} style={{ flex: 1 }}>
               {col.map((t, i) => (
-                <View key={t.id} style={{ height: rowH, flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-                  <Text style={{ width: 18, color: colors.subtext, fontSize: font - 2, fontWeight: '700' }} numberOfLines={1}>{ci * rows + i + 1}</Text>
-                  <Text style={{ flex: 1, color: colors.text, fontSize: font, fontWeight: '700' }} numberOfLines={1}>{songName(t.title)}</Text>
+                <View key={t.id} style={{ height: rowH, flexDirection: 'row', alignItems: 'center', gap: two ? 5 : 7 }}>
+                  <Text style={{ width: two ? 15 : 18, color: colors.subtext, fontSize: font - 2, fontWeight: '700' }} numberOfLines={1}>{ci * rows + i + 1}</Text>
+                  <Text style={{ flex: 1, color: colors.text, fontSize: font, lineHeight: Math.round(font * 1.2), fontWeight: '700' }} numberOfLines={nameLines}>{songName(t.title)}</Text>
                   {t.isFavorite && <Ionicons name="trophy" size={font - 1.5} color={colors.text} />}
                   {!two && <VolumeBars rating={t.rating} activeColor={colors.text} inactiveColor={off} heights={SMALL_BARS} barWidth={2.4} gap={1.5} />}
                   <Text style={{ minWidth: two ? 14 : 24, textAlign: 'right', color: colors.text, fontSize: font, fontWeight: '800' }}>{t.rating}</Text>
