@@ -29,6 +29,9 @@ const { NEW_RELEASE_ALBUMS } = require('./newReleaseData');
 const { FEATURED_PLAYLIST_META, PLAYLIST_ALBUMS, RESERVE_ALBUMS } = require('./featuredPlaylistsData');
 const { matchKey, buildTasteModel, pickForMember, hiddenGems } = require('./recommendations');
 const popularSearch = require('./popularSearch');
+const { createProSync, secretMatches } = require('./proSync');
+
+const proSync = createProSync({ supabase, secretKey: process.env.REVENUECAT_SECRET_KEY });
 
 async function amFetch(path) {
   const resp = await fetch(`https://api.music.apple.com/v1${path}`, {
@@ -2969,7 +2972,7 @@ app.use((req, res, next) => {
 });
 
 // ── Startup env check ─────────────────────────────────────────────────────────
-const REQUIRED_VARS = ['SPOTIFY_CLIENT_ID', 'SPOTIFY_CLIENT_SECRET', 'SUPABASE_URL', 'SUPABASE_SERVICE_KEY', 'GENIUS_ACCESS_TOKEN'];
+const REQUIRED_VARS = ['SPOTIFY_CLIENT_ID', 'SPOTIFY_CLIENT_SECRET', 'SUPABASE_URL', 'SUPABASE_SERVICE_KEY', 'GENIUS_ACCESS_TOKEN', 'REVENUECAT_SECRET_KEY', 'REVENUECAT_WEBHOOK_AUTH'];
 for (const v of REQUIRED_VARS) {
   if (!process.env[v]) console.warn(`[startup] WARNING: env var ${v} is not set`);
   else console.log(`[startup] ${v}: set ✓`);
@@ -11302,6 +11305,43 @@ app.get('/api/stats/artist-images', requireAuth, [
   const images = {};
   for (const [name, url] of pairs) { if (url) images[name] = url; }
   res.json({ images });
+});
+
+// ── Listend Pro (see proSync.js) ──────────────────────────────────────────────
+// The app calls this when the store says it has Pro; the server checks with
+// RevenueCat before believing it.
+
+app.post('/api/pro/sync', requireAuth, rateLimit({
+  windowMs: 60 * 1000,
+  max: 10,
+  keyGenerator: req => req.user.id,
+  standardHeaders: true,
+  legacyHeaders: false,
+}), async (req, res) => {
+  try {
+    res.json({ is_pro: await proSync.syncFromApp(req.user.id) });
+  } catch (err) {
+    console.error('[pro/sync]', err.message);
+    res.status(502).json({ error: 'Could not check Pro' });
+  }
+});
+
+// RevenueCat calls this on every purchase, renewal, expiry and transfer. Any
+// answer but 200 makes it try again, up to five times over about 80 minutes.
+app.post('/api/webhook/revenuecat', async (req, res) => {
+  if (!secretMatches(req.headers.authorization, process.env.REVENUECAT_WEBHOOK_AUTH)) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+  const event = req.body?.event;
+  if (event?.type === 'TEST') return res.json({ ok: true });
+  try {
+    const results = await proSync.syncFromEvent(event);
+    console.log(`[webhook/revenuecat] ${event?.type} ${event?.id}:`, results.map(r => `${r.userId} ${r.state}`).join(', ') || 'no Listend account');
+    res.json({ ok: true });
+  } catch (err) {
+    console.error(`[webhook/revenuecat] ${event?.type} ${event?.id}:`, err.message);
+    res.status(500).json({ error: 'Try again' });
+  }
 });
 
 // ── Push notification webhook (called by Supabase Database Webhook on notifications INSERT) ───
