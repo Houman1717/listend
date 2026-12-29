@@ -117,7 +117,7 @@ function FavoriteRow({ song, colors, off }: { song: FavoriteSong; colors: CardCo
 // The whole review always goes on the card, never "…". A short one gets the
 // cover edge to edge and big type; as the text grows the card steps down these
 // until it fits. The cover is made smaller, never cropped. Album reviews cap at
-// 1000 characters, which fits the last step.
+// 1000 characters; the smallest steps are for ones that are also mostly line breaks.
 type ReviewLayout = { cover: number; kind: 'full' | 'inset' | 'row'; font: number };
 const REVIEW_LAYOUTS: ReviewLayout[] = [
   { cover: CARD_W, kind: 'full', font: 19 },
@@ -129,29 +129,42 @@ const REVIEW_LAYOUTS: ReviewLayout[] = [
   { cover: 96, kind: 'row', font: 14 },
   { cover: 88, kind: 'row', font: 12.5 },
   { cover: 80, kind: 'row', font: 11 },
+  { cover: 72, kind: 'row', font: 10 },
+  { cover: 64, kind: 'row', font: 9 },
+  { cover: 64, kind: 'row', font: 8 },
+  { cover: 64, kind: 'row', font: 7 },
 ];
+
+const FIRST_ROW = REVIEW_LAYOUTS.findIndex(l => l.kind === 'row');
+const SMALLEST_WITH_FAVORITE = REVIEW_LAYOUTS.findIndex(l => l.font === 10);
+
+/** The review as paragraphs: runs of blank lines count as one, and take half a line on the card. */
+const paragraphs = (review?: string) => (review ?? '').trim().split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
 
 export function ReviewCard({ album, rating, review, favorite, colors: theme, person }: {
   album: ReviewCardAlbum; rating: number; review?: string; favorite?: FavoriteSong | null; colors: CardColors; person: ReviewCardPerson;
 }) {
   const { colors, off } = useCardColors(album, theme);
   const text = (review ?? '').trim();
+  const paras = paragraphs(review);
   const [step, setStep] = useState(0);
   const [space, setSpace] = useState(0);
   const [content, setContent] = useState(0);
-  const [textH, setTextH] = useState(0);
-  const [clamp, setClamp] = useState<number | undefined>(undefined);
+  const [noFavorite, setNoFavorite] = useState(false);
   const L = REVIEW_LAYOUTS[step];
   const line = Math.round(L.font * 1.38);
-  useEffect(() => { setStep(0); setContent(0); setClamp(undefined); }, [text, rating, album.title, favorite?.title]);
-  // Measure, and drop a step while the content is taller than the space. On
-  // the last step, clip to whole lines rather than cut a line in half.
+  useEffect(() => { setStep(0); setContent(0); setNoFavorite(false); }, [text, rating, album.title, favorite?.title]);
+  // Measure, and drop a step while the content is taller than the space.
+  const last = step === REVIEW_LAYOUTS.length - 1;
+  const over = space > 0 && content > space + 0.5;
   useEffect(() => {
-    if (!(space > 0 && content > space + 0.5) || clamp !== undefined) return;
+    if (!over || last) return;
     // Forget the old height so the next step waits for its own measurement.
-    if (step < REVIEW_LAYOUTS.length - 1) { setContent(0); setStep(step + 1); }
-    else setClamp(Math.max(1, Math.floor((space - (content - textH)) / line)));
-  }, [space, content, textH, step, clamp, line]);
+    setContent(0);
+    // Past here the words get hard to read, so the favourite song makes room first.
+    if (favorite && !noFavorite && step === SMALLEST_WITH_FAVORITE) { setNoFavorite(true); setStep(FIRST_ROW); }
+    else setStep(step + 1);
+  }, [over, last, step, favorite, noFavorite]);
 
   const full = L.kind === 'full';
   const title = cardTitle(album.title);
@@ -160,10 +173,10 @@ export function ReviewCard({ album, rating, review, favorite, colors: theme, per
   const scoreFont = text ? 48 : 68;
   return (
     <View style={{ width: CARD_W, height: CARD_H, backgroundColor: colors.background }}>
-      <View style={{ flex: 1, overflow: 'hidden', justifyContent: full ? 'flex-start' : 'center', paddingTop: full ? 0 : STORY_BAR }}>
+      <View style={{ flex: 1, overflow: 'hidden', justifyContent: full || over ? 'flex-start' : 'center', paddingTop: full ? 0 : STORY_BAR }}>
         {/* Measured apart from the padding, so `space` is what the content really has. */}
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top: full ? 0 : STORY_BAR }} onLayout={e => setSpace(e.nativeEvent.layout.height)} />
-        <View key={step} onLayout={e => setContent(e.nativeEvent.layout.height)}>
+        <View key={`${step}${noFavorite}`} onLayout={e => setContent(e.nativeEvent.layout.height)}>
           {L.kind !== 'row' && (
             <View style={{ alignItems: 'center' }}>
               <Cover url={album.artworkUrl} size={L.cover} fetchSize={COVER} colors={colors} radius={full ? 0 : 14} />
@@ -189,14 +202,12 @@ export function ReviewCard({ album, rating, review, favorite, colors: theme, per
                 )}
               </View>
             )}
-            {text.length > 0 && (
-              <Text style={{ color: colors.text, fontSize: L.font, lineHeight: line, marginTop: L.kind === 'row' ? 16 : 12, fontWeight: '600', letterSpacing: -0.2 }}
-                onLayout={e => setTextH(e.nativeEvent.layout.height)}
-                numberOfLines={clamp}>
-                {text}
+            {paras.map((p, i) => (
+              <Text key={i} style={{ color: colors.text, fontSize: L.font, lineHeight: line, marginTop: i > 0 ? Math.round(line / 2) : L.kind === 'row' ? 16 : 12, fontWeight: '600', letterSpacing: -0.2 }}>
+                {p}
               </Text>
-            )}
-            {favorite && <FavoriteRow song={favorite} colors={colors} off={off} />}
+            ))}
+            {favorite && !noFavorite && <FavoriteRow song={favorite} colors={colors} off={off} />}
           </View>
         </View>
       </View>
@@ -216,7 +227,7 @@ export function TracklistCard({ album, rating, review, tracks, colors: theme, pe
   album: ReviewCardAlbum; rating: number; review?: string; tracks: RatedTrack[]; colors: CardColors; person: ReviewCardPerson;
 }) {
   const { colors, off } = useCardColors(album, theme);
-  const text = (review ?? '').trim();
+  const text = paragraphs(review).join('\n');
   const [textH, setTextH] = useState(0);
   useEffect(() => { setTextH(0); }, [text]);
 
@@ -229,7 +240,7 @@ export function TracklistCard({ album, rating, review, tracks, colors: theme, pe
   // The songs are the point of this one: a review that would squash them is left off.
   const showReview = text.length > 0 && forSongs(textH || 1) >= (two ? 18 : 19);
   const rowH = Math.min(forSongs(showReview ? textH : 0), two ? 34 : 40);
-  const font = two ? Math.min(12.5, rowH * 0.62) : Math.min(15.5, rowH * 0.58);
+  const font = two ? Math.min(12.5, rowH * 0.62) : Math.min(rows > 9 ? 13.5 : 15.5, rowH * 0.58);
   // Wide enough for the longest rating here, so the speakers line up down the column.
   const numberW = Math.ceil(font * Math.max(...tracks.map(t => (t.rating % 1 ? 1.75 : t.rating === 10 ? 1.4 : 0.8))));
   // A long name takes a second line when the rows are tall enough.
