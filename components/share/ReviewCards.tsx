@@ -8,13 +8,14 @@ import { cleanSongTitle } from '@/components/TopSongsCredits';
 import { APP_ICON, CARD_H, CARD_W, type CardColors, Cover, cardTitle, coverAt, useCardCover } from '@/components/share/ShareCards';
 
 // The two images a review can be shared as: the review, or the review with the
-// whole tracklist rated. Both are one flat block in the cover's colour, the
+// tracklist and your ratings. Both are one flat block in the cover's colour, the
 // same as opening the review in the app.
 
 export type ReviewCardAlbum = { id?: string; title: string; artist: string; year?: number; artworkUrl?: string };
 /** Whose review it is. `handle` has its @, and is left out for made-up usernames. */
 export type ReviewCardPerson = { name: string; handle?: string | null; avatarUrl?: string | null };
 export type FavoriteSong = { title: string; rating: number };
+/** `rating` is 0 for a song you haven't rated. */
 export type RatedTrack = { id: string; title: string; rating: number; isFavorite: boolean };
 
 const COVER = CARD_W;
@@ -246,10 +247,10 @@ export function TracklistCard({ album, rating, review, tracks, colors: theme, pe
               {col.map((t, i) => (
                 <View key={t.id} style={{ height: rowH, flexDirection: 'row', alignItems: 'center', gap: two ? 5 : 7 }}>
                   <Text style={{ width: two ? 15 : 18, color: colors.subtext, fontSize: font - 2, fontWeight: '700' }} numberOfLines={1}>{ci * rows + i + 1}</Text>
-                  <Text style={{ flex: 1, color: colors.text, fontSize: font, lineHeight: Math.round(font * 1.2), fontWeight: '700' }} numberOfLines={nameLines}>{songName(t.title)}</Text>
+                  <Text style={{ flex: 1, color: t.rating > 0 ? colors.text : colors.subtext, fontSize: font, lineHeight: Math.round(font * 1.2), fontWeight: '700' }} numberOfLines={nameLines}>{songName(t.title)}</Text>
                   {t.isFavorite && <Ionicons name="trophy" size={font - 1.5} color={colors.text} />}
-                  {!two && <VolumeBars rating={t.rating} activeColor={colors.text} inactiveColor={off} heights={SMALL_BARS} barWidth={2.4} gap={1.5} />}
-                  <Text style={{ minWidth: two ? 14 : 24, textAlign: 'right', color: colors.text, fontSize: font, fontWeight: '800' }}>{t.rating}</Text>
+                  {!two && t.rating > 0 && <VolumeBars rating={t.rating} activeColor={colors.text} inactiveColor={off} heights={SMALL_BARS} barWidth={2.4} gap={1.5} />}
+                  <Text style={{ minWidth: two ? 14 : 24, textAlign: 'right', color: t.rating > 0 ? colors.text : colors.subtext, fontSize: font, fontWeight: '800' }}>{t.rating > 0 ? t.rating : '–'}</Text>
                 </View>
               ))}
             </View>

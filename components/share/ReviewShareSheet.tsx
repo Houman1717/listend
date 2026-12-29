@@ -39,7 +39,7 @@ function useOwnPerson(enabled: boolean): ReviewCardPerson | null {
 }
 
 type AlbumSongs = {
-  /** Your ratings for every song on the album, in order. Null unless you've rated all of them. */
+  /** The full tracklist with your ratings, 0 where you haven't. Null until you've rated half of it. */
   tracks: RatedTrack[] | null;
   /** Your favourite song on it, rated or not. */
   favorite: FavoriteSong | null;
@@ -47,8 +47,7 @@ type AlbumSongs = {
   hint: string;
 };
 
-/** Your songs on an album, as far as sharing goes. `visible`: the share sheet is open. */
-export function useAlbumSongs(album: ReviewCardAlbum, enabled: boolean, visible: boolean): AlbumSongs {
+function useAlbumSongs(album: ReviewCardAlbum, enabled: boolean, visible: boolean): AlbumSongs {
   const { songReviews, songsLoaded, getSongReview } = useSongReviews();
   const mine = useMemo(
     () => (enabled ? songsMatchingAlbum(songReviews, album) : []),
@@ -77,7 +76,7 @@ export function useAlbumSongs(album: ReviewCardAlbum, enabled: boolean, visible:
   }, [mine]);
 
   const { tracks, hint } = useMemo(() => {
-    let best: { done: number; total: number } | null = null;
+    let best: { rated: RatedTrack[]; done: number } | null = null;
     for (const list of lists) {
       if (list.length < 2 || list.length > MAX_CARD_TRACKS) continue;
       const rated = list.map(t => {
@@ -85,13 +84,14 @@ export function useAlbumSongs(album: ReviewCardAlbum, enabled: boolean, visible:
         return { id: t.id, title: t.title, rating: r?.rating ?? 0, isFavorite: !!r?.isFavorite };
       });
       const done = rated.filter(t => t.rating > 0).length;
-      if (done === rated.length) return { tracks: rated, hint: '' };
-      if (!best || done > best.done) best = { done, total: rated.length };
+      // The edition you've rated the most of.
+      if (!best || done / rated.length > best.done / best.rated.length) best = { rated, done };
     }
-    return {
-      tracks: null,
-      hint: best && songsLoaded ? `Rate all ${best.total} songs to share the tracklist${best.done ? ` (${best.done} done)` : ''}` : '',
-    };
+    if (!best || !songsLoaded) return { tracks: null, hint: '' };
+    const left = Math.ceil(best.rated.length / 2) - best.done;
+    return left <= 0
+      ? { tracks: best.rated, hint: '' }
+      : { tracks: null, hint: `Rate ${left} more ${left === 1 ? 'song' : 'songs'} to share the tracklist` };
   }, [lists, getSongReview, songsLoaded, album.artist]);
 
   return { tracks, favorite, hint };
@@ -101,7 +101,7 @@ const OPTIONS = [{ key: 'review', label: 'Review' }, { key: 'tracklist', label: 
 
 /**
  * Share sheet for one album review. On your own, your favourite song
- * goes under it, and you can share the tracklist once you've rated every song.
+ * goes under it, and you can share the tracklist once you've rated half the songs.
  */
 export function ReviewShareSheet({ visible, onClose, album, rating, review, reviewer }: {
   visible: boolean;
@@ -122,9 +122,7 @@ export function ReviewShareSheet({ visible, onClose, album, rating, review, revi
   const person = reviewer?.person ?? ownPerson;
   const colors = reviewer?.colors ?? ownColors;
   const card = { album, rating, review: review ?? undefined, colors, person: person ?? { name: '' } };
-  // With nothing said about the album itself, the tracklist is all there is to share.
-  const hasReview = !own || rating > 0 || !!review?.trim() || !tracks;
-  const showTracks = !!tracks && (mode === 'tracklist' || !hasReview);
+  const showTracks = mode === 'tracklist' && !!tracks;
 
   return (
     <ShareCardSheet
@@ -133,7 +131,7 @@ export function ReviewShareSheet({ visible, onClose, album, rating, review, revi
       kind={!own ? 'review_other' : showTracks ? 'review_tracklist' : 'review'}
       images={reviewCardImages(album, person)}
       waiting={!person}
-      options={tracks && hasReview ? OPTIONS : undefined}
+      options={tracks ? OPTIONS : undefined}
       selected={mode}
       onSelect={setMode}
       hint={own && !tracks ? hint : undefined}
