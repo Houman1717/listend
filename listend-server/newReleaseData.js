@@ -3,6 +3,9 @@
 // Used by /api/admin/populate-new-releases to seed the new_release_albums table via AM search.
 
 const NEW_RELEASE_ALBUMS = [
+  { artist: 'Doja Cat',               title: 'GIRLJUNK MIXTAPE' },
+  { artist: 'MIKE',                   title: 'hang in there, it gets worse' },
+  { artist: 'The Alchemist',          title: 'The Alchemist Museum Of Sound' },
   { artist: 'Phoebe Bridgers',        title: 'lost demos' },
   { artist: 'Jeezy & Metro Boomin',   title: 'Abominable' },
   { artist: 'Stray Kids',             title: 'SKZ-REPLAY 2026 Pt.2' },
@@ -122,4 +125,12 @@ const NEW_RELEASE_ALBUMS = [
   { artist: 'JPEGMafia',              title: 'Experimental Rap' },
 ];
 
-module.exports = { NEW_RELEASE_ALBUMS };
+// On the list, but never named in a push or email (Release Friday, come-back
+// "New from ..."): albums added too late to announce. Apple Music ids.
+const QUIET_RELEASE_IDS = new Set([
+  '6851317781', // Doja Cat, GIRLJUNK MIXTAPE (out 2026-12-26, added 12-29)
+  '6836806428', // MIKE, hang in there, it gets worse (out 2026-12-21)
+  '6850890810', // The Alchemist Museum Of Sound (out 2026-12-25)
+]);
+
+module.exports = { NEW_RELEASE_ALBUMS, QUIET_RELEASE_IDS };

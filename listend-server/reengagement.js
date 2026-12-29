@@ -1,5 +1,6 @@
 const supabase = require('./db');
 const { sendReengagementEmails } = require('./reengagementEmail');
+const { QUIET_RELEASE_IDS } = require('./newReleaseData');
 
 // "Come back" pushes for quiet accounts. Who gets one, and which message, is
 // decided in Postgres by reengagement_candidates() (supabase/
@@ -47,15 +48,29 @@ async function rpcAll(fn, args, { order = null, start = 0 } = {}) {
   return rows;
 }
 
+// A "New from ..." message about an album we don't announce becomes the
+// function's own fallback, Flip a Record, so the person still gets a reminder.
+function withoutQuietRelease(c) {
+  if (c.kind !== 'new_release' || !QUIET_RELEASE_IDS.has(c.data?.albumId)) return c;
+  return {
+    ...c,
+    kind: 'flip',
+    title: 'Need something new to listen to?',
+    body: 'Flip a Record picks a classic album for you. Give it a spin.',
+    data: { route: 'flip', type: 'reengage', kind: 'flip' },
+  };
+}
+
 async function fetchCandidates({ limit, userId = null, ignoreCaps = false, channel = 'push' } = {}) {
   // The function picks and limits the set itself; sorting its result by
   // user_id just keeps the pages stable.
-  return rpcAll('reengagement_candidates', {
+  const rows = await rpcAll('reengagement_candidates', {
     p_limit: limit,
     p_only_user: userId,
     p_ignore_caps: ignoreCaps,
     p_channel: channel,
   }, { order: 'user_id' });
+  return rows.map(withoutQuietRelease);
 }
 
 async function fetchTokens(userIds) {

@@ -2550,6 +2550,20 @@ const CANONICAL_ALBUM_OVERRIDES = {
     id: '6823370459', title: 'Unusua', artist: 'Toro y Moi', year: 2026,
     artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/42/0d/42/420d42e6-04cc-3588-be3e-aa58f9c1e03b/193436491488_TyMUnusuax.jpg/500x500bb.jpg',
   },
+  // Late additions to New Releases (added 2026-12-29), pinned by id. Kept out
+  // of pushes and emails: QUIET_RELEASE_IDS in newReleaseData.js.
+  'dojacat::girljunkmixtape': {
+    id: '6851317781', title: 'GIRLJUNK MIXTAPE', artist: 'Doja Cat', year: 2026,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/c4/8c/5e/c48c5ea4-d884-68a2-4c9a-c6a211e28f64/196875112778.jpg/500x500bb.jpg',
+  },
+  'mike::hanginthereitgetsworse': {
+    id: '6836806428', title: 'hang in there, it gets worse', artist: 'MIKE', year: 2026,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/8d/5a/69/8d5a6956-8152-3f17-d95d-6e659f369dc8/5056818812774.png/500x500bb.jpg',
+  },
+  'thealchemist::thealchemistmuseumofsound': {
+    id: '6850890810', title: 'The Alchemist Museum Of Sound', artist: 'The Alchemist', year: 2026,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/6a/e8/a3/6ae8a325-af9d-3218-0d64-64831085ab89/199316905496_cover.jpg/500x500bb.jpg',
+  },
   // New Releases for 2026-12-18. All pinned on release day. Stray Kids' Pt.2
   // shares a search with Pt.1 (6790903804) and 2022's SKZ-REPLAY; South
   // Arcade's is an EP on Apple Music.

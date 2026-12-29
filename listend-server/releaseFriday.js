@@ -1,6 +1,7 @@
 const supabase = require('./db');
 const crypto = require('crypto');
 const { sendPushes, fetchTokens, rpcAll } = require('./reengagement');
+const { QUIET_RELEASE_IDS } = require('./newReleaseData');
 
 // Title test (from 2026-11-13): half get "New Music Friday: …", half
 // "Out today: …". The group rides in the push's `reengage` value, which the
@@ -61,9 +62,10 @@ async function loadWeek() {
   if (lastErr) throw new Error(`release_fridays: ${lastErr.message}`);
 
   const seen = new Set(last?.album_ids ?? []);
-  const fresh = last
+  const fresh = (last
     ? (list ?? []).filter(a => !seen.has(a.spotify_id))
-    : (list ?? []).slice(0, FIRST_RUN_NEW);
+    : (list ?? []).slice(0, FIRST_RUN_NEW)
+  ).filter(a => !QUIET_RELEASE_IDS.has(a.spotify_id));
   return { today, list: list ?? [], fresh, lastSentOn: last?.sent_on ?? null };
 }
 
