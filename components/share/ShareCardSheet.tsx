@@ -60,7 +60,7 @@ function ScaledCard({ scale, cardRef, children }: { scale: number; cardRef: (v: 
   );
 }
 
-export function ShareCardSheet({ visible, onClose, kind, images, renderCard, slides, note, options, selected, onSelect }: {
+export function ShareCardSheet({ visible, onClose, kind, images, renderCard, slides, waiting = false, note, options, selected, onSelect }: {
   visible: boolean;
   onClose: () => void;
   /** Analytics name: 'year' | 'month' | 'review' | 'top5' | 'streak'. */
@@ -70,6 +70,8 @@ export function ShareCardSheet({ visible, onClose, kind, images, renderCard, sli
   renderCard?: (handle: string) => React.ReactNode;
   /** Instead of one card: a set the user swipes through, sharing the one on screen. */
   slides?: ShareSlide[];
+  /** The card still needs something besides its images; Share waits for it too. */
+  waiting?: boolean;
   /** Optional line under the buttons, e.g. the Pro upsell on a free recap. */
   note?: { text: string; action: string; onPress: () => void };
   /** Optional picker above the card (Top 5: albums / artists / songs / all). */
@@ -82,18 +84,24 @@ export function ShareCardSheet({ visible, onClose, kind, images, renderCard, sli
   const { width, height } = useWindowDimensions();
   const cardRefs = useRef<(View | null)[]>([]);
   const [page, setPage] = useState(0);
-  const [ready, setReady] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const ready = loaded && !waiting;
   const [busy, setBusy] = useState(false);
 
   // Load the covers before allowing a capture, or they come out blank.
   const allImages = slides ? slides.flatMap(sl => sl.images) : (images ?? []);
   const imagesKey = allImages.join('|');
-  useEffect(() => { if (visible) setPage(0); }, [visible]);
   useEffect(() => {
     if (!visible) return;
-    setReady(false);
+    setPage(0);
+    capture('share_card_opened', { kind });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible]);
+  useEffect(() => {
+    if (!visible) return;
+    setLoaded(false);
     let done = false;
-    const finish = () => { if (!done) { done = true; setReady(true); } };
+    const finish = () => { if (!done) { done = true; setLoaded(true); } };
     const giveUp = setTimeout(finish, 4000);
     // Each card's first image is the one it takes its colour from.
     const leads = slides ? slides.map(sl => sl.images[0]) : [images?.[0]];
@@ -102,7 +110,6 @@ export function ShareCardSheet({ visible, onClose, kind, images, renderCard, sli
       preloadCoverColors(leads),
     ])
       .then(() => setTimeout(finish, 250));   // a beat for the views to paint
-    capture('share_card_opened', { kind });
     return () => { done = true; clearTimeout(giveUp); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, imagesKey]);

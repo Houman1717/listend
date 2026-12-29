@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import { View, Text, Image, type ViewStyle } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
@@ -6,14 +5,13 @@ import { SpeakerIcon } from '@/components/SpeakerIcon';
 import type { LoggedAlbum, TopAlbum, TopArtist, TopSong } from '@/context/AlbumsContext';
 import { StreakRecord } from '@/components/StreakRecord';
 import { effectiveRating } from '@/lib/effectiveRating';
-import { ratingLabel } from '@/lib/volume';
 import VolumeBars from '@/components/VolumeBars';
 import { ListendProgress } from '@/components/ListChrome';
 import { useCoverColors } from '@/hooks/useCoverColors';
 import { cleanSongTitle } from '@/components/TopSongsCredits';
 import { accentHero, textOn } from '@/lib/coverColor';
 
-const APP_ICON = require('@/assets/images/icon.png');
+export const APP_ICON = require('@/assets/images/icon.png');
 import Colors, { PALETTE } from '@/constants/Colors';
 import { useColorScheme } from '@/components/useColorScheme';
 import { usePro } from '@/context/ProContext';
@@ -80,30 +78,28 @@ export function cardTitle(title: string): string {
 // ─── Shared pieces ────────────────────────────────────────────────────────────
 
 /**
- * With a title: the solid accent block from the top of the Listend page, then
- * the content. Without: one flat colour edge to edge (reviews).
+ * The solid accent block from the top of the Listend page, then the content.
+ * Reviews have their own (ReviewCards.tsx).
  */
 export function Frame({ colors, handle, children, footer, title, eyebrow }: {
-  colors: CardColors; handle: string; children: React.ReactNode; footer?: string; title?: string; eyebrow?: string;
+  colors: CardColors; handle: string; children: React.ReactNode; footer?: string; title: string; eyebrow?: string;
 }) {
   const hero = accentHero(colors);
   const brand = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
       <Image source={APP_ICON} style={{ width: 26, height: 26, borderRadius: 7 }} />
-      <Text style={{ color: title ? hero.text : colors.text, fontSize: 17, fontWeight: '800', letterSpacing: -0.4 }}>Listend</Text>
+      <Text style={{ color: hero.text, fontSize: 17, fontWeight: '800', letterSpacing: -0.4 }}>Listend</Text>
     </View>
   );
   return (
     <View style={{ width: CARD_W, height: CARD_H, backgroundColor: colors.background }}>
-      {title ? (
-        <View style={{ backgroundColor: hero.bg, paddingHorizontal: 26, paddingTop: 26, paddingBottom: 18, borderBottomLeftRadius: 26, borderBottomRightRadius: 26 }}>
-          {brand}
-          {!!eyebrow && <Text style={{ color: hero.subtext, fontSize: 14, fontWeight: '700', marginTop: 12 }}>{eyebrow}</Text>}
-          <Text style={{ color: hero.text, fontSize: 29, fontWeight: '800', letterSpacing: -0.9, lineHeight: 35, marginTop: eyebrow ? 0 : 12 }} numberOfLines={1} adjustsFontSizeToFit>
-            {title}
-          </Text>
-        </View>
-      ) : <View style={{ paddingHorizontal: 26, paddingTop: 30 }}>{brand}</View>}
+      <View style={{ backgroundColor: hero.bg, paddingHorizontal: 26, paddingTop: 26, paddingBottom: 18, borderBottomLeftRadius: 26, borderBottomRightRadius: 26 }}>
+        {brand}
+        {!!eyebrow && <Text style={{ color: hero.subtext, fontSize: 14, fontWeight: '700', marginTop: 12 }}>{eyebrow}</Text>}
+        <Text style={{ color: hero.text, fontSize: 29, fontWeight: '800', letterSpacing: -0.9, lineHeight: 35, marginTop: eyebrow ? 0 : 12 }} numberOfLines={1} adjustsFontSizeToFit>
+          {title}
+        </Text>
+      </View>
       <View style={{ flex: 1, paddingHorizontal: 26, paddingTop: 18, paddingBottom: 24 }}>
         <View style={{ flex: 1 }}>{children}</View>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 14 }}>
@@ -118,7 +114,7 @@ export function Frame({ colors, handle, children, footer, title, eyebrow }: {
 }
 
 /** The colours a cover gives a card, else the theme's own surface. */
-function useCardCover(url: string | undefined, colors: CardColors) {
+export function useCardCover(url: string | undefined, colors: CardColors) {
   return useCoverColors(url) ?? {
     bg: colors.surface, text: colors.text, subtext: colors.subtext, chip: colors.background, off: colors.subtext + '40', isDark: textOn(colors.background) === '#FFFFFF',
   };
@@ -275,115 +271,6 @@ export function PeriodCard({ title, albums, full, colors, handle }: {
 export function periodCardImages(albums: LoggedAlbum[], full: boolean): string[] {
   const tile = (CARD_W - 52 - 12) / 3;
   return periodStats(albums).covers.slice(0, full ? 6 : 9).map(u => coverAt(u, tile)!).filter(Boolean);
-}
-
-// ─── Review ───────────────────────────────────────────────────────────────────
-
-export type ReviewCardAlbum = { title: string; artist: string; year?: number; artworkUrl?: string };
-
-const REVIEW_COVER = 236;
-
-// The whole review always goes on the card, never "…". Short reviews get the
-// big cover; as the text grows the card steps down these layouts (smaller
-// cover, then cover beside the title, then smaller type) until it fits.
-// Album reviews cap at 1000 characters, which fits the last step with room
-// to spare; only something past that would still be clipped.
-type ReviewLayout = { cover: number; row: boolean; font: number; line: number };
-const REVIEW_LAYOUTS: ReviewLayout[] = [
-  { cover: REVIEW_COVER, row: false, font: 15, line: 22 },
-  { cover: 196, row: false, font: 15, line: 22 },
-  { cover: 156, row: false, font: 14, line: 20 },
-  { cover: 96, row: true, font: 14, line: 20 },
-  { cover: 88, row: true, font: 13, line: 18.5 },
-  { cover: 80, row: true, font: 12, line: 17 },
-  { cover: 72, row: true, font: 11, line: 15.5 },
-];
-
-/** One flat block in the cover's colour, the same as opening the review in the app. */
-export function ReviewCard({ album, rating, review, colors: theme, handle }: {
-  album: ReviewCardAlbum; rating: number; review?: string; colors: CardColors; handle: string;
-}) {
-  const c = useCardCover(coverAt(album.artworkUrl, REVIEW_COVER), theme);
-  const colors: CardColors = { background: c.bg, surface: c.chip, text: c.text, subtext: c.subtext, tint: c.text };
-  const text = (review ?? '').trim();
-  const [step, setStep] = useState(0);
-  const [space, setSpace] = useState(0);
-  const [content, setContent] = useState(0);
-  const [textH, setTextH] = useState(0);
-  const [clamp, setClamp] = useState<number | undefined>(undefined);
-  useEffect(() => { setStep(0); setContent(0); setClamp(undefined); }, [text, rating, album.title]);
-  // Measure, and drop a step while the content is taller than the space. On
-  // the last step, clip to whole lines rather than cut a line in half.
-  useEffect(() => {
-    if (!(space > 0 && content > space + 0.5) || clamp !== undefined) return;
-    // Forget the old height so the next step waits for its own measurement.
-    if (step < REVIEW_LAYOUTS.length - 1) { setContent(0); setStep(step + 1); }
-    else setClamp(Math.max(1, Math.floor((space - (content - textH)) / REVIEW_LAYOUTS[step].line)));
-  }, [space, content, textH, step, clamp]);
-  const L = REVIEW_LAYOUTS[step];
-
-  const titleBlock = (
-    <>
-      <Text style={{ color: colors.text, fontSize: L.row ? 18 : 22, fontWeight: '800', letterSpacing: -0.5, marginTop: L.row ? 0 : 18 }} numberOfLines={2}>
-        {cardTitle(album.title)}
-      </Text>
-      <Text style={{ color: colors.subtext, fontSize: L.row ? 13 : 14, marginTop: 3 }} numberOfLines={1}>
-        {album.artist}{album.year ? ` · ${album.year}` : ''}
-      </Text>
-      {rating > 0 && (
-        // The app's signature volume rating, at the size it has in the app:
-        // speaker, ten-bar staircase, score, then the rating's name.
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 7, marginTop: L.row ? 10 : 12 }}>
-          <SpeakerIcon rating={rating} offColor={c.off} size={14} color={colors.tint} />
-          <VolumeBars
-            rating={rating}
-            activeColor={colors.tint}
-            inactiveColor={c.off}
-            heights={[4, 5, 6.5, 8, 9.5, 11, 12.5, 14, 15.5, 17]}
-            barWidth={3}
-            gap={2}
-          />
-          <Text style={{ color: colors.tint, fontSize: 17, fontWeight: '800', lineHeight: 18, marginBottom: -1 }}>{rating}</Text>
-          <Text style={{ color: colors.subtext, fontSize: 13.5, lineHeight: 18, marginBottom: -1 }} numberOfLines={1}>· {ratingLabel(rating)}</Text>
-        </View>
-      )}
-    </>
-  );
-
-  return (
-    <Frame colors={colors} handle={handle}>
-      <View style={{ flex: 1, justifyContent: 'center', overflow: 'hidden' }}
-        onLayout={e => setSpace(e.nativeEvent.layout.height)}>
-      <View onLayout={e => setContent(e.nativeEvent.layout.height)}>
-      {L.row ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-          <Cover url={album.artworkUrl} size={L.cover} fetchSize={REVIEW_COVER} colors={colors} radius={10} />
-          <View style={{ flex: 1 }}>{titleBlock}</View>
-        </View>
-      ) : (
-        <>
-          <View style={{ alignItems: 'center' }}>
-            <Cover url={album.artworkUrl} size={L.cover} fetchSize={REVIEW_COVER} colors={colors} radius={12} />
-          </View>
-          {titleBlock}
-        </>
-      )}
-      {text.length > 0 && (
-        <Text style={{ color: colors.text, fontSize: L.font, lineHeight: L.line, marginTop: L.row ? 16 : 12, fontWeight: '500' }}
-          onLayout={e => setTextH(e.nativeEvent.layout.height)}
-          numberOfLines={clamp}>
-          {text}
-        </Text>
-      )}
-      </View>
-      </View>
-    </Frame>
-  );
-}
-
-export function reviewCardImages(album: ReviewCardAlbum): string[] {
-  const u = coverAt(album.artworkUrl, REVIEW_COVER);
-  return u ? [u] : [];
 }
 
 // ─── Top 5s ───────────────────────────────────────────────────────────────────

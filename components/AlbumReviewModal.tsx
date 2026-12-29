@@ -125,7 +125,7 @@ export function AlbumReviewModal({
             <View style={s.headerActions}>
               <ReviewShareButton
                 reviewerId={reviewUserId}
-                album={{ title: album.title, artist: album.artist, year: album.year || undefined, artworkUrl: album.artworkUrl }}
+                album={{ id: album.id, title: album.title, artist: album.artist, year: album.year || undefined, artworkUrl: album.artworkUrl }}
                 rating={album.lastRating ?? album.rating}
                 review={album.lastReview ?? album.review}
                 color={colors.tint} />

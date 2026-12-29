@@ -60,8 +60,7 @@ import {
   rowToSongReview,
   type SongReview,
 } from '@/lib/songReviews';
-import { ShareCardSheet } from '@/components/share/ShareCardSheet';
-import { ReviewCard as ReviewShareCard, reviewCardImages, useOwnCardColors } from '@/components/share/ShareCards';
+import { ReviewShareSheet } from '@/components/share/ReviewShareSheet';
 import { ShareIcon } from '@/components/share/ShareIcon';
 import { ReviewShareButton } from '@/components/share/ReviewShareButton';
 import { closeKeyboardOnTap, listTaps } from '@/lib/keyboard';
@@ -280,7 +279,6 @@ function ReviewDetailModal({
   const router = useRouter();
   const { user } = useAuth();
   const [shareOpen, setShareOpen] = useState(false);
-  const shareColors = useOwnCardColors();
   const [commentsExpanded, setCommentsExpanded] = useState(false);
   const { page, colors, card: c, accent } = useReviewSheet(album.artworkUrl, theme, isDark);
   const dateStr = album.dateLogged
@@ -301,19 +299,12 @@ function ReviewDetailModal({
     <Modal visible animationType="slide" onRequestClose={onClose}>
       <CoverStatusBar cover={page} />
       {canShare && (
-        <ShareCardSheet
+        <ReviewShareSheet
           visible={shareOpen}
           onClose={() => setShareOpen(false)}
-          kind="review"
-          images={reviewCardImages(album)}
-          renderCard={h => (
-            <ReviewShareCard
-              album={{ title: album.title, artist: album.artist, year: album.year || undefined, artworkUrl: album.artworkUrl }}
-              rating={album.lastRating ?? album.rating}
-              review={album.lastReview ?? album.review}
-              colors={shareColors}
-              handle={h} />
-          )}
+          album={{ id: album.id, title: album.title, artist: album.artist, year: album.year || undefined, artworkUrl: album.artworkUrl }}
+          rating={album.lastRating ?? album.rating}
+          review={album.lastReview ?? album.review}
         />
       )}
       <KeyboardAvoidingView
@@ -336,7 +327,7 @@ function ReviewDetailModal({
                 {reviewerId && (
                   <ReviewShareButton
                     reviewerId={reviewerId}
-                    album={{ title: album.title, artist: album.artist, year: album.year || undefined, artworkUrl: album.artworkUrl }}
+                    album={{ id: album.id, title: album.title, artist: album.artist, year: album.year || undefined, artworkUrl: album.artworkUrl }}
                     rating={album.lastRating ?? album.rating}
                     review={album.lastReview ?? album.review}
                     color={colors.tint} />

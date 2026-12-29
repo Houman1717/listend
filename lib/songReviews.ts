@@ -373,6 +373,15 @@ export function songsMatchingAlbum(list: SongReview[], album: { id?: string; tit
   );
 }
 
+/** The album id most of these songs were logged under (falls back to the one given). */
+export function songsAlbumId(songs: SongReview[], fallback?: string): string | undefined {
+  const counts = new Map<string, number>();
+  for (const s of songs) if (s.albumId) counts.set(s.albumId, (counts.get(s.albumId) ?? 0) + 1);
+  let best = fallback; let bestN = 0;
+  for (const [id, n] of counts) if (n > bestN) { best = id; bestN = n; }
+  return best;
+}
+
 function escapeLike(s: string): string {
   return s.replace(/[\\%_]/g, m => `\\${m}`);
 }

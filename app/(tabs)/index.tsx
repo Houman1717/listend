@@ -463,7 +463,7 @@ function PopularReviewModal({
             <View style={rm.headerActions}>
               <ReviewShareButton
                 reviewerId={review.userId}
-                album={{ title: review.albumTitle, artist: review.albumArtist, year: Number(review.albumYear) || undefined, artworkUrl: review.artworkUrl }}
+                album={{ id: parseReviewTargetId(review.id)?.spotifyId, title: review.albumTitle, artist: review.albumArtist, year: Number(review.albumYear) || undefined, artworkUrl: review.artworkUrl }}
                 rating={review.rating}
                 review={review.review}
                 color={colors.tint} />
@@ -698,7 +698,7 @@ function FriendReviewModal({
             <View style={rm.headerActions}>
               <ReviewShareButton
                 reviewerId={reviewOwnerId(friend.id) ?? ''}
-                album={{ title: friend.album, artist: friend.artist, year: Number(friend.year) || undefined, artworkUrl: friend.artworkUrl }}
+                album={{ id: friend.albumId || undefined, title: friend.album, artist: friend.artist, year: Number(friend.year) || undefined, artworkUrl: friend.artworkUrl }}
                 rating={friend.rating ?? 0}
                 review={friend.review}
                 color={colors.tint} />

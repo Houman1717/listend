@@ -56,8 +56,8 @@ import { openSongPage } from '@/lib/openSong';
 import { TrackRatingsEditor, useTrackRatingsDraft } from '@/components/TrackRatingsEditor';
 import { ReviewTrackRatings } from '@/components/ReviewTrackRatings';
 import { canonicalReviewId, parseReviewTargetId } from '@/lib/reviewTargets';
-import { ShareCardSheet } from '@/components/share/ShareCardSheet';
-import { ReviewCard as ReviewShareCard, reviewCardImages, useOwnCardColors } from '@/components/share/ShareCards';
+import { ReviewShareSheet } from '@/components/share/ReviewShareSheet';
+import { rememberTracklist } from '@/lib/albumTracks';
 import { ShareIcon } from '@/components/share/ShareIcon';
 import { AlbumListenHistoryModal, fetchAlbumListenHistory, withoutEntry, type AlbumHistoryData } from '@/components/AlbumListenHistoryModal';
 import { ReviewShareButton } from '@/components/share/ReviewShareButton';
@@ -333,7 +333,7 @@ function AlbumReviewCard({
   /** Show a share-card button for this review (the See more list). */
   /** Paint the card in the album cover's colour. */
   cover?: CoverColors | null;
-  shareAlbum?: { title: string; artist: string; year?: number; artworkUrl?: string };
+  shareAlbum?: { id?: string; title: string; artist: string; year?: number; artworkUrl?: string };
   /** Closes the pop-up the card is in, before opening a profile. */
   onLeave?: () => void;
 }) {
@@ -542,7 +542,7 @@ function AlbumSingleReviewModal({
             <View style={arm.headerActions}>
               <ReviewShareButton
                 reviewerId={review.userId}
-                album={{ title: albumTitle, artist: albumArtist, year: albumYear || undefined, artworkUrl: albumArtwork }}
+                album={{ id: parseReviewTargetId(review.id)?.spotifyId, title: albumTitle, artist: albumArtist, year: albumYear || undefined, artworkUrl: albumArtwork }}
                 rating={review.rating}
                 review={review.text}
                 color={colors.tint} />
@@ -789,9 +789,8 @@ function AlbumDetail() {
   const [showPlaylists, setShowPlaylists] = useState(false);
   // Share card for your own rating/review (the saved one, not an unsaved edit).
   const [shareOpen, setShareOpen] = useState(false);
-  const shareCardColors = useOwnCardColors();
   const shareRating = loggedAlbum ? (loggedAlbum.lastRating ?? loggedAlbum.rating ?? 0) : 0;
-  const shareReview = loggedAlbum ? ((loggedAlbum.isRelistened ? loggedAlbum.lastReview : loggedAlbum.review) ?? '') : '';
+  const shareReview = loggedAlbum ? ((loggedAlbum.isRelistened ? (loggedAlbum.lastReview ?? loggedAlbum.review) : loggedAlbum.review) ?? '') : '';
   const canShareReview = !!loggedAlbum && (shareRating > 0 || shareReview.trim().length > 0);
   const [showSendSheet, setShowSendSheet] = useState(false);
   const { getSongReview } = useSongReviews();
@@ -1088,6 +1087,7 @@ function AlbumDetail() {
       .then((data: Track[]) => {
         if (cancelled) return;
         setTracks(data);
+        rememberTracklist(albumId, data);
         const refs = data.map(t => ({ id: t.id, title: t.title, artist: albumArtist }));
         fetchSongCommunityRatings(refs).then(m => {
           if (!cancelled && m) setTrackStats(m);
@@ -1663,19 +1663,12 @@ function AlbumDetail() {
       <CoverStatusBar cover={page} />
       <CoverTopBar text={pg.text} chip={cardColors.bg} onSend={() => setShowSendSheet(true)} onAddToPlaylist={() => setShowPlaylists(true)} />
       {canShareReview && (
-        <ShareCardSheet
+        <ReviewShareSheet
           visible={shareOpen}
           onClose={() => setShareOpen(false)}
-          kind="review"
-          images={reviewCardImages({ title: albumTitle, artist: albumArtist, artworkUrl: albumArtwork || loggedAlbum?.artworkUrl })}
-          renderCard={handle => (
-            <ReviewShareCard
-              album={{ title: albumTitle, artist: albumArtist, year: albumYear || undefined, artworkUrl: albumArtwork || loggedAlbum?.artworkUrl }}
-              rating={shareRating}
-              review={shareReview}
-              colors={shareCardColors}
-              handle={handle} />
-          )}
+          album={{ id: albumId, title: albumTitle, artist: albumArtist, year: albumYear || undefined, artworkUrl: albumArtwork || loggedAlbum?.artworkUrl }}
+          rating={shareRating}
+          review={shareReview}
         />
       )}
       {listenHistory && (
@@ -2401,7 +2394,7 @@ function AlbumDetail() {
                 isOwn={r.userId === user?.id}
                 fullWidth
                 highlighted={r.id === highlightedReviewId}
-                shareAlbum={{ title: albumTitle, artist: albumArtist, year: albumYear || undefined, artworkUrl: albumArtwork || undefined }}
+                shareAlbum={{ id: albumId, title: albumTitle, artist: albumArtist, year: albumYear || undefined, artworkUrl: albumArtwork || undefined }}
               />
             )}
           />

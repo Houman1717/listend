@@ -5,39 +5,19 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { CompactRating } from '@/components/CompactRating';
 import { useAuth } from '@/context/AuthContext';
 import { useSongReviews } from '@/context/SongReviewsContext';
-import { fetchUserAlbumSongReviews, songsMatchingAlbum, type SongReview } from '@/lib/songReviews';
+import { fetchTracklist } from '@/lib/albumTracks';
+import { fetchUserAlbumSongReviews, songsAlbumId, songsMatchingAlbum, type SongReview } from '@/lib/songReviews';
 import { supabase } from '@/lib/supabase';
 import type { CoverColors } from '@/lib/coverColor';
 import { SongReviewDetailModal, type SongReviewAuthor } from '@/components/SongReviewDetailModal';
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080';
 const PREVIEW_COUNT = 5;
 
 type TrackPos = { index: number; number: number };
 
-// Tracklists per album id, shared across review modals for the session.
-const tracklistCache = new Map<string, Promise<Map<string, TrackPos> | null>>();
-
-function fetchTrackPositions(albumId: string): Promise<Map<string, TrackPos> | null> {
-  let p = tracklistCache.get(albumId);
-  if (!p) {
-    p = fetch(`${API_URL}/catalog/album/${albumId}/tracks`)
-      .then(r => r.ok ? r.json() : Promise.reject(r.status))
-      .then((data: { id: string; number: number }[]) =>
-        new Map(data.map((t, index) => [t.id, { index, number: t.number }])))
-      .catch(() => { tracklistCache.delete(albumId); return null; });
-    tracklistCache.set(albumId, p);
-  }
-  return p;
-}
-
-/** The album id most of these songs were logged under (falls back to the review's). */
-function songsAlbumId(songs: SongReview[], fallback?: string): string | undefined {
-  const counts = new Map<string, number>();
-  for (const s of songs) if (s.albumId) counts.set(s.albumId, (counts.get(s.albumId) ?? 0) + 1);
-  let best = fallback; let bestN = 0;
-  for (const [id, n] of counts) if (n > bestN) { best = id; bestN = n; }
-  return best;
+async function fetchTrackPositions(albumId: string): Promise<Map<string, TrackPos> | null> {
+  const list = await fetchTracklist(albumId);
+  return list && new Map(list.map((t, index) => [t.id, { index, number: t.number }]));
 }
 
 /**
