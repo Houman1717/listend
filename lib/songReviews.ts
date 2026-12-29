@@ -401,7 +401,7 @@ export async function fetchSongReviewCounts(songs: SongRef[], viewerId?: string)
         .in('song_key', chunk)
         .not('review', 'is', null)
         .neq('review', '')
-        .range(from, to),
+        .order('id').range(from, to),
       5,
     ),
     fetchBlockedIds(viewerId),
@@ -414,7 +414,7 @@ export async function fetchSongReviewCounts(songs: SongRef[], viewerId?: string)
         .in('song_key', chunk)
         .not('review', 'is', null)
         .neq('review', '')
-        .range(from, to),
+        .order('id').range(from, to),
       5,
     ),
   ]);
@@ -501,13 +501,13 @@ export async function fetchArtistTopSongs(artist: string, limit = 5): Promise<Ar
       .from('song_reviews')
       .select('user_id, song_id, song_key, title, artist, album_id, album_title, artwork_url, duration_ms, rating, listened_at')
       .ilike('artist', pattern)
-      .range(from, to), ARTIST_SONG_PAGES),
+      .order('id').range(from, to), ARTIST_SONG_PAGES),
     fetchAllRows<any>((from, to) => supabase
       .from('song_re_listens')
       .select('user_id, song_key, rating, listened_at')
       .ilike('artist', pattern)
       .gt('rating', 0)
-      .range(from, to), ARTIST_SONG_PAGES),
+      .order('id').range(from, to), ARTIST_SONG_PAGES),
   ]);
   if (!rows) return null;
   // Each person's newest non-zero re-listen rating replaces their first one.

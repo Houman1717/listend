@@ -90,9 +90,24 @@ export async function fetchTopAlbumsThisWeek(): Promise<CatalogAlbum[]> {
     getEntry(r).relistenUsers.add(r.user_id);
   }
 
-  return Array.from(entries.values())
+  return interleaveNewReleases(Array.from(entries.values())
     .sort((a, b) => (b.baseUsers.size + b.relistenUsers.size) - (a.baseUsers.size + a.relistenUsers.size))
-    .map(e => e.album);
+    .map(e => e.album));
+}
+
+// Five releases from this year or last, then five from the overall chart, and
+// so on: the order the server's chart has (interleaveNewReleases there), so
+// Home doesn't reshuffle when the server can't be reached.
+function interleaveNewReleases(ranked: CatalogAlbum[]): CatalogAlbum[] {
+  const thisYear = new Date().getUTCFullYear();
+  const recent = ranked.filter(a => a.year >= thisYear - 1);
+  const out = new Set<CatalogAlbum>();
+  while (out.size < ranked.length) {
+    for (const list of [recent, ranked]) {
+      list.filter(a => !out.has(a)).slice(0, 5).forEach(a => out.add(a));
+    }
+  }
+  return [...out];
 }
 
 // Fallback for /api/home/this-week's songs: who logged each song in the last

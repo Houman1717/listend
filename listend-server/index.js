@@ -5220,18 +5220,14 @@ function interleaveNewReleases(ranked, limit) {
 }
 
 async function computeTopAlbumsThisWeek(since) {
-  const [data, relistenData] = await Promise.all([
-    fetchAllRows((from, to) => supabase
-      .from('user_albums')
-      .select('spotify_id, user_id, title, artist, year, artwork_url')
-      .gte('listened_at', since)
-      .range(from, to)),
-    fetchAllRows((from, to) => supabase
-      .from('re_listens')
-      .select('spotify_id, user_id, title, artist, year, artwork_url')
-      .gte('listened_at', since)
-      .range(from, to)),
-  ]);
+  // By id: pages in no set order repeat some rows and skip others. With 3,246
+  // logs in a week only 1,904 of them were counted, a different lot each time,
+  // so albums jumped about and one with 8 listens sat below one with 4.
+  const [data, relistenData] = await Promise.all(['user_albums', 're_listens'].map(table =>
+    fetchAllById(() => supabase
+      .from(table)
+      .select('id, spotify_id, user_id, title, artist, year, artwork_url')
+      .gte('listened_at', since))));
 
   const entries = new Map();
   const getEntry = (r) => {
@@ -5278,9 +5274,9 @@ async function computeTopSongsThisWeek(since) {
 // a name search — a search opened whichever same-named artist ranked first.
 async function computeTopArtistsThisWeek(since) {
   const [albumRows, relistenRows, songRows] = await Promise.all([
-    fetchAllRows((from, to) => supabase.from('user_albums').select('user_id, spotify_id, artist').gte('listened_at', since).range(from, to)),
-    fetchAllRows((from, to) => supabase.from('re_listens').select('user_id, spotify_id, artist').gte('listened_at', since).range(from, to)),
-    fetchAllRows((from, to) => supabase.from('song_reviews').select('user_id, album_id, artist').gte('listened_at', since).range(from, to)),
+    fetchAllById(() => supabase.from('user_albums').select('id, user_id, spotify_id, artist').gte('listened_at', since)),
+    fetchAllById(() => supabase.from('re_listens').select('id, user_id, spotify_id, artist').gte('listened_at', since)),
+    fetchAllById(() => supabase.from('song_reviews').select('id, user_id, album_id, artist').gte('listened_at', since)),
   ]);
 
   const ranked = Array.from(tallyArtistListeners(albumRows, relistenRows, songRows).values())
@@ -5670,9 +5666,9 @@ const ALBUM_REVIEWS_MAX_ENTRIES = 300;   // Graduation's list is ~250 KB
 // 150 review ids ≈ 8.5 KB of URL — well under the ~16 KB gateway limit, and
 // half the sequential round trips of the default 100.
 const ALBUM_REVIEWS_CHUNK = 150;
-// Chunks in flight at once per lookup — Graduation's 784 reviewers were six
-// sequential round trips each for profiles, comments and likes.
-const ALBUM_REVIEWS_CONCURRENCY = 3;
+// Chunks in flight at once per lookup — Graduation's 784 reviewers are six,
+// each a few milliseconds of work, so they go together rather than in rounds.
+const ALBUM_REVIEWS_CONCURRENCY = 6;
 
 // key → data, fresh for a minute; up to half an hour old it's served at once
 // while a rebuild runs in the background. allowStale: false waits for fresh.
@@ -5728,15 +5724,8 @@ const sameRecordKey = title => foldDiacritics(stripContentTag(stripSameContentQu
 
 // A re-listen's rating and review stand in for the first ones, as on every
 // other screen; one left without a rating (or a review) keeps the one before.
-async function withLatestListens(logs) {
-  const reListens = await fetchAllRowsIn([...new Set(logs.map(r => r.spotify_id))], (ids, from, to) => supabase
-    .from('re_listens')
-    .select('user_id, spotify_id, rating, review, listened_at')
-    .in('spotify_id', ids)
-    .not('listened_at', 'is', null)
-    .order('listened_at', { ascending: false })
-    .order('id')
-    .range(from, to));
+// `reListens` is newest first.
+function withLatestListens(logs, reListens) {
   const latest = new Map();
   for (const r of reListens) {
     const key = `${r.user_id}_${r.spotify_id}`;
@@ -5759,51 +5748,67 @@ async function withLatestListens(logs) {
 async function computeAlbumLogs(title, year, albumId) {
   const core = stripContentTag(stripSameContentQualifier(title)) || title;
   const coreKey = sameRecordKey(core);
-  // The plain title plus anything suffixed "(…" or "[…"; the exact match on
-  // the stripped title below decides what really belongs.
-  const patterns = [core, `${core} (%`, `${core} [%`];
-  const titleRows = yearFilter => Promise.all(patterns.map(pattern => fetchAllRows((from, to) => {
-    let q = supabase
-      .from('user_albums')
-      .select('user_id, title, rating, review, listened_at, spotify_id, year')
-      .ilike('title', pattern)
-      .not('listened_at', 'is', null);
-    if (yearFilter) q = q.or(yearFilter);
-    return q.order('listened_at', { ascending: false }).range(from, to);
-  }))).then(batches => batches.flat());
+  // Everything starting with the plain title, whatever year it was logged
+  // under; the exact match on the stripped title below decides what really
+  // belongs. One text match instead of one per suffix ("(…", "[…") and again
+  // for a wrongly opened year: matching titles is the slow part, and this was
+  // most of the database's work. user_albums_title_trgm_idx answers it
+  // (supabase/add-title-index.sql). One- and two-letter titles start too many
+  // others, so those name the suffixes.
+  const byTitle = (table, columns) => fetchAllRows((from, to) => {
+    const q = supabase.from(table).select(columns);
+    return (core.length > 2
+      ? q.ilike('title', `${core}%`)
+      : q.or([core, `${core} (%`, `${core} [%`].map(t => `title.ilike."${t.replace(/["\\]/g, '\\$&')}"`).join(',')))
+      .not('listened_at', 'is', null)
+      .order('listened_at', { ascending: false })
+      .order('id')
+      .range(from, to);
+  });
 
-  // Years this exact album was logged under (by catalog id), looked up
-  // alongside the title query rather than before it — only a year the opened
-  // one didn't cover needs a second query. Old logs without a year (0/null)
-  // always count, as they always have.
-  const [idRows, openedYearRows] = await Promise.all([
+  const RELISTEN_COLUMNS = 'user_id, spotify_id, rating, review, listened_at';
+  // Years this exact album was logged under (by catalog id). Old logs without
+  // a year (0/null) always count, as they always have.
+  const [idRows, titleRows, reListens] = await Promise.all([
     albumId
       ? fetchAllRows((from, to) => supabase
           .from('user_albums').select('year').eq('spotify_id', albumId).not('listened_at', 'is', null).range(from, to))
       : [],
-    titleRows(year > 0 ? `year.eq.${year},year.is.null,year.eq.0` : null),
+    byTitle('user_albums', 'user_id, title, rating, review, listened_at, spotify_id, year, is_relistened'),
+    byTitle('re_listens', RELISTEN_COLUMNS),
   ]);
   const idYearCounts = new Map();
   for (const r of idRows) if (r.year > 0) idYearCounts.set(r.year, (idYearCounts.get(r.year) ?? 0) + 1);
   const albumYear = mostCommonYear(idYearCounts) || year;
   // An opened year nobody logged this id under is the caller's guess (the
-  // song's year), so it's dropped — the same list the page used to get by
-  // re-requesting with the corrected year, which cost a second cold build.
+  // song's year), so it's dropped.
   const openedYearWrong = idYearCounts.size > 0 && !idYearCounts.has(year);
   const years = new Set(idYearCounts.keys());
   if (!openedYearWrong) years.add(year);
-  const extraYears = year > 0 ? [...years].filter(y => y !== year) : [];
-  const allRows = (extraYears.length
-    ? openedYearRows.concat(await titleRows(`year.in.(${extraYears.join(',')})`))
-    : openedYearRows
-  ).filter(r => year <= 0 || !(r.year > 0) || years.has(r.year));
+  const allRows = titleRows.filter(r => year <= 0 || !(r.year > 0) || years.has(r.year));
 
   const byRow = new Map();
   for (const r of allRows) {
     if (sameRecordKey(r.title) !== coreKey) continue;
     byRow.set(`${r.user_id}_${r.spotify_id}_${r.listened_at}`, r);
   }
-  const logs = (await withLatestListens([...byRow.values()]))
+  const found = [...byRow.values()];
+  // A few re-listens were saved under another spelling of the title than the
+  // log itself, so those are looked up by id.
+  const have = new Set(reListens.map(r => `${r.user_id}_${r.spotify_id}`));
+  const elsewhere = found.filter(r => r.is_relistened && !have.has(`${r.user_id}_${r.spotify_id}`));
+  if (elsewhere.length > 0) {
+    reListens.push(...await fetchAllRowsIn([...new Set(elsewhere.map(r => r.user_id))], (ids, from, to) => supabase
+      .from('re_listens')
+      .select(RELISTEN_COLUMNS)
+      .in('user_id', ids)
+      .in('spotify_id', [...new Set(elsewhere.map(r => r.spotify_id))])
+      .not('listened_at', 'is', null)
+      .order('listened_at', { ascending: false })
+      .order('id')
+      .range(from, to)));
+  }
+  const logs = withLatestListens(found, reListens)
     .sort((a, b) => Date.parse(b.listened_at) - Date.parse(a.listened_at));
 
   const seen = new Set();
@@ -5915,7 +5920,7 @@ app.get('/api/album-reviews', async (req, res) => {
       // not flip back for a minute because the shared list is cached.
       userId
         ? fetchAllRows((from, to) => supabase
-            .from('likes').select('target_id').eq('user_id', userId).eq('target_type', 'review').range(from, to))
+            .from('likes').select('target_id').eq('user_id', userId).eq('target_type', 'review').order('id').range(from, to))
             .then(rows => new Set(rows.map(l => canonicalReviewId(l.target_id))))
         : new Set(),
       // Whom the caller follows (accepted only — `follows` never holds
@@ -6955,6 +6960,37 @@ app.get('/catalog/album/:id/artist', [
   } catch (err) {
     console.error('[/catalog/album/artist]', err.message ?? err);
     res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// ── GET /catalog/album/:id/release-date ───────────────────────────────────────
+// { releaseDate } as Apple has it: "1969-09-26", or just "1969". Lists and logs
+// only carry the year, so the album page asks for the day itself.
+app.get('/catalog/album/:id/release-date', [
+  param('id').trim().matches(/^[a-zA-Z0-9_-]+$/).withMessage('invalid id').isLength({ max: 50 }),
+  validate,
+], async (req, res) => {
+  const { id } = req.params;
+  const manual = manualAlbumById(id);
+  if (manual) return res.json({ releaseDate: String(manual.year ?? '') });
+
+  const CACHE_KEY = `catalog_album_release_${id}`;
+  const mem = cacheGet(CACHE_KEY);
+  if (mem) return res.json(mem);
+  const db = await getCached(CACHE_KEY, TTL_7D);
+  if (db) { cacheSet(CACHE_KEY, db, TTL_6H); return res.json(db); }
+
+  try {
+    const data = await amAlbum(id);
+    const payload = { releaseDate: data.data?.[0]?.attributes?.releaseDate ?? '' };
+    if (payload.releaseDate) {
+      cacheSet(CACHE_KEY, payload, TTL_6H);
+      await setCache(CACHE_KEY, payload);
+    }
+    res.json(payload);
+  } catch (err) {
+    console.error('[/catalog/album/release-date]', err.message ?? err);
+    res.status(err.status === 404 ? 404 : 500).json({ error: 'No release date' });
   }
 });
 
@@ -8553,7 +8589,18 @@ async function computeArtistDiscography(id, bust = false, recheck = false) {
     if (mem) { console.log('[artist-discography] cache hit (memory)'); return mem; }
 
     const db = await getCached(CACHE_KEY, TTL_24H);
-    if (db) { console.log('[artist-discography] cache hit (db)'); cacheSet(CACHE_KEY, db, TTL_6H); return db; }
+    if (db) {
+      console.log('[artist-discography] cache hit (db)');
+      // Lists saved before full release dates were sent are served as they
+      // are and redone in the background, rather than making anyone wait.
+      const dated = Object.values(db).flat().some(a => a.releaseDate);
+      cacheSet(CACHE_KEY, db, dated ? TTL_6H : TTL_10M);
+      if (!dated) {
+        computeArtistDiscography(id, true)
+          .catch(err => console.warn('[artist-discography] adding release dates failed:', err.message ?? err));
+      }
+      return db;
+    }
   }
 
   const toItem = item => {
@@ -8564,6 +8611,7 @@ async function computeArtistDiscography(id, bust = false, recheck = false) {
       artist:        attrs.artistName ?? '',
       artworkUrl:    amArtwork(attrs.artwork),
       year:          parseInt(attrs.releaseDate?.slice(0, 4) ?? '0', 10),
+      releaseDate:   attrs.releaseDate   ?? '',
       isSingle:      attrs.isSingle      ?? null,
       isCompilation: attrs.isCompilation ?? null,
       trackCount:    attrs.trackCount    ?? null,
@@ -8862,11 +8910,17 @@ async function computeArtistDiscography(id, bust = false, recheck = false) {
     return [...byBase.values(), ...carried];
   };
 
+  // Oldest first, to the day. App versions that sort by year alone keep this
+  // order within a year, so With The Beatles no longer lands ahead of Please
+  // Please Me (both 1963).
+  const inReleaseOrder = items => [...items].sort((a, b) =>
+    a.year - b.year || (a.releaseDate ?? '').localeCompare(b.releaseDate ?? ''));
+
   const grouped = {
-    albums:         dedupBucket(dedupByBaseTitle(buckets.albums)),
-    epsAndMixtapes: dedupBucket(dedupByBaseTitle(buckets.epsAndMixtapes)),
-    collections:    dedupBucket(dedupByBaseTitle(buckets.collections)),
-    live:           dedupBucket(dedupByBaseTitle(buckets.live)),
+    albums:         inReleaseOrder(dedupBucket(dedupByBaseTitle(buckets.albums))),
+    epsAndMixtapes: inReleaseOrder(dedupBucket(dedupByBaseTitle(buckets.epsAndMixtapes))),
+    collections:    inReleaseOrder(dedupBucket(dedupByBaseTitle(buckets.collections))),
+    live:           inReleaseOrder(dedupBucket(dedupByBaseTitle(buckets.live))),
   };
 
   console.log(`[artist-discography] success — albums:${grouped.albums.length} eps:${grouped.epsAndMixtapes.length} collections:${grouped.collections.length} live:${grouped.live.length}`);

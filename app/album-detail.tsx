@@ -30,6 +30,7 @@ import { useAlbums } from '@/context/AlbumsContext';
 import { useAuth } from '@/context/AuthContext';
 import { usePro } from '@/context/ProContext';
 import { formatDuration } from '@/lib/formatDuration';
+import { releaseLabel } from '@/lib/releaseDate';
 import { reportContent } from '@/lib/reports';
 import { supabase } from '@/lib/supabase';
 import { fetchAllRows, fetchAllRowsIn } from '@/lib/supabaseQuery';
@@ -722,7 +723,7 @@ function AlbumDetail() {
   const router       = useRouter();
 
   const params = useLocalSearchParams<{
-    id: string; title?: string; artist?: string; year?: string; artworkUrl?: string; reviewId?: string; openComments?: string; highlightCommentId?: string;
+    id: string; title?: string; artist?: string; year?: string; releaseDate?: string; artworkUrl?: string; reviewId?: string; openComments?: string; highlightCommentId?: string;
     /** '1' = open the logged album's edit mode on arrival (Edit on a review card). */
     edit?: string;
   }>();
@@ -776,6 +777,8 @@ function AlbumDetail() {
   const [yearFromLogs, setYearFromLogs] = useState<number | null>(null);
   const openedYear    = params.year ? parseInt(params.year, 10) : (loggedAlbum?.year ?? 0);
   const albumYear     = yearFromLogs ?? openedYear;
+  const [releaseDate, setReleaseDate] = useState(params.releaseDate ?? '');
+  const releasedOn    = releaseLabel(albumYear, releaseDate);
   const albumArtwork  = params.artworkUrl ?? loggedAlbum?.artworkUrl ?? '';
   const albumCoverColor = loggedAlbum?.coverColor ?? '#2e2018';
 
@@ -1053,6 +1056,18 @@ function AlbumDetail() {
   // ── Fetch tracklist, genres + about text ──────────────────────────────────────────────
   // The album's own artist id, looked up ahead of a tap on the artist name.
   const [albumArtistId, setAlbumArtistId] = useState<string | null>(null);
+  // Only the artist page hands the full release date over.
+  useEffect(() => {
+    setReleaseDate(params.releaseDate ?? '');
+    if (!albumId || params.releaseDate) return;
+    let cancelled = false;
+    fetch(`${API_URL}/catalog/album/${encodeURIComponent(albumId)}/release-date`)
+      .then(r => r.ok ? r.json() : null)
+      .then((d: { releaseDate?: string } | null) => { if (!cancelled && d?.releaseDate) setReleaseDate(d.releaseDate); })
+      .catch(() => {}); // the year stays
+    return () => { cancelled = true; };
+  }, [albumId, params.releaseDate]);
+
   useEffect(() => {
     setAlbumArtistId(null);
     if (!albumId) return;
@@ -1712,7 +1727,7 @@ function AlbumDetail() {
 
         <Pressable onPress={handleArtistPress} style={{ alignSelf: 'flex-start' }}>
           <Text style={[s.artist, { color: pg.subtext }]}>
-            {albumArtist}{albumYear > 0 ? `, ${albumYear}` : ''}
+            {albumArtist}{releasedOn ? `, ${releasedOn}` : ''}
           </Text>
         </Pressable>
 

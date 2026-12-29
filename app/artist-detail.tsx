@@ -22,6 +22,7 @@ import { useLikedArtists } from '@/context/LikedArtistsContext';
 import { useAlbums } from '@/context/AlbumsContext';
 import { formatDuration } from '@/lib/formatDuration';
 import { supabase } from '@/lib/supabase';
+import { byRelease } from '@/lib/releaseDate';
 import { SortSheet, applySort, sortLabel, SortKey, COMMUNITY_SORTS, DURATION_SORTS } from '@/components/SortSheet';
 import { fetchCommunityStats, communityStatsKey, CommunityStats } from '@/lib/communityStats';
 import { isCreditedTo } from '@/lib/artistCredit';
@@ -97,6 +98,7 @@ type CatalogAlbum = {
   artist?: string;
   artworkUrl: string;
   year: number;
+  releaseDate?: string;
   type: string;
   isSingle?: boolean | null;
   isCompilation?: boolean | null;
@@ -424,7 +426,7 @@ export default function ArtistDetailScreen() {
     });
     // Newest first underneath, so ties (and releases with no data, which every
     // stat sort puts last) still read in release order.
-    items.sort((a, b) => b.year - a.year);
+    items.sort((a, b) => byRelease(b, a));
     return applySort(items, discSortKey);
   }, [discography, activeDiscTab, discSortKey, discStats, discDurations, averages, ranking, artistName]);
   const barsReady = !!averages || discStats !== null;
@@ -626,7 +628,7 @@ export default function ArtistDetailScreen() {
   function handleAlbumPress(album: CatalogAlbum) {
     router.push({
       pathname: '/album-detail',
-      params: { id: album.id, title: album.title, artist: artistName, year: String(album.year), artworkUrl: album.artworkUrl },
+      params: { id: album.id, title: album.title, artist: artistName, year: String(album.year), releaseDate: album.releaseDate ?? '', artworkUrl: album.artworkUrl },
     });
   }
 
@@ -785,10 +787,10 @@ export default function ArtistDetailScreen() {
               onPress={() => setDiscSortOpen(true)}
               hitSlop={10}
               accessibilityRole="button"
-              accessibilityLabel={`Sorted by ${discSortKey === 'release_old' ? 'year' : sortLabel(discSortKey)}. Change the order`}
+              accessibilityLabel={`Sorted by ${discSortKey === 'release_old' ? 'oldest first' : sortLabel(discSortKey)}. Change the order`}
               style={({ pressed }) => [sc.discSortBtn, { opacity: pressed ? 0.6 : 1 }]}>
               {discSortLoading && <ActivityIndicator size="small" color={colors.subtext} style={{ transform: [{ scale: 0.6 }], width: 12, height: 12 }} />}
-              <Text style={[sc.discSortText, { color: colors.subtext }]} numberOfLines={1}>{discSortKey === 'release_old' ? 'By year' : sortLabel(discSortKey)}</Text>
+              <Text style={[sc.discSortText, { color: colors.subtext }]} numberOfLines={1}>{discSortKey === 'release_old' ? 'Oldest first' : sortLabel(discSortKey)}</Text>
               <Ionicons name="chevron-down" size={12} color={colors.subtext} />
             </Pressable>
           )}

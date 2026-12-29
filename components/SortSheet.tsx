@@ -11,6 +11,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { textOn } from '@/lib/coverColor';
 import { useAppColors, sheetOver } from '@/hooks/useAppColors';
+import { byRelease } from '@/lib/releaseDate';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -79,6 +80,8 @@ export function applySort<T extends {
   title: string;
   artist: string;
   year: number;
+  /** Puts albums from the same year in order, where it's known. */
+  releaseDate?: string;
   rating?: number;
   dateLogged?: string;
   lastListenedAt?: string;
@@ -103,8 +106,8 @@ export function applySort<T extends {
     case 'artist_za':       return a.sort((x, y) => y.artist.localeCompare(x.artist));
     case 'title_az':        return a.sort((x, y) => x.title.localeCompare(y.title));
     case 'title_za':        return a.sort((x, y) => y.title.localeCompare(x.title));
-    case 'release_new':     return a.sort((x, y) => y.year - x.year);
-    case 'release_old':     return a.sort((x, y) => x.year - y.year);
+    case 'release_new':     return a.sort((x, y) => byRelease(y, x));
+    case 'release_old':     return a.sort(byRelease);
 
     // Community average rating — falls back to 0 if not yet fetched, or if
     // the album hasn't hit the minimum-ratings threshold. Either way, 0 means

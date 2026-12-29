@@ -636,7 +636,7 @@ export default function MyStatsScreen() {
           .in('title', chunk)
           .gt('rating', 0)
           .neq('user_id', excludeUid)
-          .range(from, to),
+          .order('id').range(from, to),
         20,
       )));
       // A failed chunk would undercount — keep whatever we showed before.
