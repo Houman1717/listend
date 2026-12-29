@@ -31,9 +31,9 @@ import { ReviewHomeCard } from '@/components/ReviewHomeCard';
 import { YearStorySheet } from '@/components/share/YearStorySheet';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
-import { fetchFriendsActivity, type FriendActivityItem } from '@/lib/friendsFeed';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { fetchFriendsActivity, friendProfiles, type FriendActivityItem } from '@/lib/friendsFeed';
 import { FriendActivityCard, useOpenFriendActivity } from '@/components/FriendsFeed';
-import { handleOrName } from '@/lib/userHandle';
 import { reviewOwnerId, parseReviewTargetId } from '@/lib/reviewTargets';
 import { ReviewShareButton } from '@/components/share/ReviewShareButton';
 import { ReviewTrackRatings } from '@/components/ReviewTrackRatings';
@@ -165,6 +165,20 @@ export function keepFriends(userId: string, lists: { friendsListened?: FriendEnt
   if (cache.friendsUserId !== userId) { cache.friendsListened = undefined; cache.friendsActivity = undefined; }
   cache.friendsUserId = userId;
   Object.assign(cache, lists);
+  for (const [name, rows] of Object.entries(lists)) {
+    if (rows) AsyncStorage.setItem(savedFriendsKey(userId, name), JSON.stringify(rows)).catch(() => {});
+  }
+}
+
+// The friends rows from last time, kept on the phone so Home opens on them
+// instead of a spinner while the new ones load.
+const savedFriendsKey = (userId: string, name: string) => `home_${name}:${userId}`;
+
+async function savedFriends<T>(userId: string, name: 'friendsListened' | 'friendsActivity'): Promise<T[] | null> {
+  try {
+    const rows = JSON.parse((await AsyncStorage.getItem(savedFriendsKey(userId, name))) ?? 'null');
+    return Array.isArray(rows) ? rows : null;
+  } catch { return null; }
 }
 
 // Search's "Trending on Listend" grid: the same chart as Home's first row,
@@ -824,46 +838,18 @@ function FriendReviewModal({
 }
 
 export async function fetchFriendsRecentListened(uid: string): Promise<FriendEntry[]> {
-  const [{ data: outRows, error: outErr }, { data: inRows, error: inErr }] = await Promise.all([
-    supabase.from('follows').select('following_id').eq('follower_id', uid),
-    supabase.from('follows').select('follower_id').eq('following_id', uid),
-  ]);
+  if (!uid) return [];
+  // supabase/add-friends-feeds.sql: works out the friends and their newest listens.
+  const { data: feed, error } = await supabase.rpc('friends_recent_listens');
   // Thrown, not empty: a dropped connection isn't "no friends", and the caller
   // keeps what it's showing.
-  if (outErr || inErr) throw outErr ?? inErr;
-  if (!outRows?.length || !inRows?.length) return [];
-  const inSet = new Set((inRows as any[]).map(r => r.follower_id as string));
-  const friendIds = [...new Set((outRows as any[]).filter(r => inSet.has(r.following_id)).map(r => r.following_id as string))];
-  if (friendIds.length === 0) return [];
-
-  const { data: profiles, error: profErr } = await supabase.from('profiles').select('id, username, display_name, avatar_url, is_pro').in('id', friendIds);
-  if (profErr) throw profErr;
-  const profileMap = new Map<string, { username: string | null; handle: string; avatarUrl: string | null; isPro: boolean }>();
-  for (const p of (profiles ?? []) as any[]) profileMap.set(p.id, { username: p.username, handle: handleOrName(p.username, p.display_name, p.id), avatarUrl: p.avatar_url, isPro: !!(p.is_pro) });
-
-  const [{ data: rows, error: rowsErr }, { data: reListenRows }] = await Promise.all([
-    supabase
-      .from('user_albums')
-      .select('user_id, spotify_id, title, artist, year, artwork_url, rating, review, listened_at')
-      .in('user_id', friendIds)
-      .not('rating', 'is', null)
-      .not('listened_at', 'is', null)
-      .order('listened_at', { ascending: false })
-      .limit(30),
-    supabase
-      .from('re_listens')
-      .select('user_id, spotify_id, title, artist, artwork_url, rating, review, listened_at')
-      .in('user_id', friendIds)
-      .order('listened_at', { ascending: false })
-      .limit(30),
-  ]);
-
-  if (rowsErr) throw rowsErr;
+  if (error || !feed) throw error ?? new Error('no friends feed');
+  const profileMap = friendProfiles(feed.profiles);
 
   // Build tagged entries so we can sort by raw ISO timestamp before formatting
   const tagged: { entry: FriendEntry; ts: number }[] = [];
 
-  for (const r of (rows ?? []) as any[]) {
+  for (const r of (feed.albums ?? []) as any[]) {
     const profile = profileMap.get(r.user_id);
     tagged.push({
       ts: r.listened_at ? new Date(r.listened_at).getTime() : 0,
@@ -886,7 +872,7 @@ export async function fetchFriendsRecentListened(uid: string): Promise<FriendEnt
     });
   }
 
-  for (const r of (reListenRows ?? []) as any[]) {
+  for (const r of (feed.reListens ?? []) as any[]) {
     const profile = profileMap.get(r.user_id);
     tagged.push({
       ts: r.listened_at ? new Date(r.listened_at).getTime() : 0,
@@ -980,21 +966,26 @@ export default function HomeScreen() {
   }
 
   useEffect(() => {
-    if (!user?.id) return;
-    setFriendsActivityLoading(true);
-    fetchFriendsActivity(user.id)
-      .then(list => { keepFriends(user.id, { friendsActivity: list }); setFriendsActivity(list); })
-      .catch(err => console.warn('[Home] friends activity failed:', err?.message))
-      .finally(() => setFriendsActivityLoading(false));
-  }, [user?.id]);
-
-  useEffect(() => {
-    if (!user?.id) return;
-    setFriendsListenedLoading(true);
-    fetchFriendsRecentListened(user.id)
-      .then(list => { keepFriends(user.id, { friendsListened: list }); setFriendsListened(list); })
-      .catch(err => console.warn('[Home] friends listend failed:', err?.message))
-      .finally(() => setFriendsListenedLoading(false));
+    const uid = user?.id;
+    if (!uid) return;
+    let cancelled = false;
+    // Last time's rows first, then the new ones over them.
+    function load<T>(name: 'friendsListened' | 'friendsActivity', fetchRows: (id: string) => Promise<T[]>, show: (rows: T[]) => void, setLoading: (on: boolean) => void) {
+      let fresh = false;
+      setLoading(true);
+      savedFriends<T>(uid!, name).then(rows => {
+        if (cancelled || fresh || !rows) return;
+        show(rows);
+        setLoading(false);
+      });
+      fetchRows(uid!)
+        .then(rows => { if (cancelled) return; fresh = true; keepFriends(uid!, { [name]: rows }); show(rows); })
+        .catch(err => console.warn(`[Home] ${name} failed:`, err?.message))
+        .finally(() => { if (!cancelled) setLoading(false); });
+    }
+    load('friendsActivity', fetchFriendsActivity, setFriendsActivity, setFriendsActivityLoading);
+    load('friendsListened', fetchFriendsRecentListened, setFriendsListened, setFriendsListenedLoading);
+    return () => { cancelled = true; };
   }, [user?.id]);
 
   useFocusEffect(

@@ -32,70 +32,34 @@ function faDateLabel(iso: string) {
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
+type ProfileRow = { id: string; username: string | null; display_name: string | null; avatar_url: string | null; is_pro: boolean | null };
+
+/** The people in a friends feed (supabase/add-friends-feeds.sql), by id. */
+export function friendProfiles(rows: ProfileRow[] | null | undefined): Map<string, FriendProfile> {
+  return new Map((rows ?? []).map(p => [p.id, { id: p.id, username: p.username, handle: handleOrName(p.username, p.display_name, p.id), avatarUrl: p.avatar_url, isPro: !!p.is_pro }]));
+}
+
 export async function fetchFriendsActivity(uid: string): Promise<FriendActivityItem[]> {
-  const [{ data: outRows, error: outErr }, { data: inRows, error: inErr }] = await Promise.all([
-    supabase.from('follows').select('following_id').eq('follower_id', uid),
-    supabase.from('follows').select('follower_id').eq('following_id', uid),
-  ]);
+  if (!uid) return [];
+  // The database works out who the friends are: sending hundreds of ids makes
+  // an address too long to accept.
+  const { data: feed, error } = await supabase.rpc('friends_recent_activity');
   // Thrown, not empty: a dropped connection isn't "no friends", and the caller
   // keeps what it's showing.
-  if (outErr || inErr) throw outErr ?? inErr;
-  if (!outRows?.length || !inRows?.length) return [];
-  const inSet = new Set((inRows as any[]).map(r => r.follower_id as string));
-  const friendIds = [...new Set((outRows as any[]).filter(r => inSet.has(r.following_id)).map(r => r.following_id as string))];
-  if (friendIds.length === 0) return [];
-
-  const { data: profiles, error: profErr } = await supabase.from('profiles').select('id, username, display_name, avatar_url, is_pro, top_albums, top_songs').in('id', friendIds);
-  if (profErr) throw profErr;
-  const profileMap = new Map<string, FriendProfile>();
-  for (const p of (profiles ?? []) as any[]) profileMap.set(p.id, { id: p.id, username: p.username, handle: handleOrName(p.username, p.display_name, p.id), avatarUrl: p.avatar_url, isPro: !!(p.is_pro) });
-
-  // A Top 5 change only carries the name; the artist is in the Top 5 itself.
-  const topArtists = new Map<string, string>();
-  for (const p of (profiles ?? []) as any[]) {
-    for (const list of [p.top_albums, p.top_songs]) {
-      if (Array.isArray(list)) for (const x of list) if (x?.id && x.artist) topArtists.set(String(x.id), x.artist);
-    }
-  }
-
+  if (error || !feed) throw error ?? new Error('no friends feed');
+  const profileMap = friendProfiles(feed.profiles);
   const items: FriendActivityItem[] = [];
-
-  const feeds = await Promise.all([
-      supabase.from('top5_changes').select('id, user_id, category, item_id, item_name, item_image_url, position, changed_at').in('user_id', friendIds).order('changed_at', { ascending: false }).limit(200),
-      supabase.from('liked_artists').select('user_id, artist_id, name, artwork_url, created_at').in('user_id', friendIds).order('created_at', { ascending: false }).limit(60),
-      supabase.from('likes').select('user_id, target_id, created_at').in('user_id', friendIds).eq('target_type', 'playlist').not('target_id', 'ilike', 'featured:%').order('created_at', { ascending: false }).limit(60),
-      supabase.from('playlists').select('id, user_id, name, created_at, playlist_albums(count)').in('user_id', friendIds).order('created_at', { ascending: false }).limit(60),
-      supabase.from('want_to_listen').select('user_id, spotify_id, title, artist, artwork_url, created_at').in('user_id', friendIds).order('created_at', { ascending: false }).limit(60),
-      supabase.from('flip_records').select('id, user_id, pool_id, album_title, album_artist, album_year, artwork_url, flipped_at').in('user_id', friendIds).order('flipped_at', { ascending: false }).limit(60),
-      // The feed keeps 30 items, so older ones than that can never show.
-      supabase.from('song_playlists').select('id').in('user_id', friendIds).order('created_at', { ascending: false }).limit(30),
-      // Only songs they wrote about: every rated song would bury the rest.
-      supabase.from('song_reviews').select(`user_id, ${SONG_REVIEW_COLUMNS}`).in('user_id', friendIds).not('review', 'is', null).neq('review', '').order('listened_at', { ascending: false }).limit(200),
-      supabase.from('song_re_listens').select(`user_id, ${SONG_RE_LISTEN_COLUMNS}`).in('user_id', friendIds).not('review', 'is', null).neq('review', '').order('listened_at', { ascending: false }).limit(100),
-    ]);
-  // One missing kind is fine; all of them missing is a dropped connection.
-  if (feeds.every(f => f.error)) throw feeds[0].error;
-  const [{ data: top5Rows }, { data: likedArtistRows }, { data: allLikedPlRows }, { data: createdPlRows }, { data: wantRows }, { data: flipRows }, { data: createdSongPlRows }, { data: songRows }, { data: songAgainRows }] = feeds;
-
-  // Song playlist likes carry a 'song:' prefix and live in song_playlists.
-  const likedPlRows     = ((allLikedPlRows ?? []) as any[]).filter(r => !isSongPlaylistLikeId(r.target_id));
-  const likedSongPlRows = ((allLikedPlRows ?? []) as any[]).filter(r => isSongPlaylistLikeId(r.target_id)).slice(0, 30);
-  const songPlId = (targetId: string) => targetId.slice(SONG_PLAYLIST_LIKE_PREFIX.length);
-  const createdSongPlIds = ((createdSongPlRows ?? []) as any[]).map(r => r.id as string);
-  const songPls = new Map(
-    ((await fetchSongPlaylistsByIds([...createdSongPlIds, ...likedSongPlRows.map(r => songPlId(r.target_id))])) ?? []).map(p => [p.id, p]),
-  );
 
   // Setting up a Top 5 saves a row for every pick and every shuffle. One friend's
   // day of that is one update, showing where things ended up (rows are newest first).
   const top5Days = new Map<string, Top5Change[]>();
-  for (const r of (top5Rows ?? []) as any[]) {
+  for (const r of (feed.top5 ?? []) as any[]) {
     const friend = profileMap.get(r.user_id); if (!friend) continue;
     const day = `t5-${r.user_id}-${r.category}-${faDateLabel(r.changed_at)}`;
     const changes = top5Days.get(day) ?? [];
     top5Days.set(day, changes);
     if (changes.some(x => x.position === r.position || x.itemId === r.item_id)) continue;
-    changes.push({ kind: 'top5', key: `top5-${r.id}`, friend, category: r.category, itemId: r.item_id, itemName: r.item_name, itemArtist: topArtists.get(r.item_id) ?? null, itemImageUrl: r.item_image_url ?? null, position: r.position, dateMs: new Date(r.changed_at).getTime(), dateLabel: faDateLabel(r.changed_at) });
+    changes.push({ kind: 'top5', key: `top5-${r.id}`, friend, category: r.category, itemId: r.item_id, itemName: r.item_name, itemArtist: r.item_artist ?? null, itemImageUrl: r.item_image_url ?? null, position: r.position, dateMs: new Date(r.changed_at).getTime(), dateLabel: faDateLabel(r.changed_at) });
   }
   for (const [key, changes] of top5Days) {
     const [{ friend, category, dateMs, dateLabel }] = changes;
@@ -103,67 +67,40 @@ export async function fetchFriendsActivity(uid: string): Promise<FriendActivityI
     else items.push({ kind: 'top5Update', key, friend, category, changes: changes.sort((a, b) => a.position - b.position), dateMs, dateLabel });
   }
 
-  for (const r of (likedArtistRows ?? []) as any[]) {
+  for (const r of (feed.likedArtists ?? []) as any[]) {
     const friend = profileMap.get(r.user_id); if (!friend) continue;
     items.push({ kind: 'likedArtist', key: `la-${r.user_id}-${r.artist_id}`, friend, artistId: r.artist_id, name: r.name ?? '', artworkUrl: r.artwork_url ?? null, dateMs: new Date(r.created_at).getTime(), dateLabel: faDateLabel(r.created_at) });
   }
 
-  if (likedPlRows.length > 0 || likedSongPlRows.length > 0) {
-    const plIds = likedPlRows.map(r => r.target_id as string);
-    const [{ data: plData }, artworkMap] = await Promise.all([supabase.from('playlists').select('id, name, user_id, playlist_albums(count)').in('id', plIds), fetchPlaylistCovers(plIds)]);
-    const plNameMap  = new Map((plData ?? []).map((p: any) => [p.id as string, p.name as string]));
-    const plCountMap = new Map((plData ?? []).map((p: any) => [p.id as string, p.playlist_albums?.[0]?.count as number | undefined]));
-    const plOwnerMap = new Map((plData ?? []).map((p: any) => [p.id as string, p.user_id as string]));
-    // The playlist's creator is usually not one of the friends, so look them up.
-    const ownerIds = [...new Set([...plOwnerMap.values(), ...likedSongPlRows.map(r => songPls.get(songPlId(r.target_id))?.userId).filter((id): id is string => !!id)])].filter(id => !profileMap.has(id));
-    const { data: ownerRows } = ownerIds.length > 0
-      ? await supabase.from('profiles').select('id, username, display_name').in('id', ownerIds)
-      : { data: [] };
-    const ownerHandleMap = new Map<string, string>();
-    for (const [id, p] of profileMap) ownerHandleMap.set(id, p.handle);
-    for (const p of (ownerRows ?? []) as any[]) ownerHandleMap.set(p.id, handleOrName(p.username, p.display_name, p.id));
-    for (const r of likedPlRows) {
-      const friend = profileMap.get(r.user_id); if (!friend) continue;
-      const ownerId = plOwnerMap.get(r.target_id) ?? null;
-      items.push({ kind: 'likedPlaylist', key: `lp-${r.user_id}-${r.target_id}`, friend, targetId: r.target_id, ownerId, ownerHandle: ownerId ? (ownerHandleMap.get(ownerId) ?? null) : null, name: plNameMap.get(r.target_id) ?? 'Playlist', count: playlistCount(plCountMap.get(r.target_id), 'album'), artworkUrls: artworkMap.get(r.target_id) ?? [], dateMs: new Date(r.created_at).getTime(), dateLabel: faDateLabel(r.created_at) });
-    }
-    for (const r of likedSongPlRows) {
-      const friend = profileMap.get(r.user_id);
-      const pl = songPls.get(songPlId(r.target_id));
-      if (!friend || !pl) continue;
-      items.push({ kind: 'likedPlaylist', key: `lp-${r.user_id}-${r.target_id}`, friend, targetId: r.target_id, ownerId: pl.userId, ownerHandle: ownerHandleMap.get(pl.userId) ?? null, name: pl.name, count: playlistCount(pl.songs.length, 'song'), artworkUrls: songPlaylistCovers(pl), dateMs: new Date(r.created_at).getTime(), dateLabel: faDateLabel(r.created_at) });
-    }
+  // Names and covers are filled in below, for the ones that make the list.
+  for (const r of (feed.likedPlaylists ?? []) as any[]) {
+    const friend = profileMap.get(r.user_id); if (!friend) continue;
+    items.push({ kind: 'likedPlaylist', key: `lp-${r.user_id}-${r.target_id}`, friend, targetId: r.target_id, ownerId: null, ownerHandle: null, name: 'Playlist', count: null, artworkUrls: [], dateMs: new Date(r.created_at).getTime(), dateLabel: faDateLabel(r.created_at) });
   }
 
-  for (const id of createdSongPlIds) {
-    const pl = songPls.get(id);
-    const friend = pl && profileMap.get(pl.userId);
-    if (!pl || !friend) continue;
-    items.push({ kind: 'createdPlaylist', key: `csp-${pl.id}`, friend, playlistId: pl.id, isSongPlaylist: true, name: pl.name, count: playlistCount(pl.songs.length, 'song'), artworkUrls: songPlaylistCovers(pl), dateMs: new Date(pl.createdAt).getTime(), dateLabel: faDateLabel(pl.createdAt) });
+  for (const r of (feed.songPlaylists ?? []) as any[]) {
+    const friend = profileMap.get(r.user_id); if (!friend) continue;
+    items.push({ kind: 'createdPlaylist', key: `csp-${r.id}`, friend, playlistId: r.id, isSongPlaylist: true, name: 'Playlist', count: null, artworkUrls: [], dateMs: new Date(r.created_at).getTime(), dateLabel: faDateLabel(r.created_at) });
   }
 
-  if (createdPlRows && createdPlRows.length > 0) {
-    const plIds = (createdPlRows as any[]).map(r => r.id as string);
-    const artworkMap = await fetchPlaylistCovers(plIds);
-    for (const r of createdPlRows as any[]) {
-      const friend = profileMap.get(r.user_id); if (!friend) continue;
-      items.push({ kind: 'createdPlaylist', key: `cp-${r.user_id}-${r.id}`, friend, playlistId: r.id, isSongPlaylist: false, name: r.name ?? 'Playlist', count: playlistCount(r.playlist_albums?.[0]?.count, 'album'), artworkUrls: artworkMap.get(r.id) ?? [], dateMs: new Date(r.created_at).getTime(), dateLabel: faDateLabel(r.created_at) });
-    }
+  for (const r of (feed.playlists ?? []) as any[]) {
+    const friend = profileMap.get(r.user_id); if (!friend) continue;
+    items.push({ kind: 'createdPlaylist', key: `cp-${r.user_id}-${r.id}`, friend, playlistId: r.id, isSongPlaylist: false, name: r.name ?? 'Playlist', count: playlistCount(r.albums, 'album'), artworkUrls: [], dateMs: new Date(r.created_at).getTime(), dateLabel: faDateLabel(r.created_at) });
   }
 
-  for (const r of (wantRows ?? []) as any[]) {
+  for (const r of (feed.wantToListen ?? []) as any[]) {
     const friend = profileMap.get(r.user_id); if (!friend) continue;
     items.push({ kind: 'wantToListen', key: `wtl-${r.user_id}-${r.spotify_id}`, friend, albumId: r.spotify_id, title: r.title ?? '', artist: r.artist ?? '', artworkUrl: r.artwork_url ?? null, dateMs: new Date(r.created_at).getTime(), dateLabel: faDateLabel(r.created_at) });
   }
 
-  for (const r of (flipRows ?? []) as any[]) {
+  for (const r of (feed.flips ?? []) as any[]) {
     const friend = profileMap.get(r.user_id); if (!friend) continue;
     items.push({ kind: 'flippedRecord', key: `flip-${r.id}`, friend, poolId: r.pool_id ?? null, year: r.album_year ?? null, albumTitle: r.album_title ?? '', albumArtist: r.album_artist ?? '', artworkUrl: r.artwork_url ?? null, dateMs: new Date(r.flipped_at).getTime(), dateLabel: faDateLabel(r.flipped_at) });
   }
 
   const reviewed = [
-    ...((songRows ?? []) as any[]).map(r => ({ userId: r.user_id as string, song: rowToSongReview(r) })),
-    ...((songAgainRows ?? []) as any[]).map(r => ({ userId: r.user_id as string, song: { ...rowToSongReListen(r), isFavorite: false } as SongReview })),
+    ...((feed.songReviews ?? []) as any[]).map(r => ({ userId: r.user_id as string, song: rowToSongReview(r) })),
+    ...((feed.songReListens ?? []) as any[]).map(r => ({ userId: r.user_id as string, song: { ...rowToSongReListen(r), isFavorite: false } as SongReview })),
   ].sort((a, b) => b.song.listenedAt.localeCompare(a.song.listenedAt));
   const sittings = new Map<string, { userId: string; songs: SongReview[] }>();
   for (const { userId, song } of reviewed) {
@@ -179,7 +116,53 @@ export async function fetchFriendsActivity(uid: string): Promise<FriendActivityI
   }
 
   items.sort((a, b) => b.dateMs - a.dateMs);
-  return items.slice(0, 30);
+  return fillPlaylists(items.slice(0, 30), profileMap);
+}
+
+/** Names, owners, counts and covers for the playlists in the list. */
+async function fillPlaylists(items: FriendActivityItem[], friends: Map<string, FriendProfile>): Promise<FriendActivityItem[]> {
+  // Song playlist likes carry a 'song:' prefix and live in song_playlists.
+  const songPlId = (x: FriendActivityItem) =>
+    x.kind === 'likedPlaylist' && isSongPlaylistLikeId(x.targetId) ? x.targetId.slice(SONG_PLAYLIST_LIKE_PREFIX.length)
+      : x.kind === 'createdPlaylist' && x.isSongPlaylist ? x.playlistId : null;
+  const songIds  = items.map(songPlId).filter((id): id is string => !!id);
+  const likedIds = [...new Set(items.flatMap(x => x.kind === 'likedPlaylist' && !songPlId(x) ? [x.targetId] : []))];
+  const albumIds = [...new Set([...likedIds, ...items.flatMap(x => x.kind === 'createdPlaylist' && !x.isSongPlaylist ? [x.playlistId] : [])])];
+
+  const [songPls, covers, liked] = await Promise.all([
+    fetchSongPlaylistsByIds(songIds).then(pls => new Map((pls ?? []).map(p => [p.id, p]))),
+    fetchPlaylistCovers(albumIds),
+    likedIds.length === 0 ? new Map<string, any>()
+      : supabase.from('playlists').select('id, name, user_id, playlist_albums(count)').in('id', likedIds)
+          .then(({ data }) => new Map(((data ?? []) as any[]).map(p => [p.id as string, p]))),
+  ]);
+
+  // A liked playlist's creator is usually not one of the friends, so look them up.
+  const ownerOf = (x: FriendActivityItem): string | null => {
+    if (x.kind !== 'likedPlaylist') return null;
+    const id = songPlId(x);
+    return (id ? songPls.get(id)?.userId : liked.get(x.targetId)?.user_id) ?? null;
+  };
+  const handles = new Map([...friends].map(([id, p]) => [id, p.handle]));
+  const strangers = [...new Set(items.map(ownerOf))].filter((id): id is string => !!id && !handles.has(id));
+  if (strangers.length > 0) {
+    const { data } = await supabase.from('profiles').select('id, username, display_name').in('id', strangers);
+    for (const p of (data ?? []) as any[]) handles.set(p.id, handleOrName(p.username, p.display_name, p.id));
+  }
+
+  return items.flatMap((x): FriendActivityItem[] => {
+    if (x.kind !== 'likedPlaylist' && x.kind !== 'createdPlaylist') return [x];
+    const ownerId = ownerOf(x);
+    const owner = x.kind === 'likedPlaylist' ? { ownerId, ownerHandle: ownerId ? handles.get(ownerId) ?? null : null } : {};
+    const id = songPlId(x);
+    if (id) {
+      const pl = songPls.get(id);
+      return pl ? [{ ...x, ...owner, name: pl.name, count: playlistCount(pl.songs.length, 'song'), artworkUrls: songPlaylistCovers(pl) }] : [];
+    }
+    if (x.kind === 'createdPlaylist') return [{ ...x, artworkUrls: covers.get(x.playlistId) ?? [] }];
+    const pl = liked.get(x.targetId);
+    return [{ ...x, ...owner, name: pl?.name ?? x.name, count: playlistCount(pl?.playlist_albums?.[0]?.count, 'album'), artworkUrls: covers.get(x.targetId) ?? [] }];
+  });
 }
 
 export type ActivityMark = 'want' | 'like' | 'flip' | number;
