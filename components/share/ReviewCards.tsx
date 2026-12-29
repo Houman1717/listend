@@ -100,11 +100,11 @@ function FavoriteRow({ song, colors, off }: { song: FavoriteSong; colors: CardCo
       <Ionicons name="trophy" size={16} color={colors.text} />
       <View style={{ flex: 1 }}>
         <Text style={{ color: colors.subtext, fontSize: 11.5, fontWeight: '600' }}>Favourite song</Text>
-        <Text style={{ color: colors.text, fontSize: 15, fontWeight: '800', letterSpacing: -0.3 }} numberOfLines={1}>{songName(song.title)}</Text>
+        <Text style={{ color: colors.text, fontSize: 15, lineHeight: 18, fontWeight: '800', letterSpacing: -0.3 }} numberOfLines={2}>{songName(song.title)}</Text>
       </View>
       {song.rating > 0 && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-          <VolumeBars rating={song.rating} activeColor={colors.text} inactiveColor={off} heights={SMALL_BARS} barWidth={2.4} gap={1.5} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+          <SpeakerIcon rating={song.rating} offColor={off} size={14} color={colors.text} />
           <Text style={{ color: colors.text, fontSize: 15, fontWeight: '800' }}>{song.rating}</Text>
         </View>
       )}
@@ -228,10 +228,13 @@ export function TracklistCard({ album, rating, review, tracks, colors: theme, pe
   const forSongs = (reviewH: number) => (room - 12 - (reviewH > 0 ? reviewH + 12 : 0)) / rows;
   // The songs are the point of this one: a review that would squash them is left off.
   const showReview = text.length > 0 && forSongs(textH || 1) >= (two ? 18 : 19);
-  const rowH = Math.min(forSongs(showReview ? textH : 0), 34);
+  const rowH = Math.min(forSongs(showReview ? textH : 0), two ? 34 : 40);
   const font = two ? Math.min(12.5, rowH * 0.62) : Math.min(15.5, rowH * 0.58);
-  // Half a card is narrow for a name, so it takes a second line when the rows are tall enough.
-  const nameLines = two && rowH >= 30 ? 2 : 1;
+  // Wide enough for the longest rating here, so the speakers line up down the column.
+  const numberW = Math.ceil(font * Math.max(...tracks.map(t => (t.rating % 1 ? 1.75 : t.rating === 10 ? 1.4 : 0.8))));
+  // A long name takes a second line when the rows are tall enough.
+  const nameLine = Math.round(font * 1.2);
+  const nameLines = rowH >= nameLine * 2 ? 2 : 1;
   const columns = two ? [tracks.slice(0, rows), tracks.slice(rows)] : [tracks];
 
   return (
@@ -247,10 +250,13 @@ export function TracklistCard({ album, rating, review, tracks, colors: theme, pe
               {col.map((t, i) => (
                 <View key={t.id} style={{ height: rowH, flexDirection: 'row', alignItems: 'center', gap: two ? 5 : 7 }}>
                   <Text style={{ width: two ? 15 : 18, color: colors.subtext, fontSize: font - 2, fontWeight: '700' }} numberOfLines={1}>{ci * rows + i + 1}</Text>
-                  <Text style={{ flex: 1, color: t.rating > 0 ? colors.text : colors.subtext, fontSize: font, lineHeight: Math.round(font * 1.2), fontWeight: '700' }} numberOfLines={nameLines}>{songName(t.title)}</Text>
+                  <Text style={{ flex: 1, color: t.rating > 0 ? colors.text : colors.subtext, fontSize: font, lineHeight: nameLine, fontWeight: '700' }} numberOfLines={nameLines}>{songName(t.title)}</Text>
                   {t.isFavorite && <Ionicons name="trophy" size={font - 1.5} color={colors.text} />}
-                  {!two && t.rating > 0 && <VolumeBars rating={t.rating} activeColor={colors.text} inactiveColor={off} heights={SMALL_BARS} barWidth={2.4} gap={1.5} />}
-                  <Text style={{ minWidth: two ? 14 : 24, textAlign: 'right', color: t.rating > 0 ? colors.text : colors.subtext, fontSize: font, fontWeight: '800' }}>{t.rating > 0 ? t.rating : '–'}</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                    {/* Two columns need the room for the names. */}
+                    {!two && t.rating > 0 && <SpeakerIcon rating={t.rating} offColor={off} size={font - 1.5} color={colors.text} />}
+                    <Text style={{ ...(two ? { minWidth: 14, textAlign: 'right' } : { width: numberW }), color: t.rating > 0 ? colors.text : colors.subtext, fontSize: font, fontWeight: '800' }} numberOfLines={1}>{t.rating > 0 ? t.rating : '–'}</Text>
+                  </View>
                 </View>
               ))}
             </View>
