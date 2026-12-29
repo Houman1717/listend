@@ -155,7 +155,7 @@ export function ReviewShareSheet({ visible, onClose, album, rating, review, revi
       selected={mode}
       onSelect={setMode}
       hint={own && !tracks ? hint : undefined}
-      toggle={favorite ? { label: 'Favourite song', icon: 'trophy', value: showFavorite, onChange: setShowFavorite, hidden: showTracks } : undefined}
+      toggle={favorite ? { label: 'Show favourite song', icon: 'trophy', value: showFavorite, onChange: setShowFavorite, hidden: showTracks } : undefined}
       renderCard={() => (showTracks ? <TracklistCard {...card} tracks={tracks!} /> : <ReviewCard key={String(showFavorite)} {...card} favorite={showFavorite ? favorite : null} />)}
     />
   );
