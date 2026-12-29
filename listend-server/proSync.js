@@ -2,8 +2,9 @@
 // Asks RevenueCat, then writes `profiles.is_pro` with the service role. Runs on
 // RevenueCat's webhook, and when the app says the store has given it Pro.
 //
-// Pro granted by hand in Supabase has no entitlement in RevenueCat, so its
-// absence there never means "take it away".
+// Pro given by hand in Supabase is listed in pro_manual_grants and never taken
+// away here, whatever RevenueCat says: they may have an old lapsed plan, or a
+// trial that is about to end.
 //
 // Railway env vars:
 //   REVENUECAT_SECRET_KEY    secret API key (sk_…, API v1), never the appl_/goog_ ones
@@ -70,6 +71,12 @@ function createProSync({ supabase, secretKey, fetchImpl = fetch }) {
     if (error) throw new Error(`profiles: ${error.message}`);
   }
 
+  async function givenByHand(userId) {
+    const { data, error } = await supabase.from('pro_manual_grants').select('user_id').eq('user_id', userId).maybeSingle();
+    if (error) throw new Error(`pro_manual_grants: ${error.message}`);
+    return !!data;
+  }
+
   /**
    * For the app, after a purchase, a restore or signing in. Only ever turns Pro
    * on. Someone given Pro by hand may have an old lapsed subscription, and
@@ -88,9 +95,12 @@ function createProSync({ supabase, secretKey, fetchImpl = fetch }) {
   async function syncFromEvent(event) {
     const results = [];
     for (const userId of eventUserIds(event)) {
-      const state = await fetchState(userId);
+      let state = await fetchState(userId);
       if (state === 'active') await writePro(userId, true);
-      else if (state === 'expired' && ENDS_PRO.has(event.type)) await writePro(userId, false);
+      else if (state === 'expired' && ENDS_PRO.has(event.type)) {
+        if (await givenByHand(userId)) state = 'expired, kept (given by hand)';
+        else await writePro(userId, false);
+      }
       results.push({ userId, state });
     }
     return results;

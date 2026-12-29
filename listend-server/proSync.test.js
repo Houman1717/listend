@@ -10,9 +10,14 @@ const FUTURE = '2999-01-01T00:00:00Z';
 const pro = (expires_date, grace_period_expires_date = null) => ({ entitlements: { pro: { expires_date, grace_period_expires_date } } });
 
 // `rows` is { id: is_pro }, `subs` is { id: subscriber } as RevenueCat has it.
-function setup(rows, subs, { status = 200 } = {}) {
+// `byHand` lists who is in pro_manual_grants; null makes reading it fail.
+function setup(rows, subs, { status = 200, byHand = [] } = {}) {
   let asked = 0;
-  const supabase = { from: () => ({
+  const supabase = { from: table => (table === 'pro_manual_grants' ? {
+    select: () => ({ eq: (_, id) => ({ maybeSingle: async () => (byHand
+      ? { data: byHand.includes(id) ? { user_id: id } : null, error: null }
+      : { data: null, error: { message: 'down' } }) }) }),
+  } : {
     select: () => ({ eq: (_, id) => ({ maybeSingle: async () => ({ data: id in rows ? { is_pro: rows[id] } : null, error: null }) }) }),
     update: v => ({ eq: async (_, id) => { if (id in rows) rows[id] = v.is_pro; return { error: null }; } }),
   }) };
@@ -86,4 +91,16 @@ test('RevenueCat failing changes nothing and throws', async () => {
   await assert.rejects(s.syncFromEvent({ type: 'EXPIRATION', app_user_id: A }));
   await assert.rejects(s.syncFromApp(B));
   assert.deepEqual(s.rows, { [A]: true, [B]: false });
+});
+
+test('Pro given by hand during a trial survives the trial ending', async () => {
+  const s = setup({ [A]: true }, { [A]: pro(PAST) }, { byHand: [A] });
+  await s.syncFromEvent({ type: 'EXPIRATION', app_user_id: A });
+  assert.deepEqual(s.rows, { [A]: true });
+});
+
+test('not knowing whether it was given by hand changes nothing and throws', async () => {
+  const s = setup({ [A]: true }, { [A]: pro(PAST) }, { byHand: null });
+  await assert.rejects(s.syncFromEvent({ type: 'EXPIRATION', app_user_id: A }));
+  assert.deepEqual(s.rows, { [A]: true });
 });
