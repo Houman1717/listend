@@ -70,6 +70,8 @@ type SongReviewsContextType = {
   /** Deletes one re-listen entry (by its id). */
   removeSongReListen: (id: string) => Promise<boolean>;
   removeSongReview: (song: SongRef) => Promise<boolean>;
+  /** Removes several songs, with their re-listens. False if any of them couldn't be. */
+  removeSongReviews: (songs: SongRef[]) => Promise<boolean>;
   /** Mark (or unmark) a song as the favourite on its album. Logs the song if needed. */
   setFavoriteSong: (song: SongMeta, on: boolean) => Promise<boolean>;
   refreshSongReviews: () => Promise<void>;
@@ -276,32 +278,41 @@ export function SongReviewsProvider({ children }: { children: ReactNode }) {
     return true;
   }
 
-  async function removeSongReview(ref: SongRef): Promise<boolean> {
+  const removeSongReview = (ref: SongRef) => removeSongReviews([ref]);
+
+  async function removeSongReviews(refs: SongRef[]): Promise<boolean> {
     if (!user) return false;
-    const existing = findSong(ref);
-    if (!existing) return true;
-    const songId = existing.songId;
-    const key = songKey(existing.title, existing.artist);
-    const rls = reListensOf(existing);
-    setSongReviews(prev => prev.filter(s => s.songId !== songId));
-    setReListens(prev => prev.filter(r => r.songKey !== key));
-    // Re-listens first: if that fails nothing is gone, and a re-listen is
-    // never left pointing at a song that's no longer logged.
-    const { error: rlError } = rls.length > 0
-      ? await supabase.from('song_re_listens').delete().eq('user_id', user.id).eq('song_key', key)
-      : { error: null };
-    const { error } = rlError ? { error: rlError } : await supabase
-      .from('song_reviews')
-      .delete()
-      .eq('user_id', user.id)
-      .eq('song_id', songId);
-    if (error) {
-      console.error('[SongReviews] delete error:', error.message);
-      setSongReviews(prev => [existing, ...prev].sort((a, b) => b.listenedAt.localeCompare(a.listenedAt)));
-      if (rlError) setReListens(prev => [...prev, ...rls]);
-      return false;
+    const songs = [...new Set(refs.map(findSong))].filter((s): s is SongReview => !!s);
+    let allGone = true;
+    // In batches, so a long list of ids still fits in one web address.
+    for (let i = 0; i < songs.length; i += 100) {
+      const batch = songs.slice(i, i + 100);
+      const ids = new Set(batch.map(s => s.songId));
+      const rls = batch.flatMap(reListensOf);
+      const keys = new Set(batch.map(s => songKey(s.title, s.artist)));
+      setSongReviews(prev => prev.filter(s => !ids.has(s.songId)));
+      setReListens(prev => prev.filter(r => !keys.has(r.songKey)));
+      // Re-listens first: if that fails no song is gone, and a re-listen is
+      // never left pointing at a song that's no longer logged.
+      const stuck = new Set<string>();
+      let rlError: { message: string } | null = null;
+      await Promise.all([...new Set(rls.map(r => r.songKey))].map(async key => {
+        const { error } = await supabase.from('song_re_listens').delete().eq('user_id', user.id).eq('song_key', key);
+        if (error) { stuck.add(key); rlError = error; }
+      }));
+      const { error } = rlError ? { error: rlError } : await supabase
+        .from('song_reviews')
+        .delete()
+        .eq('user_id', user.id)
+        .in('song_id', [...ids]);
+      if (error) {
+        console.error('[SongReviews] delete error:', error.message);
+        allGone = false;
+        setSongReviews(prev => [...batch, ...prev].sort((a, b) => b.listenedAt.localeCompare(a.listenedAt)));
+        setReListens(prev => [...prev, ...rls.filter(r => stuck.has(r.songKey))]);
+      }
     }
-    return true;
+    return allGone;
   }
 
   async function addSongReListen({ song, rating, review, listenedAt }: ReListenInput): Promise<boolean> {
@@ -414,6 +425,7 @@ export function SongReviewsProvider({ children }: { children: ReactNode }) {
       addSongReListen,
       removeSongReListen,
       removeSongReview,
+      removeSongReviews,
       setFavoriteSong,
       refreshSongReviews: load,
     }}>

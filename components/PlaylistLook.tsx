@@ -261,12 +261,13 @@ export function PlaylistHero({ name, covers, by, onByPress, description, like, i
 const HERO_HAND = 176;
 
 /** What the pencil opens on your own playlist. */
-export function PlaylistEditMenu({ visible, onClose, onDetails, onReorder, onDelete, colors }: {
+export function PlaylistEditMenu({ visible, onClose, onDetails, onReorder, noun, onDelete, colors }: {
   visible: boolean;
   onClose: () => void;
   onDetails: () => void;
-  /** Left out while there's nothing to put in order. */
+  /** Left out while the playlist is empty. */
   onReorder?: () => void;
+  noun: 'albums' | 'songs';
   onDelete: () => void;
   colors: ColorsShape;
 }) {
@@ -283,7 +284,7 @@ export function PlaylistEditMenu({ visible, onClose, onDetails, onReorder, onDel
   const danger = dangerOn(colors.surface, colors.isDark, colors.text);
   const rows: { icon: Icon; label: string; color: string; action: () => void }[] = [
     { icon: 'pencil', label: 'Edit name and description', color: colors.text, action: onDetails },
-    ...(onReorder ? [{ icon: 'sort' as Icon, label: 'Change the order', color: colors.text, action: onReorder }] : []),
+    ...(onReorder ? [{ icon: 'sort' as Icon, label: `Reorder or remove ${noun}`, color: colors.text, action: onReorder }] : []),
     { icon: 'trash-o', label: 'Delete playlist', color: danger, action: onDelete },
   ];
   return (

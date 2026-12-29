@@ -2,6 +2,7 @@ import 'react-native-get-random-values';
 import { v4 as uuidv4 } from 'uuid';
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback, ReactNode } from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { nextPlaylistPosition } from '@/lib/playlistOrder';
 import { supabase } from '@/lib/supabase';
 import { fetchUserSongPlaylists, songToItemRow, type SongPlaylist } from '@/lib/songPlaylists';
 import type { SongMeta } from '@/lib/songReviews';
@@ -33,6 +34,7 @@ export function SongPlaylistsProvider({ children }: { children: ReactNode }) {
     ref.current = typeof next === 'function' ? next(ref.current) : next;
     setState(ref.current);
   }
+  const saves = useRef<Promise<boolean>>(Promise.resolve(true));
   const find = (id: string) => ref.current.find(p => p.id === id);
   const patch = (id: string, fn: (p: SongPlaylist) => SongPlaylist) =>
     set(prev => prev.map(p => (p.id === id ? fn(p) : p)));
@@ -108,8 +110,8 @@ export function SongPlaylistsProvider({ children }: { children: ReactNode }) {
     const have = new Set(pl.songs.map(s => s.id));
     const fresh = songs.filter((s, i) => !have.has(s.id) && songs.findIndex(x => x.id === s.id) === i);
     if (fresh.length === 0) return true;
-    const start = pl.songs.length;
     patch(id, p => ({ ...p, songs: [...p.songs, ...fresh] }));
+    const start = await nextPlaylistPosition('song_playlist_items', id, pl.songs.length);
     const { error } = await supabase.from('song_playlist_items')
       .insert(fresh.map((s, i) => songToItemRow(id, s, start + i)));
     if (error) {
@@ -121,18 +123,27 @@ export function SongPlaylistsProvider({ children }: { children: ReactNode }) {
     return true;
   }
 
+  // Order changes and removals save one after another, so a reorder still on
+  // its way can't put back a song that was just taken out.
+  function queued(write: () => Promise<boolean>): Promise<boolean> {
+    const next = saves.current.then(write, write);
+    saves.current = next;
+    return next;
+  }
+
   async function removeSongFromPlaylist(id: string, songId: string): Promise<boolean> {
-    const pl = find(id);
-    if (!pl) return false;
-    const before = pl.songs;
+    const at = find(id)?.songs.findIndex(s => s.id === songId) ?? -1;
+    if (at < 0) return false;
+    const song = find(id)!.songs[at];
     patch(id, p => ({ ...p, songs: p.songs.filter(s => s.id !== songId) }));
-    const { error } = await supabase.from('song_playlist_items').delete().eq('playlist_id', id).eq('song_id', songId);
-    if (error) {
+    return queued(async () => {
+      const { error } = await supabase.from('song_playlist_items').delete().eq('playlist_id', id).eq('song_id', songId);
+      if (!error) return true;
       console.error('[SongPlaylists] remove error:', error.message);
-      patch(id, p => ({ ...p, songs: before }));
+      // Only this song goes back: others may have been taken out since.
+      patch(id, p => (p.songs.some(s => s.id === songId) ? p : { ...p, songs: [...p.songs.slice(0, at), song, ...p.songs.slice(at)] }));
       return false;
-    }
-    return true;
+    });
   }
 
   async function reorderSongPlaylist(id: string, songIds: string[]): Promise<boolean> {
@@ -142,14 +153,16 @@ export function SongPlaylistsProvider({ children }: { children: ReactNode }) {
     const byId = new Map(before.map(s => [s.id, s]));
     const next = songIds.map(sid => byId.get(sid)).filter((s): s is SongMeta => !!s);
     patch(id, p => ({ ...p, songs: next }));
-    const { error } = await supabase.from('song_playlist_items')
-      .upsert(next.map((s, i) => songToItemRow(id, s, i)), { onConflict: 'playlist_id,song_id' });
-    if (error) {
+    return queued(async () => {
+      const { error } = await supabase.from('song_playlist_items')
+        .upsert(next.map((s, i) => songToItemRow(id, s, i)), { onConflict: 'playlist_id,song_id' });
+      if (!error) return true;
       console.error('[SongPlaylists] reorder error:', error.message);
-      patch(id, p => ({ ...p, songs: before }));
+      // Changed again since? Then the old order is no use; ask for the saved one.
+      if (find(id)?.songs === next) patch(id, p => ({ ...p, songs: before }));
+      else load();
       return false;
-    }
-    return true;
+    });
   }
 
   return (

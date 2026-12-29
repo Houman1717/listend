@@ -5,6 +5,7 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { SpeakerIcon } from '@/components/SpeakerIcon';
 import VolumeBars from '@/components/VolumeBars';
+import { PickMark } from '@/components/SelectToRemove';
 import { useCoverCard } from '@/hooks/useCoverColors';
 import type { SongReview } from '@/lib/songReviews';
 
@@ -14,18 +15,24 @@ export const SONG_CARD_GAP = 8;
 const BARS = [4, 5, 6, 8, 9, 11, 12, 14, 16, 18];
 
 /** A song in its cover's colour, like the cards on Re-listend. */
-export const SongCard = memo(function SongCard({ song, line = 'artist', isDark, onPress }: {
+export const SongCard = memo(function SongCard({ song, line = 'artist', isDark, onPress, onHold, picked, tint }: {
   song: SongReview;
   /** What goes under the title. */
   line?: 'artist' | 'album';
   isDark: boolean;
   onPress: (song: SongReview) => void;
+  onHold?: (song: SongReview) => void;
+  /** Set while several are being picked: whether this one is. */
+  picked?: boolean;
+  tint?: string;
 }) {
   const c = useCoverCard(song.artworkUrl, isDark);
   return (
     <Pressable
       onPress={() => onPress(song)}
+      onLongPress={onHold && (() => onHold(song))}
       accessibilityRole="button"
+      accessibilityState={picked === undefined ? undefined : { selected: picked }}
       accessibilityLabel={`${song.title} by ${song.artist}, ${song.rating > 0 ? `rated ${song.rating} out of 10` : 'not rated'}`}
       style={({ pressed }) => [s.card, { backgroundColor: c.bg, opacity: pressed ? 0.8 : 1 }]}>
       {song.artworkUrl ? (
@@ -35,6 +42,7 @@ export const SongCard = memo(function SongCard({ song, line = 'artist', isDark, 
           <FontAwesome name="music" size={16} color={c.subtext} />
         </View>
       )}
+      {picked !== undefined && <View style={s.pick}><PickMark middle on={picked} colors={{ tint: tint ?? c.text }} /></View>}
       <View style={s.text}>
         <View style={s.titleRow}>
           <Text style={[s.title, { color: c.text }]} numberOfLines={1}>{song.title}</Text>
@@ -61,6 +69,7 @@ export const SongCard = memo(function SongCard({ song, line = 'artist', isDark, 
 const s = StyleSheet.create({
   card: { height: SONG_CARD_H, marginBottom: SONG_CARD_GAP, flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 9, paddingRight: 13, borderRadius: 18 },
   art: { width: 52, height: 52, borderRadius: 10 },
+  pick: { position: 'absolute', left: 9, top: (SONG_CARD_H - 52) / 2, width: 52, height: 52 },
   text: { flex: 1, gap: 2 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   title: { fontSize: 16, fontWeight: '800', letterSpacing: -0.3, flexShrink: 1 },

@@ -32,6 +32,7 @@ import { navigateToProfile } from '@/lib/navigateToProfile';
 import { reportContent } from '@/lib/reports';
 import { navigateToAlbum } from '@/lib/navigateToAlbum';
 import { primaryGenre } from '@/lib/genres';
+import { PickMark, SelectBar, SelectButton, useSelection } from '@/components/SelectToRemove';
 import { LibraryHero, LIBRARY_HERO_H as HERO_H } from '@/components/LibraryHero';
 import { ratingLabel, wholeRating } from '@/lib/volume';
 import { useLibraryFilters } from '@/hooks/useLibraryFilters';
@@ -82,16 +83,23 @@ const AlbumCard = memo(function AlbumCard({
   colors,
   isDark,
   onPress,
+  onHold,
+  picked,
 }: {
   album: LoggedAlbum;
   cardWidth: number;
   colors: any;
   isDark: boolean;
   onPress: (album: LoggedAlbum) => void;
+  onHold?: (album: LoggedAlbum) => void;
+  /** Set while several are being picked: whether this one is. */
+  picked?: boolean;
 }) {
   return (
     <Pressable
       onPress={() => onPress(album)}
+      onLongPress={onHold && (() => onHold(album))}
+      accessibilityState={picked === undefined ? undefined : { selected: picked }}
       style={({ pressed }) => [s.card, { width: cardWidth, height: cardWidth + META_H, opacity: pressed ? 0.7 : 1 }]}>
       {album.artworkUrl ? (
         <ExpoImage
@@ -106,6 +114,7 @@ const AlbumCard = memo(function AlbumCard({
           <Text style={[s.fallbackText, { fontSize: cardWidth * 0.32 }]}>{album.title.charAt(0)}</Text>
         </View>
       )}
+      {picked !== undefined && <PickMark on={picked} colors={colors} />}
       <Text style={[s.cardTitle,  { color: colors.text    }]} numberOfLines={1}>{album.title}</Text>
       <Text style={[s.cardArtist, { color: colors.subtext }]} numberOfLines={1}>{album.artist}</Text>
       {((album.lastRating ?? album.rating) > 0 || !!(album.lastReview ?? album.review) || album.isRelistened) && (
@@ -163,8 +172,9 @@ function buildRows(albums: LoggedAlbum[], sortKey: SortKey): Row[] {
   ]);
 }
 
-const HeroCard = memo(function HeroCard({ album, label, isDark, onPress }: {
+const HeroCard = memo(function HeroCard({ album, label, isDark, onPress, onHold, picked, tint }: {
   album: LoggedAlbum; label: string; isDark: boolean; onPress: (album: LoggedAlbum) => void;
+  onHold?: (album: LoggedAlbum) => void; picked?: boolean; tint: string;
 }) {
   const rating = ratingOf(album);
   return (
@@ -175,6 +185,9 @@ const HeroCard = memo(function HeroCard({ album, label, isDark, onPress }: {
       subtitle={album.artist}
       isDark={isDark}
       onPress={() => onPress(album)}
+      onHold={onHold && (() => onHold(album))}
+      picked={picked}
+      tint={tint}
       footer={c => (
         <View style={s.heroMeta}>
           {rating > 0 && <VolumeBadge rating={rating} showNumber tint={c.text} off={c.off} />}
@@ -206,7 +219,7 @@ export default function MyListendScreen() {
   const isDark = colors.isDark;
   const rowHeight = cardWidth + META_H + GAP;
   const router = useRouter();
-  const { loggedAlbums, removeLoggedAlbum, updateDurations, undoLastReListenEntry, isRemoteLoaded } = useAlbums();
+  const { loggedAlbums, removeLoggedAlbum, removeLoggedAlbums, updateDurations, undoLastReListenEntry, isRemoteLoaded } = useAlbums();
   const { user } = useAuth();
 
   const viewingOther = paramUserId || null;
@@ -216,6 +229,7 @@ export default function MyListendScreen() {
   const [sheetOpen, setSheetOpen]   = useState(false);
   const [query, setQuery]           = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
+  const { picked, start: startPicking, stop: stopPicking, toggle: togglePicked } = useSelection();
   const searchInputRef = useRef<import('react-native').TextInput>(null);
 
   // Review modal state
@@ -383,7 +397,22 @@ export default function MyListendScreen() {
   }
 
   // Stable so the memoised cards don't all re-render when anything else moves.
-  const handleAlbumPress = useCallback((album: LoggedAlbum) => setSelectedAlbum(album), []);
+  const picking = picked !== null;
+  const handleAlbumPress = useCallback((album: LoggedAlbum) => {
+    if (picking) togglePicked(album.id); else setSelectedAlbum(album);
+  }, [picking, togglePicked]);
+  const handleAlbumHold = useCallback((album: LoggedAlbum) => {
+    if (picking) togglePicked(album.id); else startPicking(album.id);
+  }, [picking, togglePicked, startPicking]);
+
+  function removePicked() {
+    const ids = [...(picked ?? [])];
+    stopPicking();
+    setShuffled(prev => prev && prev.filter(a => !ids.includes(a.id)));
+    removeLoggedAlbums(ids).then(ok => {
+      if (!ok) Alert.alert("Couldn't remove them all", 'Check your connection and try again.');
+    });
+  }
 
   // Search results are a plain grid: headings around one or two matches are noise.
   const searching = !!query.trim();
@@ -403,6 +432,7 @@ export default function MyListendScreen() {
     });
   }, [rows, rowHeight]);
 
+  const hold = viewingOther ? undefined : handleAlbumHold;
   const renderItem = useCallback(({ item }: { item: Row }) => {
     if (item.kind === 'head') {
       return (
@@ -413,21 +443,24 @@ export default function MyListendScreen() {
       );
     }
     if (item.kind === 'hero') {
-      return <HeroCard album={item.album} label={item.label} isDark={isDark} onPress={handleAlbumPress} />;
+      return <HeroCard album={item.album} label={item.label} isDark={isDark} onPress={handleAlbumPress} onHold={hold} picked={picked ? picked.has(item.album.id) : undefined} tint={colors.tint} />;
     }
     return (
       <View style={s.row}>
         {item.albums.map(a => (
-          <AlbumCard key={a.id} album={a} cardWidth={cardWidth} colors={colors} isDark={isDark} onPress={handleAlbumPress} />
+          <AlbumCard key={a.id} album={a} cardWidth={cardWidth} colors={colors} isDark={isDark} onPress={handleAlbumPress} onHold={hold} picked={picked ? picked.has(a.id) : undefined} />
         ))}
       </View>
     );
-  }, [cardWidth, colors, isDark, handleAlbumPress]);
+  }, [cardWidth, colors, isDark, handleAlbumPress, hold, picked]);
 
   return (
     <View {...closeKeyboardOnTap} style={[s.root, { backgroundColor: colors.background }]}>
       <Stack.Screen options={{
         title: viewingOther ? 'Listend' : 'My Listend',
+        headerRight: !viewingOther && !picking && sourceAlbums.length > 0
+          ? () => <SelectButton colors={colors} onPress={() => startPicking()} />
+          : undefined,
         headerStyle: { backgroundColor: colors.background },
         headerTintColor: colors.text,
         headerShadowVisible: false,
@@ -504,6 +537,17 @@ export default function MyListendScreen() {
           ) : null
         }
       />
+
+      {picked && (
+        <SelectBar
+          count={picked.size}
+          noun="album"
+          only={picked.size === 1 ? sourceAlbums.find(a => picked.has(a.id))?.title : undefined}
+          colors={colors}
+          onCancel={stopPicking}
+          onRemove={removePicked}
+        />
+      )}
 
       <SortSheet
         colors={colors}

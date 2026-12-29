@@ -5,24 +5,14 @@ import {
   Pressable,
   Alert,
   ActivityIndicator,
+  ScrollView,
   useWindowDimensions,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { useState, useEffect, useMemo } from 'react';
-import { Gesture, GestureDetector, ScrollView as GHScrollView } from 'react-native-gesture-handler';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  useAnimatedRef,
-  useAnimatedScrollHandler,
-  useFrameCallback,
-  withTiming,
-  runOnJS,
-  scrollTo,
-  SharedValue,
-} from 'react-native-reanimated';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import PlaylistReorder, { type ReorderFrom } from '@/components/PlaylistReorder';
 import { useAlbums, LoggedAlbum, saveAlbumCatalogRow } from '@/context/AlbumsContext';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
@@ -40,35 +30,6 @@ import { useAppColors } from '@/hooks/useAppColors';
 const PADDING = 16;
 const GAP     = 12;
 const COLS    = 3;
-const ROW_H   = 64;
-
-// Auto-scroll while dragging: once the held row comes within EDGE px of the
-// top or bottom of the visible page, the page scrolls toward it, faster the deeper
-// into the edge it is, up to MAX_SCROLL_SPEED px per ms.
-const EDGE             = 90;
-const MAX_SCROLL_SPEED = 1.1;
-
-const AnimatedScrollView = Animated.createAnimatedComponent(GHScrollView);
-
-// Places the dragged row under the finger. The page may have auto-scrolled
-// since the drag began, so the row moves by that distance too, or it would
-// drift away from the finger as the list slides under it.
-function placeDraggedRow(
-  index: number,
-  count: number,
-  translationY: number,
-  scrolledBy: number,
-  dragY: SharedValue<number>,
-  hoverIdx: SharedValue<number>,
-) {
-  'worklet';
-  // Keep the row inside the list's bounds.
-  const minY = -index * ROW_H;
-  const maxY = (count - 1 - index) * ROW_H;
-  const y = Math.max(minY, Math.min(maxY, translationY + scrolledBy));
-  dragY.value = y;
-  hoverIdx.value = Math.max(0, Math.min(count - 1, Math.round(index + y / ROW_H)));
-}
 
 // ─── Album card — edit controls hidden when readOnly ─────────────────────────
 
@@ -80,7 +41,7 @@ function AlbumCard({
   colors,
   listened,
   onPress,
-  onRemove,
+  onHold,
 }: {
   album: LoggedAlbum;
   rank: number;
@@ -89,13 +50,13 @@ function AlbumCard({
   colors: any;
   listened: boolean;
   onPress: () => void;
-  onRemove: () => void;
+  onHold: () => void;
 }) {
   return (
     <View style={{ width: cardWidth }}>
       <Pressable
         onPress={onPress}
-        onLongPress={readOnly ? undefined : onRemove}
+        onLongPress={readOnly ? undefined : onHold}
         style={({ pressed }) => [s.card, { opacity: pressed ? 0.7 : 1 }]}>
         {album.artworkUrl ? (
           <ExpoImage
@@ -117,107 +78,6 @@ function AlbumCard({
         <Text style={[s.cardArtist, { color: colors.subtext }]} numberOfLines={1}>{album.artist}</Text>
       </Pressable>
     </View>
-  );
-}
-
-// ─── Reorder row — drag the handle to move, × to remove ──────────────────────
-
-function ReorderRow({
-  album,
-  index,
-  count,
-  draggingIdx,
-  hoverIdx,
-  dragY,
-  dragTranslation,
-  scrollY,
-  scrollAtDragStart,
-  colors,
-  onDragStart,
-  onDrop,
-  onRemove,
-}: {
-  album: LoggedAlbum;
-  index: number;
-  count: number;
-  draggingIdx: SharedValue<number>;
-  hoverIdx: SharedValue<number>;
-  dragY: SharedValue<number>;
-  dragTranslation: SharedValue<number>;
-  scrollY: SharedValue<number>;
-  scrollAtDragStart: SharedValue<number>;
-  colors: any;
-  onDragStart: () => void;
-  onDrop: (from: number, to: number) => void;
-  onRemove: () => void;
-}) {
-  const animStyle = useAnimatedStyle(() => {
-    const d = draggingIdx.value;
-    if (d === index) {
-      return {
-        transform: [{ translateY: dragY.value }, { scale: 1.02 }],
-        zIndex: 10,
-        shadowOpacity: 0.3,
-      };
-    }
-    if (d === -1) return { transform: [{ translateY: 0 }, { scale: 1 }], zIndex: 0, shadowOpacity: 0 };
-    // Rows between the dragged row's origin and its hover slot slide over to make room.
-    const h = hoverIdx.value;
-    let shift = 0;
-    if (d < index && index <= h) shift = -ROW_H;
-    else if (h <= index && index < d) shift = ROW_H;
-    return { transform: [{ translateY: withTiming(shift, { duration: 140 }) }, { scale: 1 }], zIndex: 0, shadowOpacity: 0 };
-  });
-
-  const pan = Gesture.Pan()
-    .minDistance(0)
-    .onStart(() => {
-      draggingIdx.value = index;
-      hoverIdx.value = index;
-      dragY.value = 0;
-      dragTranslation.value = 0;
-      scrollAtDragStart.value = scrollY.value;
-      runOnJS(onDragStart)();
-    })
-    .onUpdate((e) => {
-      if (draggingIdx.value !== index) return;
-      dragTranslation.value = e.translationY;
-      placeDraggedRow(index, count, e.translationY, scrollY.value - scrollAtDragStart.value, dragY, hoverIdx);
-    })
-    .onFinalize(() => {
-      if (draggingIdx.value !== index) return;
-      runOnJS(onDrop)(index, hoverIdx.value);
-    });
-
-  return (
-    <Animated.View
-      style={[
-        s.reorderRow,
-        { backgroundColor: colors.background },
-        { shadowColor: '#000', shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
-        animStyle,
-      ]}>
-      <Text style={[s.reorderRank, { color: colors.subtext }]}>{index + 1}</Text>
-      {album.artworkUrl ? (
-        <ExpoImage source={{ uri: album.artworkUrl }} style={s.reorderArt} contentFit="cover" cachePolicy="disk" />
-      ) : (
-        <View style={[s.reorderArt, s.fallback, { backgroundColor: album.coverColor }]}>
-          <Text style={[s.fallbackText, { fontSize: 16 }]}>{album.title.charAt(0)}</Text>
-        </View>
-      )}
-      <View style={s.reorderText}>
-        <Text style={[s.reorderTitle, { color: colors.text }]} numberOfLines={1}>{album.title}</Text>
-        <Text style={[s.reorderArtist, { color: colors.subtext }]} numberOfLines={1}>{album.artist}</Text>
-      </View>
-      <Pressable onPress={onRemove} hitSlop={8} style={s.reorderRemove}>
-        <FontAwesome name="minus-circle" size={20} color="#c0392b" />
-      </Pressable>
-      <GestureDetector gesture={pan}>
-        <View style={s.dragHandle} hitSlop={8}>
-          <FontAwesome name="bars" size={18} color={colors.subtext} />
-        </View>
-      </GestureDetector>
-    </Animated.View>
   );
 }
 
@@ -263,50 +123,11 @@ export default function PlaylistDetailScreen() {
   const canLike = !!viewingOther && viewingOther !== user?.id;
 
   // ── Reorder (edit) mode ───────────────────────────────────────────────────
-  const [editing,    setEditing]    = useState(false);
+  const [editing, setEditing] = useState(false);
   const [showDetailsSheet, setShowDetailsSheet] = useState(false);
   const [showEditMenu, setShowEditMenu] = useState(false);
-  const [scrollLock, setScrollLock] = useState(false);
-  const draggingIdx = useSharedValue(-1);
-  const hoverIdx    = useSharedValue(-1);
-  const dragY       = useSharedValue(0);
-  const dragTranslation   = useSharedValue(0);
-  const scrollAtDragStart = useSharedValue(0);
-  const albumCount        = useSharedValue(0);
-
-  // ── Auto-scroll while dragging ────────────────────────────────────────────
-  const scrollRef  = useAnimatedRef<any>();
-  const scrollY    = useSharedValue(0);
-  const viewportH  = useSharedValue(0);
-  const contentH   = useSharedValue(0);
-  const listTop    = useSharedValue(0); // within the panel
-  const panelTop   = useSharedValue(0);
-  const onScroll = useAnimatedScrollHandler((e) => {
-    scrollY.value = e.contentOffset.y;
-  });
-  const autoScroll = useFrameCallback((frame) => {
-    const d = draggingIdx.value;
-    if (d < 0) return;
-    // Where the finger holds the row on screen. Unclamped, unlike dragY, so
-    // holding at the edge keeps scrolling past the list's ends to the very
-    // top or bottom of the page.
-    const rowTop = panelTop.value + listTop.value + d * ROW_H + dragTranslation.value - scrollAtDragStart.value;
-    const rowBottom = rowTop + ROW_H;
-    let depth = 0;
-    if (rowTop < EDGE) depth = -(EDGE - rowTop) / EDGE;
-    else if (rowBottom > viewportH.value - EDGE) depth = (rowBottom - (viewportH.value - EDGE)) / EDGE;
-    if (depth === 0) return;
-    depth = Math.max(-1, Math.min(1, depth));
-    const dt = Math.min(frame.timeSincePreviousFrame ?? 16, 32);
-    const maxScroll = Math.max(0, contentH.value - viewportH.value);
-    const next = Math.max(0, Math.min(maxScroll, scrollY.value + depth * MAX_SCROLL_SPEED * dt));
-    if (next === scrollY.value) return;
-    // Set it here rather than waiting for the scroll event, so the row's
-    // position below uses the offset this frame actually scrolled to.
-    scrollY.value = next;
-    scrollTo(scrollRef, 0, next, false);
-    placeDraggedRow(d, albumCount.value, dragTranslation.value, next - scrollAtDragStart.value, dragY, hoverIdx);
-  }, false);
+  // Where the page is, so editing opens on the albums that were showing.
+  const place = useRef<ReorderFrom>({ y: 0, listTop: 0, listHeight: 0 });
 
   // ── Like state ────────────────────────────────────────────────────────────
   const [liked,     setLiked]     = useState(false);
@@ -532,37 +353,11 @@ export default function PlaylistDetailScreen() {
   const albums       = viewingOther ? otherAlbums       : ownAlbums;
   const listenedCount = albums.filter(isListened).length;
 
-  function confirmRemoveAlbum(album: LoggedAlbum) {
-    Alert.alert(
-      'Remove Album',
-      `Remove "${album.title}" from this playlist?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Remove', style: 'destructive', onPress: () => removeAlbumFromPlaylist(ownPlaylist!.id, album.id) },
-      ]
-    );
-  }
-
-  function handleDragStart() {
-    setScrollLock(true);
-    albumCount.value = albums.length;
-    autoScroll.setActive(true);
-  }
-
-  function handleDrop(from: number, to: number) {
-    setScrollLock(false);
-    autoScroll.setActive(false);
-    if (from !== to && ownPlaylist) {
-      const next = albums.map((a) => a.id);
-      const [moved] = next.splice(from, 1);
-      next.splice(to, 0, moved);
-      // Keep any ids that couldn't be resolved at the end rather than dropping them.
-      const rest = ownPlaylist.albumIds.filter((aid) => !next.includes(aid));
-      reorderPlaylistAlbums(ownPlaylist.id, [...next, ...rest]);
-    }
-    draggingIdx.value = -1;
-    hoverIdx.value = -1;
-    dragY.value = 0;
+  function handleReorder(next: string[]) {
+    if (!ownPlaylist) return;
+    // Keep any ids that couldn't be resolved at the end rather than dropping them.
+    const rest = ownPlaylist.albumIds.filter((aid) => !next.includes(aid));
+    reorderPlaylistAlbums(ownPlaylist.id, [...next, ...rest]);
   }
 
   function confirmDeletePlaylist() {
@@ -595,6 +390,18 @@ export default function PlaylistDetailScreen() {
   const openAddAlbums = () =>
     router.push({ pathname: '/playlist-add-albums', params: { playlistId: ownPlaylist!.id } });
 
+  const hero = (
+    <PlaylistHero
+      name={playlistName}
+      covers={covers}
+      by={canLike ? ownerHandle : null}
+      onByPress={() => router.push({ pathname: '/user-profile', params: { userId: viewingOther! } })}
+      description={playlistDesc}
+      like={canLike ? { liked, count: likeCount, onPress: handleHeart } : undefined}
+      top={top}
+    />
+  );
+
   return (
     <View style={[s.container, { backgroundColor: colors.background }]}>
       <PlaylistBar page={page} top={top}>
@@ -607,40 +414,28 @@ export default function PlaylistDetailScreen() {
           </>
         ))}
       </PlaylistBar>
-      <AnimatedScrollView
-        ref={scrollRef}
+      <View style={s.container}>
+      <ScrollView
         style={s.container}
-        scrollEnabled={!scrollLock}
-        onScroll={onScroll}
+        onScroll={(e) => { place.current.y = e.nativeEvent.contentOffset.y; }}
         scrollEventThrottle={16}
-        onLayout={(e) => { viewportH.value = e.nativeEvent.layout.height; }}
-        onContentSizeChange={(_w, h) => { contentH.value = h; }}
         showsVerticalScrollIndicator={false}>
 
-        <PlaylistHero
-          name={playlistName}
-          covers={covers}
-          by={canLike ? ownerHandle : null}
-          onByPress={() => router.push({ pathname: '/user-profile', params: { userId: viewingOther! } })}
-          description={playlistDesc}
-          like={canLike ? { liked, count: likeCount, onPress: handleHeart } : undefined}
-          top={top}
-        />
+        {hero}
 
         <View
           style={[playlistPanel, s.panel, { backgroundColor: colors.background }]}
-          onLayout={(e) => { panelTop.value = e.nativeEvent.layout.y; }}>
-        {editing && !viewingOther ? (
-          <Text style={[s.editHint, { color: colors.subtext }]}>
-            Drag <FontAwesome name="bars" size={12} color={colors.subtext} /> to change the order. Changes save as you go.
-          </Text>
-        ) : albums.length > 0 ? (
+          onLayout={(e) => {
+            place.current.listTop = e.nativeEvent.layout.y;
+            place.current.listHeight = e.nativeEvent.layout.height;
+          }}>
+        {albums.length > 0 && (
           <View style={s.progress}>
             <ListendProgress done={listenedCount} total={albums.length} text={colors.text} subtext={colors.subtext} fill={colors.text} track={colors.border} />
           </View>
-        ) : null}
+        )}
 
-        {/* Album grid / reorder list */}
+        {/* Album grid */}
         {albums.length === 0 ? (
           <View style={s.emptyWrap}>
             <FontAwesome name="music" size={36} color={colors.border} />
@@ -648,29 +443,6 @@ export default function PlaylistDetailScreen() {
             <Text style={[s.emptySub, { color: colors.subtext }]}>
               {viewingOther ? 'This playlist is empty.' : 'Tap + at the top to pick from your Listend or search.'}
             </Text>
-          </View>
-        ) : editing && !viewingOther ? (
-          <View
-            style={{ height: albums.length * ROW_H }}
-            onLayout={(e) => { listTop.value = e.nativeEvent.layout.y; }}>
-            {albums.map((album, i) => (
-              <ReorderRow
-                key={album.id}
-                album={album}
-                index={i}
-                count={albums.length}
-                draggingIdx={draggingIdx}
-                hoverIdx={hoverIdx}
-                dragY={dragY}
-                dragTranslation={dragTranslation}
-                scrollY={scrollY}
-                scrollAtDragStart={scrollAtDragStart}
-                colors={colors}
-                onDragStart={handleDragStart}
-                onDrop={handleDrop}
-                onRemove={() => removeAlbumFromPlaylist(ownPlaylist!.id, album.id)}
-              />
-            ))}
           </View>
         ) : (
           <View style={s.grid}>
@@ -684,13 +456,25 @@ export default function PlaylistDetailScreen() {
                 colors={colors}
                 listened={isListened(album)}
                 onPress={() => router.push({ pathname: '/album-detail', params: { id: album.id, title: album.title, artist: album.artist, year: String(album.year ?? ''), artworkUrl: album.artworkUrl ?? '' } })}
-                onRemove={() => confirmRemoveAlbum(album)}
+                onHold={() => setEditing(true)}
               />
             ))}
           </View>
         )}
         </View>
-      </AnimatedScrollView>
+      </ScrollView>
+      {editing && ownPlaylist && (
+        <PlaylistReorder
+          items={albums.map((a) => ({ id: a.id, title: a.title, subtitle: a.artist, artworkUrl: a.artworkUrl, color: a.coverColor }))}
+          header={hero}
+          from={place.current}
+          colors={colors}
+          onReorder={handleReorder}
+          onRemove={(albumId) => removeAlbumFromPlaylist(ownPlaylist.id, albumId)}
+          onDone={() => setEditing(false)}
+        />
+      )}
+      </View>
       {!viewingOther && ownPlaylist && (
         <PlaylistFormModal
           visible={showDetailsSheet}
@@ -711,7 +495,8 @@ export default function PlaylistDetailScreen() {
           visible={showEditMenu}
           onClose={() => setShowEditMenu(false)}
           onDetails={() => setShowDetailsSheet(true)}
-          onReorder={albums.length > 1 ? () => setEditing(true) : undefined}
+          onReorder={albums.length > 0 ? () => setEditing(true) : undefined}
+          noun="albums"
           onDelete={confirmDeletePlaylist}
           colors={colors}
         />
@@ -724,22 +509,6 @@ const s = StyleSheet.create({
   container: { flex: 1 },
   panel:     { paddingHorizontal: PADDING, paddingBottom: 48 },
   progress:  { marginBottom: 20 },
-  editHint:         { fontSize: 13, paddingBottom: 14 },
-
-  reorderRow: {
-    height: ROW_H,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  reorderRank:   { width: 26, fontSize: 15, fontWeight: '700', textAlign: 'center', fontVariant: ['tabular-nums'] },
-  reorderArt:    { width: 48, height: 48, borderRadius: 6 },
-  reorderText:   { flex: 1, gap: 2 },
-  reorderTitle:  { fontSize: 15, fontWeight: '600' },
-  reorderArtist: { fontSize: 13 },
-  reorderRemove: { padding: 6 },
-  dragHandle:    { width: 40, height: ROW_H, alignItems: 'center', justifyContent: 'center' },
-
 
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GAP },
 

@@ -10,6 +10,7 @@ import React, {
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '@/context/AuthContext';
+import { nextPlaylistPosition } from '@/lib/playlistOrder';
 import { supabase } from '@/lib/supabase';
 import { fetchAllRows } from '@/lib/supabaseQuery';
 import { notifyFriendActivity } from '@/lib/friendActivity';
@@ -142,6 +143,8 @@ type AlbumsContextType = {
   updateDuration: (id: string, durationMs: number) => void;
   updateDurations: (durations: Record<string, number>) => void;
   removeLoggedAlbum: (id: string) => void;
+  /** Removes several albums, with their re-listens. False if any of them couldn't be. */
+  removeLoggedAlbums: (ids: string[]) => Promise<boolean>;
   removeReListenEntry: (albumId: string, listenedAt: string) => Promise<void>;
   undoLastReListenEntry: (albumId: string) => Promise<void>;
   topAlbums: (TopAlbum | null)[];
@@ -1226,17 +1229,39 @@ export function AlbumsProvider({ children }: { children: ReactNode }) {
   }
 
   function removeLoggedAlbum(id: string) {
-    setLoggedAlbums((prev) => prev.filter((a) => a.id !== id));
+    removeLoggedAlbums([id]);
+  }
 
-    if (user) {
-      supabase
+  async function removeLoggedAlbums(ids: string[]): Promise<boolean> {
+    if (!user) {
+      setLoggedAlbums((prev) => prev.filter((a) => !ids.includes(a.id)));
+      return true;
+    }
+    let allGone = true;
+    // In batches, so a long list of ids still fits in one web address.
+    for (let i = 0; i < ids.length; i += 100) {
+      const batch = ids.slice(i, i + 100);
+      const gone = loggedAlbums.filter((a) => batch.includes(a.id));
+      setLoggedAlbums((prev) => prev.filter((a) => !batch.includes(a.id)));
+      // Re-listens first, or they'd be left behind and come back if the album
+      // is ever logged again.
+      const { error: rlError } = await supabase
+        .from('re_listens')
+        .delete()
+        .eq('user_id', user.id)
+        .in('spotify_id', batch);
+      const { error } = rlError ? { error: rlError } : await supabase
         .from('user_albums')
         .delete()
-        .match({ spotify_id: id, user_id: user.id })
-        .then(({ error }) => {
-          if (error) console.error('[AlbumsContext] removeLoggedAlbum error:', error.message);
-        });
+        .eq('user_id', user.id)
+        .in('spotify_id', batch);
+      if (error) {
+        console.error('[AlbumsContext] removeLoggedAlbums error:', error.message);
+        allGone = false;
+        setLoggedAlbums((prev) => [...gone, ...prev].sort((a, b) => b.dateLogged.localeCompare(a.dateLogged)));
+      }
     }
+    return allGone;
   }
 
   async function removeReListenEntry(albumId: string, listenedAt: string) {
@@ -1400,12 +1425,14 @@ export function AlbumsProvider({ children }: { children: ReactNode }) {
         const updated = { ...p, albumIds: [...p.albumIds, albumId] };
 
         if (user) {
-          catalogWrite.then(() => supabase
-            .from('playlist_albums')
-            .upsert(
-              { playlist_id: playlistId, spotify_id: albumId, position: updated.albumIds.length - 1 },
-              { onConflict: 'playlist_id,spotify_id' }
-            ))
+          catalogWrite
+            .then(() => nextPlaylistPosition('playlist_albums', playlistId, p.albumIds.length))
+            .then((position) => supabase
+              .from('playlist_albums')
+              .upsert(
+                { playlist_id: playlistId, spotify_id: albumId, position },
+                { onConflict: 'playlist_id,spotify_id' }
+              ))
             .then(({ error }) => { if (error) console.error('[AlbumsContext] addAlbumToPlaylist error:', error.message); });
         }
 
@@ -1419,7 +1446,6 @@ export function AlbumsProvider({ children }: { children: ReactNode }) {
     if (!playlist) return;
     const toAdd = [...new Set(albumIds)].filter((id) => !playlist.albumIds.includes(id));
     if (toAdd.length === 0) return;
-    const start = playlist.albumIds.length;
 
     setPlaylists((prev) =>
       prev.map((p) =>
@@ -1430,12 +1456,13 @@ export function AlbumsProvider({ children }: { children: ReactNode }) {
     );
 
     if (user) {
-      supabase
-        .from('playlist_albums')
-        .upsert(
-          toAdd.map((spotify_id, i) => ({ playlist_id: playlistId, spotify_id, position: start + i })),
-          { onConflict: 'playlist_id,spotify_id' }
-        )
+      nextPlaylistPosition('playlist_albums', playlistId, playlist.albumIds.length)
+        .then((start) => supabase
+          .from('playlist_albums')
+          .upsert(
+            toAdd.map((spotify_id, i) => ({ playlist_id: playlistId, spotify_id, position: start + i })),
+            { onConflict: 'playlist_id,spotify_id' }
+          ))
         .then(({ error }) => { if (error) console.error('[AlbumsContext] addAlbumsToPlaylist error:', error.message); });
     }
   }
@@ -1483,17 +1510,20 @@ export function AlbumsProvider({ children }: { children: ReactNode }) {
     );
 
     if (user) {
-      supabase
-        .from('playlist_albums')
-        .delete()
-        .match({ playlist_id: playlistId, spotify_id: albumId })
-        .then(({ error }) => { if (error) console.error('[AlbumsContext] removeAlbumFromPlaylist error:', error.message); });
+      // Behind any reorder still saving, which would put the album back.
+      reorderQueue.current = reorderQueue.current.then(async () => {
+        const { error } = await supabase
+          .from('playlist_albums')
+          .delete()
+          .match({ playlist_id: playlistId, spotify_id: albumId });
+        if (error) console.error('[AlbumsContext] removeAlbumFromPlaylist error:', error.message);
+      });
     }
   }
 
   return (
     <AlbumsContext.Provider value={{
-      loggedAlbums, pendingAlbum, setPendingAlbum, logAlbum, quickLogAlbum, reListenMode, setReListenMode, updateReview, updateReListenReview, updateListenedDate, updateDuration, updateDurations, removeLoggedAlbum, removeReListenEntry, undoLastReListenEntry,
+      loggedAlbums, pendingAlbum, setPendingAlbum, logAlbum, quickLogAlbum, reListenMode, setReListenMode, updateReview, updateReListenReview, updateListenedDate, updateDuration, updateDurations, removeLoggedAlbum, removeLoggedAlbums, removeReListenEntry, undoLastReListenEntry,
       topAlbums, topSongs, topArtists,
       addTopAlbum, addTopAlbumAtSlot, removeTopAlbum, reorderTopAlbums,
       addTopSong, addTopSongAtSlot, removeTopSong, reorderTopSongs,

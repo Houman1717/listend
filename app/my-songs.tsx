@@ -5,6 +5,7 @@ import {
   FlatList,
   TextInput,
   PixelRatio,
+  Alert,
 } from 'react-native';
 import { useRouter, useLocalSearchParams, Stack } from 'expo-router';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
@@ -18,6 +19,7 @@ import { SongReviewCard } from '@/components/SongReviewCard';
 import { SortBar, SortSheet, applySort, SortKey, COMMUNITY_SORTS } from '@/components/SortSheet';
 import { useAuth } from '@/context/AuthContext';
 import { EmptyCard } from '@/components/EmptyCard';
+import { SelectBar, SelectButton, useSelection } from '@/components/SelectToRemove';
 import { SongCard, SONG_CARD_GAP, SONG_CARD_H } from '@/components/SongCard';
 import { ratingLabel, wholeRating } from '@/lib/volume';
 import { SONG_MIN_RATINGS, fetchSongCommunityRatings, fetchUserSongReviews, type SongReview, type SongRatingStats } from '@/lib/songReviews';
@@ -86,7 +88,7 @@ export default function MySongsScreen() {
   );
   const isDark = colors.isDark;
 
-  const { songReviews, songsLoaded } = useSongReviews();
+  const { songReviews, songsLoaded, removeSongReviews } = useSongReviews();
   const [otherSongs, setOtherSongs] = useState<SongReview[] | null>(null);
   const [otherFailed, setOtherFailed] = useState(false);
   const [sortKey, setSortKey]       = useState<SortKey>('date_new');
@@ -97,6 +99,7 @@ export default function MySongsScreen() {
   const [stats, setStats]           = useState<Map<string, SongRatingStats>>(new Map());
   const [cardSong, setCardSong]     = useState<SongReview | null>(null);
   const { user } = useAuth();
+  const { picked, start: startPicking, stop: stopPicking, toggle: togglePicked } = useSelection();
   const searchInputRef = useRef<TextInput>(null);
 
   useEffect(() => {
@@ -172,7 +175,23 @@ export default function MySongsScreen() {
   }
 
   // Like My Listend: a song opens its review card; the card links to the Song page.
-  const handlePress = useCallback((song: SongReview) => setCardSong(song), []);
+  const picking = picked !== null;
+  const handlePress = useCallback((song: SongReview) => {
+    if (picking) togglePicked(song.songId); else setCardSong(song);
+  }, [picking, togglePicked]);
+  const handleHold = useCallback((song: SongReview) => {
+    if (picking) togglePicked(song.songId); else startPicking(song.songId);
+  }, [picking, togglePicked, startPicking]);
+
+  function removePicked() {
+    const songs = source.filter(x => picked?.has(x.songId));
+    stopPicking();
+    setShuffled(prev => prev && prev.filter(x => !picked?.has(x.songId)));
+    removeSongReviews(songs.map(x => ({ id: x.songId, title: x.title, artist: x.artist }))).then(ok => {
+      if (!ok) Alert.alert("Couldn't remove them all", 'Check your connection and try again.');
+    });
+  }
+
   const renderItem = useCallback(({ item }: { item: Row }) => {
     if (item.kind === 'head') return (
       <View style={[s.head, { height: HEAD_H }]}>
@@ -180,8 +199,17 @@ export default function MySongsScreen() {
         <Text style={[s.headCount, { color: colors.subtext }]}>{item.count}</Text>
       </View>
     );
-    return <SongCard song={item.song} isDark={isDark} onPress={handlePress} />;
-  }, [colors, isDark, handlePress]);
+    return (
+      <SongCard
+        song={item.song}
+        isDark={isDark}
+        onPress={handlePress}
+        onHold={viewingOther ? undefined : handleHold}
+        picked={picked ? picked.has(item.song.songId) : undefined}
+        tint={colors.tint}
+      />
+    );
+  }, [colors, isDark, handlePress, handleHold, viewingOther, picked]);
 
   let empty: string;
   if (!loaded) empty = otherFailed ? "Couldn't load songs. Try again in a moment." : 'Loading…';
@@ -208,6 +236,9 @@ export default function MySongsScreen() {
     <View {...closeKeyboardOnTap} style={[s.root, { backgroundColor: colors.background }]}>
       <Stack.Screen options={{
         title: viewingOther ? 'Songs' : 'My Songs',
+        headerRight: !viewingOther && !picking && source.length > 0
+          ? () => <SelectButton colors={colors} onPress={() => startPicking()} />
+          : undefined,
         headerStyle: { backgroundColor: colors.background },
         headerTintColor: colors.text,
         headerShadowVisible: false,
@@ -264,6 +295,17 @@ export default function MySongsScreen() {
         keyboardDismissMode="on-drag"
         ListEmptyComponent={emptyView}
       />
+
+      {picked && (
+        <SelectBar
+          count={picked.size}
+          noun="song"
+          only={picked.size === 1 ? source.find(x => picked.has(x.songId))?.title : undefined}
+          colors={colors}
+          onCancel={stopPicking}
+          onRemove={removePicked}
+        />
+      )}
 
       <SortSheet
         colors={colors}

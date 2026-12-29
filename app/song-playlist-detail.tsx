@@ -22,11 +22,11 @@ import { useSongPlaylists } from '@/context/SongPlaylistsContext';
 import { useSongReviews } from '@/context/SongReviewsContext';
 import { openSongPage } from '@/lib/openSong';
 import { PlaylistBar, PlaylistHero, usePlaylistTop, handCovers, playlistPanel, BarButton, BarDone, PlaylistEditMenu } from '@/components/PlaylistLook';
+import PlaylistReorder, { type ReorderFrom } from '@/components/PlaylistReorder';
 import PlaylistFormModal from '@/components/PlaylistFormModal';
 import { supabase } from '@/lib/supabase';
 import { handleOrName } from '@/lib/userHandle';
 import { fetchSongPlaylist, fetchSongPlaylistLikes, setSongPlaylistLiked, totalDurationMs, type SongPlaylist } from '@/lib/songPlaylists';
-import type { SongMeta } from '@/lib/songReviews';
 
 function formatRuntime(ms: number): string {
   const mins = Math.round(ms / 60000);
@@ -51,6 +51,8 @@ export default function SongPlaylistDetailScreen() {
   const [remoteFailed, setRemoteFailed] = useState(false);
   const [ownerHandle, setOwnerHandle] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  // Where the page is, so editing opens on the songs that were showing.
+  const place = useRef<ReorderFrom>({ y: 0, listTop: 0, listHeight: 0 });
   const [menuOpen, setMenuOpen] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
 
@@ -121,27 +123,16 @@ export default function SongPlaylistDetailScreen() {
   const songs = playlist.songs;
   const runtime = totalDurationMs(songs);
 
-  function move(index: number, delta: number) {
-    const to = index + delta;
-    if (to < 0 || to >= songs.length) return;
-    const ids = songs.map(x => x.id);
-    [ids[index], ids[to]] = [ids[to], ids[index]];
+  function handleReorder(ids: string[]) {
     reorderSongPlaylist(playlist!.id, ids).then(ok => {
       if (!ok) Alert.alert("Couldn't reorder", 'Check your connection and try again.');
     });
   }
 
-  function confirmRemove(song: SongMeta) {
-    Alert.alert('Remove song?', `Remove "${song.title}" from this playlist?`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Remove', style: 'destructive',
-        onPress: async () => {
-          const ok = await removeSongFromPlaylist(playlist!.id, song.id);
-          if (!ok) Alert.alert("Couldn't remove", 'Check your connection and try again.');
-        },
-      },
-    ]);
+  function handleRemove(songId: string) {
+    removeSongFromPlaylist(playlist!.id, songId).then(ok => {
+      if (!ok) Alert.alert("Couldn't remove", 'Check your connection and try again.');
+    });
   }
 
   function confirmDelete() {
@@ -158,8 +149,7 @@ export default function SongPlaylistDetailScreen() {
     ]);
   }
 
-  const header = (
-    <>
+  const hero = (
       <PlaylistHero
         name={playlist.name}
         covers={covers}
@@ -170,7 +160,13 @@ export default function SongPlaylistDetailScreen() {
         icon="music"
         top={top}
       />
-      <View style={[playlistPanel, s.panelTop, { backgroundColor: colors.background }]}>
+  );
+  const header = (
+    <>
+      {hero}
+      <View
+        style={[playlistPanel, s.panelTop, { backgroundColor: colors.background }]}
+        onLayout={e => { place.current.listTop = e.nativeEvent.layout.y + e.nativeEvent.layout.height; }}>
         {songs.length > 0 && (
           <Text style={[s.count, { color: colors.subtext }]}>
             <Text style={{ color: colors.text, fontWeight: '800' }}>{songs.length}</Text>
@@ -193,8 +189,12 @@ export default function SongPlaylistDetailScreen() {
           </>
         ))}
       </PlaylistBar>
+      <View style={s.root}>
       <FlatList
         data={songs}
+        onScroll={e => { place.current.y = e.nativeEvent.contentOffset.y; }}
+        onContentSizeChange={(_w, h) => { place.current.listHeight = h - place.current.listTop; }}
+        scrollEventThrottle={16}
         keyExtractor={item => item.id}
         ListHeaderComponent={header}
         contentContainerStyle={s.list}
@@ -208,12 +208,12 @@ export default function SongPlaylistDetailScreen() {
           const mine = getSongReview(item);
           return (
             <Pressable
-              onPress={() => !editing && openSongPage(router, {
+              onPress={() => openSongPage(router, {
                 id: item.id, title: item.title, artist: item.artist, artworkUrl: item.artworkUrl,
                 albumId: item.albumId, albumTitle: item.albumTitle,
               })}
-              onLongPress={isOwner && !editing ? () => confirmRemove(item) : undefined}
-              style={({ pressed }) => [s.row, { opacity: pressed && !editing ? 0.7 : 1 }]}>
+              onLongPress={isOwner ? () => setEditing(true) : undefined}
+              style={({ pressed }) => [s.row, { opacity: pressed ? 0.7 : 1 }]}>
               <Text style={[s.num, { color: colors.subtext }]}>{index + 1}</Text>
               {item.artworkUrl ? (
                 <ExpoImage source={{ uri: item.artworkUrl }} style={s.art} contentFit="cover" cachePolicy="disk" />
@@ -228,38 +228,36 @@ export default function SongPlaylistDetailScreen() {
                   {item.artist}{item.albumTitle ? ` · ${item.albumTitle}` : ''}
                 </Text>
               </View>
-              {editing ? (
-                <View style={s.editBtns}>
-                  <Pressable onPress={() => move(index, -1)} hitSlop={6} disabled={index === 0}>
-                    <FontAwesome name="chevron-up" size={15} color={index === 0 ? colors.border : colors.tint} />
-                  </Pressable>
-                  <Pressable onPress={() => move(index, 1)} hitSlop={6} disabled={index === songs.length - 1}>
-                    <FontAwesome name="chevron-down" size={15} color={index === songs.length - 1 ? colors.border : colors.tint} />
-                  </Pressable>
-                  <Pressable onPress={() => confirmRemove(item)} hitSlop={6}>
-                    <FontAwesome name="times" size={16} color="#8B1A1A" />
-                  </Pressable>
-                </View>
-              ) : (
                 <View style={s.right}>
                   {mine && mine.rating > 0 && (
                     <CompactRating value={mine.rating} color={colors.tint} />
                   )}
                   <Text style={[s.dur, { color: colors.subtext }]}>{formatDuration(item.durationMs)}</Text>
                 </View>
-              )}
             </Pressable>
           );
         }}
       />
-
+      {editing && isOwner && (
+        <PlaylistReorder
+          items={songs.map(x => ({ id: x.id, title: x.title, subtitle: x.artist, artworkUrl: x.artworkUrl }))}
+          header={hero}
+          from={place.current}
+          colors={colors}
+          onReorder={handleReorder}
+          onRemove={handleRemove}
+          onDone={() => setEditing(false)}
+        />
+      )}
+      </View>
 
       {isOwner && (
         <PlaylistEditMenu
           visible={menuOpen}
           onClose={() => setMenuOpen(false)}
           onDetails={() => setRenameOpen(true)}
-          onReorder={songs.length > 1 ? () => setEditing(true) : undefined}
+          onReorder={songs.length > 0 ? () => setEditing(true) : undefined}
+          noun="songs"
           onDelete={confirmDelete}
           colors={colors}
         />
@@ -299,5 +297,4 @@ const s = StyleSheet.create({
   sub: { fontSize: 12 },
   right: { alignItems: 'flex-end', gap: 4 },
   dur: { fontSize: 12 },
-  editBtns: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingLeft: 6 },
 });
