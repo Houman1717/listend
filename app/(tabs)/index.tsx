@@ -1316,7 +1316,10 @@ const sBase = StyleSheet.create({
 // ─── Popular review card styles ───────────────────────────────────────────────
 
 const pr = StyleSheet.create({
-  card:        { flex: 1, borderRadius: 18, padding: 14, gap: 12 },
+  // flex: 1 makes the row measure its height at the wrong width. On Android that
+  // cuts the footer off cards with a two-line title; on iPhone it still fits, and
+  // the shorter row is kept there on purpose.
+  card:        { ...(Platform.OS === 'ios' ? { flex: 1 } : null), borderRadius: 18, padding: 14, gap: 12 },
   albumTitle:  { fontSize: 16, fontWeight: '800', letterSpacing: -0.3, lineHeight: 20 },
   albumArtist: { fontSize: 13, fontWeight: '500' },
   reviewText:  { fontSize: 14, lineHeight: 20, fontWeight: '500' },

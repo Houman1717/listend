@@ -18,6 +18,7 @@ import { effectiveRating } from '@/lib/effectiveRating';
 import { songKey } from '@/lib/songReviews';
 import { CatalogAlbum, CatalogTrack, CatalogArtist } from '@/context/CatalogService';
 import { useAppColors } from '@/hooks/useAppColors';
+import { closeKeyboardOnTap, listTaps } from '@/lib/keyboard';
 
 // ─── Backend URL ──────────────────────────────────────────────────────────────
 
@@ -124,7 +125,7 @@ export default function PickItemScreen() {
   const showSuggestions = !loading && !searched && suggestions.length > 0;
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
+    <View {...closeKeyboardOnTap} style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={[styles.searchBar, { backgroundColor: colors.surface }]}>
         <Text style={[styles.searchIcon, { color: colors.subtext }]}>⌕</Text>
         <TextInput
@@ -168,7 +169,7 @@ export default function PickItemScreen() {
           <Text style={[styles.listTitle, { color: colors.text }]}>{suggestionsTitle}</Text>
         ) : null}
         keyExtractor={(item) => item.id}
-        keyboardShouldPersistTaps="handled"
+        keyboardShouldPersistTaps={listTaps(query)}
         renderItem={({ item }) => {
           const isArtistItem = isArtist;
           const title = isArtistItem

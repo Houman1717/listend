@@ -27,6 +27,7 @@ import { useSongReviews } from '@/context/SongReviewsContext';
 import { useAndroidKeyboardHeight } from '@/hooks/useAndroidKeyboardHeight';
 import type { CatalogTrack } from '@/context/CatalogService';
 import type { SongMeta } from '@/lib/songReviews';
+import { closeKeyboardOnTap, listTaps } from '@/lib/keyboard';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080';
 
@@ -127,6 +128,7 @@ export default function SongPlaylistAddScreen() {
     // iOS: KAV lifts the Add button over the keys. Android (edge-to-edge) never
     // resizes for the keyboard, so pad by its measured height instead.
     <KeyboardAvoidingView
+      {...closeKeyboardOnTap}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? headerHeight : 0}
       style={[s.root, { backgroundColor: colors.background, paddingBottom: keyboardHeight }]}>
@@ -165,7 +167,7 @@ export default function SongPlaylistAddScreen() {
         data={data}
         keyExtractor={item => item.id}
         contentContainerStyle={s.list}
-        keyboardShouldPersistTaps="handled"
+        keyboardShouldPersistTaps={listTaps(query)}
         keyboardDismissMode="on-drag"
         ListEmptyComponent={empty ? <Text style={[s.empty, { color: colors.subtext }]}>{empty}</Text> : null}
         renderItem={({ item }) => {

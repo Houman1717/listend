@@ -11,6 +11,7 @@ import type { DMAlbum } from '@/lib/directMessages';
 import { effectiveRating } from '@/lib/effectiveRating';
 import { textOn } from '@/lib/coverColor';
 import type { ColorsShape } from '@/constants/Colors';
+import { closeKeyboardOnTap, listTaps } from '@/lib/keyboard';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? '';
 const PAD = 16;
@@ -191,7 +192,7 @@ export function AlbumPickerSheet({ visible, name, colors, theirs, onSend, onClos
     <Modal visible={visible} transparent animationType="slide" onRequestClose={dismiss}>
       <GestureHandlerRootView style={s.overlay}>
         <Pressable style={StyleSheet.absoluteFill} onPress={dismiss} accessibilityLabel="Close" />
-        <Animated.View style={[s.sheet, { backgroundColor: colors.background, height: height - insets.top - 24, paddingBottom: picked ? 0 : keyboard }, dragStyle]}>
+        <Animated.View {...closeKeyboardOnTap} style={[s.sheet, { backgroundColor: colors.background, height: height - insets.top - 24, paddingBottom: picked ? 0 : keyboard }, dragStyle]}>
           <GestureDetector gesture={swipeDown}>
             <View>
               <View style={[s.handle, { backgroundColor: colors.border }]} />
@@ -242,7 +243,7 @@ export function AlbumPickerSheet({ visible, name, colors, theirs, onSend, onClos
             columnWrapperStyle={{ gap: GAP }}
             contentContainerStyle={{ paddingHorizontal: PAD, paddingTop: 4, paddingBottom: 16 + (picked ? 0 : insets.bottom), gap: 16 }}
             showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
+            keyboardShouldPersistTaps={listTaps(query)}
             keyboardDismissMode="on-drag"
             initialNumToRender={15}
             windowSize={7}

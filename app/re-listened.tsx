@@ -27,6 +27,7 @@ import { useSongReviews } from '@/context/SongReviewsContext';
 import { SongListenHistoryModal } from '@/components/SongListenHistoryModal';
 import { fetchUserSongReviews, fetchUserSongReListens, songKey, type SongReview, type SongReListen } from '@/lib/songReviews';
 import { openSongPage } from '@/lib/openSong';
+import { closeKeyboardOnTap, listTaps } from '@/lib/keyboard';
 import {
   AlbumListenHistoryModal, fetchAlbumListenHistory, withoutEntry, type AlbumHistoryData as HistoryModalData,
 } from '@/components/AlbumListenHistoryModal';
@@ -213,7 +214,7 @@ export default function ReListenedScreen() {
         headerTintColor: colors.text,
         headerShadowVisible: false,
       }} />
-      <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <View {...closeKeyboardOnTap} style={{ flex: 1, backgroundColor: colors.background }}>
         {/* Albums | Songs */}
         <FilterTabs
           tabs={[{ key: 'albums', label: 'Albums' }, { key: 'songs', label: 'Songs' }]}
@@ -253,6 +254,8 @@ export default function ReListenedScreen() {
         {tab === 'albums' ? (
         <FlatList
           data={displayAlbums}
+          keyboardShouldPersistTaps={listTaps(query)}
+          keyboardDismissMode="on-drag"
           keyExtractor={item => item.id}
           style={{ flex: 1 }}
           contentContainerStyle={{ paddingBottom: 40 }}
@@ -288,6 +291,8 @@ export default function ReListenedScreen() {
         ) : (
           <FlatList
             data={displaySongs}
+            keyboardShouldPersistTaps={listTaps(query)}
+            keyboardDismissMode="on-drag"
             keyExtractor={item => songKey(item.title, item.artist)}
             style={{ flex: 1 }}
             contentContainerStyle={{ paddingBottom: 40 }}

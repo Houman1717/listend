@@ -40,6 +40,7 @@ import { CompareHero, HeadToHead, InCommon, RatingCompare, GenreCompare, Top5Ove
 import { UnlockCard } from '@/components/ProLockedSection';
 import { openSongPage } from '@/lib/openSong';
 import { useAndroidKeyboardHeight } from '@/hooks/useAndroidKeyboardHeight';
+import { closeKeyboardOnTap, listTaps } from '@/lib/keyboard';
 
 // Album titles per `.in('title', …)` request for community averages — keeps URLs short.
 const COMMUNITY_TITLE_CHUNK = 80;
@@ -134,7 +135,7 @@ function RankedListModal({ title, items, showImages, unranked, searchPlaceholder
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={rm.overlay}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
         {/* A fixed height when searchable, so the sheet doesn't jump as matches narrow. */}
-        <View style={[rm.sheet, searchPlaceholder ? { height: '85%' } : null, { backgroundColor: bg, paddingBottom: bottomPad }]}>
+        <View {...closeKeyboardOnTap} style={[rm.sheet, searchPlaceholder ? { height: '85%' } : null, { backgroundColor: bg, paddingBottom: bottomPad }]}>
           <View style={[rm.handle, { backgroundColor: border }]} />
           <View style={rm.header}>
             <Text style={[rm.title, { color: txt, flex: 1, marginRight: 12 }]}>{title}</Text>
@@ -166,7 +167,7 @@ function RankedListModal({ title, items, showImages, unranked, searchPlaceholder
             data={visible}
             keyExtractor={r => r.item.key}
             showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
+            keyboardShouldPersistTaps={listTaps(query)}
             keyboardDismissMode="on-drag"
             contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 8 }}
             ListEmptyComponent={needle ? (
@@ -1559,7 +1560,8 @@ export default function MyStatsScreen() {
             style={[s.container, { backgroundColor: colors.background }]}
             contentContainerStyle={[s.content, { paddingBottom: insets.bottom + 48 }]}
             showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled">
+            keyboardShouldPersistTaps={listTaps(compareQuery)}
+            keyboardDismissMode="on-drag">
 
             {/* Shared Albums Modal */}
             <Modal visible={sharedModal === 'albums'} animationType="slide" onRequestClose={() => setSharedModal(null)}>

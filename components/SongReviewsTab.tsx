@@ -10,6 +10,7 @@ import { CompactRating } from '@/components/CompactRating';
 import { SortBar, SortSheet, applySort, SortKey } from '@/components/SortSheet';
 import { useSongReviews } from '@/context/SongReviewsContext';
 import { fetchUserSongReviews, type SongReview } from '@/lib/songReviews';
+import { listTaps } from '@/lib/keyboard';
 
 // My Reviews → Songs: the user's written song reviews (rated-only songs live
 // in My Songs). Own reviews come from context; another user's are fetched.
@@ -151,7 +152,8 @@ export function SongReviewsTab({ viewingUserId, colors, isDark, onOpen }: {
         style={{ flex: 1 }}
         contentContainerStyle={s.list}
         showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
+        keyboardShouldPersistTaps={listTaps(query)}
+        keyboardDismissMode="on-drag"
         ListEmptyComponent={!loaded ? (
           failed
             ? <View style={s.empty}><Text style={[s.emptyTitle, { color: colors.text }]}>Couldn't load song reviews.</Text></View>

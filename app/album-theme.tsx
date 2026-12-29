@@ -13,6 +13,7 @@ import { rememberThemeAlbum, type ThemeAlbum } from '@/hooks/useAlbumThemePick';
 import { albumThemeKey, parseAlbumTheme } from '@/lib/albumTheme';
 import { textOn, tinyCoverUrl } from '@/lib/coverColor';
 import { useAppColors, useProfileColors } from '@/hooks/useAppColors';
+import { closeKeyboardOnTap, listTaps } from '@/lib/keyboard';
 
 // Pick the album your Pro theme takes its colours from: your Top 5 and diary to
 // start with, or search for any album.
@@ -90,7 +91,7 @@ export default function AlbumThemeScreen() {
   const cell = Math.floor((width - SIDE * 2 - GAP * (COLS - 1)) / COLS);
 
   return (
-    <View style={[s.container, { backgroundColor: colors.background }]}>
+    <View {...closeKeyboardOnTap} style={[s.container, { backgroundColor: colors.background }]}>
       <Stack.Screen options={{
         headerStyle: { backgroundColor: colors.background },
         headerTintColor: colors.text,
@@ -100,7 +101,7 @@ export default function AlbumThemeScreen() {
         data={results ?? own}
         numColumns={COLS}
         keyExtractor={a => a.id}
-        keyboardShouldPersistTaps="handled"
+        keyboardShouldPersistTaps={listTaps(query)}
         keyboardDismissMode="on-drag"
         initialNumToRender={15}
         columnWrapperStyle={{ gap: GAP, paddingHorizontal: SIDE }}

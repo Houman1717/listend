@@ -20,6 +20,7 @@ import { useAlbums, LoggedAlbum } from '@/context/AlbumsContext';
 import { CatalogAlbum } from '@/context/CatalogService';
 import { usePro } from '@/context/ProContext';
 import { getProTheme, themeToColors } from '@/lib/proThemes';
+import { closeKeyboardOnTap, listTaps } from '@/lib/keyboard';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? '';
 
@@ -262,7 +263,7 @@ export default function PlaylistAddAlbumsScreen() {
         }}
       />
 
-      <View style={[s.container, { backgroundColor: colors.background }]}>
+      <View {...closeKeyboardOnTap} style={[s.container, { backgroundColor: colors.background }]}>
         {/* Source tabs */}
         <View style={[s.segment, { backgroundColor: colors.surface }]}>
           {(['listend', 'search'] as const).map((t) => (
@@ -312,7 +313,7 @@ export default function PlaylistAddAlbumsScreen() {
               <FlatList
                 data={listendRows}
                 keyExtractor={(row) => row[0].id}
-                keyboardShouldPersistTaps="handled"
+                keyboardShouldPersistTaps={listTaps(filter)}
                 keyboardDismissMode="on-drag"
                 contentContainerStyle={{ paddingHorizontal: GRID_PAD, paddingTop: 4, paddingBottom: 90 + insets.bottom }}
                 getItemLayout={(_, index) => ({ length: cellSize + LABEL_H + GRID_GAP, offset: (cellSize + LABEL_H + GRID_GAP) * index, index })}
@@ -399,7 +400,8 @@ export default function PlaylistAddAlbumsScreen() {
           <FlatList
             data={results}
             keyExtractor={(item) => item.id}
-            keyboardShouldPersistTaps="handled"
+            keyboardShouldPersistTaps={listTaps(query)}
+            keyboardDismissMode="on-drag"
             contentContainerStyle={s.listContent}
             renderItem={({ item }) => (
               <AlbumRow

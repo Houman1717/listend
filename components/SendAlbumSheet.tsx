@@ -15,6 +15,7 @@ import { DMAlbum, DMFriend, fetchDMFriends, sendAlbumMessage, sendSongMessage } 
 import { useSongReviews } from '@/context/SongReviewsContext';
 import type { SongMeta } from '@/lib/songReviews';
 import { useAppColors } from '@/hooks/useAppColors';
+import { closeKeyboardOnTap, listTaps } from '@/lib/keyboard';
 
 type SendState = 'sending' | 'sent' | 'failed';
 
@@ -136,7 +137,7 @@ export function SendAlbumSheet({ visible, album, song, isDark, colors, sheetBg: 
         keyExtractor={f => f.id}
         style={s.list}
         showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
+        keyboardShouldPersistTaps={listTaps(query)}
         keyboardDismissMode="on-drag"
         // iOS: scroll the last rows out from under the keyboard.
         automaticallyAdjustKeyboardInsets
@@ -197,7 +198,7 @@ export function SendAlbumSheet({ visible, album, song, isDark, colors, sheetBg: 
       {/* A Modal is its own native root, so gestures inside it need their own root view. */}
       <GestureHandlerRootView style={s.overlay}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <Animated.View style={[s.sheet, searchOpen ? s.sheetSearching : s.sheetResting, { backgroundColor: sheetBg }, dragStyle]}>
+        <Animated.View {...closeKeyboardOnTap} style={[s.sheet, searchOpen ? s.sheetSearching : s.sheetResting, { backgroundColor: sheetBg }, dragStyle]}>
           <GestureDetector gesture={swipeDown}>
             <View>
               <View style={[s.handle, ownSheetBg ? { backgroundColor: colors.border } : null]} />

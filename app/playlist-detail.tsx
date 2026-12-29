@@ -225,7 +225,8 @@ function ReorderRow({
 
 export default function PlaylistDetailScreen() {
   const { width } = useWindowDimensions();
-  const cardWidth = (width - PADDING * 2 - GAP * (COLS - 1)) / COLS;
+  // Whole points: a fraction can round up and push the third cover onto the next line.
+  const cardWidth = Math.floor((width - PADDING * 2 - GAP * (COLS - 1)) / COLS);
   const router = useRouter();
   const { id, userId: paramUserId } = useLocalSearchParams<{ id: string; userId?: string }>();
   const { playlists, loggedAlbums, wantToListen, removeAlbumFromPlaylist, reorderPlaylistAlbums, updatePlaylist, deletePlaylist } = useAlbums();

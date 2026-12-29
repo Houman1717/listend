@@ -16,6 +16,7 @@ import { effectiveRating } from '@/lib/effectiveRating';
 import { capture } from '@/lib/analytics';
 import { textOn } from '@/lib/coverColor';
 import { useAppColors, useAppStyles } from '@/hooks/useAppColors';
+import { closeKeyboardOnTap, listTaps } from '@/lib/keyboard';
 
 // "Tap the albums you've heard": an onboarding step (after edit-profile,
 // before Find People) and the screen behind Home's "Log your first album"
@@ -214,7 +215,7 @@ export default function FirstAlbumsScreen() {
   );
 
   return (
-    <View style={[s.container, { backgroundColor: colors.background }]}>
+    <View {...closeKeyboardOnTap} style={[s.container, { backgroundColor: colors.background }]}>
       <Stack.Screen options={{
         title: 'Log Albums',
         // Onboarding: no back; Skip/Continue is the way out. From Home or a notification: normal back.
@@ -229,7 +230,7 @@ export default function FirstAlbumsScreen() {
         key={COLS}
         numColumns={COLS}
         keyExtractor={a => a.id}
-        keyboardShouldPersistTaps="handled"
+        keyboardShouldPersistTaps={listTaps(query)}
         keyboardDismissMode="on-drag"
         ListHeaderComponent={header}
         columnWrapperStyle={{ gap: GAP, paddingHorizontal: SIDE }}

@@ -27,6 +27,7 @@ import { textOn } from '@/lib/coverColor';
 import { capture } from '@/lib/analytics';
 import { fetchSuggestedFollows, forgetSuggestion, type SuggestedUser } from '@/lib/growth';
 import { useAppColors } from '@/hooks/useAppColors';
+import { closeKeyboardOnTap, listTaps } from '@/lib/keyboard';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -322,7 +323,7 @@ export default function FollowersFollowingScreen() {
   ) : null;
 
   return (
-    <View style={[s.container, { backgroundColor: colors.background }]}>
+    <View {...closeKeyboardOnTap} style={[s.container, { backgroundColor: colors.background }]}>
       <Stack.Screen options={{
         title,
         headerStyle: { backgroundColor: colors.background },
@@ -382,7 +383,7 @@ export default function FollowersFollowingScreen() {
           data={shown}
           extraData={[mine, busy, colors, suggested]}
           keyExtractor={item => item.id}
-          keyboardShouldPersistTaps="handled"
+          keyboardShouldPersistTaps={listTaps(query)}
           keyboardDismissMode="on-drag"
           contentContainerStyle={s.list}
           ListEmptyComponent={

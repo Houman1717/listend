@@ -35,6 +35,7 @@ import { primaryGenre } from '@/lib/genres';
 import { LibraryHero, LIBRARY_HERO_H as HERO_H } from '@/components/LibraryHero';
 import { ratingLabel, wholeRating } from '@/lib/volume';
 import { useLibraryFilters } from '@/hooks/useLibraryFilters';
+import { closeKeyboardOnTap, listTaps } from '@/lib/keyboard';
 
 const PADDING = 16;
 const GAP     = 12;
@@ -424,7 +425,7 @@ export default function MyListendScreen() {
   }, [cardWidth, colors, isDark, handleAlbumPress]);
 
   return (
-    <View style={[s.root, { backgroundColor: colors.background }]}>
+    <View {...closeKeyboardOnTap} style={[s.root, { backgroundColor: colors.background }]}>
       <Stack.Screen options={{
         title: viewingOther ? 'Listend' : 'My Listend',
         headerStyle: { backgroundColor: colors.background },
@@ -481,7 +482,8 @@ export default function MyListendScreen() {
         maxToRenderPerBatch={6}
         windowSize={5}
         showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
+        keyboardShouldPersistTaps={listTaps(query)}
+        keyboardDismissMode="on-drag"
         ListEmptyComponent={
           query.trim() || sourceAlbums.length > 0 ? (
             <Text style={[s.emptyText, { color: colors.subtext }]}>

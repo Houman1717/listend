@@ -29,6 +29,7 @@ import {
   SONG_PLAYLIST_LIKE_PREFIX, fetchSongPlaylistsByIds, isSongPlaylistLikeId, setSongPlaylistLiked, type SongPlaylist,
 } from '@/lib/songPlaylists';
 import PlaylistFormModal from '@/components/PlaylistFormModal';
+import { closeKeyboardOnTap, listTaps } from '@/lib/keyboard';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -437,7 +438,7 @@ export default function MyPlaylistsScreen() {
 
   // ── Render ────────────────────────────────────────────────────────────────
   return (
-    <View style={[s.root, { backgroundColor: colors.background }]}>
+    <View {...closeKeyboardOnTap} style={[s.root, { backgroundColor: colors.background }]}>
       <Stack.Screen options={{
         title: viewingOther ? 'Playlists' : 'My Playlists',
         headerStyle: { backgroundColor: colors.background },
@@ -512,7 +513,7 @@ export default function MyPlaylistsScreen() {
 
       {/* ── Own user's playlists tab ────────────────────────────────────── */}
       {activeTab === 'mine' && !viewingOther && (
-        <ScrollView contentContainerStyle={s.listWrap} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={s.listWrap} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps={listTaps(query)} keyboardDismissMode="on-drag">
           {(() => {
             const q = query.trim().toLowerCase();
             const filtered = q ? playlists.filter(p => p.name.toLowerCase().includes(q)) : playlists;
@@ -546,7 +547,7 @@ export default function MyPlaylistsScreen() {
 
       {/* ── Other user's playlists tab ──────────────────────────────────── */}
       {activeTab === 'mine' && !!viewingOther && (
-        <ScrollView contentContainerStyle={s.listWrap} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={s.listWrap} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps={listTaps(query)} keyboardDismissMode="on-drag">
           {(() => {
             const q = query.trim().toLowerCase();
             const filtered = q ? otherPlaylists.filter(p => p.name.toLowerCase().includes(q)) : otherPlaylists;
@@ -602,7 +603,7 @@ export default function MyPlaylistsScreen() {
             <ActivityIndicator color={colors.tint} size="large" />
           </View>
         ) : (
-          <ScrollView contentContainerStyle={s.listWrap} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+          <ScrollView contentContainerStyle={s.listWrap} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps={listTaps(queryLiked)} keyboardDismissMode="on-drag">
             {(() => {
               const q = queryLiked.trim().toLowerCase();
               const allEntries = viewingOther ? otherLikedEntries : likedEntries;

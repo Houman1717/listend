@@ -23,6 +23,7 @@ import { useAlbums } from '@/context/AlbumsContext';
 import { useCoverCard } from '@/hooks/useCoverColors';
 import { fetchAllRows } from '@/lib/supabaseQuery';
 import { supabase } from '@/lib/supabase';
+import { closeKeyboardOnTap, listTaps } from '@/lib/keyboard';
 
 const COLS = 3;
 const GAP = 12;
@@ -154,7 +155,7 @@ export default function LikedArtistsScreen() {
   }
 
   return (
-    <View style={[s.container, { backgroundColor: colors.background }]}>
+    <View {...closeKeyboardOnTap} style={[s.container, { backgroundColor: colors.background }]}>
       <Stack.Screen options={{
         headerStyle: { backgroundColor: colors.background },
         headerTintColor: colors.text,
@@ -220,7 +221,8 @@ export default function LikedArtistsScreen() {
           columnWrapperStyle={s.columns}
           contentContainerStyle={s.list}
           showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
+          keyboardShouldPersistTaps={listTaps(query)}
+          keyboardDismissMode="on-drag"
         />
       )}
     </View>

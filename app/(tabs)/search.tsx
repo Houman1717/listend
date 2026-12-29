@@ -8,6 +8,7 @@ import {
   Pressable,
   ActivityIndicator,
   Alert,
+  Keyboard,
   useWindowDimensions,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
@@ -32,6 +33,7 @@ import { ProBadge } from '@/components/ProBadge';
 import { ProRing } from '@/components/ProRing';
 import { fetchMembers, rankMembers, memberQuery } from '@/lib/memberSearch';
 import { useAppColors, useAppStyles, type AppColors } from '@/hooks/useAppColors';
+import { closeKeyboardOnTap } from '@/lib/keyboard';
 
 // ─── Backend URL ──────────────────────────────────────────────────────────────
 
@@ -587,7 +589,9 @@ export default function SearchScreen() {
   const [recentItems, setRecentItems] = useState<RecentItem[]>([]);
   const { kind: picksKind, albums: picks, loading: picksLoading } = useSearchPicks();
   const { width } = useWindowDimensions();
-  const trendSize = (width - 32 - 16) / 3;   // 16 each side, two 8pt gaps
+  // 16 each side, two 8pt gaps. Whole points: a fraction can round up and push the
+  // third cover onto the next line (it did on 430pt-wide iPhones).
+  const trendSize = Math.floor((width - 32 - 16) / 3);
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Each account has its own, or the next person to sign in on this phone sees
@@ -853,7 +857,7 @@ export default function SearchScreen() {
   const isEmpty = query.length === 0;
 
   return (
-    <View style={[s.container, { backgroundColor: colors.background }]}>
+    <View {...closeKeyboardOnTap} style={[s.container, { backgroundColor: colors.background }]}>
 
       {/* Search bar */}
       <View style={[s.searchBar, {
@@ -964,7 +968,11 @@ export default function SearchScreen() {
                   {picks.map((album) => (
                     <Pressable
                       key={album.id}
-                      onPress={() => handleLogAlbum(album)}
+                      onPress={() => {
+                        // The covers fill the page, so with the keyboard up a tap here means "close it".
+                        if (Keyboard.isVisible()) { Keyboard.dismiss(); return; }
+                        handleLogAlbum(album);
+                      }}
                       accessibilityRole="button"
                       accessibilityLabel={`${album.title} by ${album.artist}`}
                       style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
@@ -1013,6 +1021,7 @@ export default function SearchScreen() {
           data={userResults}
           keyExtractor={(item) => item.id}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           contentContainerStyle={{ paddingBottom: 40 }}
           renderItem={({ item }) => (
             <UserRow
@@ -1043,6 +1052,7 @@ export default function SearchScreen() {
           data={playlistResults}
           keyExtractor={(item) => item.id}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           contentContainerStyle={{ paddingBottom: 40 }}
           renderItem={({ item }) => (
             <PlaylistRow
@@ -1079,6 +1089,7 @@ export default function SearchScreen() {
           data={results}
           keyExtractor={(item) => item.kind + item.id}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           contentContainerStyle={{ paddingBottom: 40 }}
           renderItem={({ item }) => {
             if (item.kind === 'album') {

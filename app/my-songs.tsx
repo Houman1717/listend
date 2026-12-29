@@ -21,6 +21,7 @@ import { EmptyCard } from '@/components/EmptyCard';
 import { SongCard, SONG_CARD_GAP, SONG_CARD_H } from '@/components/SongCard';
 import { ratingLabel, wholeRating } from '@/lib/volume';
 import { SONG_MIN_RATINGS, fetchSongCommunityRatings, fetchUserSongReviews, type SongReview, type SongRatingStats } from '@/lib/songReviews';
+import { closeKeyboardOnTap, listTaps } from '@/lib/keyboard';
 
 // My Songs — every song the user has logged (rated, reviewed or just marked
 // listened), newest first. There's no
@@ -204,7 +205,7 @@ export default function MySongsScreen() {
     );
 
   return (
-    <View style={[s.root, { backgroundColor: colors.background }]}>
+    <View {...closeKeyboardOnTap} style={[s.root, { backgroundColor: colors.background }]}>
       <Stack.Screen options={{
         title: viewingOther ? 'Songs' : 'My Songs',
         headerStyle: { backgroundColor: colors.background },
@@ -259,7 +260,8 @@ export default function MySongsScreen() {
         maxToRenderPerBatch={14}
         windowSize={7}
         showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
+        keyboardShouldPersistTaps={listTaps(query)}
+        keyboardDismissMode="on-drag"
         ListEmptyComponent={emptyView}
       />
 

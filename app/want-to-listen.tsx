@@ -29,6 +29,7 @@ import { fetchAlbumGenres } from '@/lib/albumGenres';
 import { primaryGenre } from '@/lib/genres';
 import { useLibraryFilters } from '@/hooks/useLibraryFilters';
 import { LibraryHero, LIBRARY_HERO_H, LIBRARY_HERO_GAP } from '@/components/LibraryHero';
+import { closeKeyboardOnTap, listTaps } from '@/lib/keyboard';
 
 const PADDING = 16;
 const GAP     = 12;
@@ -292,7 +293,7 @@ export default function WantToListenScreen() {
   ), [cardWidth, colors.text, colors.subtext, handleCardPress, handleCardLongPress]);
 
   return (
-    <View style={[s.container, { backgroundColor: colors.background }]}>
+    <View {...closeKeyboardOnTap} style={[s.container, { backgroundColor: colors.background }]}>
       <Stack.Screen options={{
         headerStyle: { backgroundColor: colors.background },
         headerTintColor: colors.text,
@@ -371,7 +372,8 @@ export default function WantToListenScreen() {
         maxToRenderPerBatch={6}
         windowSize={5}
         showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
+        keyboardShouldPersistTaps={listTaps(query)}
+        keyboardDismissMode="on-drag"
         ListEmptyComponent={
           query.trim() || sourceList.length > 0 ? (
             <View style={s.empty}>

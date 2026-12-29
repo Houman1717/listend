@@ -61,7 +61,8 @@ function AlbumCard({ album, cardWidth, isDark, onPress }: { album: LoggedAlbum; 
 export default function RecentListensScreen() {
   const s = useAppStyles(sBase);
   const { width } = useWindowDimensions();
-  const cardWidth = (width - PADDING * 2 - GAP * (COLS - 1)) / COLS;
+  // Whole points: a fraction can round up and push the third cover onto the next line.
+  const cardWidth = Math.floor((width - PADDING * 2 - GAP * (COLS - 1)) / COLS);
   const colorScheme = useColorScheme();
   const colors = useAppColors();
   const router = useRouter();

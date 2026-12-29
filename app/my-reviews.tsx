@@ -64,6 +64,7 @@ import { ShareCardSheet } from '@/components/share/ShareCardSheet';
 import { ReviewCard as ReviewShareCard, reviewCardImages, useOwnCardColors } from '@/components/share/ShareCards';
 import { ShareIcon } from '@/components/share/ShareIcon';
 import { ReviewShareButton } from '@/components/share/ReviewShareButton';
+import { closeKeyboardOnTap, listTaps } from '@/lib/keyboard';
 
 // ─── Volume badge (with number) ───────────────────────────────────────────────
 
@@ -929,7 +930,7 @@ export default function MyReviewsScreen() {
   }, [likedSocial, isDark, viewingOther, handleUnlikeLikedReview, openLikedReview]);
 
   return (
-    <View style={[s.container, { backgroundColor: colors.background }]}>
+    <View {...closeKeyboardOnTap} style={[s.container, { backgroundColor: colors.background }]}>
       <Stack.Screen options={{
         title: viewingOther ? 'Reviews' : 'My Reviews',
         headerStyle: { backgroundColor: colors.background },
@@ -1002,6 +1003,8 @@ export default function MyReviewsScreen() {
           )}
           <FlatList
             data={reviewed}
+            keyboardShouldPersistTaps={listTaps(query)}
+            keyboardDismissMode="on-drag"
             keyExtractor={(item) => item.id}
             style={{ flex: 1 }}
             contentContainerStyle={s.listContent}
@@ -1090,6 +1093,8 @@ export default function MyReviewsScreen() {
         ) : (
           <FlatList
             data={displayLikedReviews}
+            keyboardShouldPersistTaps={listTaps(queryLiked)}
+            keyboardDismissMode="on-drag"
             keyExtractor={(item) => `${item.ownerId}_${item.id}`}
             style={{ flex: 1 }}
             contentContainerStyle={s.listContent}

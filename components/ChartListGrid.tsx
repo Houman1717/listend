@@ -5,6 +5,7 @@ import {
   Text,
   TextInput,
   FlatList,
+  Keyboard,
   useWindowDimensions,
 } from 'react-native';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
@@ -21,6 +22,7 @@ import { useLibraryFilters } from '@/hooks/useLibraryFilters';
 import { navigateToAlbum } from '@/lib/navigateToAlbum';
 import { ChartAlbum, ChartKind, cachedChartLists, loadChartLists } from '@/lib/chartLists';
 import { useAppColors } from '@/hooks/useAppColors';
+import { closeKeyboardOnTap } from '@/lib/keyboard';
 
 // The Genre and By Decade list screens: one stat-ranked list (most-listend
 // first, hand-picked albums topping up thin lists), with My Listend's Sort &
@@ -156,20 +158,25 @@ export function ChartListGrid({ kind, label, title }: { kind: ChartKind; label: 
   // Listened share is of the whole list, whatever the filter.
   const loggedCount = source.filter((a) => a.logged).length;
 
+  const searching = !!query.trim();
   const renderItem = useCallback(({ item }: { item: Row }) => (
     <AlbumGridCard
       album={item}
       width={cw}
-      onPress={() => navigateToAlbum(router, item)}
+      onPress={() => {
+        // Same rule as listTaps, kept to the covers: the search button lives in this list too.
+        if (!searching && Keyboard.isVisible()) { Keyboard.dismiss(); return; }
+        navigateToAlbum(router, item);
+      }}
       textColor={colors.text}
       subColor={colors.subtext}
       isDark={isDark}
       isLogged={item.logged}
     />
-  ), [cw, router, colors.text, colors.subtext, isDark]);
+  ), [cw, router, colors.text, colors.subtext, isDark, searching]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
+    <View {...closeKeyboardOnTap} style={{ flex: 1, backgroundColor: colors.background }}>
       <PlaylistBar page={page} top={top} />
 
       <FlatList
@@ -182,6 +189,7 @@ export function ChartListGrid({ kind, label, title }: { kind: ChartKind; label: 
         initialNumToRender={12}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         ListHeaderComponent={
           <>
             {/* Out of the way while searching, so results aren't behind the keyboard. */}

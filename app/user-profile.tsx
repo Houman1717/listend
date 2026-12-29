@@ -49,6 +49,7 @@ import { fetchFriendActivityBell, setFriendActivityBell, bellIsOn, BELL_OFF, typ
 import { FriendActivityMenu } from '@/components/FriendActivityMenu';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { useAppColors } from '@/hooks/useAppColors';
+import { closeKeyboardOnTap, listTaps } from '@/lib/keyboard';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -289,6 +290,7 @@ function SlotPickerModal({
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView
+        {...closeKeyboardOnTap}
         style={[{ flex: 1 }, { backgroundColor: colors.background }]}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <SafeAreaView style={{ flex: 1 }}>
@@ -325,7 +327,8 @@ function SlotPickerModal({
               data={results}
               keyExtractor={(_, i) => String(i)}
               contentContainerStyle={{ paddingBottom: 40 }}
-              keyboardShouldPersistTaps="handled"
+              keyboardShouldPersistTaps={listTaps(query)}
+              keyboardDismissMode="on-drag"
               renderItem={({ item }) => {
                 const title    = type === 'artist' ? (item.name ?? '') : (item.title ?? '');
                 const sub      = type === 'artist' ? (item.genre ?? '') : (item.artist ?? '');
