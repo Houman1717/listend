@@ -54,15 +54,16 @@ const EXTRA_FEATURES: { icon: string; label: string; isIonicon?: boolean }[] = [
   { icon: 'checkmark-circle', label: 'Gold verified tick', isIonicon: true },
 ];
 
+/** Everything in Pro: the Pro settings page, and the thank-you after buying. */
 export const PRO_FEATURES = [
   { icon: 'bar-chart',        label: 'All-Time Stats',        sub: 'Genres, decades, streaks and how your ratings compare with everyone else' },
   { icon: 'calendar',         label: 'Month by Month',        sub: 'Monthly Stats and your full Year in Review' },
   { icon: 'users',            label: 'Compare with Friends',  sub: 'Your taste match, albums in common and who rates higher' },
-  { icon: 'list',             label: 'Unlimited Playlists',   sub: 'Create as many playlists as you like — free accounts are limited to 3' },
-  { icon: 'random',           label: 'Flip Every Hour',       sub: 'Flip a Record every hour — free accounts are limited to once every 12 hours' },
+  { icon: 'list',             label: 'Unlimited Playlists',   sub: 'Make as many as you like' },
+  { icon: 'random',           label: 'Flip Every Hour',       sub: 'Every hour, instead of every 12 hours' },
   { icon: 'paint-brush',      label: 'Your Own Colours',      sub: 'Match your profile, or the whole app, to a colour or any album cover' },
   { icon: 'circle-o',         label: 'Profile Ring',          sub: 'A ring in your theme colour round your profile picture, everywhere it shows' },
-  { icon: 'checkmark-circle', label: 'Pro Verified Tick',     sub: 'Gold verified badge next to your name on every review', isIonicon: true },
+  { icon: 'checkmark-circle', label: 'Pro Verified Tick',     sub: 'A gold tick next to your name, on your profile and reviews', isIonicon: true },
 ];
 
 // "Save 40%" for the annual plan against 12 months of the monthly one.
@@ -104,6 +105,57 @@ function MiniProfile({ url }: { url: string }) {
   );
 }
 
+/** What they see once Pro is on: a thank-you, and everything they now have. */
+function Thanks({ c, covers, restored, onDone }: { c: typeof DARK; covers: string[]; restored: boolean; onDone: () => void }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false} bounces={false}>
+        <View style={[s.hero, { backgroundColor: c.accent, paddingTop: 22 }]}>
+          {covers.length >= 3
+            ? <CoverFan covers={covers} size={104} ring={c.accent} style={{ marginBottom: 14 }} />
+            : <View style={[s.iconCircle, { backgroundColor: c.onAccent }]}>
+                <FontAwesome name="star" size={28} color={c.accent} />
+              </View>}
+          <Text style={[s.proName, { color: c.onAccent }]}>Listend Pro</Text>
+          <Text style={[s.bigTitle, { color: c.onAccent }]} accessibilityRole="header">
+            {restored ? 'Welcome back\nto Pro' : 'Thanks for\ngetting Pro'}
+          </Text>
+          <Text style={[s.heroSub, { color: c.onAccent }]}>
+            {restored ? 'Thanks for supporting Listend.' : 'It helps Listend a lot.'}
+          </Text>
+        </View>
+
+        <View style={[s.card, { backgroundColor: c.surface, gap: 16 }]}>
+          <Text style={[s.cardTitle, { color: c.text }]}>What you’ve got now</Text>
+          {PRO_FEATURES.map(f => (
+            <View key={f.label} style={s.gotRow} accessible accessibilityLabel={`${f.label}. ${f.sub}`}>
+              <View style={[s.gotIcon, { backgroundColor: c.accent }]}>
+                {f.isIonicon
+                  ? <Ionicons name={f.icon as any} size={19} color={c.onAccent} />
+                  : <FontAwesome name={f.icon as any} size={15} color={c.onAccent} />}
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[s.tileTitle, { color: c.text }]}>{f.label}</Text>
+                <Text style={[s.gotSub, { color: c.subtext }]}>{f.sub}</Text>
+              </View>
+            </View>
+          ))}
+        </View>
+      </ScrollView>
+
+      <View style={{ backgroundColor: c.bg, paddingBottom: Math.max(insets.bottom, 14) }}>
+        <Pressable
+          onPress={onDone}
+          accessibilityRole="button"
+          style={({ pressed }) => [s.ctaBtn, { backgroundColor: c.accent, opacity: pressed ? 0.8 : 1 }]}>
+          <Text style={[s.ctaText, { color: c.onAccent }]}>Start exploring</Text>
+        </Pressable>
+      </View>
+    </>
+  );
+}
+
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export function ProPaywallModal() {
@@ -115,6 +167,10 @@ export function ProPaywallModal() {
   const { loggedAlbums } = useAlbums();
 
   const [purchasing, setPurchasing] = useState(false);
+  // Set once Pro is theirs: the page turns into a thank-you instead of closing.
+  const [thanks, setThanks] = useState<'bought' | 'restored' | null>(null);
+  // Cleared on opening, not closing, or the plans flash up as it slides away.
+  useEffect(() => { if (paywallVisible) setThanks(null); }, [paywallVisible]);
   const [selectedPkg, setSelectedPkg] = useState<PurchasesPackage | null>(null);
 
   const packages   = offerings?.current?.availablePackages ?? [];
@@ -156,7 +212,7 @@ export function ProPaywallModal() {
   const activeTrial = trialFor(activePkg);
 
   function close() {
-    capture('paywall_closed', { source: paywallSource });
+    if (!thanks) capture('paywall_closed', { source: paywallSource });
     hidePaywall();
   }
 
@@ -186,7 +242,7 @@ export function ProPaywallModal() {
     if (result.status === 'purchased') {
       capture('purchase_completed', props);
       markProActive();
-      hidePaywall();
+      setThanks('bought');
     } else if (result.status === 'cancelled') {
       capture('purchase_cancelled', props);
     } else if (result.status === 'no_entitlement') {
@@ -211,7 +267,7 @@ export function ProPaywallModal() {
     capture('restore_tapped', { source: paywallSource, restored: success });
     if (success) {
       markProActive();
-      hidePaywall();
+      setThanks('restored');
     } else {
       Alert.alert('No purchases found', 'We could not find any previous Pro purchases to restore.');
     }
@@ -241,6 +297,7 @@ export function ProPaywallModal() {
             <Ionicons name="close" size={20} color={c.onAccent} />
           </Pressable>
 
+          {thanks ? <Thanks c={c} covers={covers} restored={thanks === 'restored'} onDone={close} /> : <>
           <ScrollView style={{ flex: 1 }} contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false} bounces={false}>
             {/* ── Hero: the user's own covers on solid gold, like the top of their profile ── */}
             <View style={[s.hero, { backgroundColor: c.accent, paddingTop: 22 }]}>
@@ -413,6 +470,7 @@ export function ProPaywallModal() {
               </Pressable>
             </View>
           </View>
+          </>}
       </View>
     </Modal>
   );
@@ -455,6 +513,10 @@ const s = StyleSheet.create({
   extraRow:   { flexDirection: 'row', alignItems: 'center', gap: 10 },
   extraIcon:  { width: 22, alignItems: 'center' },
   extraLabel: { fontSize: 15, fontWeight: '600', flex: 1 },
+
+  gotRow:  { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  gotIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  gotSub:  { fontSize: 13, lineHeight: 18, marginTop: 1 },
 
   footer:      { paddingTop: 16 },
   packageList: { flexDirection: 'row', paddingHorizontal: 16, gap: 10 },
