@@ -2,20 +2,15 @@ import {
   StyleSheet,
   View,
   Text,
-  Pressable,
   FlatList,
   Alert,
   ActivityIndicator,
 } from 'react-native';
-import { Image as ExpoImage } from 'expo-image';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
-import { CompactRating } from '@/components/CompactRating';
 import { usePro } from '@/context/ProContext';
-import { formatDuration } from '@/lib/formatDuration';
 import { getProTheme, themeToColors } from '@/lib/proThemes';
 import { useAuth } from '@/context/AuthContext';
 import { useSongPlaylists } from '@/context/SongPlaylistsContext';
@@ -23,6 +18,7 @@ import { useSongReviews } from '@/context/SongReviewsContext';
 import { openSongPage } from '@/lib/openSong';
 import { PlaylistBar, PlaylistHero, usePlaylistTop, handCovers, playlistPanel, BarButton, BarDone, PlaylistEditMenu } from '@/components/PlaylistLook';
 import PlaylistReorder, { type ReorderFrom } from '@/components/PlaylistReorder';
+import { SongCard } from '@/components/SongCard';
 import PlaylistFormModal from '@/components/PlaylistFormModal';
 import { supabase } from '@/lib/supabase';
 import { handleOrName } from '@/lib/userHandle';
@@ -214,34 +210,19 @@ export default function SongPlaylistDetailScreen() {
         renderItem={({ item, index }) => {
           const mine = getSongReview(item);
           return (
-            <Pressable
-              onPress={() => openSongPage(router, {
-                id: item.id, title: item.title, artist: item.artist, artworkUrl: item.artworkUrl,
-                albumId: item.albumId, albumTitle: item.albumTitle,
-              })}
-              onLongPress={isOwner ? e => startEditing({ id: item.id, pageY: e.nativeEvent.pageY }) : undefined}
-              style={({ pressed }) => [s.row, { opacity: pressed ? 0.7 : 1 }]}>
-              <Text style={[s.num, { color: colors.subtext }]}>{index + 1}</Text>
-              {item.artworkUrl ? (
-                <ExpoImage source={{ uri: item.artworkUrl }} style={s.art} contentFit="cover" cachePolicy="disk" />
-              ) : (
-                <View style={[s.art, { backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' }]}>
-                  <FontAwesome name="music" size={14} color={colors.subtext} />
-                </View>
-              )}
-              <View style={s.text}>
-                <Text style={[s.title, { color: colors.text }]} numberOfLines={1}>{item.title}</Text>
-                <Text style={[s.sub, { color: colors.subtext }]} numberOfLines={1}>
-                  {item.artist}{item.albumTitle ? ` · ${item.albumTitle}` : ''}
-                </Text>
-              </View>
-                <View style={s.right}>
-                  {mine && mine.rating > 0 && (
-                    <CompactRating value={mine.rating} color={colors.tint} />
-                  )}
-                  <Text style={[s.dur, { color: colors.subtext }]}>{formatDuration(item.durationMs)}</Text>
-                </View>
-            </Pressable>
+            <View style={s.card}>
+              <SongCard
+                song={{ ...item, songId: item.id, rating: mine?.rating ?? 0, review: mine?.review, isFavorite: !!mine?.isFavorite }}
+                rank={index + 1}
+                logged={!!mine}
+                isDark={colors.isDark}
+                onPress={() => openSongPage(router, {
+                  id: item.id, title: item.title, artist: item.artist, artworkUrl: item.artworkUrl,
+                  albumId: item.albumId, albumTitle: item.albumTitle,
+                })}
+                onHold={isOwner ? (_, pageY) => startEditing({ id: item.id, pageY }) : undefined}
+              />
+            </View>
           );
         }}
       />
@@ -296,12 +277,5 @@ const s = StyleSheet.create({
   panelTop: { paddingHorizontal: 16, paddingBottom: 8 },
   count: { fontSize: 15 },
   empty: { textAlign: 'center', marginTop: 30, fontSize: 15 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 16 },
-  num: { width: 22, fontSize: 13, textAlign: 'right' },
-  art: { width: 52, height: 52, borderRadius: 8 },
-  text: { flex: 1, gap: 2 },
-  title: { fontSize: 15, fontWeight: '700' },
-  sub: { fontSize: 12 },
-  right: { alignItems: 'flex-end', gap: 4 },
-  dur: { fontSize: 12 },
+  card: { paddingHorizontal: 16 },
 });
