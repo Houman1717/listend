@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Modal, View, Text, Pressable, ActivityIndicator, useWindowDimensions, Alert, ScrollView, Platform, PixelRatio } from 'react-native';
+import { Modal, View, Text, Pressable, ActivityIndicator, useWindowDimensions, Alert, ScrollView, Platform, PixelRatio, Switch } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { useAppColors } from '@/hooks/useAppColors';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
@@ -60,7 +60,7 @@ function ScaledCard({ scale, cardRef, children }: { scale: number; cardRef: (v: 
   );
 }
 
-export function ShareCardSheet({ visible, onClose, kind, images, renderCard, slides, waiting = false, note, options, selected, onSelect, hint }: {
+export function ShareCardSheet({ visible, onClose, kind, images, renderCard, slides, waiting = false, note, options, selected, onSelect, hint, toggle }: {
   visible: boolean;
   onClose: () => void;
   /** Analytics name: 'year' | 'month' | 'review' | 'top5' | 'streak'. */
@@ -80,6 +80,8 @@ export function ShareCardSheet({ visible, onClose, kind, images, renderCard, sli
   onSelect?: (key: string) => void;
   /** Small line above the card. Pass '' while it loads so its room is kept. */
   hint?: string;
+  /** Optional switch under the card. `hidden` keeps its room, for a card it doesn't apply to. */
+  toggle?: { label: string; value: boolean; onChange: (on: boolean) => void; hidden?: boolean };
 }) {
   const app = useAppColors();
   const handle = useOwnHandle();
@@ -118,7 +120,7 @@ export function ShareCardSheet({ visible, onClose, kind, images, renderCard, sli
 
   const hasPicker = !!options && options.length > 1;
   const multi = !!slides && slides.length > 1;
-  const scale = Math.min((width - 48) / CARD_W, (height - (hasPicker ? 370 : multi ? 350 : 310) - (note ? 30 : 0) - (hint !== undefined ? 30 : 0)) / CARD_H, 1);
+  const scale = Math.min((width - 48) / CARD_W, (height - (hasPicker ? 370 : multi ? 350 : 310) - (note ? 30 : 0) - (hint !== undefined ? 30 : 0) - (toggle ? 14 : 0)) / CARD_H, 1);
   const shownKind = slides ? `${kind}_${slides[page]?.key ?? ''}` : kind;
   const locked = slides?.[page]?.locked;
 
@@ -225,7 +227,15 @@ export function ShareCardSheet({ visible, onClose, kind, images, renderCard, sli
           <ScaledCard scale={scale} cardRef={v => { cardRefs.current[0] = v; }}>{renderCard?.(handle)}</ScaledCard>
         )}
 
-        <View style={{ width: CARD_W * scale, marginTop: multi ? 14 : 20, gap: 10 }}>
+        {toggle && (
+          <View pointerEvents={toggle.hidden ? 'none' : 'auto'} accessibilityElementsHidden={toggle.hidden} importantForAccessibility={toggle.hidden ? 'no-hide-descendants' : 'auto'}
+            style={{ width: CARD_W * scale, height: 32, marginTop: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', opacity: toggle.hidden ? 0 : 1 }}>
+            <Text style={{ color: app.text, fontSize: 15, fontWeight: '700' }}>{toggle.label}</Text>
+            <Switch value={toggle.value} onValueChange={toggle.onChange} accessibilityLabel={toggle.label}
+              trackColor={{ false: `${app.subtext}55`, true: app.solid }} thumbColor="#fff" />
+          </View>
+        )}
+        <View style={{ width: CARD_W * scale, marginTop: multi || toggle ? 14 : 20, gap: 10 }}>
           {locked ? (
             <Pressable
               onPress={locked.onUnlock}

@@ -14,7 +14,7 @@ import { APP_ICON, CARD_H, CARD_W, type CardColors, Cover, cardTitle, coverAt, u
 export type ReviewCardAlbum = { id?: string; title: string; artist: string; year?: number; artworkUrl?: string };
 /** Whose review it is. `handle` has its @, and is left out for made-up usernames. */
 export type ReviewCardPerson = { name: string; handle?: string | null; avatarUrl?: string | null };
-export type FavoriteSong = { title: string; rating: number };
+export type FavoriteSong = { title: string };
 /** `rating` is 0 for a song you haven't rated. */
 export type RatedTrack = { id: string; title: string; rating: number; isFavorite: boolean };
 
@@ -93,21 +93,14 @@ function AlbumRow({ album, rating, cover, colors, off }: {
 /** Just the song's name: guests and edition notes don't fit in a row. */
 const songName = (title: string) => cleanSongTitle(title).replace(/\s*[([](feat|ft|with)\.?\s[^)\]]*[)\]]/gi, '').trim() || title;
 
-/** Your favourite song on the album, under the review as it is in the app. */
-function FavoriteRow({ song, colors, off }: { song: FavoriteSong; colors: CardColors; off: string }) {
+/** Your favourite song on the album, as one quiet line under the review. */
+function FavoriteLine({ song, colors }: { song: FavoriteSong; colors: CardColors }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11, marginTop: 14, backgroundColor: colors.surface, borderRadius: 14, paddingHorizontal: 13, paddingVertical: 8 }}>
-      <Ionicons name="trophy" size={16} color={colors.text} />
-      <View style={{ flex: 1 }}>
-        <Text style={{ color: colors.subtext, fontSize: 11.5, fontWeight: '600' }}>Favourite song</Text>
-        <Text style={{ color: colors.text, fontSize: 15, lineHeight: 18, fontWeight: '800', letterSpacing: -0.3 }} numberOfLines={2}>{songName(song.title)}</Text>
-      </View>
-      {song.rating > 0 && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-          <SpeakerIcon rating={song.rating} offColor={off} size={14} color={colors.text} />
-          <Text style={{ color: colors.text, fontSize: 15, fontWeight: '800' }}>{song.rating}</Text>
-        </View>
-      )}
+    <View style={{ flexDirection: 'row', gap: 7, marginTop: 12 }}>
+      <Ionicons name="trophy" size={14} color={colors.subtext} style={{ marginTop: 2 }} />
+      <Text style={{ flex: 1, color: colors.subtext, fontSize: 14, lineHeight: 18, fontWeight: '700', letterSpacing: -0.2 }} numberOfLines={2}>
+        Favourite: <Text style={{ color: colors.text }}>{songName(song.title)}</Text>
+      </Text>
     </View>
   );
 }
@@ -207,7 +200,7 @@ export function ReviewCard({ album, rating, review, favorite, colors: theme, per
                 {p}
               </Text>
             ))}
-            {favorite && !noFavorite && <FavoriteRow song={favorite} colors={colors} off={off} />}
+            {favorite && !noFavorite && <FavoriteLine song={favorite} colors={colors} />}
           </View>
         </View>
       </View>

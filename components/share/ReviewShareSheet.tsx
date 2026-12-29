@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '@/context/AuthContext';
 import { useSongReviews } from '@/context/SongReviewsContext';
 import { type AlbumTrack, fetchTracklist } from '@/lib/albumTracks';
@@ -41,7 +42,7 @@ function useOwnPerson(enabled: boolean): ReviewCardPerson | null {
 type AlbumSongs = {
   /** The full tracklist with your ratings, 0 where you haven't. Null until you've rated half of it. */
   tracks: RatedTrack[] | null;
-  /** Your favourite song on it, rated or not. */
+  /** Your favourite song on it. */
   favorite: FavoriteSong | null;
   /** What's left to rate before the tracklist can be shared. */
   hint: string;
@@ -72,7 +73,7 @@ function useAlbumSongs(album: ReviewCardAlbum, enabled: boolean, visible: boolea
 
   const favorite = useMemo(() => {
     const f = mine.find(s => s.isFavorite);
-    return f ? { title: f.title, rating: f.rating } : null;
+    return f ? { title: f.title } : null;
   }, [mine]);
 
   const { tracks, hint } = useMemo(() => {
@@ -97,11 +98,29 @@ function useAlbumSongs(album: ReviewCardAlbum, enabled: boolean, visible: boolea
   return { tracks, favorite, hint };
 }
 
+const FAVORITE_KEY = 'share_favorite_song';
+
+/** Whether your favourite song goes on the image. On until you turn it off, then remembered on this phone. */
+function useFavoriteChoice(visible: boolean): [boolean, (on: boolean) => void] {
+  const [on, setOn] = useState(true);
+  // Asked again each time it opens: it may have been changed from another review.
+  useEffect(() => {
+    if (!visible) return;
+    let cancelled = false;
+    AsyncStorage.getItem(FAVORITE_KEY).then(v => { if (!cancelled) setOn(v !== 'off'); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [visible]);
+  return [on, next => {
+    setOn(next);
+    AsyncStorage.setItem(FAVORITE_KEY, next ? 'on' : 'off').catch(() => {});
+  }];
+}
+
 const OPTIONS = [{ key: 'review', label: 'Review' }, { key: 'tracklist', label: 'Tracklist' }];
 
 /**
  * Share sheet for one album review. On your own, your favourite song
- * goes under it, and you can share the tracklist once you've rated half the songs.
+ * goes under it unless you turn it off, and you can share the tracklist once you've rated half the songs.
  */
 export function ReviewShareSheet({ visible, onClose, album, rating, review, reviewer }: {
   visible: boolean;
@@ -116,6 +135,7 @@ export function ReviewShareSheet({ visible, onClose, album, rating, review, revi
   const ownColors = useOwnCardColors();
   const ownPerson = useOwnPerson(own && visible);
   const { tracks, favorite, hint } = useAlbumSongs(album, own, visible);
+  const [showFavorite, setShowFavorite] = useFavoriteChoice(visible);
   const [mode, setMode] = useState('review');
   useEffect(() => { if (visible) setMode('review'); }, [visible]);
 
@@ -135,7 +155,8 @@ export function ReviewShareSheet({ visible, onClose, album, rating, review, revi
       selected={mode}
       onSelect={setMode}
       hint={own && !tracks ? hint : undefined}
-      renderCard={() => (showTracks ? <TracklistCard {...card} tracks={tracks!} /> : <ReviewCard {...card} favorite={favorite} />)}
+      toggle={favorite ? { label: 'Favourite song', value: showFavorite, onChange: setShowFavorite, hidden: showTracks } : undefined}
+      renderCard={() => (showTracks ? <TracklistCard {...card} tracks={tracks!} /> : <ReviewCard key={String(showFavorite)} {...card} favorite={showFavorite ? favorite : null} />)}
     />
   );
 }
