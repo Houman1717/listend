@@ -17,7 +17,7 @@ const { getCached, setCache, deleteCache, deleteCachePrefix, pruneExpiredCache, 
 const path = require('path');
 const generateAppleToken = require('./utils/appleToken');
 const {
-  MANUAL_ALBUMS, MANUAL_ARTISTS, manualAlbumById, manualTrackById,
+  MANUAL_ALBUMS, MANUAL_ARTISTS, MANUAL_EXTRA_TRACKS, manualExtraTracks, manualAlbumById, manualTrackById,
   manualArtistById, manualAlbumsByArtist, manualAlbumAsArtistItem, removedAlbumTracks,
 } = require('./manualAlbums');
 const { pickReplacement } = require('./replacedAlbum');
@@ -1303,6 +1303,24 @@ pinStorefront('it', [
   '1442645695', '1442645699', '1442645705', '1442645709', '1442646015', '1442646022',
   '1442646029', '1442646038', '1442646228', '1442646342',
 ]);
+// Magma — Mekanik destruktiw kommandoh (2017 Remastered Version) (1973)
+pinStorefront('fr', [
+  '1534549783',
+  '1534549784', '1534549793', '1534549991', '1534549994', '1534549995', '1534549996',
+  '1534550001',
+]);
+// Magma — Trilogie Au Trianon / M.D.K. (2000)
+pinStorefront('fr', [
+  '203241682',
+  '203241683', '203241684', '203241685', '203241686', '203241687', '203241688',
+  '203241689', '203241690',
+]);
+// Magma — Félicité thösz (2012)
+pinStorefront('fr', [
+  '622634074',
+  '622634165', '622634166', '622634167', '622634168', '622634209', '622634210',
+  '622634213', '622634214', '622634215', '622634216', '622634217',
+]);
 const storefrontFor = id => NON_US_STOREFRONT_IDS.get(id) ?? 'us';
 
 // Absolute base for images this server hosts itself, under public/.
@@ -2301,6 +2319,34 @@ const CANONICAL_ALBUM_OVERRIDES = {
   'francobattiato::fisiognomica': {
     id: '713785467', title: 'Fisiognomica (2008 Remastered Edition)', artist: 'Franco Battiato', year: 1988,
     artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music6/v4/2a/ec/d7/2aecd7ab-9ebe-f920-7367-cbdf1d4c6698/05099952240959.jpg/500x500bb.jpg',
+  },
+  'magma::mekanikdestruktiwkommandoh2017remasteredversion': {
+    id: '1534549783', title: 'Mekanik destruktiw kommandoh (2017 Remastered Version)', artist: 'Magma', year: 1973,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/73/22/89/73228992-ddf8-b630-eb62-91aab514b254/cover.jpg/500x500bb.jpg',
+  },
+  'magma::trilogieautrianonmdk': {
+    id: '203241682', title: 'Trilogie Au Trianon / M.D.K.', artist: 'Magma', year: 2000,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/44/3d/af/443daf42-8df6-c8ae-4f5c-1a06171b0a09/cover.jpg/500x500bb.jpg',
+  },
+  'magma::flicitthsz': {
+    id: '622634074', title: 'Félicité thösz', artist: 'Magma', year: 2012,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/9e/f9/10/9ef91081-5a6d-c598-7d8a-a714e84d4ecf/cover.jpg/500x500bb.jpg',
+  },
+  'magma::mekanikdestruktiwkommandoh': {
+    id: '1534549783', title: 'Mekanik destruktiw kommandoh (2017 Remastered Version)', artist: 'Magma', year: 1973,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/73/22/89/73228992-ddf8-b630-eb62-91aab514b254/cover.jpg/500x500bb.jpg',
+  },
+  'magma::mekankdestruktwkommandh': {
+    id: '1534549783', title: 'Mekanik destruktiw kommandoh (2017 Remastered Version)', artist: 'Magma', year: 1973,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/73/22/89/73228992-ddf8-b630-eb62-91aab514b254/cover.jpg/500x500bb.jpg',
+  },
+  'magma::mdk': {
+    id: '1534549783', title: 'Mekanik destruktiw kommandoh (2017 Remastered Version)', artist: 'Magma', year: 1973,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/73/22/89/73228992-ddf8-b630-eb62-91aab514b254/cover.jpg/500x500bb.jpg',
+  },
+  'magma::felicitethosz': {
+    id: '622634074', title: 'Félicité thösz', artist: 'Magma', year: 2012,
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/9e/f9/10/9ef91081-5a6d-c598-7d8a-a714e84d4ecf/cover.jpg/500x500bb.jpg',
   },
   'cro::trip': {
     id: '1579322186', title: 'trip', artist: 'Cro', year: 2021,
@@ -3446,7 +3492,10 @@ function withAlbumSearchOverrides(q, results) {
 
 // Songs from those albums, so they can be picked as a Top 5 song — the picker
 // searches type=track, which only ever asked Apple, so none of them could be.
-const MANUAL_TRACKS = MANUAL_ALBUMS.flatMap(a => a.tracks.map(t => ({
+const MANUAL_TRACKS = [
+  ...MANUAL_ALBUMS,
+  ...MANUAL_EXTRA_TRACKS.map(x => ({ ...x.album, tracks: x.tracks })),
+].flatMap(a => a.tracks.map(t => ({
   id: t.id,
   title: t.title,
   artist: a.artist,
@@ -6890,12 +6939,15 @@ const TRACKLIST_CAPS = {
 // additions above slot in around it. For an album Apple only has in a
 // shorter edition whose order differs from the original.
 const TRACKLIST_RENUMBER = {
+  // Ukendt Kunstner — Neonlys: Apple has seven of the ten; the rest are below.
+  '835681812': { 1: 2, 2: 3, 3: 4, 4: 5, 5: 6, 6: 7, 7: 9 },
   // Japan's Exorcising Ghosts: Apple has the 11-track CD; the original 1984
   // double LP has 16, five of them interleaved (added below).
   '724314377': { 2: 3, 3: 4, 4: 6, 5: 7, 6: 8, 7: 9, 8: 11, 9: 14, 10: 15, 11: 16 },
 };
 
 const TRACKLIST_ADDITIONS = {
+  '835681812': manualExtraTracks('835681812'),
   // The LP's five tracks the CD dropped, each from the Japan album Apple has
   // it on; the remix of Taking Islands in Africa is the one the LP used.
   '724314377': [
@@ -6919,6 +6971,8 @@ const TRACK_DURATION_FIXES = {
 // Releases the discography would drop as singles (one track, or Apple's
 // "- Single" title) that belong on the artist page, and the tab they go in.
 const FORCED_RELEASE_TAB = {
+  '166631234': 'live',            // Magma — Trilogie au Trianon, disc 1: live in Paris, May 2000
+  '334475267': 'live',            // Magma — Trilogie au Trianon, Wurdah Itah disc
   '269238587': 'albums',          // Ground Zero — Consume Red (1996): one 57-minute piece
   '6794932634': 'epsAndMixtapes', // HEAD ON COLLISION — Head On Collision: their only release, 3 tracks
   '891864339': 'epsAndMixtapes',  // Mutiilation — Hail Satanas We Are the Black Legions (1994 demo, 3 tracks)
@@ -8265,6 +8319,26 @@ const ARTIST_ALBUM_OVERRIDES = {
       artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/a0/7d/88/a07d88ef-f8cf-bb6e-3691-5489ec77f0d3/00602537651467.rgb.jpg/500x500bb.jpg',
       year: 2013, isSingle: false, isCompilation: false, isLive: true, trackCount: 16,
       url: 'https://music.apple.com/it/album/del-suo-veloce-volo/1442645292', type: 'album',
+    },
+  ],
+  '67918583': [ // Magma — not licensed for `us`
+    {
+      id: '1534549783', title: 'Mekanik destruktiw kommandoh (2017 Remastered Version)',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/73/22/89/73228992-ddf8-b630-eb62-91aab514b254/cover.jpg/500x500bb.jpg',
+      year: 1973, isSingle: false, isCompilation: false, trackCount: 7,
+      url: 'https://music.apple.com/fr/album/mekanik-destruktiw-kommandoh-2017-remastered-version/1534549783', type: 'album',
+    },
+    {
+      id: '203241682', title: 'Trilogie Au Trianon / M.D.K.',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/44/3d/af/443daf42-8df6-c8ae-4f5c-1a06171b0a09/cover.jpg/500x500bb.jpg',
+      year: 2000, isSingle: false, isCompilation: false, isLive: true, trackCount: 8,
+      url: 'https://music.apple.com/fr/album/trilogie-au-trianon-m-d-k/203241682', type: 'album',
+    },
+    {
+      id: '622634074', title: 'Félicité thösz',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/9e/f9/10/9ef91081-5a6d-c598-7d8a-a714e84d4ecf/cover.jpg/500x500bb.jpg',
+      year: 2012, isSingle: false, isCompilation: false, trackCount: 11,
+      url: 'https://music.apple.com/fr/album/f%C3%A9licit%C3%A9-th%C3%B6sz/622634074', type: 'album',
     },
   ],
   '469647548': [ // Cro — not licensed for `us`

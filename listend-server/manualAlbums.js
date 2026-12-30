@@ -2351,7 +2351,95 @@ const MANUAL_ALBUMS = [
       { number: 10, id: 'lst-rising-above-bedlam-t10', title: 'Wonderful World', durationMs: 240000 },
     ],
   },
+  {
+    id: 'lst-waiting-for-the-floods',
+    title: 'Waiting for the Floods',
+    artist: 'The Armoury Show',
+    artistId: 'lst-artist-the-armoury-show',
+    year: 1985,
+    // Their only album (EMI, September 1985), on no Apple storefront. The UK LP's
+    // eleven tracks: North American copies, and the YouTube upload, leave out
+    // Jungle of Cities. Tracklist, timings and cover from Wikipedia.
+    artworkUrl: `${PUBLIC_BASE_URL}/static/albums/waiting-for-the-floods.jpg`,
+    trackCount: 11,
+    tracks: [
+      { number: 1, id: 'lst-waiting-for-the-floods-t1', title: 'Castles in Spain', durationMs: 275000 },
+      { number: 2, id: 'lst-waiting-for-the-floods-t2', title: 'Kyrie', durationMs: 236000 },
+      { number: 3, id: 'lst-waiting-for-the-floods-t3', title: 'A Feeling', durationMs: 276000 },
+      { number: 4, id: 'lst-waiting-for-the-floods-t4', title: 'Jungle of Cities', durationMs: 228000 },
+      { number: 5, id: 'lst-waiting-for-the-floods-t5', title: 'We Can Be Brave Again', durationMs: 238000 },
+      { number: 6, id: 'lst-waiting-for-the-floods-t6', title: 'Higher Than the World', durationMs: 279000 },
+      { number: 7, id: 'lst-waiting-for-the-floods-t7', title: 'The Glory of Love', durationMs: 292000 },
+      { number: 8, id: 'lst-waiting-for-the-floods-t8', title: 'Waiting for the Floods', durationMs: 325000 },
+      { number: 9, id: 'lst-waiting-for-the-floods-t9', title: 'A Sense of Freedom', durationMs: 240000 },
+      { number: 10, id: 'lst-waiting-for-the-floods-t10', title: 'Sleep City Sleep', durationMs: 293000 },
+      { number: 11, id: 'lst-waiting-for-the-floods-t11', title: 'Avalanche', durationMs: 310000 },
+    ],
+  },
+  {
+    id: 'lst-milady',
+    title: 'Milady',
+    artist: 'Roberto Vecchioni',
+    artistId: '14567620',
+    year: 1989,
+    // CGD, 1989. On Spotify but in no Apple storefront, unlike the albums pinned
+    // from `it`. Timings and cover from Spotify; order as on the LP (Wikipedia).
+    artworkUrl: `${PUBLIC_BASE_URL}/static/albums/milady.jpg`,
+    trackCount: 8,
+    tracks: [
+      { number: 1, id: 'lst-milady-t1', title: 'Alessandro e il mare', durationMs: 302266 },
+      { number: 2, id: 'lst-milady-t2', title: 'Poesia scritta in un bar', durationMs: 227927 },
+      { number: 3, id: 'lst-milady-t3', title: 'Certezze', durationMs: 277040 },
+      { number: 4, id: 'lst-milady-t4', title: 'Mariù', durationMs: 229066 },
+      { number: 5, id: 'lst-milady-t5', title: 'Milady', durationMs: 236293 },
+      { number: 6, id: 'lst-milady-t6', title: 'Leonard Cohen', durationMs: 200066 },
+      { number: 7, id: 'lst-milady-t7', title: 'Gli anni', durationMs: 225066 },
+      { number: 8, id: 'lst-milady-t8', title: 'Polo sud', durationMs: 525640 },
+    ],
+  },
+  {
+    id: 'lst-dj-e',
+    title: 'DJ E',
+    artist: 'Chuquimamani-Condori',
+    artistId: 'lst-artist-chuquimamani-condori',
+    year: 2023,
+    // Self-released on Bandcamp, 15 Nov 2023; not on Apple. Tracks, timings and
+    // cover from Bandcamp.
+    artworkUrl: `${PUBLIC_BASE_URL}/static/albums/dj-e.jpg`,
+    trackCount: 7,
+    tracks: [
+      { number: 1, id: 'lst-dj-e-t1', title: 'Breathing', durationMs: 257527 },
+      { number: 2, id: 'lst-dj-e-t2', title: 'Eat My Cum', durationMs: 196679 },
+      { number: 3, id: 'lst-dj-e-t3', title: 'Engine', durationMs: 219493 },
+      { number: 4, id: 'lst-dj-e-t4', title: 'Forastero Edit', durationMs: 139540 },
+      { number: 5, id: 'lst-dj-e-t5', title: 'Return', durationMs: 294335 },
+      { number: 6, id: 'lst-dj-e-t6', title: 'Know', durationMs: 370385 },
+      { number: 7, id: 'lst-dj-e-t7', title: 'Until I Find You Again', durationMs: 270187 },
+    ],
+  },
 ];
+
+// ── Songs missing from an album Apple does have ──────────────────────────────
+// Apple's copy is short of these, so they're added to its tracklist (see
+// TRACKLIST_ADDITIONS in index.js) and can be searched and opened like any song.
+const MANUAL_EXTRA_TRACKS = [
+  {
+    // Ukendt Kunstner — Neonlys (self-released, 8 April 2013). Apple and Spotify
+    // have seven of the ten. Order and timings from Danish Wikipedia, matching
+    // the full YouTube playlist.
+    album: {
+      id: '835681812', title: 'Neonlys', artist: 'Ukendt Kunstner', artistId: '542943777', year: 2013,
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/59/f0/1f/59f01f5b-a2da-2410-aa73-bedf6f3f19c4/886444444668.jpg/500x500bb.jpg',
+    },
+    tracks: [
+      { number: 1, id: 'lst-neonlys-t1', title: 'Profetien', durationMs: 171000 },
+      { number: 8, id: 'lst-neonlys-t8', title: 'F.P. Jac', durationMs: 65000 },
+      { number: 10, id: 'lst-neonlys-t10', title: 'Drømme (feat. Rebekah Christel)', durationMs: 529000 },
+    ],
+  },
+];
+const manualExtraTracks = albumId =>
+  (MANUAL_EXTRA_TRACKS.find(x => x.album.id === albumId)?.tracks ?? []).map(t => ({ ...t, featuredArtists: [] }));
 
 // ── Manually curated artists ──────────────────────────────────────────────────
 // For the rare record whose artist isn't on Apple Music at all. Without an
@@ -2360,6 +2448,22 @@ const MANUAL_ALBUMS = [
 // Noyz Narcos, a guest on the record. With one, artist search returns this
 // entry first and the artist page shows the albums below via their artistId.
 const MANUAL_ARTISTS = [
+  {
+    // Richard Jobson's 1980s post-punk band. Apple's Armory Show is another act.
+    id: 'lst-artist-the-armoury-show',
+    name: 'The Armoury Show',
+    genre: 'Alternative',
+    artworkUrl: `${PUBLIC_BASE_URL}/static/albums/waiting-for-the-floods.jpg`,
+  },
+  {
+    // Released earlier work as Elysia Crampton; that Apple entry holds only a
+    // guest spot, and nothing is on Apple under this name.
+    id: 'lst-artist-chuquimamani-condori',
+    name: 'Chuquimamani-Condori',
+    aliases: ['Elysia Crampton'],
+    genre: 'Electronic',
+    artworkUrl: `${PUBLIC_BASE_URL}/static/albums/dj-e.jpg`,
+  },
   {
     // Constellation keeps the catalogue off Apple Music entirely (Bandcamp
     // only), so the band, not just one record, has to live here.
@@ -2418,7 +2522,8 @@ const MANUAL_ARTISTS = [
 const byAlbumId = new Map(MANUAL_ALBUMS.map(a => [a.id, a]));
 const byArtistId = new Map(MANUAL_ARTISTS.map(a => [a.id, a]));
 const byTrackId = new Map(
-  MANUAL_ALBUMS.flatMap(a => a.tracks.map(t => [t.id, { ...t, album: a }]))
+  [...MANUAL_ALBUMS.map(a => ({ album: a, tracks: a.tracks })), ...MANUAL_EXTRA_TRACKS]
+    .flatMap(({ album, tracks }) => tracks.map(t => [t.id, { ...t, album }]))
 );
 
 const manualAlbumById = id => byAlbumId.get(id) ?? null;
@@ -2493,6 +2598,8 @@ module.exports = {
   removedAlbumTracks,
   MANUAL_ALBUMS,
   MANUAL_ARTISTS,
+  MANUAL_EXTRA_TRACKS,
+  manualExtraTracks,
   manualArtistById,
   manualAlbumById,
   manualTrackById,
