@@ -2359,7 +2359,8 @@ const MANUAL_ALBUMS = [
     year: 1985,
     // Their only album (EMI, September 1985), on no Apple storefront. The UK LP's
     // eleven tracks: North American copies, and the YouTube upload, leave out
-    // Jungle of Cities. Tracklist, timings and cover from Wikipedia.
+    // Jungle of Cities. Tracklist and timings from Wikipedia, the same eleven as
+    // MusicBrainz's 1985 UK LP, whose sleeve this is.
     artworkUrl: `${PUBLIC_BASE_URL}/static/albums/waiting-for-the-floods.jpg`,
     trackCount: 11,
     tracks: [
