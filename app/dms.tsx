@@ -15,6 +15,7 @@ import { EmptyCard } from '@/components/EmptyCard';
 import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/context/NotificationsContext';
 import { supabase } from '@/lib/supabase';
+import { fetchAllRows } from '@/lib/supabaseQuery';
 import { nameOrHandle } from '@/lib/userHandle';
 import { DM_NOTIFICATION_TYPES } from '@/lib/directMessages';
 import { ProBadge } from '@/components/ProBadge';
@@ -106,20 +107,27 @@ export default function DMsScreen() {
 
     loadUnreadPartners(user.id);
 
-    const { data: msgs, error: msgsErr } = await supabase
-      .from('messages')
-      .select('*')
-      .or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`)
-      .order('created_at', { ascending: false });
+    // Paged — a single select stops at 1000 rows, so anyone with more messages
+    // than that lost their oldest conversations from the list.
+    const msgs = await fetchAllRows<Message>(
+      (from, to) => supabase
+        .from('messages')
+        .select('id, sender_id, receiver_id, content, type, album_data, created_at')
+        .or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`)
+        .order('created_at', { ascending: false })
+        .order('id')
+        .range(from, to),
+      50,
+    );
 
-    if (msgsErr) {
-      console.error('[DMs] messages fetch error:', msgsErr);
+    if (!msgs) {
+      console.error('[DMs] messages fetch failed');
       setLoading(false);
       return;
     }
 
     const convMap = new Map<string, Message>();
-    for (const msg of msgs ?? []) {
+    for (const msg of msgs) {
       const partnerId = msg.sender_id === user.id ? msg.receiver_id : msg.sender_id;
       if (!convMap.has(partnerId)) convMap.set(partnerId, msg);
     }

@@ -207,19 +207,26 @@ export default function DMConversationScreen() {
   async function fetchMessages() {
     if (!user || !otherUserId) return;
 
-    const { data, error } = await supabase
-      .from('messages')
-      .select('*')
-      .or(
-        `and(sender_id.eq.${user.id},receiver_id.eq.${otherUserId}),` +
-        `and(sender_id.eq.${otherUserId},receiver_id.eq.${user.id})`
-      )
-      .order('created_at', { ascending: true });
+    // Paged — a single select stops at 1000 rows, and oldest-first that would
+    // hide the newest messages in a long chat.
+    const rows = await fetchAllRows<Message>(
+      (from, to) => supabase
+        .from('messages')
+        .select('*')
+        .or(
+          `and(sender_id.eq.${user.id},receiver_id.eq.${otherUserId}),` +
+          `and(sender_id.eq.${otherUserId},receiver_id.eq.${user.id})`
+        )
+        .order('created_at', { ascending: true })
+        .order('id')
+        .range(from, to),
+      50,
+    );
 
-    if (error) {
-      console.error('[DMConversation] fetch error:', error);
+    if (!rows) {
+      console.error('[DMConversation] messages fetch failed');
     } else {
-      setMessages(applyPendingLikes(data ?? []));
+      setMessages(applyPendingLikes(rows));
       fetchOtherUserReviews();
     }
     setLoadingMsgs(false);
