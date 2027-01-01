@@ -47,7 +47,6 @@ import TopSongsCredits from '@/components/TopSongsCredits';
 import { LoggedAlbum } from '@/context/AlbumsContext';
 import { fetchFriendActivityBell, setFriendActivityBell, bellIsOn, BELL_OFF, type BellPrefs } from '@/lib/friendActivity';
 import { FriendActivityMenu } from '@/components/FriendActivityMenu';
-import { useHeaderHeight } from '@react-navigation/elements';
 import { useAppColors } from '@/hooks/useAppColors';
 import { closeKeyboardOnTap, listTaps } from '@/lib/keyboard';
 
@@ -378,7 +377,6 @@ export default function UserProfileScreen() {
   const { user }       = useAuth();
   const navigation     = useNavigation();
   const router         = useRouter();
-  const headerHeight   = useHeaderHeight();
 
   const isOwnProfile = !!user?.id && user.id === viewedUserId;
   const showsTop5 = (list: unknown[]) => isOwnProfile || list.some(Boolean);
@@ -1332,7 +1330,7 @@ export default function UserProfileScreen() {
           setBellMenuOpen(false);
           router.push('/notification-settings');
         }}
-        top={headerHeight + 4}
+        avatarUrl={profile?.avatar_url}
         colors={colors}
       />
     )}

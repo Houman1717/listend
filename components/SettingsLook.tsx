@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Stack } from 'expo-router';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { CoverStatusBar } from '@/components/CoverStatusBar';
@@ -48,13 +48,15 @@ export function SettingsHeading({ label, colors }: { label: string; colors: Colo
   return <Text style={[s.heading, { color: colors.text }]}>{label}</Text>;
 }
 
-export function SettingsCard({ colors, children }: { colors: Colors; children: ReactNode }) {
-  return <View style={[s.card, { backgroundColor: colors.surface }]}>{children}</View>;
+export function SettingsCard({ colors, style, children }: { colors: Colors; style?: StyleProp<ViewStyle>; children: ReactNode }) {
+  return <View style={[s.card, { backgroundColor: colors.surface }, style]}>{children}</View>;
 }
 
 /** A switch, or something to open. */
-export function SettingsRow({ icon, title, sub, colors, value, onChange, disabled, onPress }: {
-  icon: Icon;
+export function SettingsRow({ icon, drawIcon, title, sub, colors, value, onChange, disabled, onPress }: {
+  icon?: Icon;
+  /** Instead of `icon`, for one FontAwesome doesn't have. */
+  drawIcon?: (ink: string) => ReactNode;
   title: string;
   sub?: string;
   colors: Colors;
@@ -64,8 +66,9 @@ export function SettingsRow({ icon, title, sub, colors, value, onChange, disable
   onPress?: () => void;
 }) {
   return (
-    <Pressable onPress={onPress} disabled={!onPress} style={({ pressed }) => [s.row, { opacity: pressed ? 0.6 : 1 }]}>
-      <SettingsIcon name={icon} colors={colors} />
+    // Not one element when it holds a switch, or screen readers can't reach the switch.
+    <Pressable onPress={onPress} disabled={!onPress} accessible={!!onPress} style={({ pressed }) => [s.row, { opacity: pressed ? 0.6 : 1 }]}>
+      <SettingsIcon name={icon} colors={colors}>{drawIcon}</SettingsIcon>
       <View style={s.rowText}>
         <Text style={[s.rowTitle, { color: colors.text }]}>{title}</Text>
         {sub ? <Text style={[s.rowSub, { color: colors.subtext }]}>{sub}</Text> : null}

@@ -1,106 +1,103 @@
-import { Modal, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import type { ComponentProps, ReactNode } from 'react';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Image as ExpoImage } from 'expo-image';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { SettingsCard, SettingsRow } from '@/components/SettingsLook';
 import { SpeakerIcon } from '@/components/SpeakerIcon';
 import type { ColorsShape } from '@/constants/Colors';
+import { accentHero } from '@/lib/coverColor';
 import type { BellPrefs } from '@/lib/friendActivity';
 
-const OPTIONS: { key: keyof BellPrefs; icon: React.ComponentProps<typeof FontAwesome>['name']; label: string; sub: string }[] = [
-  { key: 'reviews', icon: 'pencil',     label: 'Reviews',      sub: 'When they write a review' },
-  { key: 'ratings', icon: 'volume-up',  label: 'Ratings',      sub: 'When they rate an album' },
+const OPTIONS: {
+  key: keyof BellPrefs;
+  icon?: ComponentProps<typeof FontAwesome>['name'];
+  drawIcon?: (ink: string) => ReactNode;
+  label: string;
+  sub: string;
+}[] = [
+  { key: 'reviews', icon: 'pencil', label: 'Reviews', sub: 'When they write a review' },
+  { key: 'ratings', drawIcon: ink => <SpeakerIcon size={15} color={ink} />, label: 'Ratings', sub: 'When they rate an album' },
   { key: 'listens', icon: 'headphones', label: 'Every listen', sub: 'Every album they log' },
 ];
 
-/**
- * The menu under the bell on a friend's profile (Instagram-style): one switch
- * per kind of activity, saved as you flip it. No router in here — Modal is its
- * own tree and router.push silently fails from inside it, so "Manage" hands
- * back to the parent.
- */
-export function FriendActivityMenu({
-  visible,
-  onClose,
-  name,
-  prefs,
-  saving,
-  onToggle,
-  onManage,
-  top,
-  colors,
-}: {
+type Props = {
   visible: boolean;
   onClose: () => void;
   name: string;
+  avatarUrl?: string | null;
   prefs: BellPrefs;
   saving: boolean;
   onToggle: (key: keyof BellPrefs, value: boolean) => void;
   onManage: () => void;
-  /** Distance from the top of the screen — just under the header. */
-  top: number;
   colors: ColorsShape;
-}) {
+};
+
+/**
+ * Opens from the bell on a friend's profile: one switch per kind of activity,
+ * saved as you flip it. Wears their profile's colours, like the flip streak and
+ * average rating sheets. No router in here — Modal is its own tree and
+ * router.push silently fails from inside it, so "All friend notifications"
+ * hands back to the parent.
+ */
+export function FriendActivityMenu(props: Props) {
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
-      <View style={[m.card, { top, backgroundColor: colors.surface }]}>
-        <Text style={[m.title, { color: colors.subtext }]} numberOfLines={1}>
-          Notifications from {name}
-        </Text>
-
-        {OPTIONS.map(o => (
-          <View key={o.key} style={m.row}>
-            {o.icon === 'volume-up'
-              ? <SpeakerIcon size={16} color={colors.tint} style={m.icon} />
-              : <FontAwesome name={o.icon} size={16} color={colors.tint} style={m.icon} />}
-            <View style={m.rowText}>
-              <Text style={[m.label, { color: colors.text }]}>{o.label}</Text>
-              <Text style={[m.sub, { color: colors.subtext }]}>{o.sub}</Text>
-            </View>
-            <Switch
-              value={prefs[o.key]}
-              onValueChange={v => onToggle(o.key, v)}
-              disabled={saving}
-              // `elevated` all but vanished on light cards — a 40% wash of the
-              // theme's subtext reads as "off" on every theme, light or dark.
-              trackColor={{ false: `${colors.subtext}66`, true: colors.tint }}
-              ios_backgroundColor={`${colors.subtext}66`}
-              thumbColor="#fff"
-            />
-          </View>
-        ))}
-
-        <View style={[m.sep, { backgroundColor: colors.border }]} />
-
-        <Pressable
-          style={({ pressed }) => [m.row, { opacity: pressed ? 0.6 : 1 }]}
-          onPress={onManage}>
-          <FontAwesome name="sliders" size={16} color={colors.subtext} style={m.icon} />
-          <Text style={[m.label, { color: colors.text, flex: 1 }]}>All friend notifications</Text>
-          <FontAwesome name="chevron-right" size={12} color={colors.subtext} />
-        </Pressable>
-      </View>
+    <Modal visible={props.visible} transparent animationType="slide" onRequestClose={props.onClose}>
+      {/* Its own provider: a Modal is a separate view tree, so insets are 0 without one */}
+      <SafeAreaProvider>
+        <Sheet {...props} />
+      </SafeAreaProvider>
     </Modal>
   );
 }
 
-const m = StyleSheet.create({
-  card: {
-    position: 'absolute',
-    right: 12,
-    width: 300,
-    maxWidth: '92%',
-    borderRadius: 18,
-    paddingVertical: 8,
-    shadowColor: '#000',
-    shadowOpacity: 0.25,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 12,
-  },
-  title:   { fontSize: 13, fontWeight: '500', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 },
-  row:     { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 11, gap: 12 },
-  icon:    { width: 20, textAlign: 'center' },
-  rowText: { flex: 1 },
-  label:   { fontSize: 15, fontWeight: '500' },
-  sub:     { fontSize: 12, marginTop: 2 },
-  sep:     { height: StyleSheet.hairlineWidth, marginVertical: 4 },
+function Sheet({ onClose, name, avatarUrl, prefs, saving, onToggle, onManage, colors }: Props) {
+  const insets = useSafeAreaInsets();
+  const top = accentHero(colors);
+
+  return (
+    <View style={s.backdrop}>
+      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
+      <View style={[s.sheet, { backgroundColor: colors.background, paddingBottom: insets.bottom + 12 }]}>
+        <View style={[s.top, { backgroundColor: top.bg }]}>
+          <View style={[s.avatar, { backgroundColor: top.text }]}>
+            {avatarUrl
+              ? <ExpoImage source={{ uri: avatarUrl }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
+              : <Text style={[s.initial, { color: top.bg }]}>{name.replace(/^@/, '').charAt(0).toUpperCase()}</Text>}
+          </View>
+          <View style={s.words}>
+            <Text style={[s.title, { color: top.text }]}>Notifications</Text>
+            <Text style={[s.sub, { color: top.subtext }]} numberOfLines={1}>From {name}</Text>
+          </View>
+          <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close"
+            style={({ pressed }) => [s.close, { backgroundColor: top.text, opacity: pressed ? 0.7 : 1 }]}>
+            <FontAwesome name="times" size={14} color={top.bg} />
+          </Pressable>
+        </View>
+
+        <SettingsCard colors={colors} style={s.card}>
+          {OPTIONS.map(o => (
+            <SettingsRow key={o.key} icon={o.icon} drawIcon={o.drawIcon} title={o.label} sub={o.sub} colors={colors}
+              value={prefs[o.key]} onChange={v => onToggle(o.key, v)} disabled={saving} />
+          ))}
+        </SettingsCard>
+        <SettingsCard colors={colors} style={s.card}>
+          <SettingsRow icon="sliders" title="All friend notifications" colors={colors} onPress={onManage} />
+        </SettingsCard>
+      </View>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.6)' },
+  sheet:    { borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: 'hidden' },
+  top:      { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 20, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, marginBottom: 16 },
+  avatar:   { width: 48, height: 48, borderRadius: 24, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  initial:  { fontSize: 20, fontWeight: '800' },
+  words:    { flex: 1 },
+  title:    { fontSize: 24, fontWeight: '800', letterSpacing: -0.7 },
+  sub:      { fontSize: 14, fontWeight: '600', marginTop: 1 },
+  close:    { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  card:     { marginBottom: 12 },
 });
