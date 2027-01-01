@@ -2418,6 +2418,46 @@ const MANUAL_ALBUMS = [
       { number: 7, id: 'lst-dj-e-t7', title: 'Until I Find You Again', durationMs: 270187 },
     ],
   },
+  {
+    id: 'lst-militant-penitent-triumphant',
+    title: 'Militant : Penitent : Triumphant',
+    artist: 'Faidra',
+    artistId: '1500741002',
+    year: 2023,
+    // Northern Silence, 3 Nov 2023. On Spotify and Bandcamp; Apple has the band's
+    // debut but not this. Tracks, timings and cover from Bandcamp.
+    artworkUrl: `${PUBLIC_BASE_URL}/static/albums/militant-penitent-triumphant.jpg`,
+    trackCount: 6,
+    tracks: [
+      { number: 1, id: 'lst-militant-penitent-triumphant-t1', title: 'The Leavening Rot', durationMs: 451000 },
+      { number: 2, id: 'lst-militant-penitent-triumphant-t2', title: 'Punishment Nailed Deep', durationMs: 522667 },
+      { number: 3, id: 'lst-militant-penitent-triumphant-t3', title: 'Parousia Delayed', durationMs: 435918 },
+      { number: 4, id: 'lst-militant-penitent-triumphant-t4', title: 'Halo of Ashes', durationMs: 488000 },
+      { number: 5, id: 'lst-militant-penitent-triumphant-t5', title: 'Mother Acherontia', durationMs: 485053 },
+      { number: 6, id: 'lst-militant-penitent-triumphant-t6', title: 'Jaws of Neptune', durationMs: 407550 },
+    ],
+  },
+  {
+    id: 'lst-hvarkovata-cheta',
+    title: 'Хвърковата чета',
+    artist: 'Hajduk',
+    artistId: 'lst-artist-hajduk',
+    year: 2026,
+    aliases: ['Hvarkovata cheta', 'Hvurkovata cheta', 'Khvarkovata cheta'],
+    // Self-released on Bandcamp, 30 Apr 2026; not on Apple. Tracks, timings and
+    // cover from Bandcamp. Aliases are the title in Latin letters.
+    artworkUrl: `${PUBLIC_BASE_URL}/static/albums/hvarkovata-cheta.jpg`,
+    musicbrainzReleaseId: 'd47e749c-f202-4bd8-b959-cfb7ee9847af',
+    trackCount: 6,
+    tracks: [
+      { number: 1, id: 'lst-hvarkovata-cheta-t1', title: 'Кърваво писмо', durationMs: 289620 },
+      { number: 2, id: 'lst-hvarkovata-cheta-t2', title: 'Непобедима', durationMs: 509543 },
+      { number: 3, id: 'lst-hvarkovata-cheta-t3', title: 'Ударите', durationMs: 387236 },
+      { number: 4, id: 'lst-hvarkovata-cheta-t4', title: 'Дим до бога', durationMs: 276707 },
+      { number: 5, id: 'lst-hvarkovata-cheta-t5', title: 'Три бюлбюла', durationMs: 390938 },
+      { number: 6, id: 'lst-hvarkovata-cheta-t6', title: 'Черната река', durationMs: 478212 },
+    ],
+  },
 ];
 
 // ── Songs missing from an album Apple does have ──────────────────────────────
@@ -2449,6 +2489,14 @@ const manualExtraTracks = albumId =>
 // Noyz Narcos, a guest on the record. With one, artist search returns this
 // entry first and the artist page shows the albums below via their artistId.
 const MANUAL_ARTISTS = [
+  {
+    // Black metal from Sofia. Apple's Hajduk (508318691) is a Polish rapper.
+    id: 'lst-artist-hajduk',
+    name: 'Hajduk',
+    aliases: ['Хайдук'],
+    genre: 'Metal',
+    artworkUrl: `${PUBLIC_BASE_URL}/static/albums/hvarkovata-cheta.jpg`,
+  },
   {
     // Richard Jobson's 1980s post-punk band. Apple's Armory Show is another act.
     id: 'lst-artist-the-armoury-show',
